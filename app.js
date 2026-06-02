@@ -6888,7 +6888,21 @@ function showToast(msg) {
   const toggleLessonFavorite = (btn) => {
     const active = btn.classList.toggle("active");
     btn.setAttribute("aria-pressed", active ? "true" : "false");
-    showToast(active ? "\u5df2\u52a0\u5165\u6536\u85cf" : "\u5df2\u53d6\u6d88\u6536\u85cf");
+    const s = cs();
+    const itemType = "lesson";
+    const itemId = s.text || itemType + "_" + stageIndex;
+    if (active) {
+      addToFavorites({
+        id: itemId,
+        type: itemType,
+        text: s.text || "当前课程",
+        subText: s.sub || "",
+        date: Date.now()
+      });
+    } else {
+      removeFromFavorites(itemId);
+    }
+    showToast(active ? "已加入收藏" : "已取消收藏");
   };
 
   const cardSound = document.querySelector(".ls-card-sound");
