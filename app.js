@@ -1,0 +1,6963 @@
+const tabs = document.querySelectorAll(".tab");
+const pages = document.querySelectorAll(".page");
+const screen = document.querySelector(".screen");
+const mainPages = new Set(["home", "practice", "reading", "profile"]);
+const onboarding = document.querySelector(".onboarding-flow");
+const onboardingSteps = document.querySelectorAll("[data-onboarding-step]");
+const onboardingDots = document.querySelectorAll(".onboarding-actions .dots span");
+const onboardingNext = document.querySelector("[data-onboarding-action='next']");
+let onboardingIndex = 0;
+
+/* ── BUG-01 fix: declare before finishOnboarding() uses it ── */
+let quizResultLevel = "Pre-A1";
+/* ── BUG-02 fix: declare before pageHooks.lesson.onEnter uses it ── */
+let step2Complete = false;
+
+const wpBar = document.querySelector(".wp-fixed-bar");
+const speakBar = document.querySelector(".wp-speak-bar");
+const coachControls = document.querySelector(".coach-controls");
+const coachEnd = document.querySelector(".coach-end");
+const searchInput = document.querySelector(".search-input");
+const chatPanel = document.querySelector(".chat-panel");
+
+/* recommended phonemes from practice-recommend "去练" button */
+let recommendedPhonemes = [];
+let phoneticsViewportScroll = null;
+
+const rememberPhoneticsViewport = () => {
+  /* The phone prototype should stay pinned at the top of the browser viewport.
+     On mobile, focus()/scrollIntoView() can scroll the outer document and make the tab bar look shifted. */
+  phoneticsViewportScroll = { x: 0, y: 0 };
+};
+
+const restorePhoneticsViewport = () => {
+  const pos = phoneticsViewportScroll || { x: 0, y: 0 };
+  window.scrollTo(pos.x, pos.y);
+};
+
+const centerPhonemeInPage = (btn) => {
+  const page = document.querySelector(".page-phonetics");
+  if (!page || !btn) return;
+  const pageRect = page.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const currentTop = page.scrollTop;
+  const targetTop = currentTop + (btnRect.top - pageRect.top) - (page.clientHeight / 2) + (btnRect.height / 2);
+  page.scrollTop = Math.max(0, targetTop);
+};
+
+/* lesson step constants — use named enum instead of magic numbers */
+const LESSON_STEP = {
+  LISTEN:    1,
+  SPEAK:     2,
+  WRITE:     3,
+  CHALLENGE: 4,
+  DONE:      5,
+};
+
+/* coach session base score — simulates realistic, consistent evaluation */
+let coachBaseScore = 82;
+
+/* lesson state — must be declared before switchPage (hash-based init may call it) */
+let lessonStep = LESSON_STEP.LISTEN;
+let lessonLowScoreCount = 0;
+/* Step 2 speak sequence: 5 words + 2 phrases + 1 sentence = 8 items */
+const speakSequence = [
+  { type: "word",  text: "my",      label: "跟读这个词",   hint: "注意 /aɪ/ 双元音，嘴巴从大到小" },
+  { type: "word",  text: "name",    label: "跟读这个词",   hint: "注意 /eɪ/ 双元音，嘴角向两边拉开" },
+  { type: "word",  text: "is",      label: "跟读这个词",   hint: "注意 /ɪ/ 短元音，嘴型放松，轻轻带过" },
+  { type: "word",  text: "Li",      label: "跟读这个词",   hint: "注意 /iː/ 长元音，嘴角拉开，像在微笑" },
+  { type: "word",  text: "Ming",    label: "跟读这个词",   hint: "注意 /ɪŋ/，舌尖抵下齿，鼻腔收住" },
+  { type: "phrase",text: "my name", label: "连起来读",      hint: "\"my\" 尾音和 \"name\" 首音 n 自然衔接" },
+  { type: "phrase",text: "Li Ming", label: "连起来读",      hint: "\"Li\" 短促轻声，\"Ming\" 尾音 /ŋ/ 鼻腔收住" },
+  { type: "sentence",text:"My name is Li Ming.",label:"完整说出来",hint:"用刚才练过的词和词组，一气呵成" },
+];
+let speakIndex = 0;
+
+
+/* ══════════════════════════════════════════
+   页面注册：每页可选 onEnter / onLeave
+   ══════════════════════════════════════════ */
+let currentPage = "home";
+
+const pageHooks = {
+  "word-practice": {
+    onEnter() { wpBar?.removeAttribute("hidden"); },
+    onLeave() { wpBar?.setAttribute("hidden", ""); speakBar?.setAttribute("hidden", ""); },
+  },
+  reader: {
+    onEnter() { applyGlobalFontSize(getSettingsFontSize()); },
+    onLeave() { if (listenActive) stopListenRead(); },
+  },
+  coach: {
+    onEnter() { coachControls?.removeAttribute("hidden"); },
+    onLeave() { coachControls?.setAttribute("hidden", ""); coachEnd?.setAttribute("hidden", ""); },
+  },
+  phonetics: {
+    onLeave() { closePhoneticsDetail({ clearSelection: true }); },
+  },
+  practice: {
+    onEnter() {
+      const el = document.getElementById("practiceRecommend");
+      if (!el) return;
+      const texts = [
+        { phonemes: ["m", "n"], text: "先练 /m/ 和 /n/，你的自我介绍会更稳。" },
+        { phonemes: ["iː", "ɪ"], text: "区分 /iː/ 和 /ɪ/ 能让你的发音更地道。" },
+        { phonemes: ["θ", "ð"], text: "/θ/ 和 /ð/ 是中文母语者最容易混的音。" },
+        { phonemes: ["æ"], text: "/æ/ 出现在大量日常词里，值得专项练。" },
+        { phonemes: ["ʃ", "ʒ"], text: "掌握 /ʃ/ 和 /ʒ/，你的口语会自然很多。" },
+      ];
+      const todayIdx = Math.floor(Date.now() / 86400000) % texts.length;
+      const rec = texts[todayIdx];
+      el.textContent = rec.text;
+      recommendedPhonemes = rec.phonemes;
+    },
+  },
+  lesson: {
+    onEnter() {
+      lessonStep = LESSON_STEP.LISTEN;
+      lessonLowScoreCount = 0;
+      speakIndex = 0;
+      step2Complete = false;
+      resetWriteInput();
+
+      document.querySelector(".lesson-stage-strip")?.removeAttribute("hidden");
+      document.querySelector(".lesson-extension")?.setAttribute("hidden", "");
+      document.querySelector(".lesson-summary")?.setAttribute("hidden", "");
+      /* Reset speak flow */
+      resetSpeakFlow();
+      const h1 = document.querySelector(".page-lesson-detail .sub-nav h1");
+      if (h1) h1.textContent = "自我介绍";
+
+      updateLessonStepStrip();
+    },
+  },
+};
+
+const switchPage = (target, options = {}) => {
+  /* warn when leaving mid-lesson (step 2-4) to a main tab */
+  if (!options.silent && mainPages.has(target) && currentPage === "lesson" &&
+      lessonStep >= LESSON_STEP.SPEAK && lessonStep <= LESSON_STEP.CHALLENGE) {
+    showConfirm(
+      "离开后本次学习进度不会保存，确定离开吗？",
+      "离开",
+      () => {
+        lessonStep = LESSON_STEP.LISTEN;
+        lessonLowScoreCount = 0;
+        doSwitchPage(target, options);
+      }
+    );
+    return;
+  }
+  doSwitchPage(target, options);
+};
+
+const doSwitchPage = (target, options = {}) => {
+  try {
+    /* onLeave for the page we're leaving */
+    pageHooks[currentPage]?.onLeave?.();
+
+  tabs.forEach((item) => {
+    item.classList.toggle("active", item.dataset.target === target);
+  });
+
+  pages.forEach((page) => {
+    page.classList.toggle("active", page.dataset.page === target);
+  });
+
+  screen?.classList.remove("sheet-open", "search-open", "spell-open", "replay-open", "badge-open", "badge-detail-open");
+  document.querySelector(".badge-modal")?.setAttribute("hidden", "");
+  document.getElementById("badgeDetailSheet")?.setAttribute("hidden", "");
+  document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  screen?.classList.toggle("subpage-open", !mainPages.has(target));
+  if (mainPages.has(target)) {
+    requestAnimationFrame(() => {
+      restorePhoneticsViewport();
+    });
+  }
+
+  /* clear search input when navigating */
+  if (searchInput) {
+    searchInput.value = "";
+    searchInput.dispatchEvent(new Event("input"));
+  }
+
+  /* onEnter for the page we're entering */
+  pageHooks[target]?.onEnter?.();
+
+  currentPage = target;
+
+  if (!options.silent) {
+    window.location.hash = target;
+  }
+  } catch (err) {
+    console.error("switchPage error:", err);
+  }
+};
+
+/* helper: create a chat bubble with safe textContent */
+const createBubble = (className, text) => {
+  const el = document.createElement("div");
+  el.className = className;
+  if (text) el.textContent = text;
+  return el;
+};
+
+/* haptic feedback helpers */
+const haptic = {
+  correct()   { navigator.vibrate?.(50); },
+  wrong()     { navigator.vibrate?.([80, 50, 80]); },
+  stepDone()  { navigator.vibrate?.(100); },
+  recordStart(){ navigator.vibrate?.(30); },
+};
+
+/* ══════════════════════════════════════════
+   动态问候 + 真实日历
+   ══════════════════════════════════════════ */
+const updateGreeting = () => {
+  const h = new Date().getHours();
+  const g = h >= 5 && h < 12 ? "早上好" : h >= 12 && h < 18 ? "下午好" : "晚上好";
+  const el = document.getElementById("greeting");
+  if (el) el.textContent = g;
+  const el2 = document.getElementById("greetingProfile");
+  if (el2) el2.textContent = g;
+};
+
+const buildMonthGrid = (studiedDates) => {
+  const grid = document.getElementById("monthGrid");
+  if (!grid) return;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const today = now.getDate();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const firstDow = new Date(y, m, 1).getDay();
+
+  /* update title */
+  const title = document.getElementById("monthTitle");
+  if (title) title.textContent = `${m + 1} 月概览`;
+
+  /* derive studied dates from streak if not provided */
+  if (!studiedDates || !studiedDates.size) {
+    studiedDates = new Set();
+    try {
+      const data = JSON.parse(STORE.get(STORE.KEYS.STREAK));
+      if (data && data.days > 0 && data.lastDate) {
+        const lastDate = new Date(data.lastDate + "T00:00:00");
+        for (let i = 0; i < data.days; i++) {
+          const d = new Date(lastDate);
+          d.setDate(d.getDate() - i);
+          studiedDates.add(d.toISOString().slice(0, 10));
+        }
+      }
+    } catch {}
+  }
+
+  const labels = ["一", "二", "三", "四", "五", "六", "日"];
+  let html = labels.map((l) => `<span class="mo-label">${l}</span>`).join("");
+
+  const lead = firstDow === 0 ? 6 : firstDow - 1;
+  for (let i = 0; i < lead; i++) {
+    html += `<span class="mo-empty"></span>`;
+  }
+
+  let doneCount = 0;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    let cls = "mo-day";
+    if (studiedDates.has(dateStr)) {
+      cls += d === today ? " mo-today" : " mo-done";
+      doneCount++;
+    } else if (d < today) {
+      cls += " mo-missed";
+    } else if (d === today) {
+      cls += " mo-today";
+    } else {
+      cls += " mo-future";
+    }
+    html += `<span class="${cls}">${d}</span>`;
+  }
+
+  grid.innerHTML = html;
+
+  /* update summary */
+  const summary = document.getElementById("monthSummary");
+  if (summary) {
+    summary.textContent = `已学 ${doneCount} 天`;
+  }
+};
+
+const updateStatusBarTime = () => {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const el = document.getElementById("statusTime");
+  if (el) el.textContent = `${hh}:${mm}`;
+};
+
+updateGreeting();
+updateStatusBarTime();
+buildMonthGrid();
+setInterval(() => {
+  updateGreeting();
+  updateStatusBarTime();
+}, 60_000);
+
+/* ══════════════════════════════════════════
+   首页数据同步 — 从词库追踪器读取真实数据
+   ══════════════════════════════════════════ */
+
+const STREAK_KEY = "yks_streak";
+
+function syncHomeProgress() {
+  /* ── 连续天数 ── */
+  let streak = 0;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    const today = new Date().toISOString().slice(0, 10); /* YYYY-MM-DD */
+    if (data.lastDate === today) {
+      streak = data.days;
+    } else {
+      /* 检查昨天是否练习过 */
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak = data.lastDate === yesterday ? data.days + 1 : 1;
+      try { STORE.setJSON(STORE.KEYS.STREAK, {days:streak,lastDate:today}); } catch {}
+    }
+  } catch {}
+  const mpStreak = document.getElementById("mpStreak");
+  if (mpStreak) mpStreak.textContent = streak;
+
+  /* ── 累计词汇 ── */
+  let totalWords = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    totalWords = Object.keys(store).length;
+  } catch {}
+  const mpWords = document.getElementById("mpWords");
+  if (mpWords) mpWords.textContent = totalWords;
+
+  /* ── 今日分钟（估算：每词约0.5分钟） ── */
+  let todayMins = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    const today = Date.now() - 86400000;
+    Object.values(store).forEach(w => {
+      if (w.lastSeen > today) todayMins += 0.5;
+    });
+    todayMins = Math.max(1, Math.round(todayMins));
+  } catch {}
+  const mpMins = document.getElementById("mpMins");
+  if (mpMins) mpMins.textContent = todayMins;
+
+  /* ── 当前阶段高亮 ── */
+  let phase = "";
+  try { phase = STORE.get(STORE.KEYS.PHASE) || ""; } catch {}
+
+  const phaseStepMap = {
+    word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
+    sentence: 1, guided: 1, swap: 1, prompted: 1, key_expression: 1, understand: 1, extract: 1, multi_view: 1,
+    dialogue: 2, semi_free: 2, exchange: 2, choose_view: 2, expand_view: 2, free: 2, structure: 2, rebuttal: 2, stance: 2, impromptu: 2,
+    full: 3, natural: 3, discuss: 3, meeting: 3, debate: 3, complete: 3, long_answer: 3, deep_followup: 3,
+  };
+
+  const currentStep = phaseStepMap[phase] !== undefined ? phaseStepMap[phase] : 0;
+
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById("homeStep" + i);
+    if (!el) continue;
+    el.classList.remove("sf-step-done", "sf-step-current");
+    if (i - 1 < currentStep) {
+      el.classList.add("sf-step-done");
+    } else if (i - 1 === currentStep) {
+      el.classList.add("sf-step-current");
+    }
+  }
+
+  /* ── 同步 Hero 卡片：显示当前课程主题和进度 ── */
+  try {
+    const t = STORE.getJSON(STORE.KEYS.CURRENT_THEME);
+    if (t && t.theme) {
+      const heroTitle = document.getElementById("heroTitle");
+      const heroDesc = document.getElementById("heroDesc");
+      /* 用课程主题名覆盖 levelContentMap 的静态文案 */
+      if (heroTitle) heroTitle.textContent = "今日课程：" + t.theme;
+      /* heroDesc 保持简洁引导 */
+    }
+    
+    /* 读取学习进度并更新显示 */
+    const progressData = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
+    if (progressData && typeof progressData.progress === "number") {
+      const heroBar = document.getElementById("heroProgressFill");
+      const heroPct = document.getElementById("heroProgressText");
+      if (heroBar) heroBar.style.width = progressData.progress + "%";
+      if (heroPct) {
+        heroPct.textContent = "今日进度 " + progressData.progress + "%";
+        heroPct.closest(".hero-progress")?.setAttribute("aria-label", "今日进度 " + progressData.progress + "%");
+      }
+    }
+  } catch {}
+}
+
+/* 进入首页时刷新数据 */
+pageHooks.home = {
+  onEnter() {
+    syncHomeProgress();
+  },
+};
+
+/* ── 我的页数据同步 — 与首页 localStorage 联动 ── */
+function syncProfileStats() {
+  /* ── 累计天数 ── */
+  let streak = 0;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.lastDate === today) {
+      streak = data.days;
+    } else {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak = data.lastDate === yesterday ? data.days + 1 : 1;
+    }
+  } catch {}
+  const statsGrid = document.querySelector(".stats-grid");
+  if (statsGrid) {
+    const streakStrong = statsGrid.querySelector('[data-stat="streak"] strong');
+    if (streakStrong) streakStrong.textContent = streak;
+  }
+
+  /* ── 掌握词汇 ── */
+  let totalWords = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    totalWords = Object.keys(store).length;
+  } catch {}
+  if (statsGrid) {
+    const wordsStrong = statsGrid.querySelector('[data-stat="words"] strong');
+    if (wordsStrong) wordsStrong.textContent = totalWords;
+  }
+
+  /* ── 跟读次数（基于词汇练习次数估算） ── */
+  let speakCount = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    Object.values(store).forEach(w => {
+      speakCount += (w.practiceCount || 0);
+    });
+    /* minimum: each word in vocab was practiced at least once, plus some */
+    speakCount = Math.max(speakCount, totalWords * 2);
+  } catch {}
+  if (statsGrid) {
+    const speakStrong = statsGrid.querySelector('[data-stat="speaking"] strong');
+    if (speakStrong) speakStrong.textContent = speakCount;
+  }
+
+  /* ── 平均发音（基于练习次数和分数估算） ── */
+  let avgPron = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    let totalScore = 0;
+    let scoredWords = 0;
+    Object.values(store).forEach(w => {
+      if (w.pronScore) {
+        totalScore += w.pronScore;
+        scoredWords++;
+      }
+    });
+    if (scoredWords > 0) {
+      avgPron = Math.round(totalScore / scoredWords);
+    } else {
+      /* fallback: base 68 + streak bonus */
+      avgPron = Math.min(95, 68 + streak * 3);
+    }
+  } catch {}
+  if (statsGrid) {
+    const pronStrong = statsGrid.querySelector('[data-stat="pronunciation"] strong');
+    if (pronStrong) pronStrong.textContent = avgPron;
+  }
+
+  /* ── 连续打卡里程碑 ── */
+  const streakBodyStrong = document.querySelector(".streak-body strong");
+  if (streakBodyStrong) {
+    streakBodyStrong.textContent = `已连续开口 ${streak} 天`;
+  }
+
+  /* ── 重建月度日历格子（基于真实学习记录） ── */
+  buildMonthGrid();
+}
+
+/* 进入我的页时刷新数据 */
+pageHooks.profile = {
+  onEnter() {
+    syncProfileStats();
+  },
+};
+
+/* ══════════════════════════════════════════
+   成长分享页数据同步
+   ══════════════════════════════════════════ */
+function syncShareStats() {
+  /* ── 连续天数 ── */
+  let streak = 0;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.lastDate === today) {
+      streak = data.days;
+    } else {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak = data.lastDate === yesterday ? data.days + 1 : 1;
+    }
+  } catch {}
+  const shareStreak = document.getElementById("shareStreak");
+  if (shareStreak) shareStreak.textContent = streak;
+
+  /* ── 掌握词汇 ── */
+  let totalWords = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    totalWords = Object.keys(store).length;
+  } catch {}
+  const shareWords = document.getElementById("shareWords");
+  if (shareWords) shareWords.textContent = totalWords;
+
+  /* ── 跟读次数 ── */
+  let speakCount = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    Object.values(store).forEach(w => {
+      speakCount += (w.practiceCount || 0);
+    });
+    speakCount = Math.max(speakCount, totalWords * 2);
+  } catch {}
+  const shareSpeakCount = document.getElementById("shareSpeakCount");
+  if (shareSpeakCount) shareSpeakCount.textContent = speakCount;
+
+  /* ── 用户等级 ── */
+  const userLevel = getUserLevel();
+  const levelLabels = {
+    "Pre-A1": "A1 破冰期",
+    "A1": "A1 入门期",
+    "A2": "A2 基础期",
+    "B1": "B1 中级",
+    "B2": "B2 中高级",
+  };
+  const shareFooter = document.getElementById("shareFooter");
+  if (shareFooter) {
+    shareFooter.textContent = `第 ${streak} 天 · ${levelLabels[userLevel] || "A1 破冰期"}`;
+  }
+}
+
+/* 进入成长分享页时刷新数据 */
+pageHooks.share = {
+  onEnter() {
+    syncShareStats();
+  },
+};
+
+/* ══════════════════════════════════════════
+   每日一听页数据同步
+   ══════════════════════════════════════════ */
+function syncListeningDaily() {
+  /* 连续天数 */
+  let streak = 0;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.lastDate === today) {
+      streak = data.days;
+    } else {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak = data.lastDate === yesterday ? data.days + 1 : 1;
+    }
+  } catch {}
+  
+  const streakEl = document.querySelector(".ld-streak strong");
+  if (streakEl) streakEl.textContent = `连续 ${streak} 天`;
+  
+  /* 今日任务完成状态 */
+  let listeningData = { tasks: [false, false, false] };
+  try {
+    const saved = STORE.getJSON(STORE.KEYS.LISTENING_DAILY, {});
+    const todayKey = new Date().toISOString().slice(0, 10);
+    listeningData = saved[todayKey] || { tasks: [false, false, false] };
+  } catch {}
+  
+  const checks = document.querySelectorAll(".ld-checklist .ld-check");
+  checks.forEach((check, i) => {
+    check.classList.toggle("done", listeningData.tasks[i] || false);
+  });
+}
+
+/* 每日一听任务点击事件 */
+document.querySelector(".ld-checklist")?.addEventListener("click", (e) => {
+  const article = e.target.closest("article");
+  if (!article) return;
+  
+  const check = article.querySelector(".ld-check");
+  if (!check) return;
+  
+  const isDone = check.classList.toggle("done");
+  
+  /* 保存任务状态 */
+  try {
+    const saved = STORE.getJSON(STORE.KEYS.LISTENING_DAILY, {});
+    const todayKey = new Date().toISOString().slice(0, 10);
+    if (!saved[todayKey]) saved[todayKey] = { tasks: [false, false, false] };
+    
+    const articles = document.querySelectorAll(".ld-checklist article");
+    const index = Array.from(articles).indexOf(article);
+    if (index >= 0 && index < 3) {
+      saved[todayKey].tasks[index] = isDone;
+      STORE.setJSON(STORE.KEYS.LISTENING_DAILY, saved);
+    }
+  } catch {}
+});
+
+/* 进入每日一听页时刷新数据 */
+pageHooks["listening-daily"] = {
+  onEnter() {
+    syncListeningDaily();
+  },
+};
+
+/* ══════════════════════════════════════════
+   每日挑战页数据同步
+   ══════════════════════════════════════════ */
+function syncDailyChallenge() {
+  /* 本周挑战记录 */
+  let challengeData = { week: [false, false, false, false, false, false, false], history: [] };
+  try {
+    const saved = STORE.getJSON(STORE.KEYS.DAILY_CHALLENGE, {});
+    const weekKey = getWeekKey();
+    challengeData = saved[weekKey] || { week: [false, false, false, false, false, false, false], history: saved.history || [] };
+  } catch {}
+  
+  /* 更新本周记录显示 */
+  const days = document.querySelectorAll(".dc-streak-row .dc-day");
+  const dayNames = ["日", "一", "二", "三", "四", "五", "六"];
+  const today = new Date().getDay();
+  
+  days.forEach((day, i) => {
+    /* 调整顺序：从周一开始 */
+    const dayIndex = (i + 1) % 7;
+    day.classList.toggle("done", challengeData.week[dayIndex] || false);
+    day.classList.toggle("today", dayIndex === today);
+    day.textContent = dayNames[dayIndex];
+  });
+  
+  /* 计算本周完成天数 */
+  const completedDays = challengeData.week.filter(d => d).length;
+  const hint = document.querySelector(".dc-streak-hint");
+  if (hint) {
+    if (completedDays === 7) {
+      hint.textContent = "本周已全部完成！太棒了！";
+    } else {
+      hint.textContent = `本周已完成 ${completedDays} 天，今天完成就能连 ${completedDays + 1} 天`;
+    }
+  }
+  
+  /* 更新历史挑战显示 */
+  const historyList = document.querySelector(".dc-history");
+  if (historyList && challengeData.history && challengeData.history.length > 0) {
+    const items = historyList.querySelectorAll(".dc-history-item");
+    challengeData.history.slice(0, 3).forEach((h, i) => {
+      if (items[i]) {
+        const title = items[i].querySelector("strong");
+        const desc = items[i].querySelector("span");
+        const result = items[i].querySelector(".dc-result");
+        if (title) title.textContent = h.title || "挑战";
+        if (desc) desc.textContent = h.desc || "";
+        if (result) {
+          result.classList.toggle("done", h.done);
+          result.textContent = h.done ? "已完成" : "未完成";
+        }
+      }
+    });
+  }
+}
+
+function getWeekKey() {
+  const now = new Date();
+  const startOfWeek = new Date(now);
+  startOfWeek.setDate(now.getDate() - now.getDay());
+  return startOfWeek.toISOString().slice(0, 10);
+}
+
+/* 进入每日挑战页时刷新数据 */
+pageHooks["daily-challenge"] = {
+  onEnter() {
+    syncDailyChallenge();
+  },
+};
+
+/* ══════════════════════════════════════════
+   语法便签页数据同步
+   ══════════════════════════════════════════ */
+function syncGrammarNotes() {
+  /* 同步收藏状态 */
+  let favorites = [];
+  try {
+    favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+  } catch {}
+  
+  /* 更新所有语法项的收藏按钮状态 */
+  document.querySelectorAll(".gn-card, .gn-today-card").forEach(card => {
+    const title = card.querySelector(".gn-card-head strong, h2")?.textContent || "";
+    const saveBtn = card.querySelector("[data-grammar-save]");
+    if (saveBtn && title) {
+      const isFav = favorites.some(f => f.term === title && f.category === "grammar");
+      saveBtn.classList.toggle("saved", isFav);
+      const span = saveBtn.querySelector("span");
+      if (span) span.textContent = isFav ? "已收藏" : "收藏";
+      const svg = saveBtn.querySelector("svg");
+      if (svg) {
+        svg.style.fill = isFav ? "var(--moss-600)" : "none";
+        svg.style.stroke = isFav ? "var(--moss-600)" : "currentColor";
+      }
+    }
+  });
+}
+
+/* 进入语法便签页时刷新数据 */
+pageHooks["grammar-notes"] = {
+  onEnter() {
+    syncGrammarNotes();
+  },
+};
+
+/* ══════════════════════════════════════════
+   单词消消乐页数据同步
+   ══════════════════════════════════════════ */
+function syncWordMatch() {
+  /* 单词主题选择 */
+  let matchData = { theme: "course", mastered: 0 };
+  try {
+    matchData = STORE.getJSON(STORE.KEYS.WORD_MATCH, matchData);
+  } catch {}
+  
+  /* 更新主题按钮状态 */
+  document.querySelectorAll("[data-wm-theme]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.wmTheme === matchData.theme);
+  });
+  
+  /* 更新已掌握单词数 */
+  const masteredEl = document.querySelector(".wm-stats strong");
+  if (masteredEl) masteredEl.textContent = matchData.mastered || 0;
+}
+
+/* 单词主题切换事件 */
+document.querySelector(".wm-theme")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-wm-theme]");
+  if (!btn) return;
+  
+  const theme = btn.dataset.wmTheme;
+  
+  /* 更新按钮状态 */
+  document.querySelectorAll("[data-wm-theme]").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  
+  /* 保存选择 */
+  try {
+    const data = STORE.getJSON(STORE.KEYS.WORD_MATCH, { theme: "course", mastered: 0 });
+    data.theme = theme;
+    STORE.setJSON(STORE.KEYS.WORD_MATCH, data);
+  } catch {}
+});
+
+/* 进入单词消消乐页时刷新数据 */
+pageHooks["word-match"] = {
+  onEnter() {
+    syncWordMatch();
+  },
+};
+
+/* ══════════════════════════════════════════
+   单词练习页数据同步
+   ══════════════════════════════════════════ */
+function syncWordPractice() {
+  /* 今日核心词数量 */
+  let totalWords = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    totalWords = Object.keys(store).length;
+  } catch {}
+  
+  /* 已练稳数量 */
+  let masteredCount = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    Object.values(store).forEach(w => {
+      if (w.mastered) masteredCount++;
+    });
+  } catch {}
+  
+  /* 需复习数量 */
+  let reviewCount = 0;
+  try {
+    const errorBook = STORE.getJSON(STORE.KEYS.ERRORBOOK, []);
+    reviewCount = errorBook.length;
+  } catch {}
+  
+  /* 更新统计显示 */
+  const stats = document.querySelectorAll(".wp-stats article strong");
+  if (stats.length >= 3) {
+    stats[0].textContent = Math.max(totalWords, 6);
+    stats[1].textContent = masteredCount;
+    stats[2].textContent = Math.max(reviewCount, 2);
+  }
+  
+  /* 更新卡片计数 */
+  const counter = document.querySelector(".wp-card-counter");
+  if (counter) {
+    counter.textContent = `1 / ${Math.max(totalWords, 6)}`;
+  }
+}
+
+/* 进入单词练习页时刷新数据 */
+pageHooks["word-practice"] = {
+  onEnter() {
+    syncWordPractice();
+  },
+};
+
+/* ══════════════════════════════════════════
+   通知列表页数据同步
+   ══════════════════════════════════════════ */
+function syncNotifications() {
+  /* 读取通知数据 */
+  let notifications = [];
+  try {
+    notifications = STORE.getJSON(STORE.KEYS.NOTIFICATIONS, []);
+  } catch {}
+  
+  /* 如果没有通知数据，生成默认通知 */
+  if (notifications.length === 0) {
+    notifications = generateDefaultNotifications();
+    try {
+      STORE.setJSON(STORE.KEYS.NOTIFICATIONS, notifications);
+    } catch {}
+  }
+  
+  /* 更新通知列表显示 */
+  const notifyList = document.querySelector(".notify-list");
+  if (!notifyList) return;
+  
+  notifyList.innerHTML = "";
+  
+  notifications.forEach(n => {
+    const item = document.createElement("article");
+    item.className = `notify-item ${n.unread ? "unread" : ""}`;
+    item.innerHTML = `
+      <span class="notify-icon ${n.iconClass}" aria-hidden="true">${n.icon}</span>
+      <div class="notify-body">
+        <strong>${n.title}</strong>
+        <p>${n.content}</p>
+        <time>${n.time}</time>
+      </div>
+    `;
+    notifyList.appendChild(item);
+  });
+}
+
+function generateDefaultNotifications() {
+  /* 基于学习数据生成通知 */
+  let streak = 0;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    streak = data.days || 0;
+  } catch {}
+  
+  const notifications = [
+    {
+      icon: "⭐",
+      iconClass: "notify-icon-badge",
+      title: "成就解锁：开口第一句",
+      content: "你完成了第一次跟读练习，继续加油！",
+      time: "2 小时前",
+      unread: true
+    },
+    {
+      icon: "🔔",
+      iconClass: "notify-icon-remind",
+      title: "学习提醒",
+      content: "今天的课程还没完成，花 15 分钟拿下它。",
+      time: "昨天 20:00",
+      unread: true
+    },
+    {
+      icon: "🔥",
+      iconClass: "notify-icon-streak",
+      title: `连续打卡 ${Math.max(streak, 3)} 天`,
+      content: "保持学习习惯，每天进步一点点。",
+      time: "昨天",
+      unread: streak > 0
+    }
+  ];
+  
+  return notifications;
+}
+
+/* 点击通知标记为已读 */
+document.querySelector(".notify-list")?.addEventListener("click", (e) => {
+  const item = e.target.closest(".notify-item");
+  if (!item) return;
+  
+  item.classList.remove("unread");
+  
+  /* 更新存储 */
+  try {
+    const notifications = STORE.getJSON(STORE.KEYS.NOTIFICATIONS, []);
+    const index = Array.from(document.querySelectorAll(".notify-item")).indexOf(item);
+    if (index >= 0 && notifications[index]) {
+      notifications[index].unread = false;
+      STORE.setJSON(STORE.KEYS.NOTIFICATIONS, notifications);
+    }
+  } catch {}
+});
+
+/* 进入通知列表页时刷新数据 */
+pageHooks.notifications = {
+  onEnter() {
+    syncNotifications();
+  },
+};
+
+const setOnboardingStep = (index) => {
+  onboardingIndex = Math.max(0, Math.min(index, onboardingSteps.length - 1));
+  if (typeof AppState !== "undefined") AppState.set("onboardingIndex", onboardingIndex);
+
+  onboardingSteps.forEach((step, stepIndex) => {
+    step.classList.toggle("active", stepIndex === onboardingIndex);
+  });
+
+  onboardingDots.forEach((dot, dotIndex) => {
+    dot.classList.toggle("active", dotIndex === onboardingIndex);
+  });
+
+  if (onboardingNext) {
+    onboardingNext.textContent =
+      onboardingIndex === onboardingSteps.length - 1 ? "保存并开始学习" : "下一步";
+  }
+};
+
+const finishOnboarding = () => {
+  STORE.set(STORE.KEYS.ONBOARDING_COMPLETE, "true");
+  STORE.set(STORE.KEYS.USER_LEVEL, quizResultLevel);
+  applyUserLevel(quizResultLevel);
+  onboarding?.classList.add("hidden");
+  screen?.classList.remove("onboarding-open");
+  switchPage("home", { silent: true });
+};
+
+const showOnboardingIfNeeded = () => {
+  const shouldReset = new URLSearchParams(window.location.search).has("resetOnboarding");
+  if (shouldReset) {
+    STORE.remove(STORE.KEYS.ONBOARDING_COMPLETE);
+  }
+
+  const completed = STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true";
+  onboarding?.classList.toggle("hidden", completed);
+  screen?.classList.toggle("onboarding-open", !completed);
+
+  if (!completed) {
+    setOnboardingStep(0);
+    switchPage("home", { silent: true });
+  }
+};
+
+tabs.forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const target = tab.dataset.target || "home";
+
+    switchPage(target);
+  });
+});
+
+document.querySelectorAll("[data-target]").forEach((trigger) => {
+  if (trigger.classList.contains("tab")) return;
+  trigger.addEventListener("click", (e) => {
+    if (trigger.hasAttribute("data-confirm-exit")) {
+      e.preventDefault();
+      showConfirm("确认退出？进度已保存，下次继续。", "确认退出", () => {
+        history.back();
+      });
+      return;
+    }
+
+    if (trigger.dataset.target === "phonetics") recommendedPhonemes = [];
+    switchPage(trigger.dataset.target || "home");
+  });
+});
+
+document.querySelector(".page-member .back-button")?.addEventListener("click", () => {
+  if (window.history.length > 1) {
+    history.back();
+  } else {
+    switchPage("profile");
+  }
+});
+
+document.querySelectorAll("[data-sheet='dictionary']").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    screen?.classList.remove("search-open");
+    document.querySelector(".dictionary-sheet")?.removeAttribute("hidden");
+    screen?.classList.add("sheet-open");
+  });
+});
+
+document.querySelectorAll("[data-sheet='dictionary-search']").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    screen?.classList.remove("sheet-open");
+    document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+    screen?.classList.add("search-open");
+  });
+});
+
+document.querySelectorAll("[data-close-sheet]").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    screen?.classList.remove("sheet-open");
+    screen?.classList.remove("search-open");
+    document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
+    document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+    /* also clear search input */
+    const input = document.querySelector(".search-input");
+    if (input) { input.value = ""; input.dispatchEvent(new Event("input")); }
+  });
+});
+
+/* ── 手机键盘按键 ── */
+document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
+  const key = e.target.closest("span");
+  if (!key) return;
+  const char = key.textContent.trim();
+
+  /* search mode — type into search input */
+  if (screen?.classList.contains("search-open")) {
+    const input = document.querySelector(".search-input");
+    if (!input) return;
+
+    if (char === "⌫") {
+      input.value = input.value.slice(0, -1);
+    } else if (char === "⇧" || char === "123" || char === "space") {
+      /* ignore modifier keys */
+    } else if (char === "搜索") {
+      performDictionarySearch(input.value.trim());
+    } else {
+      input.value += char.toLowerCase();
+    }
+    /* trigger input event for UI updates */
+    input.dispatchEvent(new Event("input"));
+    return;
+  }
+
+  if (screen?.classList.contains("spell-open")) {
+    const slots = document.querySelectorAll(".wp-spell-slots .spell-slot");
+    const allSlots = Array.from(slots);
+    const activeSlot = document.querySelector(".wp-spell-slots .spell-slot.active");
+    const idx = activeSlot ? allSlots.indexOf(activeSlot) : -1;
+
+    if (char === "⌫") {
+      if (idx >= 0 && activeSlot.textContent) {
+        activeSlot.textContent = "";
+        activeSlot.classList.remove("correct", "wrong");
+      } else if (idx > 0) {
+        const prev = allSlots[idx - 1];
+        prev.textContent = "";
+        prev.classList.remove("correct", "wrong");
+        activeSlot.classList.remove("active");
+        prev.classList.add("active");
+        prev.focus();
+      }
+      return;
+    }
+
+    if (char === "⇧" || char === "123" || char === "space" || char === "搜索") return;
+
+    /* type letter into active or first empty slot */
+    const target = (idx >= 0 && !activeSlot.textContent) ? activeSlot : allSlots.find((s) => !s.textContent);
+    if (!target) return;
+
+    target.textContent = char;
+    /* check correctness */
+    const w = wpDeck[wpIndex];
+    const targetIdx = allSlots.indexOf(target);
+    if (target.textContent.toLowerCase() === w.word[targetIdx]) {
+      target.classList.add("correct");
+      target.classList.remove("wrong");
+    } else {
+      target.classList.add("wrong");
+      target.classList.remove("correct");
+    }
+
+    /* move active to next slot */
+    if (activeSlot) activeSlot.classList.remove("active");
+    const next = allSlots[targetIdx + 1];
+    if (next) {
+      next.classList.add("active");
+      next.focus();
+    } else {
+      target.classList.add("active");
+    }
+
+    /* check all filled */
+    const allFilled = allSlots.every((s) => s.textContent);
+    if (allFilled) {
+      const allCorrect = allSlots.every((s) => s.classList.contains("correct"));
+      if (allCorrect) {
+        wpDone.add(wpIndex);
+      } else {
+        wpReview.add(wpIndex);
+      }
+      setTimeout(() => advanceWP(), 800);
+    }
+  }
+});
+
+document.querySelectorAll("[data-onboarding-action]").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    const action = trigger.dataset.onboardingAction;
+
+    if (action === "finish" || onboardingIndex === onboardingSteps.length - 1) {
+      finishOnboarding();
+      return;
+    }
+
+    setOnboardingStep(onboardingIndex + 1);
+  });
+});
+
+/* ── Onboarding step 3: 起点选择 & 登录 ── */
+const levelTestCard = document.querySelector(".level-test-card");
+levelTestCard?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const text = btn.textContent.trim();
+  if (text === "直接开始") {
+    quizResultLevel = "Pre-A1";
+    finishOnboarding();
+  } else if (text.includes("1 分钟测试")) {
+    setOnboardingStep(1);
+  }
+});
+
+/* 登录按钮（原型：直接完成引导） */
+document.querySelector(".login-stack")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  quizResultLevel = "Pre-A1";
+  finishOnboarding();
+});
+
+/* ════════════════════════════════════════════
+   词典搜索 (dictionary-search)
+   ════════════════════════════════════════════ */
+
+const mockDictionary = {
+  coffee: { phonetic: "/ˈkɒfi/", meaning: "n. 咖啡；一杯咖啡", zh: "咖啡" },
+  station: { phonetic: "/ˈsteɪʃn/", meaning: "n. 车站；站台", zh: "车站" },
+  please: { phonetic: "/pliːz/", meaning: "int. 请；拜托", zh: "请" },
+  travel: { phonetic: "/ˈtrævl/", meaning: "v. 旅行；行进 n. 旅行", zh: "旅行" },
+  morning: { phonetic: "/ˈmɔːrnɪŋ/", meaning: "n. 早晨；上午", zh: "早晨" },
+  apple: { phonetic: "/ˈæpl/", meaning: "n. 苹果", zh: "苹果" },
+  garden: { phonetic: "/ˈɡɑːrdn/", meaning: "n. 花园；庭院", zh: "花园" },
+  window: { phonetic: "/ˈwɪndoʊ/", meaning: "n. 窗户；窗口", zh: "窗户" },
+  school: { phonetic: "/skuːl/", meaning: "n. 学校；学院", zh: "学校" },
+  family: { phonetic: "/ˈfæməli/", meaning: "n. 家庭；家人", zh: "家庭" },
+  music: { phonetic: "/ˈmjuːzɪk/", meaning: "n. 音乐；乐曲", zh: "音乐" },
+  hotel: { phonetic: "/hoʊˈtel/", meaning: "n. 酒店；旅馆", zh: "酒店" },
+  ticket: { phonetic: "/ˈtɪkɪt/", meaning: "n. 票；入场券", zh: "票" },
+  airport: { phonetic: "/ˈerpɔːrt/", meaning: "n. 机场；航空站", zh: "机场" },
+  bread: { phonetic: "/bred/", meaning: "n. 面包", zh: "面包" },
+  anna: { phonetic: "/ˈænə/", meaning: "n. 安娜（人名）", zh: "安娜" },
+  barista: { phonetic: "/bəˈriːstə/", meaning: "n. 咖啡师；咖啡店员", zh: "咖啡师" },
+  several: { phonetic: "/ˈsevrəl/", meaning: "adj. 几个的；数个的", zh: "几个" },
+  nervous: { phonetic: "/ˈnɜːrvəs/", meaning: "adj. 紧张的；焦虑的", zh: "紧张" },
+  pronounce: { phonetic: "/prəˈnaʊns/", meaning: "v. 发音；读", zh: "发音" },
+  croissant: { phonetic: "/ˈkwæsɒ̃/", meaning: "n. 可颂；羊角面包", zh: "可颂" },
+  moment: { phonetic: "/ˈmoʊmənt/", meaning: "n. 片刻；瞬间", zh: "片刻" },
+  achievement: { phonetic: "/əˈtʃiːvmənt/", meaning: "n. 成就；成绩", zh: "成就" },
+  bitter: { phonetic: "/ˈbɪtər/", meaning: "adj. 苦的；苦涩的", zh: "苦" },
+  conversation: { phonetic: "/ˌkɒnvərˈseɪʃn/", meaning: "n. 对话；交谈", zh: "对话" },
+};
+
+const performDictionarySearch = (query) => {
+  const result = document.querySelector("[data-search-result]");
+  const suggestions = document.querySelector("[data-search-suggestions]");
+  const empty = document.querySelector("[data-search-empty]");
+  if (!query) {
+    result?.setAttribute("hidden", "");
+    empty?.removeAttribute("hidden");
+    suggestions?.removeAttribute("hidden");
+    return;
+  }
+  if (!result) return;
+
+  const entry = mockDictionary[query.toLowerCase()];
+  if (entry) {
+    result.querySelector("h2").textContent = query;
+    result.querySelector(".search-result-phonetic").textContent = `${getDisplayPhonetic(entry.phonetic)} · ${entry.meaning}`;
+    result.removeAttribute("hidden");
+    empty?.setAttribute("hidden", "");
+    suggestions?.setAttribute("hidden", "");
+  } else {
+    result?.setAttribute("hidden", "");
+    empty?.removeAttribute("hidden");
+    suggestions?.setAttribute("hidden", "");
+    const emptyP = empty?.querySelector("p");
+    if (emptyP) emptyP.textContent = `未找到 "${query}"`;
+  }
+};
+
+/* search input — update UI as user types */
+document.querySelector(".search-input")?.addEventListener("input", (e) => {
+  const val = e.target.value.trim();
+  const clearBtn = document.querySelector(".search-clear");
+  const closeBtn = document.querySelector(".search-pill [data-close-sheet]");
+  if (clearBtn) clearBtn.toggleAttribute("hidden", val === "");
+  if (closeBtn) closeBtn.toggleAttribute("hidden", val !== "");
+  if (val) {
+    performDictionarySearch(val);
+  } else {
+    document.querySelector("[data-search-result]")?.setAttribute("hidden", "");
+    document.querySelector("[data-search-empty]")?.removeAttribute("hidden");
+    document.querySelector("[data-search-suggestions]")?.removeAttribute("hidden");
+  }
+});
+
+/* clear button */
+document.querySelector(".search-clear")?.addEventListener("click", () => {
+  const input = document.querySelector(".search-input");
+  if (!input) return;
+  input.value = "";
+  input.dispatchEvent(new Event("input"));
+  input.focus();
+});
+
+/* suggestion chips — fill input and search */
+document.querySelector("[data-search-suggestions]")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const word = btn.textContent.trim();
+  const input = document.querySelector(".search-input");
+  if (!input) return;
+  input.value = word;
+  input.dispatchEvent(new Event("input"));
+});
+
+/* reset search when opening */
+if (searchInput) {
+  const searchObserver = new MutationObserver(() => {
+    if (screen?.classList.contains("search-open")) {
+      searchInput.value = "";
+      searchInput.dispatchEvent(new Event("input"));
+    }
+  });
+  searchObserver.observe(screen, { attributes: true, attributeFilter: ["class"] });
+}
+
+document.querySelectorAll("[data-record-toggle]").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    const isRecording = trigger.classList.toggle("recording");
+    const label = trigger.querySelector("span");
+
+    trigger.setAttribute("aria-label", isRecording ? "点击停止录音" : "点击开始录音");
+    if (label) {
+      label.textContent = isRecording ? "停止" : "开始";
+    }
+  });
+});
+
+document.querySelectorAll("[data-trial-record]").forEach((trigger) => {
+  trigger.addEventListener("click", () => {
+    const state = trigger.closest("[data-trial]");
+    if (!state) return;
+
+    if (state.dataset.trial === "idle") {
+      trigger.classList.add("recording");
+      const label = trigger.querySelector("span");
+      if (label) label.textContent = "正在听...";
+      trigger.setAttribute("aria-label", "正在录音");
+
+      setTimeout(() => {
+        trigger.classList.remove("recording");
+        state.dataset.trial = "done";
+        const label2 = trigger.querySelector("span");
+        if (label2) label2.textContent = "重新录制";
+        trigger.setAttribute("aria-label", "重新录制");
+      }, 1800);
+    } else {
+      state.dataset.trial = "idle";
+      const label = trigger.querySelector("span");
+      if (label) label.textContent = "按住说一句";
+      trigger.setAttribute("aria-label", "按住录一句");
+    }
+  });
+});
+
+document.querySelectorAll("[data-add-to-vocab]").forEach((button) => {
+  button.addEventListener("click", () => {
+    if (button.classList.contains("added")) return;
+    const result = button.closest("[data-search-result]");
+    if (result) {
+      const word = result.querySelector("h2")?.textContent?.trim();
+      const phonetic = result.querySelector(".search-result-phonetic")?.textContent?.trim();
+      if (word && typeof wordTrack === "function") {
+        wordTrack(word, phonetic || "", "lookup", false);
+      }
+    }
+    button.classList.add("added");
+    button.textContent = "已加入单词训练";
+  });
+});
+
+document
+  .querySelectorAll(".vocab-tabs, .vocab-source-tabs, .coach-scenarios, .place-card")
+  .forEach((group) => {
+    group.addEventListener("click", (event) => {
+      const button = event.target.closest("button");
+
+      if (!button || !group.contains(button)) {
+        return;
+      }
+
+      group.querySelectorAll("button").forEach((item) => {
+        item.classList.toggle("active", item === button);
+      });
+    });
+  });
+
+/* ── 水平测试多题轮换 ── */
+const quizQuestions = [
+  {
+    title: '"Hello" 是什么意思？',
+    level: "A1",
+    options: ["你好", "再见", "谢谢", "对不起"],
+    correct: 0,
+  },
+  {
+    title: '"I am a student." 最接近的中文是？',
+    level: "A1",
+    options: ["我是一名老师", "我是一名学生", "我有一个书包", "我喜欢英语"],
+    correct: 1,
+  },
+  {
+    title: "She ___ to school every day.",
+    level: "A2",
+    options: ["go", "goes", "going", "went"],
+    correct: 1,
+  },
+  {
+    title: "If it ___ tomorrow, we'll stay at home.",
+    level: "B1",
+    options: ["will rain", "rained", "rains", "raining"],
+    correct: 2,
+  },
+  {
+    title: "By the time we arrived, they ___ dinner.",
+    level: "B2",
+    options: ["have already had", "had already had", "already have had", "already had"],
+    correct: 1,
+  },
+];
+
+const totalQuestions = quizQuestions.length;
+let quizIndex = 0;
+/* quizResultLevel declared at top of file (BUG-01 fix) */
+
+const evalData = {
+  "Pre-A1": { level: "A1（零基础）", suggest: "", current: "Pre-A1" },
+  "A1":     { level: "A1（入门）",       suggest: "", current: "A1" },
+  "A2":     { level: "A2（基础）",       suggest: "", current: "A2" },
+  "B1":     { level: "B1（中级）",       suggest: "", current: "B1" },
+  "B2":     { level: "B2（中高级）",     suggest: "", current: "B2" },
+};
+
+const loadQuizQuestion = (index) => {
+  const q = quizQuestions[index];
+  if (!q) return;
+
+  const counter = document.getElementById("quiz-counter");
+  const levelBadge = document.getElementById("quiz-level");
+  const title = document.getElementById("quiz-title");
+  const optsContainer = document.getElementById("quiz-opts");
+  const bar = document.getElementById("quiz-bar");
+
+  if (counter) counter.innerHTML = `第${index + 1}题&nbsp;&bull;&nbsp;共${totalQuestions}题`;
+  if (levelBadge) levelBadge.textContent = `当前级别：${q.level}`;
+  if (title) title.textContent = q.title;
+
+  /* 进度条 */
+  if (bar) {
+    bar.innerHTML = Array.from({ length: totalQuestions }, (_, i) =>
+      i <= index ? '<span class="filled"></span>' : "<span></span>"
+    ).join("");
+  }
+
+  /* 选项 */
+  if (optsContainer) {
+    const labels = ["A", "B", "C", "D"];
+    optsContainer.innerHTML = q.options
+      .map(
+        (text, i) =>
+          `<button class="quiz-opt" type="button"${i === q.correct ? " data-correct" : ""}><span class="quiz-abc">${labels[i]}</span><span class="quiz-text">${text}</span></button>`
+      )
+      .join("");
+
+    /* 重新绑定点击 */
+    optsContainer.querySelectorAll(".quiz-opt").forEach((opt) => {
+      opt.addEventListener("click", () => {
+        const isCorrect = opt.hasAttribute("data-correct");
+        const allOpts = optsContainer.querySelectorAll(".quiz-opt");
+        allOpts.forEach((o) => (o.disabled = true));
+
+        if (isCorrect) {
+          opt.classList.add("correct");
+          quizIndex++;
+          if (typeof AppState !== "undefined") AppState.set("quizIndex", quizIndex);
+          if (quizIndex >= quizQuestions.length) {
+            quizResultLevel = "B2";
+            if (typeof AppState !== "undefined") AppState.set("quizResultLevel", "B2");
+            delay.delay(600).then(() => { updateEvalPage(); setOnboardingStep(AppState.get("onboardingIndex") + 1); });
+          } else {
+            delay.delay(500).then(() => loadQuizQuestion(AppState.get("quizIndex")));
+          }
+        } else {
+          opt.classList.add("wrong");
+          allOpts.forEach((o) => {
+            if (o.hasAttribute("data-correct")) o.classList.add("correct");
+          });
+          const levelOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
+          const qIdx = levelOrder.indexOf(q.level);
+          quizResultLevel = levelOrder[Math.max(0, qIdx - 1)];
+          if (typeof AppState !== "undefined") AppState.set("quizResultLevel", quizResultLevel);
+          delay.delay(800).then(() => { updateEvalPage(); setOnboardingStep(AppState.get("onboardingIndex") + 1); });
+        }
+      });
+    });
+  }
+};
+
+/* 根据测试结果更新评价页 */
+const updateEvalPage = () => {
+  const data = evalData[quizResultLevel] || evalData["Pre-A1"];
+  const levelEl = document.getElementById("eval-level");
+  const suggestEl = document.getElementById("eval-suggest");
+  const stagesEl = document.getElementById("eval-stages");
+
+  if (levelEl) levelEl.textContent = data.level;
+  if (suggestEl) suggestEl.textContent = data.suggest;
+
+  if (stagesEl) {
+    const stageOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
+    const currentIdx = stageOrder.indexOf(data.current);
+    stagesEl.querySelectorAll(".eval-stage").forEach((stage) => {
+      const s = stage.dataset.evalStage;
+      const idx = stageOrder.indexOf(s);
+      stage.classList.remove("current", "done");
+      if (idx === currentIdx) {
+        stage.classList.add("current");
+      } else if (idx < currentIdx) {
+        stage.classList.add("done");
+      }
+    });
+  }
+};
+
+/* ══════════════════════════════════════════
+   级别内容映射 & 全站应用
+   ══════════════════════════════════════════ */
+const levelContentMap = {
+  "Pre-A1": {
+    heroLevel: "A1",
+    heroDay: "第 1 天",
+    heroTitle: "第一课：自我介绍",
+    heroDesc: "先听一句，再自然地说出自己的名字",
+    heroProgress: 18,
+    mapLevel: "A1 破冰期",
+    mapStatus: "你正在练习第一组开口句",
+    todayTitle: "第一课：自我介绍",
+    steps: [
+      { title: "听", desc: "听一段初次见面的对话。" },
+      { title: "说", desc: "从 my → name → my name → 整句，层层过关。" },
+      { title: "写", desc: "把打乱的单词排成 My name is Li Ming." },
+      { title: "挑战", desc: "有人问你的名字，自由开口回答。" },
+    ],
+    practiceRecommend: "先练 /m/ 和 /n/，你的自我介绍会更稳。",
+    profileLevelLabel: "当前：新手",
+    profileBadge: "新手",
+    profileXpPercent: 32,
+    profileXpCurrent: 320,
+    profileXpMax: 1000,
+    profileNextLevel: "学徒",
+  },
+  A1: {
+    heroLevel: "A1",
+    heroDay: "第 1 天",
+    heroTitle: "日常问候",
+    heroDesc: "用英语打招呼，回应 \"How are you?\"",
+    heroProgress: 12,
+    mapLevel: "A1 入门期",
+    mapStatus: "你正在巩固日常基础表达",
+    todayTitle: "日常问候",
+    steps: [
+      { title: "听对话", desc: "听听两个人怎么打招呼。" },
+      { title: "跟读对话", desc: "把问候语说自然。" },
+      { title: "自己回答", desc: "听到问题，自己说出来。" },
+    ],
+    practiceRecommend: "练好问候语调，日常交流更自然。",
+    profileLevelLabel: "当前：学徒",
+    profileBadge: "学徒",
+    profileXpPercent: 68,
+    profileXpCurrent: 680,
+    profileXpMax: 1000,
+    profileNextLevel: "口语者",
+  },
+  A2: {
+    heroLevel: "A2",
+    heroDay: "第 1 天",
+    heroTitle: "咖啡店点单",
+    heroDesc: "听懂常见问句，试着自然地回应",
+    heroProgress: 10,
+    mapLevel: "A2 基础期",
+    mapStatus: "你正在搭建日常场景表达",
+    todayTitle: "咖啡店点单",
+    steps: [
+      { title: "听场景", desc: "听一遍咖啡店点单的完整对话。" },
+      { title: "跟读关键句", desc: '把 "A cup of coffee, please." 说顺。' },
+      { title: "角色扮演", desc: "你来当顾客，完成一次点单。" },
+    ],
+    practiceRecommend: "咖啡店场景最实用，练熟可以马上用。",
+    profileLevelLabel: "当前：口语者",
+    profileBadge: "口语者",
+    profileXpPercent: 56,
+    profileXpCurrent: 450,
+    profileXpMax: 800,
+    profileNextLevel: "交流者",
+  },
+  B1: {
+    heroLevel: "B1",
+    heroDay: "第 1 天",
+    heroTitle: "工作沟通",
+    heroDesc: "在职场中用英语表达观点和建议",
+    heroProgress: 8,
+    mapLevel: "B1 中级",
+    mapStatus: "你正在提升表达深度和逻辑",
+    todayTitle: "工作沟通",
+    steps: [
+      { title: "听会议", desc: "听一段简短的工作讨论。" },
+      { title: "跟读观点", desc: '练习 "I think we should..." 句型。' },
+      { title: "表达看法", desc: "听完讨论，说出你的意见。" },
+    ],
+    practiceRecommend: "职场表达需要逻辑清晰，多练连接词。",
+    profileLevelLabel: "当前：交流者",
+    profileBadge: "交流者",
+    profileXpPercent: 60,
+    profileXpCurrent: 720,
+    profileXpMax: 1200,
+    profileNextLevel: "精通者",
+  },
+  B2: {
+    heroLevel: "B2",
+    heroDay: "第 1 天",
+    heroTitle: "深度讨论",
+    heroDesc: "用英语进行流畅的深度交流",
+    heroProgress: 6,
+    mapLevel: "B2 中高级",
+    mapStatus: "你正在向流利交流迈进",
+    todayTitle: "深度讨论",
+    steps: [
+      { title: "听分析", desc: "听一段观点分析，注意逻辑结构。" },
+      { title: "跟读论证", desc: "练习用连接词组织一段论证。" },
+      { title: "自由表达", desc: "围绕话题，用英语表达你的立场。" },
+    ],
+    practiceRecommend: "多练复杂句型和地道短语，提升表达精度。",
+    profileLevelLabel: "当前：精通者",
+    profileBadge: "精通者",
+    profileXpPercent: 90,
+    profileXpCurrent: 1800,
+    profileXpMax: 2000,
+    profileNextLevel: null,
+  },
+};
+
+const getUserLevel = () => {
+  return STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+};
+
+const applyUserLevel = (level) => {
+  const c = levelContentMap[level] || levelContentMap["Pre-A1"];
+  if (!c) return;
+
+  /* ── 首页 hero ── */
+  const heroLevel = document.getElementById("heroLevel");
+  const heroDay = document.getElementById("heroDay");
+  const heroTitle = document.getElementById("heroTitle");
+  const heroDesc = document.getElementById("heroDesc");
+  const heroBar = document.getElementById("heroProgressFill");
+  const heroPct = document.getElementById("heroProgressText");
+
+  if (heroLevel) heroLevel.textContent = c.heroLevel;
+  if (heroDay) heroDay.textContent = c.heroDay;
+  if (heroTitle) heroTitle.textContent = c.heroTitle;
+  if (heroDesc) heroDesc.textContent = c.heroDesc;
+  
+  /* 优先使用真实学习进度，若无则使用默认值 */
+  let progress = c.heroProgress;
+  try {
+    const progressData = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
+    if (progressData && typeof progressData.progress === "number") {
+      progress = progressData.progress;
+    }
+  } catch {}
+  
+  if (heroBar) heroBar.style.width = progress + "%";
+  if (heroPct) {
+    heroPct.textContent = "今日进度 " + progress + "%";
+    heroPct.closest(".hero-progress")?.setAttribute("aria-label", "今日进度 " + progress + "%");
+  }
+
+  /* ── 学习页 ── */
+  const mapLevel = document.getElementById("mapLevel");
+  const mapStatus = document.getElementById("mapStatus");
+  const todayTitle = document.getElementById("todayTitle");
+
+  if (mapLevel) mapLevel.textContent = c.mapLevel;
+  if (mapStatus) mapStatus.textContent = c.mapStatus;
+  if (todayTitle) todayTitle.textContent = c.todayTitle;
+
+  /* 课程步骤 */
+  c.steps.forEach((step, i) => {
+    const el = document.getElementById("step" + (i + 1));
+    if (!el) return;
+    const h3 = el.querySelector("h3");
+    const p = el.querySelector("p");
+    if (h3) h3.textContent = step.title;
+    if (p) p.textContent = step.desc;
+  });
+
+  /* ── 练习页弱项推荐 ── */
+  const rec = document.getElementById("practiceRecommend");
+  if (rec) rec.textContent = c.practiceRecommend;
+
+  /* ── 个人页等级标签 ── */
+  const profileLabel = document.querySelector(".level-current-label");
+  if (profileLabel) profileLabel.textContent = c.profileLevelLabel;
+
+  /* ── 个人页 CEFR 阶梯 ── */
+  const ladder = document.getElementById("levelLadder");
+  const labels = document.getElementById("levelLabels");
+  const cefrOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
+  const currentIdx = cefrOrder.indexOf(level);
+
+  if (ladder) {
+    ladder.querySelectorAll(".level-rung").forEach((rung, i) => {
+      rung.classList.remove("done", "current");
+      if (i < currentIdx) rung.classList.add("done");
+      else if (i === currentIdx) rung.classList.add("current");
+    });
+  }
+  if (labels) {
+    labels.querySelectorAll("span").forEach((span) => {
+      span.classList.toggle("active", span.dataset.cefr === level);
+    });
+  }
+
+  /* ── 个人页顶部卡片 ── */
+  const badge = document.getElementById("profileBadge");
+  const xpBar = document.getElementById("profileXpBar");
+  const xpLine = document.getElementById("profileXpLine");
+  const nextLevel = document.getElementById("profileNextLevel");
+
+  if (badge) badge.textContent = c.profileBadge;
+  if (xpBar) xpBar.style.width = c.profileXpPercent + "%";
+  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + c.profileXpCurrent + "/" + c.profileXpMax);
+  if (nextLevel) {
+    if (c.profileNextLevel) {
+      const gap = c.profileXpMax - c.profileXpCurrent;
+      nextLevel.textContent = "还差 " + gap + " 经验值升到" + c.profileNextLevel;
+    } else {
+      nextLevel.textContent = "已达最高等级，保持练习！";
+    }
+  }
+};
+
+/* 重置并加载第一题（仅首次激活时触发） */
+const quizStep = document.querySelector('[data-onboarding-step="1"]');
+let quizStepWasActive = quizStep?.classList.contains("active") || false;
+if (quizStep) {
+  const observer = new MutationObserver(() => {
+    const nowActive = quizStep.classList.contains("active");
+    if (nowActive && !quizStepWasActive) {
+      quizIndex = 0;
+      quizResultLevel = "Pre-A1";
+      loadQuizQuestion(0);
+    }
+    quizStepWasActive = nowActive;
+  });
+  observer.observe(quizStep, { attributes: true, attributeFilter: ["class"] });
+}
+
+if (quizStep?.classList.contains("active")) loadQuizQuestion(0);
+
+const initialPage = window.location.hash.replace("#", "");
+
+showOnboardingIfNeeded();
+
+/* Apply stored user level (after onboarding is complete) */
+if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
+  applyUserLevel(getUserLevel());
+}
+
+if (initialPage && document.querySelector(`[data-page="${initialPage}"]`)) {
+  setTimeout(() => switchPage(initialPage, { silent: true }), 0);
+}
+
+/* Ensure hash is set so history.back() always lands on a known page */
+if (!window.location.hash) {
+  history.replaceState(null, "", "#home");
+}
+
+/* ── 阅读器交互 ── */
+
+/* 字号控制
+   设置页 → 全局生效
+   阅读器内 → 仅对当前文章生效 */
+const readerContent = document.getElementById("reader-text");
+
+const getSettingsFontSize = () => {
+  const btn = document.querySelector('.small-switch[data-switch="fontsize"] button.active');
+  return parseInt(btn?.dataset?.font || "0", 10);
+};
+
+/* global: apply settings font size to entire app + reader */
+const applyGlobalFontSize = (val) => {
+  /* save preference */
+  STORE.set(STORE.KEYS.FONT_SIZE, val);
+
+  /* apply to screen (global) */
+  if (screen) {
+    screen.removeAttribute("data-font-size");
+    if (val === -1) screen.setAttribute("data-font-size", "small");
+    else if (val === 1) screen.setAttribute("data-font-size", "large");
+  }
+
+  /* reader content */
+  if (readerContent) {
+    readerContent.removeAttribute("data-font-size");
+    if (val === -1) readerContent.setAttribute("data-font-size", "small");
+    else if (val === 1) readerContent.setAttribute("data-font-size", "large");
+  }
+
+  /* sync all fontsize button groups */
+  document.querySelectorAll('.small-switch[data-switch="fontsize"] button').forEach((b) => {
+    b.classList.toggle("active", parseInt(b.dataset.font, 10) === val);
+  });
+  /* sync reader page font controls */
+  document.querySelectorAll(".font-controls .font-btn").forEach((b) => {
+    b.classList.toggle("active", parseInt(b.dataset.font, 10) === val);
+  });
+};
+
+/* init: restore saved font size on load */
+const savedFontSize = parseInt(STORE.get(STORE.KEYS.FONT_SIZE) || "0", 10);
+if (savedFontSize !== 0) {
+  applyGlobalFontSize(savedFontSize);
+} else {
+  /* ensure button state matches default */
+  document.querySelectorAll('.small-switch[data-switch="fontsize"] button').forEach((b) => {
+    b.classList.toggle("active", parseInt(b.dataset.font, 10) === 0);
+  });
+}
+
+/* ══════════════════════════════════════════
+   设置页数据同步
+   ══════════════════════════════════════════ */
+const defaultSettings = {
+  dailyGoal: 15,      /* 每日目标分钟数 */
+  accent: "us",       /* 发音偏好 */
+  studyReminder: true, /* 学习提醒 */
+  reviewReminder: true /* 复习提醒 */
+};
+
+function getSettings() {
+  try {
+    const saved = STORE.getJSON(STORE.KEYS.SETTINGS, defaultSettings);
+    return { ...defaultSettings, ...saved };
+  } catch {
+    return defaultSettings;
+  }
+}
+
+function saveSettings(key, value) {
+  try {
+    const settings = getSettings();
+    settings[key] = value;
+    STORE.setJSON(STORE.KEYS.SETTINGS, settings);
+  } catch {}
+}
+
+function syncSettings() {
+  const settings = getSettings();
+  
+  /* 每日目标 */
+  document.querySelectorAll(".settings-row .segmented-control button").forEach(btn => {
+    const val = parseInt(btn.textContent, 10);
+    btn.classList.toggle("active", val === settings.dailyGoal);
+  });
+  
+  /* 发音偏好 */
+  document.querySelectorAll('.small-switch[data-switch="accent"] button').forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.accent === settings.accent);
+  });
+  
+  /* 学习提醒 */
+  const studyToggle = document.querySelector(".settings-row:nth-child(4) .toggle");
+  if (studyToggle) studyToggle.classList.toggle("on", settings.studyReminder);
+  
+  /* 复习提醒 */
+  const reviewToggle = document.querySelector(".settings-row:nth-child(5) .toggle");
+  if (reviewToggle) reviewToggle.classList.toggle("on", settings.reviewReminder);
+}
+
+/* 设置页事件处理 */
+document.querySelector(".page-settings")?.addEventListener("click", (e) => {
+  /* 每日目标切换 */
+  const goalBtn = e.target.closest(".segmented-control button");
+  if (goalBtn) {
+    const val = parseInt(goalBtn.textContent, 10);
+    saveSettings("dailyGoal", val);
+    goalBtn.closest(".segmented-control").querySelectorAll("button").forEach(b => b.classList.remove("active"));
+    goalBtn.classList.add("active");
+    showToast(`每日目标已设置为 ${val} 分钟`);
+  }
+  
+  /* 发音偏好切换 */
+  const accentBtn = e.target.closest('.small-switch[data-switch="accent"] button');
+  if (accentBtn) {
+    saveSettings("accent", accentBtn.dataset.accent);
+  }
+  
+  /* 学习提醒切换 */
+  const studyToggle = e.target.closest(".settings-row:nth-child(4) .toggle");
+  if (studyToggle) {
+    const isOn = studyToggle.classList.toggle("on");
+    saveSettings("studyReminder", isOn);
+    showToast(isOn ? "已开启学习提醒" : "已关闭学习提醒");
+  }
+  
+  /* 复习提醒切换 */
+  const reviewToggle = e.target.closest(".settings-row:nth-child(5) .toggle");
+  if (reviewToggle) {
+    const isOn = reviewToggle.classList.toggle("on");
+    saveSettings("reviewReminder", isOn);
+    showToast(isOn ? "已开启复习提醒" : "已关闭复习提醒");
+  }
+});
+
+/* 进入设置页时刷新数据 */
+pageHooks.settings = {
+  onEnter() {
+    syncSettings();
+  },
+};
+
+/* local: reader controls only affect reader content */
+const applyReaderFontSize = (val) => {
+  if (readerContent) {
+    if (val === -1) readerContent.setAttribute("data-font-size", "small");
+    else if (val === 1) readerContent.setAttribute("data-font-size", "large");
+    else readerContent.removeAttribute("data-font-size");
+  }
+  document.querySelectorAll(".font-controls .font-btn").forEach((b) => {
+    b.classList.toggle("active", parseInt(b.dataset.font, 10) === val);
+  });
+};
+
+/* reader page font controls — local only */
+document.querySelectorAll("[data-font]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.closest(".small-switch")) return; /* handled by small-switch handler */
+    const val = parseInt(btn.dataset.font, 10);
+    applyReaderFontSize(val);
+  });
+});
+
+/* ── 边听边读 ── */
+let listenActive = false;
+let listenSentences = [];
+let listenIdx = 0;
+
+const splitSentences = (text) => {
+  const parts = text.match(/[^.!?]+[.!?]+[\s\n]*/g);
+  return parts || [text];
+};
+
+const highlightSentence = (text) => {
+  readerContent?.querySelectorAll(".reading-active").forEach((el) => el.classList.remove("reading-active"));
+  if (!text.trim() || !readerContent) return;
+  const paras = readerContent.querySelectorAll("p");
+  const needle = text.trim().slice(0, 30);
+  for (const p of paras) {
+    if (p.textContent.includes(needle)) {
+      p.classList.add("reading-active");
+      p.scrollIntoView({ behavior: "smooth", block: "center" });
+      break;
+    }
+  }
+};
+
+const clearReadingHighlight = () => {
+  readerContent?.querySelectorAll(".reading-active").forEach((el) => el.classList.remove("reading-active"));
+};
+
+const readNextSentence = () => {
+  if (!listenActive || listenIdx >= listenSentences.length) {
+    listenActive = false;
+    const btn = document.querySelector(".listen-toggle");
+    if (btn) btn.dataset.listen = "";
+    clearReadingHighlight();
+    return;
+  }
+  const sentence = listenSentences[listenIdx];
+  highlightSentence(sentence);
+
+  const utter = new SpeechSynthesisUtterance(sentence);
+  utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+  utter.rate = 0.85;
+  utter.onend = () => {
+    listenIdx++;
+    readNextSentence();
+  };
+  utter.onerror = () => {
+    listenIdx++;
+    readNextSentence();
+  };
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.speak(utter);
+};
+
+const startListenRead = () => {
+  if (!readerContent) return;
+  /* collect text only from body paragraphs, skip h1 and byline */
+  const paras = readerContent.querySelectorAll("p:not(.reader-byline)");
+  const text = Array.from(paras).map((p) => p.textContent).join(" ");
+  listenSentences = splitSentences(text);
+  listenIdx = 0;
+  listenActive = true;
+  readNextSentence();
+};
+
+const stopListenRead = () => {
+  listenActive = false;
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  clearReadingHighlight();
+  const btn = document.querySelector(".listen-toggle");
+  if (btn) btn.dataset.listen = "";
+};
+
+document.querySelector(".listen-toggle")?.addEventListener("click", () => {
+  const btn = document.querySelector(".listen-toggle");
+  if (listenActive) {
+    stopListenRead();
+  } else {
+    if (btn) btn.dataset.listen = "active";
+    startListenRead();
+  }
+});
+
+/* 阅读页筛选面板 */
+const readingFilterBtn = document.querySelector("[data-reading-filter]");
+const readingFilterOverlay = document.querySelector(".reading-filter-overlay");
+
+const showReadingFilter = () => {
+  readingFilterOverlay?.removeAttribute("hidden");
+};
+
+const hideReadingFilter = () => {
+  readingFilterOverlay?.setAttribute("hidden", "");
+};
+
+readingFilterBtn?.addEventListener("click", () => {
+  showReadingFilter();
+});
+
+/* filter option clicks — sort and filter toggles */
+readingFilterOverlay?.addEventListener("click", (e) => {
+  /* close on overlay background tap */
+  if (e.target === readingFilterOverlay) {
+    hideReadingFilter();
+    return;
+  }
+
+  const btn = e.target.closest("button");
+  if (!btn) return;
+
+  /* close button */
+  if (btn.classList.contains("reading-filter-close")) {
+    hideReadingFilter();
+    return;
+  }
+
+  /* sort & filter option toggles */
+  const group = btn.closest(".reading-filter-options");
+  if (!group) return;
+  group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  /* data-sort feedback */
+  if (btn.hasAttribute("data-sort")) {
+    btn.style.transform = "scale(0.94)";
+    setTimeout(() => { btn.style.transform = ""; }, 150);
+  }
+});
+
+/* 阅读导航：下拉 + 二级胶囊 + 推荐引擎 */
+const readingNavBar = document.querySelector(".reading-nav-bar");
+const articleList = document.querySelector(".article-list");
+
+function getRecommendArticles() {
+  const cards = articleList?.querySelectorAll(".article-card") || [];
+  if (cards.length === 0) return [];
+  let userWords = [];
+  try { const store = STORE.getJSON(STORE.KEYS.WORDS, {}); userWords = Object.keys(store).map(k => k.toLowerCase()); } catch {}
+  if (userWords.length === 0) return Array.from(cards).map((card, i) => ({ card, score: 0, idx: i }));
+  const scored = Array.from(cards).map((card, idx) => {
+    const h2 = card.querySelector("h2")?.textContent || "";
+    const p = card.querySelector("p")?.textContent || "";
+    const tags = Array.from(card.querySelectorAll(".article-tags span")).map(s => s.textContent).join(" ");
+    const text = (h2 + " " + p + " " + tags).toLowerCase();
+    let score = 0;
+    userWords.forEach(w => { if (w.length < 3) return; const re = new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i"); if (re.test(text)) score++; });
+    return { card, score, idx };
+  });
+  scored.sort((a, b) => { if (b.score !== a.score) return b.score - a.score; return a.idx - b.idx; });
+  return scored;
+}
+
+function applyRecommendSort() {
+  const result = getRecommendArticles();
+  if (!articleList) return;
+  result.forEach(({ card }) => { articleList.appendChild(card); card.removeAttribute("hidden"); });
+  const allZero = result.every(r => r.score === 0);
+  if (!allZero && result.length > 0) result.forEach(r => { if (r.score === 0) r.card.setAttribute("hidden", ""); });
+  const visible = articleList.querySelectorAll(".article-card:not([hidden])").length;
+  document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
+}
+
+function filterReadingArticles(sub) {
+  articleList?.querySelectorAll(".article-card").forEach((card) => {
+    if (!sub || sub === "all" || card.dataset.cat === sub) card.removeAttribute("hidden");
+    else card.setAttribute("hidden", "");
+  });
+  const visible = articleList?.querySelectorAll(".article-card:not([hidden])").length || 0;
+  document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
+}
+
+let currentReadingTab = "recommend";
+
+function switchReadingTab(tab) {
+  currentReadingTab = tab;
+  const toggleLabel = readingNavBar?.querySelector("[data-rn-label]");
+  const menuItems = readingNavBar?.querySelectorAll(".rn-dropdown-item");
+  menuItems?.forEach(item => item.classList.remove("active"));
+  const activeItem = readingNavBar?.querySelector(`[data-rn="${tab}"]`);
+  activeItem?.classList.add("active");
+  if (toggleLabel) toggleLabel.textContent = activeItem?.textContent?.trim() || tab;
+  readingNavBar?.querySelector(".rn-dropdown")?.classList.remove("open");
+  readingNavBar?.querySelector("[data-rn-menu]")?.setAttribute("hidden", "");
+  const subRow = readingNavBar?.querySelector(".rn-sub-scroll");
+  if (!subRow) return;
+  subRow.innerHTML = "";
+  // 推荐、资讯次级选项等分居中
+  subRow.classList.remove("center-two");
+  if (tab === "recommend" || tab === "news") {
+    subRow.classList.add("center-two");
+  }
+  const tpl = document.querySelector(`[data-rn-subs="${tab}"]`);
+  if (tpl) {
+    subRow.appendChild(tpl.content.cloneNode(true));
+    const first = subRow.querySelector(".rn-sub:first-child");
+    if (first) { first.classList.add("active"); filterReadingArticles(first.dataset.sub); }
+  } else {
+    applyRecommendSort();
+  }
+}
+
+readingNavBar?.querySelector(".rn-dropdown-toggle")?.addEventListener("click", () => {
+  const dropdown = readingNavBar.querySelector(".rn-dropdown");
+  const menu = readingNavBar.querySelector("[data-rn-menu]");
+  if (!menu?.hasAttribute("hidden")) { dropdown?.classList.remove("open"); menu?.setAttribute("hidden", ""); }
+  else { dropdown?.classList.add("open"); menu?.removeAttribute("hidden"); }
+});
+
+readingNavBar?.querySelector("[data-rn-menu]")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-rn]");
+  if (!btn) return;
+  switchReadingTab(btn.dataset.rn);
+});
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".rn-dropdown")) {
+    readingNavBar?.querySelector(".rn-dropdown")?.classList.remove("open");
+    readingNavBar?.querySelector("[data-rn-menu]")?.setAttribute("hidden", "");
+  }
+});
+
+readingNavBar?.querySelector(".rn-sub-scroll")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-sub]");
+  if (!btn) return;
+  const row = readingNavBar.querySelector(".rn-sub-scroll");
+  row?.querySelectorAll(".rn-sub").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  filterReadingArticles(btn.dataset.sub);
+});
+
+switchReadingTab("recommend");
+
+/* 设置页 — 账号链接点击（底部面板） */
+const settingsSheet = document.getElementById("settingsSheet");
+const settingsSheetBody = document.getElementById("settingsSheetBody");
+
+const settingsSheetContent = {
+  membership: {
+    title: "会员状态",
+    body: `<p>你正在使用 <strong>7 天完整体验</strong>，到期后将自动切换为免费模式。</p>
+<p>完整会员可解锁：</p>
+<p>· 全部课程与文章<br>· 发音分析报告<br>· 无限口语陪练<br>· 学习数据导出</p>
+<p>体验到期前我们会提醒你，无需担心自动扣费。</p>`,
+  },
+  feedback: {
+    title: "意见反馈",
+    body: `<p>我们很在乎你的建议。</p>
+<p>你可以通过以下方式联系我们：</p>
+<p>· 应用内：点击首页右上角客服入口<br>· 邮件：<strong>feedback@yikeshuo.app</strong><br>· 微信群：搜索「亦可说用户群」</p>
+<p>每条反馈都会在 48 小时内由真人阅读并回复。</p>`,
+  },
+  terms: {
+    title: "用户协议",
+    body: `<p>更新日期：2025 年 3 月 1 日</p>
+<p>使用亦可说即表示你同意以下条款：</p>
+<p>· 内容仅供个人学习使用<br>· 录音数据仅用于发音分析，不上传至第三方<br>· 订阅服务可随时在 App Store 取消<br>· 7 天体验期内可申请全额退款</p>
+<p>完整条款可在应用商店页面查看。</p>`,
+  },
+  privacy: {
+    title: "隐私政策",
+    body: `<p>你的隐私对我们很重要。</p>
+<p><strong>我们收集什么：</strong><br>· 学习进度与跟读录音（仅存于本地）<br>· 账号信息（手机号或邮箱）</p>
+<p><strong>我们不做什么：</strong><br>· 不会出售或分享你的数据<br>· 不会在未经授权下分析你的语音<br>· 不会向第三方透露你的学习记录</p>
+<p>你可以在设置中随时删除所有数据。</p>`,
+  },
+};
+
+const showSettingsSheet = (key) => {
+  const content = settingsSheetContent[key];
+  if (!content || !settingsSheet || !settingsSheetBody) return;
+  settingsSheetBody.innerHTML = `<h2>${content.title}</h2>${content.body}`;
+  settingsSheet.removeAttribute("hidden");
+};
+
+const hideSettingsSheet = () => {
+  settingsSheet?.setAttribute("hidden", "");
+};
+
+settingsSheet?.addEventListener("click", (e) => {
+  if (e.target === settingsSheet || e.target.classList.contains("settings-sheet-close")) {
+    hideSettingsSheet();
+  }
+});
+
+/* 点击 settings-link 条目（仅"查看/进入"按钮触发） */
+document.querySelectorAll(".settings-link[data-link] em").forEach((em) => {
+  em.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const link = em.closest(".settings-link");
+    const key = link?.dataset.link;
+    if (!key || key === "version") return;
+    showSettingsSheet(key);
+  });
+});
+
+/* 我的页 — 数据卡片点击 */
+document.querySelector(".stats-grid")?.addEventListener("click", (e) => {
+  const card = e.target.closest("article[data-stat]");
+  if (!card) return;
+  const stat = card.dataset.stat;
+  /* visual feedback */
+  card.style.transform = "scale(0.95)";
+  setTimeout(() => { card.style.transform = ""; }, 150);
+
+  if (stat === "streak") {
+    /* 累计天数 → 滚动到打卡区域 */
+    document.querySelector(".streak-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (stat === "words") {
+    /* 掌握词汇 → 滚动到今日复习区 */
+    document.querySelector(".learn-review, [aria-label='今日复习']")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    switchPage("home");
+  } else if (stat === "speaking") {
+    /* 跟读次数 → 跳转到练习页 */
+    switchPage("practice");
+  } else if (stat === "pronunciation") {
+    /* 平均发音 → 滚动到发音分析卡 */
+    document.querySelector(".pronunciation-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+});
+
+/* 趣味训练 "更多" 展开/收起 */
+const funMoreBtn = document.querySelector("[data-fun-more]");
+const funRow = document.querySelector(".fun-row");
+
+funMoreBtn?.addEventListener("click", () => {
+  const expanded = funRow?.classList.toggle("expanded");
+  funMoreBtn.textContent = expanded ? "收起" : "更多";
+});
+
+/* 场景训练 — 筛选 */
+const scenarioFilterBtn = document.querySelector("[data-scenario-filter]");
+const scenarioFilterChips = document.querySelector(".scenario-filter-chips");
+const scenarioList = document.querySelector(".scenario-list");
+const sceneChips = document.querySelector(".scene-chips");
+
+/* chip → coach scene name mapping */
+const chipSceneMap = {
+  "今日推荐": "今日推荐",
+  "咖啡店": "今日推荐",
+  "机场": "机场问路",
+  "购物": "购物结账",
+};
+
+/* helper: navigate to coach and switch to a specific scene */
+const navigateToCoachScene = (sceneName, displayLabel) => {
+  currentCoachScene = sceneName;
+  const data = coachScenes[sceneName];
+  /* set header and card immediately to avoid flash of old content */
+  const headerH1 = document.querySelector(".page-coach .sub-nav h1");
+  if (headerH1 && displayLabel) headerH1.textContent = displayLabel;
+  if (data) {
+    const sceneCard = document.querySelector(".coach-scene");
+    if (sceneCard) {
+      sceneCard.querySelector("h1").textContent = data.title;
+      sceneCard.querySelector("span").textContent = data.duration;
+      const p = sceneCard.querySelector("p");
+      if (p) p.textContent = sceneName;
+    }
+    /* reset chat opener immediately to avoid flash of old text */
+    if (chatPanel) {
+      chatPanel.querySelectorAll(".bubble, .fluency, .coach-note").forEach((b) => b.remove());
+      const loading = document.createElement("div");
+      loading.className = "bubble ai";
+      loading.textContent = data.opener || "Hi, what would you like today?";
+      chatPanel.appendChild(loading);
+      chatPanel.removeAttribute("hidden");
+    }
+    document.querySelector(".coach-summary")?.setAttribute("hidden", "");
+    document.querySelector(".coach-end")?.setAttribute("hidden", "");
+    document.querySelector(".coach-controls")?.removeAttribute("hidden");
+  }
+  switchPage("coach");
+  setTimeout(() => applyCoachScene(displayLabel), 180);
+};
+
+const applyCoachScene = (displayLabel) => {
+  const data = coachScenes[currentCoachScene];
+  if (!data) return;
+  /* update sub-nav header */
+  const headerH1 = document.querySelector(".page-coach .sub-nav h1");
+  if (headerH1) headerH1.textContent = displayLabel || data.label || currentCoachScene;
+  /* update scene card */
+  const sceneCard = document.querySelector(".coach-scene");
+  if (sceneCard) {
+    sceneCard.querySelector("h1").textContent = data.title;
+    sceneCard.querySelector("span").textContent = data.duration;
+    const p = sceneCard.querySelector("p");
+    if (p) p.textContent = currentCoachScene;
+  }
+  /* reset chat */
+  const chatPanel = document.querySelector(".chat-panel");
+  if (chatPanel) {
+    chatPanel.querySelectorAll(".bubble, .fluency, .coach-note").forEach((b) => b.remove());
+    const loading = document.createElement("div");
+    loading.className = "bubble ai";
+    loading.textContent = data.opener || "Hi, what would you like today?";
+    chatPanel.appendChild(loading);
+  }
+  /* reset UI state */
+  document.querySelector(".coach-summary")?.setAttribute("hidden", "");
+  document.querySelector(".coach-end")?.setAttribute("hidden", "");
+  document.querySelector(".coach-controls")?.removeAttribute("hidden");
+  chatPanel?.removeAttribute("hidden");
+};
+
+scenarioFilterBtn?.addEventListener("click", () => {
+  const showing = scenarioFilterChips?.toggleAttribute("hidden");
+  scenarioFilterBtn.textContent = showing ? "收起" : "筛选";
+});
+
+scenarioFilterChips?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  scenarioFilterChips.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  const filter = btn.dataset.filter;
+  scenarioList?.classList.remove("filtered-free", "filtered-member");
+  if (filter === "free") scenarioList?.classList.add("filtered-free");
+  if (filter === "member") scenarioList?.classList.add("filtered-member");
+});
+
+/* 场景快选 chips — 点击导航到 coach 并切换场景 */
+sceneChips?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+
+  /* update active */
+  sceneChips.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  const label = btn.textContent.trim();
+  const sceneName = chipSceneMap[label];
+  if (!sceneName) return;
+
+  navigateToCoachScene(sceneName, label);
+});
+
+/* 场景训练 — 点击卡片导航到 coach 并切换场景 */
+scenarioList?.addEventListener("click", (e) => {
+  const article = e.target.closest("article");
+  if (!article) return;
+
+  /* locked scenario → shake + toast; prevent navigation */
+  if (article.hasAttribute("data-locked")) {
+    e.stopPropagation();
+    e.preventDefault();
+    article.classList.add("scenario-locked");
+    const level = article.dataset.level || "A2";
+    const em = article.querySelector("em");
+    em.textContent = `${level} 会员解锁`;
+    setTimeout(() => { em.textContent = "🔒 锁定"; }, 1500);
+    /* show bottom toast (merged from duplicate handler) */
+    showToast("升级会员解锁全部场景");
+    return;
+  }
+
+  const scene = article.dataset.scene;
+  if (!scene) return;
+
+  /* global [data-target] handler navigates to coach.
+     after navigation, switch to the matching scene */
+  navigateToCoachScene(scene);
+});
+
+/* ── 继续阅读卡片：记住最近阅读的文章 ── */
+const lastReadArticle = { title: "A cup of coffee, please", progress: 42 };
+
+const updateContinueReading = () => {
+  const titleEl = document.querySelector(".continue-reading .cr-body h2");
+  const progressEl = document.querySelector(".continue-reading .cr-progress");
+  if (titleEl) titleEl.textContent = lastReadArticle.title;
+  if (progressEl) progressEl.textContent = `读到 ${lastReadArticle.progress}%`;
+};
+
+/* 点击文章卡片 → 记住标题、进度、章节 */
+document.querySelector(".page-reading")?.addEventListener("click", (e) => {
+  const card = e.target.closest(".article-card");
+  if (!card) return;
+  const h2 = card.querySelector("h2");
+  if (h2) {
+    lastReadArticle.title = h2.textContent;
+    lastReadArticle.progress = Math.floor(Math.random() * 61) + 20;
+    const chIdx = readerChapters.findIndex(c => c.title === h2.textContent);
+    if (chIdx >= 0) { currentChapter = chIdx; updateChapterNav(); updateReaderHeaderTitle(); }
+  }
+});
+
+/* 进入阅读列表页时刷新 */
+pageHooks.reading = {
+  onEnter() {
+    updateContinueReading();
+    if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
+  },
+};
+
+/* 阅读进度条 + 点击显隐顶部/底部栏 */
+const readerPage = document.querySelector(".page-reader");
+const readerProgressSpan = document.querySelector(".reader-progress span");
+const aaBtn = document.getElementById("readerAaBtn");
+const aaPanel = document.getElementById("readerAaPanel");
+let readerUiHideTimer = null;
+
+const showReaderUI = () => {
+  readerPage?.classList.add("reader-ui-visible");
+  clearTimeout(readerUiHideTimer);
+};
+
+const hideReaderUI = () => {
+  readerPage?.classList.remove("reader-ui-visible");
+};
+const positionReaderAaPanel = () => {
+  if (!readerPage || !aaPanel) return;
+  const topBar = readerPage.querySelector(".reader-top-bar");
+  const pageRect = readerPage.getBoundingClientRect();
+  const topBarRect = topBar?.getBoundingClientRect();
+  const viewportOffset = topBarRect ? topBarRect.bottom - pageRect.top + 8 : 58;
+  aaPanel.style.setProperty("--reader-aa-top", `${readerPage.scrollTop + viewportOffset}px`);
+};
+
+if (readerPage) {
+  /* 点击文章区域切换显隐 */
+  readerPage.addEventListener("click", (e) => {
+    if (e.target.closest("button, a, .word, #readerAaPanel, #longpress-menu")) return;
+    if (readerPage.classList.contains("reader-ui-visible")) {
+      hideReaderUI();
+    } else {
+      showReaderUI();
+    }
+  });
+
+  /* 滚动时自动隐藏 + 关闭 Aa 面板 + 更新进度条 */
+  readerPage.addEventListener("scroll", () => {
+    hideReaderUI();
+    aaPanel?.setAttribute("hidden", "");
+    const h = readerPage.scrollHeight - readerPage.clientHeight;
+    if (h > 0 && readerProgressSpan) {
+      readerProgressSpan.style.width = Math.min(100, (readerPage.scrollTop / h) * 100) + "%";
+    }
+  });
+}
+
+/* ── Aa 面板交互 ── */
+aaBtn?.addEventListener("click", () => {
+  aaPanel?.toggleAttribute("hidden");
+  if (!aaPanel?.hidden) positionReaderAaPanel();
+  showReaderUI();
+});
+document.addEventListener("click", (e) => {
+  if (aaPanel && !aaPanel.hidden && !e.target.closest("#readerAaBtn") && !e.target.closest("#readerAaPanel"))
+    aaPanel.setAttribute("hidden", "");
+});
+aaPanel?.addEventListener("click", (e) => {
+  const fb = e.target.closest("button[data-font]");
+  if (fb) {
+    aaPanel.querySelectorAll("[data-font]").forEach(b => b.classList.remove("active")); fb.classList.add("active");
+    const sizes = { "-1": "small", "0": "normal", "1": "large", "2": "xlarge" };
+    readerContent?.removeAttribute("data-font-size");
+    if (fb.dataset.font !== "0") readerContent?.setAttribute("data-font-size", sizes[fb.dataset.font] || "normal");
+    return;
+  }
+  const lb = e.target.closest("button[data-lh]");
+  if (lb) {
+    aaPanel.querySelectorAll("[data-lh]").forEach(b => b.classList.remove("active")); lb.classList.add("active");
+    const heights = { compact: "22px", normal: "27px", relaxed: "34px" };
+    readerContent?.querySelectorAll("p").forEach(p => p.style.lineHeight = heights[lb.dataset.lh] || "27px");
+    return;
+  }
+  const tb = e.target.closest("button[data-reader-theme]");
+  if (tb) {
+    aaPanel.querySelectorAll("[data-reader-theme]").forEach(b => b.classList.remove("active")); tb.classList.add("active");
+    readerPage?.removeAttribute("data-reader-theme");
+    if (tb.dataset.readerTheme !== "light") readerPage?.setAttribute("data-reader-theme", tb.dataset.readerTheme);
+  }
+});
+
+/* ── 章节导航 ── */
+const readerChapters = [{ title: "A cup of coffee, please" }, { title: "Good morning, neighbor!" }, { title: "Where is the station?" }];
+let currentChapter = 0;
+
+function updateChapterNav() {
+  const label = document.getElementById("chapterLabel");
+  const prev = document.getElementById("prevChapterBtn");
+  const next = document.getElementById("nextChapterBtn");
+  if (label) label.textContent = `${currentChapter + 1} / ${readerChapters.length}`;
+  if (prev) prev.disabled = currentChapter === 0;
+  if (next) next.disabled = currentChapter === readerChapters.length - 1;
+}
+function updateReaderHeaderTitle() {
+  const hs = document.querySelector(".page-reader .sub-nav strong");
+  if (hs) hs.textContent = readerChapters[currentChapter]?.title || "";
+}
+document.getElementById("prevChapterBtn")?.addEventListener("click", () => {
+  if (currentChapter > 0) { currentChapter--; updateChapterNav(); updateReaderHeaderTitle(); }
+});
+document.getElementById("nextChapterBtn")?.addEventListener("click", () => {
+  if (currentChapter < readerChapters.length - 1) { currentChapter++; updateChapterNav(); updateReaderHeaderTitle(); }
+});
+updateChapterNav();
+
+/* 单词轻触 / 长按菜单 */
+if (readerContent) {
+  let pressTimer = null;
+  let pressStart = 0;
+  let pressTarget = null;
+  let didLongPress = false;
+
+  const handleCloseMenuOnClick = (e) => {
+    const menu = document.getElementById("longpress-menu");
+    if (menu && !menu.hidden && !e.target.closest(".word") && !menu.contains(e.target)) {
+      menu.hidden = true;
+    }
+  };
+
+  const hideMenu = () => {
+    const menu = document.getElementById("longpress-menu");
+    if (menu) menu.hidden = true;
+    document.removeEventListener("pointerdown", handleCloseMenuOnClick);
+  };
+
+  readerContent.addEventListener("pointerdown", (e) => {
+    const word = e.target.closest(".word");
+    if (!word) return;
+
+    pressTarget = word;
+    pressStart = Date.now();
+    didLongPress = false;
+
+    pressTimer = setTimeout(() => {
+      didLongPress = true;
+      const menu = document.getElementById("longpress-menu");
+      if (!menu) return;
+      menu.hidden = false;
+      document.addEventListener("pointerdown", handleCloseMenuOnClick);
+
+      const r = word.getBoundingClientRect();
+      const phone = document.querySelector(".phone");
+      const phoneR = phone?.getBoundingClientRect();
+      const maxX = phoneR ? phoneR.right - 180 : window.innerWidth - 180;
+      menu.style.left = Math.min(r.left, maxX) + "px";
+      menu.style.top = (r.bottom + 8) + "px";
+    }, 420);
+  });
+
+  readerContent.addEventListener("pointerup", () => {
+    clearTimeout(pressTimer);
+    const elapsed = Date.now() - pressStart;
+
+    if (!didLongPress && pressTarget && elapsed <= 150) {
+      pressTarget.classList.add("tapped");
+      setTimeout(() => pressTarget?.classList.remove("tapped"), 600);
+    }
+
+    pressTarget = null;
+  });
+
+  readerContent.addEventListener("pointercancel", () => {
+    clearTimeout(pressTimer);
+    pressTarget = null;
+  });
+
+  readerContent.addEventListener("pointerleave", (e) => {
+    /* don't cancel if pointer moved to the word-popover (it's in document.body) */
+    if (e.relatedTarget && e.relatedTarget.closest?.("#word-popover")) return;
+    clearTimeout(pressTimer);
+    pressTarget = null;
+  });
+
+  /* 检测滚动 → 长按取消 */
+  readerContent.addEventListener("scroll", () => {
+    clearTimeout(pressTimer);
+    pressTarget = null;
+    hideMenu();
+    hideWordPopover();
+  }, { passive: true });
+
+  /* ── 单词解释 popover ── */
+  let wordPopover = null;
+
+  const ensureWordPopover = () => {
+    if (wordPopover) return wordPopover;
+    wordPopover = document.createElement("div");
+    wordPopover.className = "word-popover";
+    wordPopover.id = "word-popover";
+    wordPopover.hidden = true;
+    wordPopover.innerHTML = `
+      <button class="word-popover-close" aria-label="关闭">&times;</button>
+      <strong class="word-popover-head"></strong>
+      <span class="word-popover-phonetic"></span>
+      <span class="word-popover-meaning"></span>
+    `;
+    wordPopover.querySelector(".word-popover-close").addEventListener("click", hideWordPopover);
+    document.body.appendChild(wordPopover);
+    return wordPopover;
+  };
+
+  const hideWordPopover = () => {
+    if (wordPopover) wordPopover.hidden = true;
+  };
+
+  const showWordPopover = (wordEl) => {
+    const word = wordEl.textContent.trim().toLowerCase();
+    const entry = mockDictionary[word];
+    if (!entry) return;
+
+    const pop = ensureWordPopover();
+    pop.querySelector(".word-popover-head").textContent = wordEl.textContent.trim();
+    pop.querySelector(".word-popover-phonetic").textContent = getDisplayPhonetic(entry.phonetic);
+    pop.querySelector(".word-popover-meaning").textContent = entry.meaning;
+    pop.hidden = false;
+
+    const wordRect = wordEl.getBoundingClientRect();
+    const phone = document.querySelector(".phone");
+    const phoneRect = phone?.getBoundingClientRect();
+    const phoneLeft = phoneRect ? phoneRect.left : 0;
+    const phoneRight = phoneRect ? phoneRect.right : window.innerWidth;
+    const popWidth = 220;
+
+    let left = wordRect.left + (wordRect.width - popWidth) / 2;
+    left = Math.max(phoneLeft + 12, Math.min(left, phoneRight - popWidth - 12));
+    pop.style.left = left + "px";
+
+    const spaceAbove = wordRect.top - (phoneRect ? phoneRect.top : 0);
+    if (spaceAbove > 86) {
+      pop.style.top = (wordRect.top - 10) + "px";
+      pop.style.transform = "translateY(-100%)";
+    } else {
+      pop.style.top = (wordRect.bottom + 8) + "px";
+      pop.style.transform = "";
+    }
+  };
+
+  /* 长按菜单按钮 */
+  document.getElementById("longpress-menu")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const action = btn.textContent.trim();
+    if (action === "听发音") { hideMenu(); }
+    if (action === "加入生词本") {
+      const word = pressTarget?.textContent?.trim();
+      if (word && typeof wordTrack === "function") {
+        const entry = mockDictionary[word.toLowerCase()] || {};
+        wordTrack(word, (entry.phonetic || "") + " . " + (entry.meaning || ""), "reading", false);
+      }
+      hideMenu();
+    }
+    if (action === "收藏") { hideMenu(); }
+  });
+
+  /* 点击其他地方关闭 popover */
+  document.addEventListener("pointerdown", (e) => {
+    if (wordPopover && !wordPopover.hidden && !e.target.closest(".word") && !wordPopover.contains(e.target)) {
+      hideWordPopover();
+    }
+  });
+
+}
+
+/* ════════════════════════════════════════════
+   阅读器阅读理解测验 (reader quiz)
+   ════════════════════════════════════════════ */
+const readerQuizData = [
+  {
+    q: "Anna 在咖啡店点了什么？",
+    options: ["一杯茶加糖", "一杯咖啡加一点牛奶", "一杯橙汁", "一瓶水"],
+    correct: 1,
+  },
+  {
+    q: "Anna 付了多少钱？",
+    options: ["$4.50", "$6.50", "$5.50", "$3.50"],
+    correct: 2,
+  },
+  {
+    q: "点完单后 Anna 感觉怎么样？",
+    options: ["很困惑", "很失望", "有点累", "一种小小的成就感"],
+    correct: 3,
+  },
+];
+
+let readerQuizIndex = 0;
+let readerQuizCorrect = 0;
+
+const renderQuizQuestion = () => {
+  const q = readerQuizData[readerQuizIndex];
+  if (!q) return;
+
+  const qEl = document.getElementById("quizQuestion");
+  const optsEl = document.getElementById("quizOptions");
+  const counter = document.getElementById("quizCounter");
+
+  if (counter) counter.textContent = `第 ${readerQuizIndex + 1} / ${readerQuizData.length} 题`;
+  if (qEl) qEl.textContent = q.q;
+
+  if (optsEl) {
+    const labels = ["A", "B", "C", "D"];
+    optsEl.innerHTML = q.options
+      .map((text, i) =>
+        `<button class="quiz-option" type="button" data-qid="${i}"><span style="font-weight:700;margin-right:8px;color:var(--moss-500);">${labels[i]}</span>${text}</button>`
+      )
+      .join("");
+  }
+};
+
+const startQuiz = () => {
+  readerQuizIndex = 0;
+  readerQuizCorrect = 0;
+  document.getElementById("quizPrompt")?.setAttribute("hidden", "");
+  document.getElementById("quizActive")?.removeAttribute("hidden");
+  document.getElementById("quizResult")?.setAttribute("hidden", "");
+  renderQuizQuestion();
+};
+
+const skipQuiz = () => {
+  document.getElementById("quizPrompt")?.setAttribute("hidden", "");
+  document.getElementById("quizActive")?.setAttribute("hidden", "");
+  document.getElementById("quizResult")?.setAttribute("hidden", "");
+};
+
+const finishQuiz = () => {
+  document.getElementById("quizActive")?.setAttribute("hidden", "");
+  const res = document.getElementById("quizResult");
+  if (!res) return;
+  res.removeAttribute("hidden");
+
+  const icon = document.getElementById("quizResultIcon");
+  const score = document.getElementById("quizResultScore");
+  const text = document.getElementById("quizResultText");
+
+  const acc = Math.round((readerQuizCorrect / readerQuizData.length) * 100);
+  if (icon) icon.textContent = acc === 100 ? "🌟" : acc >= 66 ? "👍" : "💪";
+  if (score) score.textContent = `${readerQuizCorrect} / ${readerQuizData.length} 正确`;
+  if (text) text.textContent = acc === 100 ? "全对！你读得很仔细。" : acc >= 66 ? "做得不错，继续加油！" : "再读一遍文章，下次一定能答对。";
+};
+
+document.getElementById("quizStartBtn")?.addEventListener("click", startQuiz);
+document.getElementById("quizSkipBtn")?.addEventListener("click", skipQuiz);
+document.getElementById("quizRetryBtn")?.addEventListener("click", startQuiz);
+
+document.getElementById("quizOptions")?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".quiz-option");
+  if (!btn || btn.disabled) return;
+
+  const chosen = parseInt(btn.dataset.qid, 10);
+  const q = readerQuizData[readerQuizIndex];
+  const allBtns = document.querySelectorAll("#quizOptions .quiz-option");
+  allBtns.forEach((b) => (b.disabled = true));
+
+  if (chosen === q.correct) {
+    btn.classList.add("correct");
+    readerQuizCorrect++;
+  } else {
+    btn.classList.add("wrong");
+    allBtns[q.correct].classList.add("correct");
+  }
+
+  setTimeout(() => {
+    if (readerQuizIndex < readerQuizData.length - 1) {
+      readerQuizIndex++;
+      renderQuizQuestion();
+    } else {
+      finishQuiz();
+    }
+  }, 900);
+});
+
+/* ── 会员购买页 pricing 切换 ── */
+document.querySelectorAll(".pricing-option").forEach((opt) => {
+  opt.addEventListener("click", () => {
+    document.querySelectorAll(".pricing-option").forEach((o) => o.classList.remove("active"));
+    opt.classList.add("active");
+  });
+});
+
+/* ── 发音趋势 chart-lock 可消除 ── */
+document.querySelectorAll(".chart-lock").forEach((lock) => {
+  lock.addEventListener("click", () => {
+    lock.classList.add("dismissed");
+  });
+});
+
+/* ════════════════════════════════════════════
+   单词练习页 — 5 模式 (word-practice)
+   ════════════════════════════════════════════ */
+const wpDeck = [
+  {
+    word: "suit", phonetic: "/suːt/", accent: "美",
+    meaning: "n. 套装；西装；诉讼<br>v. 适合；相配",
+    phonics: [{ letter: "S", sound: "/s/" }, { letter: "ui", sound: "/uː/" }, { letter: "t", sound: "/t/" }],
+    example: "The blue suit looks good on you.", exampleCn: "这套蓝色西装你穿起来很好看。",
+    syllables: ["suit"],
+    listenOpts: ["suit", "sweet", "seat"],
+    useContext: "The blue suit looks good on you.",
+    useOpts: ["套装", "鞋子", "衬衫", "适合"],
+    useCorrect: 0, /* "套装" is correct in context */
+    wordLen: 4,
+  },
+  {
+    word: "coffee", phonetic: "/ˈkɒfi/", accent: "美",
+    meaning: "n. 咖啡；一杯咖啡",
+    phonics: [{ letter: "c", sound: "/k/" }, { letter: "o", sound: "/ɒ/" }, { letter: "ff", sound: "/f/" }, { letter: "ee", sound: "/i/" }],
+    example: "Can I have a cup of coffee?", exampleCn: "我可以要一杯咖啡吗？",
+    syllables: ["cof", "fee"],
+    listenOpts: ["coffee", "copy", "cough"],
+    useContext: "Can I have a cup of coffee?",
+    useOpts: ["咖啡", "茶水", "牛奶", "可乐"],
+    useCorrect: 0,
+    wordLen: 6,
+  },
+  {
+    word: "please", phonetic: "/pliːz/", accent: "美",
+    meaning: "int. 请；拜托",
+    phonics: [{ letter: "p", sound: "/p/" }, { letter: "l", sound: "/l/" }, { letter: "ea", sound: "/iː/" }, { letter: "se", sound: "/z/" }],
+    example: "Could you say that again, please?", exampleCn: "能请你再说一遍吗？",
+    syllables: ["please"],
+    listenOpts: ["please", "police", "place"],
+    useContext: "Could you say that again, please?",
+    useOpts: ["请", "警察", "地方", "愉快"],
+    useCorrect: 0,
+    wordLen: 6,
+  },
+  {
+    word: "large", phonetic: "/lɑːrdʒ/", accent: "美",
+    meaning: "adj. 大的；大量的",
+    phonics: [{ letter: "l", sound: "/l/" }, { letter: "ar", sound: "/ɑːr/" }, { letter: "ge", sound: "/dʒ/" }],
+    example: "I'd like a large coffee.", exampleCn: "我想要一杯大杯咖啡。",
+    syllables: ["large"],
+    listenOpts: ["large", "lodge", "laugh"],
+    useContext: "I'd like a large coffee.",
+    useOpts: ["大的", "小的", "热的", "冷的"],
+    useCorrect: 0,
+    wordLen: 5,
+  },
+  {
+    word: "small", phonetic: "/smɔːl/", accent: "美",
+    meaning: "adj. 小的；小号的",
+    phonics: [{ letter: "s", sound: "/s/" }, { letter: "m", sound: "/m/" }, { letter: "all", sound: "/ɔːl/" }],
+    example: "A small cup, please.", exampleCn: "请给我一个小杯。",
+    syllables: ["small"],
+    listenOpts: ["small", "smell", "smile"],
+    useContext: "A small cup, please.",
+    useOpts: ["小的", "大的", "新的", "旧的"],
+    useCorrect: 0,
+    wordLen: 5,
+  },
+  {
+    word: "sugar", phonetic: "/ˈʃʊɡər/", accent: "美",
+    meaning: "n. 糖；方糖",
+    phonics: [{ letter: "s", sound: "/ʃ/" }, { letter: "u", sound: "/ʊ/" }, { letter: "g", sound: "/ɡ/" }, { letter: "ar", sound: "/ər/" }],
+    example: "Do you take sugar?", exampleCn: "你要加糖吗？",
+    syllables: ["sug", "ar"],
+    listenOpts: ["sugar", "sure", "shoulder"],
+    useContext: "Do you take sugar?",
+    useOpts: ["糖", "盐", "牛奶", "蜂蜜"],
+    useCorrect: 0,
+    wordLen: 5,
+  },
+];
+
+let wpIndex = 0;
+const wpDone = new Set();
+const wpReview = new Set();
+const wpTotal = wpDeck.length;
+let wpCurrentMode = "look";
+
+/* ── 模式切换 ── */
+const switchWPMode = (mode) => {
+  wpCurrentMode = mode;
+
+  /* update mode strip */
+  document.querySelectorAll(".wp-mode-strip button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.wpMode === mode);
+  });
+
+  /* hide all panels & actions */
+  document.querySelectorAll("[data-wp-panel]").forEach((p) => (p.hidden = true));
+  document.querySelectorAll("[data-wp-actions]").forEach((a) => (a.hidden = true));
+
+  /* show current panel & actions */
+  const panel = document.querySelector(`[data-wp-panel="${mode}"]`);
+  const actions = document.querySelector(`[data-wp-actions="${mode}"]`);
+  if (panel) panel.hidden = false;
+  if (actions) actions.hidden = false;
+
+  /* ensure fixed bar is visible — only when wp page is active */
+  const fixedBar = document.querySelector(".wp-fixed-bar");
+  const wpPageActive = document.querySelector(".page-word-practice")?.classList.contains("active");
+  if (fixedBar) {
+    if (wpPageActive) fixedBar.removeAttribute("hidden");
+    else fixedBar.setAttribute("hidden", "");
+  }
+
+  /* show/hide speak bar */
+  if (speakBar) {
+    if (mode === "speak") speakBar.removeAttribute("hidden");
+    else speakBar.setAttribute("hidden", "");
+  }
+
+  /* toggle keyboard for spell mode */
+  if (mode === "spell") {
+    document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+    screen?.classList.add("spell-open");
+    /* auto-focus first slot after render */
+    setTimeout(() => {
+      const firstSlot = document.querySelector(".wp-spell-slots .spell-slot");
+      if (firstSlot) firstSlot.focus();
+    }, 100);
+  } else {
+    screen?.classList.remove("spell-open");
+    document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  }
+
+  /* render panel content */
+  renderWPPanel(mode);
+};
+
+/* ── 渲染各模式面板 ── */
+const renderWPPanel = (mode) => {
+  const w = wpDeck[wpIndex];
+  if (!w) return;
+
+  const counter = document.querySelector(`[data-wp-panel="${mode}"] .wp-card-counter`);
+  if (counter) counter.textContent = `${wpIndex + 1} / ${wpTotal}`;
+
+  if (mode === "look") {
+    const panel = document.querySelector('[data-wp-panel="look"]');
+    if (panel) {
+      panel.querySelector(".wp-word").textContent = w.word;
+      panel.querySelector(".wp-phonetic").innerHTML = `${getDisplayPhonetic(w.phonetic)} <em>${getSettingsAccent() === "us" ? "美" : "英"}</em>`;
+      panel.querySelector(".wp-meaning").innerHTML = w.meaning;
+
+      /* phonics */
+      const phonicsEl = panel.querySelector(".wp-phonics");
+      if (phonicsEl && w.phonics) {
+        phonicsEl.innerHTML = w.phonics.map((p, i) =>
+          (i > 0 ? '<span class="phonics-plus">+</span>' : '') +
+          `<div class="phonics-letter"><strong>${p.letter}</strong><span>${getDisplayPhonetic(p.sound)}</span></div>`
+        ).join("");
+      }
+
+      panel.querySelector(".wp-example strong").textContent = w.example;
+      panel.querySelector(".wp-example span").textContent = w.exampleCn;
+    }
+  }
+
+  if (mode === "look") return; /* look is fully rendered above */
+
+  /* other modes: update word display */
+  if (mode === "speak") {
+    const panel = document.querySelector('[data-wp-panel="speak"]');
+    if (panel) {
+      panel.querySelector(".wp-word").textContent = w.word;
+      panel.querySelector(".wp-phonetic").innerHTML = `${getDisplayPhonetic(w.phonetic)} <em>${getSettingsAccent() === "us" ? "美" : "英"}</em>`;
+    }
+  }
+
+  if (mode === "listen") {
+    const panel = document.querySelector('[data-wp-panel="listen"]');
+    if (panel) {
+      const opts = panel.querySelectorAll(".wp-listen-opts button");
+      /* shuffle and populate */
+      const shuffled = [...w.listenOpts].sort(() => Math.random() - 0.5);
+      opts.forEach((btn, i) => {
+        btn.textContent = shuffled[i] || "";
+        btn.classList.remove("correct", "wrong");
+        btn.disabled = false;
+      });
+      /* reset play button */
+      const play = panel.querySelector(".wp-listen-play");
+      if (play) play.classList.remove("playing");
+    }
+  }
+
+  if (mode === "spell") {
+    const panel = document.querySelector('[data-wp-panel="spell"]');
+    if (panel) {
+      panel.querySelector(".wp-spell-phonetic").textContent = getDisplayPhonetic(w.phonetic);
+      panel.querySelector(".wp-spell-meaning").textContent = w.meaning.replace(/<br>/g, "; ");
+      /* show exactly wordLen slots */
+      const slotRow = panel.querySelector(".wp-spell-slots");
+      if (slotRow) {
+        const needed = w.wordLen;
+        const current = slotRow.querySelectorAll(".spell-slot").length;
+        if (needed !== current) {
+          slotRow.innerHTML = Array.from({ length: needed }, (_, i) =>
+            `<div class="spell-slot" tabindex="0" data-spell-index="${i}" aria-label="字母 ${i + 1}"></div>`
+          ).join("");
+        } else {
+          /* reset existing slots */
+          slotRow.querySelectorAll(".spell-slot").forEach((slot) => {
+            slot.textContent = "";
+            slot.classList.remove("correct", "wrong", "active");
+          });
+        }
+        /* activate first slot */
+        const first = slotRow.querySelector(".spell-slot");
+        if (first) first.classList.add("active");
+      }
+    }
+  }
+
+};
+
+/* ── 固定底栏：收藏 + 掌握 ── */
+document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const action = btn.dataset.wpAction;
+
+  if (action === "star") {
+    btn.classList.toggle("starred");
+  } else if (action === "mastered") {
+    btn.classList.add("mastered");
+    wpDone.add(wpIndex);
+    wpReview.delete(wpIndex);
+
+    setTimeout(() => {
+      btn.classList.remove("mastered");
+      advanceWP();
+
+      /* reset starred state for next word */
+      const starBtn = document.querySelector('.wp-fixed-btn[data-wp-action="star"]');
+      if (starBtn) starBtn.classList.remove("starred");
+    }, 320);
+  }
+});
+
+/* ── 看模式：发音按钮 ── */
+document.querySelector('[data-wp-panel="look"] .wp-pronounce-btn')?.addEventListener("click", function () {
+  this.classList.add("playing");
+  setTimeout(() => this.classList.remove("playing"), 1400);
+});
+
+/* ── 听模式：play + choose ── */
+document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const panel = document.querySelector('[data-wp-panel="listen"]');
+
+  if (btn.classList.contains("wp-listen-play")) {
+    btn.classList.add("playing");
+    setTimeout(() => btn.classList.remove("playing"), 1600);
+    return;
+  }
+
+  /* option click */
+  if (btn.parentElement?.classList.contains("wp-listen-opts")) {
+    if (btn.disabled) return;
+    const w = wpDeck[wpIndex];
+    const opts = panel.querySelectorAll(".wp-listen-opts button");
+    const isCorrect = btn.textContent === w.word;
+
+    opts.forEach((o) => (o.disabled = true));
+    if (isCorrect) {
+      btn.classList.add("correct");
+      wpDone.add(wpIndex);
+    } else {
+      btn.classList.add("wrong");
+      opts.forEach((o) => { if (o.textContent === w.word) o.classList.add("correct"); });
+      wpReview.add(wpIndex);
+    }
+    setTimeout(() => advanceWP(), 900);
+  }
+});
+
+/* ── 说模式：按住跟读 ── */
+let wpSpeakTimer = null;
+let wpSpeakActive = null;
+
+speakBar?.addEventListener("pointerdown", (e) => {
+  const btn = e.target.closest(".wp-speak-btn");
+  if (!btn || wpSpeakTimer) return;
+  wpSpeakActive = btn;
+  btn.classList.add("recording");
+  btn.querySelector("span").textContent = "正在听...";
+
+  wpSpeakTimer = setTimeout(() => {
+    btn.classList.remove("recording");
+    btn.querySelector("span").textContent = "按住跟读";
+    wpSpeakTimer = null;
+    wpSpeakActive = null;
+    wpDone.add(wpIndex);
+    advanceWP();
+  }, 1800);
+});
+
+speakBar?.addEventListener("pointerup", () => {
+  if (wpSpeakTimer) {
+    clearTimeout(wpSpeakTimer);
+    wpSpeakTimer = null;
+  }
+  if (wpSpeakActive) {
+    wpSpeakActive.classList.remove("recording");
+    wpSpeakActive.querySelector("span").textContent = "按住跟读";
+    wpSpeakActive = null;
+  }
+});
+
+speakBar?.addEventListener("pointerleave", () => {
+  if (wpSpeakTimer) {
+    clearTimeout(wpSpeakTimer);
+    wpSpeakTimer = null;
+  }
+  if (wpSpeakActive) {
+    wpSpeakActive.classList.remove("recording");
+    wpSpeakActive.querySelector("span").textContent = "按住跟读";
+    wpSpeakActive = null;
+  }
+});
+
+/* ── 拼模式：播放发音 ── */
+document.querySelector('[data-wp-panel="spell"]')?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".wp-spell-play");
+  if (!btn) return;
+  btn.classList.add("playing");
+  setTimeout(() => btn.classList.remove("playing"), 1400);
+});
+
+/* ── 拼模式：点击槽位激活 ── */
+document.querySelector('[data-wp-panel="spell"]')?.addEventListener("click", (e) => {
+  const slot = e.target.closest(".spell-slot");
+  if (!slot) return;
+
+  /* activate clicked slot */
+  const allSlots = document.querySelectorAll(".wp-spell-slots .spell-slot");
+  allSlots.forEach((s) => s.classList.remove("active"));
+  slot.classList.add("active");
+  slot.focus();
+});
+
+/* ── 推进到下一个词 ── */
+const advanceWP = () => {
+  wpIndex++;
+  if (wpIndex >= wpTotal) {
+    finishWPDeck();
+  } else {
+    renderWPPanel(wpCurrentMode);
+  }
+};
+
+const finishWPDeck = () => {
+  /* hide keyboard */
+  screen?.classList.remove("spell-open");
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+
+  /* hide all panels, actions & fixed bar */
+  document.querySelectorAll("[data-wp-panel]").forEach((p) => (p.hidden = true));
+  document.querySelectorAll("[data-wp-actions]").forEach((a) => (a.hidden = true));
+  wpBar?.setAttribute("hidden", "");
+  speakBar?.setAttribute("hidden", "");
+
+  /* update stats */
+  const stats = document.querySelectorAll(".wp-stats article");
+  if (stats.length >= 3) {
+    stats[1].querySelector("strong").textContent = wpDone.size;
+    stats[2].querySelector("strong").textContent = wpReview.size;
+  }
+
+  /* reset for next round */
+  setTimeout(() => {
+    wpIndex = 0;
+    wpDone.clear();
+    wpReview.clear();
+    const stats2 = document.querySelectorAll(".wp-stats article");
+    if (stats2.length >= 3) {
+      stats2[1].querySelector("strong").textContent = "4";
+      stats2[2].querySelector("strong").textContent = "2";
+    }
+    if (fixedBar) fixedBar.removeAttribute("hidden");
+    /* reset starred state */
+    const starBtn = document.querySelector('.wp-fixed-btn[data-wp-action="star"]');
+    if (starBtn) starBtn.classList.remove("starred");
+    switchWPMode("look");
+  }, 2400);
+};
+
+/* mode strip click */
+document.querySelectorAll(".wp-mode-strip button[data-wp-mode]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    switchWPMode(btn.dataset.wpMode);
+  });
+});
+
+/* ── 左右滑动切换模式 ── */
+const wpPage = document.querySelector(".page-word-practice");
+if (wpPage) {
+  const wpModeOrder = ["look", "speak", "listen", "spell"];
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  let swipeActive = false;
+
+  wpPage.addEventListener("pointerdown", (e) => {
+    swipeStartX = e.clientX;
+    swipeStartY = e.clientY;
+    swipeActive = true;
+  });
+
+  wpPage.addEventListener("pointermove", (e) => {
+    if (!swipeActive) return;
+    /* if vertical scroll dominates, cancel swipe */
+    if (Math.abs(e.clientY - swipeStartY) > Math.abs(e.clientX - swipeStartX) * 1.4) {
+      swipeActive = false;
+    }
+  });
+
+  wpPage.addEventListener("pointerup", (e) => {
+    if (!swipeActive) { swipeActive = false; return; }
+    swipeActive = false;
+
+    const dx = e.clientX - swipeStartX;
+    const dy = e.clientY - swipeStartY;
+    const absDx = Math.abs(dx);
+    const absDy = Math.abs(dy);
+
+    /* minimum 50px horizontal, and horizontal > vertical */
+    if (absDx < 50 || absDx < absDy) return;
+
+    const curIdx = wpModeOrder.indexOf(wpCurrentMode);
+    if (dx < 0 && curIdx < wpModeOrder.length - 1) {
+      /* swipe left → next mode */
+      switchWPMode(wpModeOrder[curIdx + 1]);
+    } else if (dx > 0 && curIdx > 0) {
+      /* swipe right → previous mode */
+      switchWPMode(wpModeOrder[curIdx - 1]);
+    }
+  });
+
+  wpPage.addEventListener("pointercancel", () => { swipeActive = false; });
+}
+
+/* ════════════════════════════════════════════
+   音标专项页 (phonetics) — 分类浏览
+   ════════════════════════════════════════════ */
+
+const phonemeData = {
+  "iː": { hint: "前高长元音，嘴角向两边拉开，舌尖抵下齿。", word: "see", phonetic: "/siː/", meaning: "v. 看见" },
+  "ɪ": { hint: "前高短元音，舌尖抵下齿，嘴唇放松微开。", word: "sit", phonetic: "/sɪt/", meaning: "v. 坐" },
+  "e":  { hint: "前中元音，舌尖抵下齿，嘴张开约一指宽。", word: "bed", phonetic: "/bed/", meaning: "n. 床" },
+  "æ": { hint: "前低元音，舌尖抵下齿，嘴张大，嘴角外拉。", word: "cat", phonetic: "/kæt/", meaning: "n. 猫" },
+  "ɜː": { hint: "中元音，舌中部隆起，嘴唇自然微开。", word: "bird", phonetic: "/bɜːd/", meaning: "n. 鸟" },
+  "ə":  { hint: "中央弱元音（schwa），舌位最自然，嘴唇完全放松。", word: "about", phonetic: "/əˈbaʊt/", meaning: "prep. 关于" },
+  "ʌ":  { hint: "中低元音，舌中部稍抬起，嘴微张。", word: "cup", phonetic: "/kʌp/", meaning: "n. 杯子" },
+  "uː": { hint: "后高长元音，舌后部高抬，双唇收圆突出。", word: "food", phonetic: "/fuːd/", meaning: "n. 食物" },
+  "ʊ":  { hint: "后高短元音，舌后部抬起但比 /uː/ 略低，嘴唇略圆。", word: "book", phonetic: "/bʊk/", meaning: "n. 书" },
+  "ɔː": { hint: "后中长元音，舌后部抬起，双唇收圆，嘴半开。", word: "door", phonetic: "/dɔː/", meaning: "n. 门" },
+  "ɒ":  { hint: "后低短元音，舌后部压低，嘴张大，嘴唇略圆。", word: "hot", phonetic: "/hɒt/", meaning: "adj. 热的" },
+  "ɑː": { hint: "后低长元音，舌后部压低，嘴张大。", word: "car", phonetic: "/kɑː/", meaning: "n. 汽车" },
+  "eɪ": { hint: "从 /e/ 滑向 /ɪ/，嘴形从开到合。", word: "day", phonetic: "/deɪ/", meaning: "n. 天；日子" },
+  "aɪ": { hint: "从 /a/ 滑向 /ɪ/，嘴形从大到小。", word: "like", phonetic: "/laɪk/", meaning: "v. 喜欢" },
+  "ɔɪ": { hint: "从 /ɔ/ 滑向 /ɪ/，嘴唇从圆到扁。", word: "boy", phonetic: "/bɔɪ/", meaning: "n. 男孩" },
+  "əʊ": { hint: "从 /ə/ 滑向 /ʊ/，嘴唇逐渐收圆。", word: "go", phonetic: "/ɡəʊ/", meaning: "v. 去" },
+  "aʊ": { hint: "从 /a/ 滑向 /ʊ/，嘴形从大到圆。", word: "now", phonetic: "/naʊ/", meaning: "adv. 现在" },
+  "ɪə": { hint: "从 /ɪ/ 滑向 /ə/，末尾带有轻微的儿化感。", word: "near", phonetic: "/nɪə/", meaning: "adj. 近的" },
+  "eə": { hint: "从 /e/ 滑向 /ə/，末尾带有轻微的儿化感。", word: "hair", phonetic: "/heə/", meaning: "n. 头发" },
+  "ʊə": { hint: "从 /ʊ/ 滑向 /ə/，末尾带有轻微的儿化感。", word: "tour", phonetic: "/tʊə/", meaning: "n. 旅行" },
+  "p":  { hint: "双唇紧闭，突然分开，声带不振动。", word: "pen", phonetic: "/pen/", meaning: "n. 笔" },
+  "b":  { hint: "双唇紧闭，突然分开，声带振动。", word: "big", phonetic: "/bɪɡ/", meaning: "adj. 大的" },
+  "t":  { hint: "舌尖抵住上齿龈，突然离开，声带不振动。", word: "top", phonetic: "/tɒp/", meaning: "n. 顶部" },
+  "d":  { hint: "舌尖抵住上齿龈，突然离开，声带振动。", word: "dog", phonetic: "/dɒɡ/", meaning: "n. 狗" },
+  "k":  { hint: "舌后部抵住软腭，突然离开，声带不振动。", word: "cat", phonetic: "/kæt/", meaning: "n. 猫" },
+  "g":  { hint: "舌后部抵住软腭，突然离开，声带振动。", word: "go", phonetic: "/ɡəʊ/", meaning: "v. 去" },
+  "f":  { hint: "上齿轻触下唇，气流从齿缝挤出，声带不振动。", word: "five", phonetic: "/faɪv/", meaning: "num. 五" },
+  "v":  { hint: "上齿轻触下唇，气流从齿缝挤出，声带振动。", word: "very", phonetic: "/ˈveri/", meaning: "adv. 非常" },
+  "θ":  { hint: "舌尖轻触上齿，气流从齿缝挤出，声带不振动。", word: "think", phonetic: "/θɪŋk/", meaning: "v. 想" },
+  "ð":  { hint: "舌尖轻触上齿，气流从齿缝挤出，声带振动。", word: "this", phonetic: "/ðɪs/", meaning: "pron. 这个" },
+  "s":  { hint: "舌尖抵住上齿龈，气流从舌槽流出，声带不振动。", word: "see", phonetic: "/siː/", meaning: "v. 看见" },
+  "z":  { hint: "舌尖抵住上齿龈，气流从舌槽流出，声带振动。", word: "zoo", phonetic: "/zuː/", meaning: "n. 动物园" },
+  "ʃ":  { hint: "舌尖接近上齿龈后部，双唇稍圆，声带不振动。", word: "she", phonetic: "/ʃiː/", meaning: "pron. 她" },
+  "ʒ":  { hint: "舌尖接近上齿龈后部，双唇稍圆，声带振动。", word: "vision", phonetic: "/ˈvɪʒən/", meaning: "n. 视野" },
+  "h":  { hint: "声门摩擦，气流自由通过，声带不振动。", word: "hat", phonetic: "/hæt/", meaning: "n. 帽子" },
+  "tʃ": { hint: "舌尖抵住上齿龈后部，突然离开，声带不振动。", word: "chair", phonetic: "/tʃeə/", meaning: "n. 椅子" },
+  "dʒ": { hint: "舌尖抵住上齿龈后部，突然离开，声带振动。", word: "job", phonetic: "/dʒɒb/", meaning: "n. 工作" },
+  "tr": { hint: "舌尖抵住上齿龈，卷舌后突然离开，声带不振动。", word: "tree", phonetic: "/triː/", meaning: "n. 树" },
+  "dr": { hint: "舌尖抵住上齿龈，卷舌后突然离开，声带振动。", word: "dream", phonetic: "/driːm/", meaning: "n. 梦" },
+  "ts": { hint: "舌尖抵住上齿龈，缓慢放开，声带不振动。", word: "cats", phonetic: "/kæts/", meaning: "n. 猫（复数）" },
+  "dz": { hint: "舌尖抵住上齿龈，缓慢放开，声带振动。", word: "beds", phonetic: "/bedz/", meaning: "n. 床（复数）" },
+  "m":  { hint: "双唇紧闭，气流从鼻腔出来，声带振动。", word: "moon", phonetic: "/muːn/", meaning: "n. 月亮" },
+  "n":  { hint: "舌尖抵上齿龈，气流从鼻腔出来，声带振动。", word: "noon", phonetic: "/nuːn/", meaning: "n. 正午" },
+  "ŋ":  { hint: "舌后部抵住软腭，气流从鼻腔出来，声带振动。", word: "sing", phonetic: "/sɪŋ/", meaning: "v. 唱歌" },
+  "l":  { hint: "舌尖抵住上齿龈，气流从舌两侧通过，声带振动。", word: "love", phonetic: "/lʌv/", meaning: "n. 爱" },
+  "r":  { hint: "舌尖卷起靠近上齿龈后部，声带振动。", word: "red", phonetic: "/red/", meaning: "adj. 红色的" },
+  "w":  { hint: "双唇收圆，迅速滑向下一个元音，声带振动。", word: "we", phonetic: "/wiː/", meaning: "pron. 我们" },
+  "j":  { hint: "舌前部抬高接近硬腭，迅速滑向下一个元音。", word: "yes", phonetic: "/jes/", meaning: "adv. 是的" },
+};
+
+/* UK → US phoneme mapping */
+const ukToUs = {
+  "iː": "i",   "uː": "u",   "ɑː": "ɑ",   "ɔː": "ɔ",
+  "ɜː": "ɜr",  "ɒ": "ɑ",    "əʊ": "oʊ",
+  "ɪə": "ɪr",  "eə": "er",  "ʊə": "ʊr",
+};
+
+/* US-specific phoneme data (only where the example differs from UK) */
+const phonemeDataUS = {
+  "i":   { hint: "前高元音，嘴角向两边拉开，舌尖抵下齿。", word: "see",   phonetic: "/si/",   meaning: "v. 看见" },
+  "u":   { hint: "后高元音，舌后部高抬，双唇收圆突出。", word: "food",  phonetic: "/fud/",  meaning: "n. 食物" },
+  "ɑ":   { hint: "后低元音，舌后部压低，嘴张大。", word: "hot",    phonetic: "/hɑt/",  meaning: "adj. 热的" },
+  "ɔ":   { hint: "后中元音，舌后部抬起，双唇收圆，嘴半开。", word: "door", phonetic: "/dɔr/",  meaning: "n. 门" },
+  "ɜr":  { hint: "中元音加卷舌，舌中部隆起，舌尖卷起。", word: "bird",  phonetic: "/bɜrd/", meaning: "n. 鸟" },
+  "oʊ":  { hint: "从 /o/ 滑向 /ʊ/，嘴唇逐渐收圆。", word: "go",    phonetic: "/ɡoʊ/",  meaning: "v. 去" },
+  "ɪr":  { hint: "从 /ɪ/ 滑向卷舌，末尾舌尖卷起。", word: "near",  phonetic: "/nɪr/",  meaning: "adj. 近的" },
+  "er":  { hint: "从 /e/ 滑向卷舌，末尾舌尖卷起。", word: "hair",  phonetic: "/her/",  meaning: "n. 头发" },
+  "ʊr":  { hint: "从 /ʊ/ 滑向卷舌，末尾舌尖卷起。", word: "tour",  phonetic: "/tʊr/",  meaning: "n. 旅行" },
+};
+
+let phoneticsAccent = "us"; /* default: US */
+
+const getSettingsAccent = () => {
+  const activeBtn = document.querySelector('.small-switch[data-switch="accent"] button.active');
+  return activeBtn?.dataset?.accent || "us";
+};
+
+/* convert a UK phonetic string to US (longest-match-first to avoid partial replacements) */
+const convertPhoneticToUS = (str) => {
+  const sorted = Object.entries(ukToUs).sort((a, b) => b[0].length - a[0].length);
+  let result = str;
+  for (const [uk, us] of sorted) {
+    result = result.replaceAll(uk, us);
+  }
+  return result;
+};
+
+/* return phonetic string in the current accent */
+const getDisplayPhonetic = (phonetic) => {
+  if (getSettingsAccent() === "us") return convertPhoneticToUS(phonetic);
+  return phonetic;
+};
+
+const switchPhoneticsAccent = (accent) => {
+  phoneticsAccent = accent;
+  const isUS = accent === "us";
+  document.querySelectorAll(".page-phonetics .phonetics-phonemes button").forEach((btn) => {
+    const uk = btn.dataset.phoneme;
+    if (isUS && ukToUs[uk]) {
+      btn.textContent = ukToUs[uk];
+    } else {
+      btn.textContent = uk;
+    }
+  });
+
+  /* update detail panel if open */
+  const detail = document.querySelector(".phonetics-detail");
+  if (detail && !detail.hasAttribute("hidden")) {
+    const selectedBtn = document.querySelector(".page-phonetics .phonetics-phonemes button.selected");
+    if (selectedBtn) {
+      const ukPhoneme = selectedBtn.dataset.phoneme;
+      const displayPhoneme = (isUS && ukToUs[ukPhoneme]) ? ukToUs[ukPhoneme] : ukPhoneme;
+      const data = (isUS && phonemeDataUS[displayPhoneme]) ? phonemeDataUS[displayPhoneme] : phonemeData[ukPhoneme];
+      if (data) {
+        detail.querySelector(".phonetics-detail-phoneme").textContent = `/${displayPhoneme}/`;
+        detail.querySelector(".phonetics-detail-hint").textContent = data.hint;
+        detail.querySelector(".phonetics-detail-example strong").textContent = data.word;
+        detail.querySelector(".phonetics-detail-example span").textContent = `${data.phonetic} · ${data.meaning}`;
+      }
+    }
+  }
+};
+
+/* coach page cleanup on leave/enter */
+pageHooks.coach = {
+  ...pageHooks.coach,
+  onLeave() {
+    document.querySelector(".coach-controls")?.setAttribute("hidden", "");
+    document.querySelector(".coach-end")?.setAttribute("hidden", "");
+    document.querySelector(".coach-summary")?.setAttribute("hidden", "");
+  },
+};
+
+/* sync phonetics on page enter */
+pageHooks.phonetics = {
+  ...pageHooks.phonetics,
+  onEnter() {
+    switchPhoneticsAccent(getSettingsAccent());
+    /* auto-select first recommended phoneme */
+    if (recommendedPhonemes.length > 0) {
+      const first = recommendedPhonemes[0];
+      const btn = document.querySelector(`.page-phonetics [data-phoneme="${CSS.escape(first)}"]`);
+      if (btn) {
+        /* Keep the recommendation inside the phonetics page only.
+           Native scrollIntoView can scroll the outer browser viewport, which makes the phone/tab bar jump. */
+        centerPhonemeInPage(btn);
+        requestAnimationFrame(() => {
+          btn.click();
+          restorePhoneticsViewport();
+        });
+      }
+    }
+  },
+};
+
+/* initial WP render — must run after getDisplayPhonetic / getSettingsAccent are defined */
+switchWPMode("look");
+
+/* vowel sub-tabs: 全部 / 单元音 / 双元音 */
+document.querySelectorAll("[data-phonetics-filter='vowel'] span").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const group = tab.closest(".phonetics-sub-tabs");
+    group.querySelectorAll("span").forEach((s) => s.classList.remove("active"));
+    tab.classList.add("active");
+
+    const filter = tab.dataset.filterValue;
+    const rows = tab.closest(".phonetics-card").querySelectorAll(".phonetics-row");
+    rows.forEach((row) => {
+      if (filter === "all" || row.dataset.vowel === filter) {
+        row.removeAttribute("hidden");
+      } else {
+        row.setAttribute("hidden", "");
+      }
+    });
+  });
+});
+
+/* consonant sub-tabs: 全部 / 清辅音 / 浊辅音 */
+document.querySelectorAll("[data-phonetics-filter='consonant'] span").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    const group = tab.closest(".phonetics-sub-tabs");
+    group.querySelectorAll("span").forEach((s) => s.classList.remove("active"));
+    tab.classList.add("active");
+
+    const filter = tab.dataset.filterValue;
+    const card = tab.closest(".phonetics-card");
+    const rows = card.querySelectorAll(".phonetics-row");
+    const buttons = card.querySelectorAll(".phonetics-phonemes button[data-voice]");
+
+    if (filter === "all") {
+      rows.forEach((row) => row.removeAttribute("hidden"));
+      buttons.forEach((b) => b.classList.remove("dimmed"));
+    } else {
+      /* show all rows, dim unmatched buttons */
+      rows.forEach((row) => row.removeAttribute("hidden"));
+      buttons.forEach((b) => {
+        if (b.dataset.voice === filter) {
+          b.classList.remove("dimmed");
+        } else {
+          b.classList.add("dimmed");
+        }
+      });
+    }
+  });
+});
+
+/* phoneme button click → toggle selected + show detail sheet */
+document.querySelectorAll(".phonetics-phonemes button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    /* deselect all other phoneme buttons */
+    document.querySelectorAll(".phonetics-phonemes button").forEach((b) => b.classList.remove("selected"));
+    btn.classList.add("selected");
+
+    const ukPhoneme = btn.dataset.phoneme;
+    const displayPhoneme = (phoneticsAccent === "us" && ukToUs[ukPhoneme]) ? ukToUs[ukPhoneme] : ukPhoneme;
+    const data = (phoneticsAccent === "us" && phonemeDataUS[displayPhoneme]) ? phonemeDataUS[displayPhoneme] : phonemeData[ukPhoneme];
+    if (!data) return;
+
+    const detail = document.querySelector(".phonetics-detail");
+    if (!detail) return;
+
+    detail.querySelector(".phonetics-detail-phoneme").textContent = `/${displayPhoneme}/`;
+    detail.querySelector(".phonetics-detail-hint").textContent = data.hint;
+    detail.querySelector(".phonetics-detail-example strong").textContent = data.word;
+    detail.querySelector(".phonetics-detail-example span").textContent = `${data.phonetic} · ${data.meaning}`;
+
+    /* reset record state */
+    const recBtn = detail.querySelector(".phonetics-record-btn");
+    if (recBtn) {
+      recBtn.classList.remove("recording", "scored");
+      recBtn.querySelector("span").textContent = "录音对比";
+    }
+    const scoreDiv = detail.querySelector(".phonetics-score");
+    if (scoreDiv) scoreDiv.setAttribute("hidden", "");
+
+    /* 问题2 fix: freeze page scroll so background doesn't jump */
+    const phonePage = document.querySelector(".page-phonetics");
+    if (phonePage) {
+      phonePage._scrollTop = phonePage.scrollTop;
+      phonePage.style.overflow = "hidden";
+    }
+
+    detail.removeAttribute("hidden");
+    restorePhoneticsViewport();
+  });
+});
+
+const resetPhoneticsRecord = (detail) => {
+  const recBtn = detail?.querySelector(".phonetics-record-btn");
+  if (recBtn) {
+    recBtn.classList.remove("recording", "scored");
+    recBtn.querySelector("span").textContent = "录音对比";
+  }
+  const scoreDiv = detail?.querySelector(".phonetics-score");
+  if (scoreDiv) scoreDiv.setAttribute("hidden", "");
+};
+
+const closePhoneticsDetail = ({ clearSelection = false } = {}) => {
+  const detail = document.querySelector(".phonetics-detail");
+  if (detail) {
+    resetPhoneticsRecord(detail);
+    detail.setAttribute("hidden", "");
+  }
+
+  const phonePage = document.querySelector(".page-phonetics");
+  if (phonePage) {
+    phonePage.style.overflow = "";
+    if (phonePage._scrollTop !== undefined) {
+      phonePage.scrollTop = phonePage._scrollTop;
+      delete phonePage._scrollTop;
+    }
+  }
+  restorePhoneticsViewport();
+
+  if (clearSelection) {
+    document.querySelectorAll(".phonetics-phonemes button.selected").forEach((b) => b.classList.remove("selected"));
+  }
+};
+
+document.querySelector(".page-phonetics")?.addEventListener("click", (e) => {
+  if (!e.target.closest(".phonetics-phonemes button") && !e.target.closest(".phonetics-detail")) {
+    closePhoneticsDetail({ clearSelection: true });
+  }
+});
+
+/* arrow-key navigation for phonetics grid (4 columns) */
+document.querySelector(".phonetics-phonemes")?.addEventListener("keydown", (e) => {
+  const btns = [...document.querySelectorAll(".phonetics-phonemes button")];
+  const idx = btns.indexOf(document.activeElement);
+  if (idx === -1) return;
+  const cols = 4;
+  const map = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols };
+  const delta = map[e.key];
+  if (delta === undefined) return;
+  e.preventDefault();
+  const next = btns[idx + delta];
+  if (next) next.focus();
+});
+
+/* detail listen button */
+document.querySelector(".phonetics-detail-listen")?.addEventListener("click", function () {
+  const orig = this.querySelector("span").textContent;
+  this.querySelector("span").textContent = "正在播放...";
+  this.disabled = true;
+
+  const phoneme = document.querySelector(".phonetics-detail-phoneme")?.textContent?.replace(/\//g, "").trim();
+  if (phoneme && typeof speechSynthesis !== "undefined") {
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(phoneme);
+    utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+    utter.rate = 0.7;
+    utter.onend = () => {
+      this.querySelector("span").textContent = orig;
+      this.disabled = false;
+    };
+    utter.onerror = () => {
+      this.querySelector("span").textContent = orig;
+      this.disabled = false;
+    };
+    speechSynthesis.speak(utter);
+  } else {
+    setTimeout(() => {
+      this.querySelector("span").textContent = orig;
+      this.disabled = false;
+    }, 1500);
+  }
+});
+
+/* click example word to pronounce */
+document.querySelector(".phonetics-detail-example")?.addEventListener("click", function () {
+  const word = this.querySelector("strong")?.textContent?.trim();
+  if (!word || typeof speechSynthesis === "undefined") return;
+
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(word);
+  utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+  utter.rate = 0.85;
+  speechSynthesis.speak(utter);
+
+  /* brief visual feedback */
+  this.style.background = "rgba(40,199,183,0.12)";
+  setTimeout(() => { this.style.background = ""; }, 300);
+});
+
+/* detail record button → record + score */
+document.querySelector(".phonetics-record-btn")?.addEventListener("click", function () {
+  const detail = this.closest(".phonetics-detail");
+  const scoreDiv = detail.querySelector(".phonetics-score");
+  const scoreValue = scoreDiv.querySelector(".phonetics-score-value");
+  const scoreArc = scoreDiv.querySelector(".score-arc");
+  const scoreLabel = scoreDiv.querySelector(".phonetics-score-label");
+
+  if (this.classList.contains("recording")) return; /* already recording */
+
+  /* start recording */
+  this.classList.add("recording");
+  this.querySelector("span").textContent = "正在录音...";
+  scoreDiv.setAttribute("hidden", "");
+
+  /* stop after 2s → show score */
+  setTimeout(() => {
+    this.classList.remove("recording");
+    this.classList.add("scored");
+    this.querySelector("span").textContent = "重新录音";
+
+    /* generate realistic score (75-96) */
+    const score = Math.floor(75 + Math.random() * 21);
+    const circumference = 2 * Math.PI * 28; /* r=28 */
+    const dash = (score / 100) * circumference;
+
+    scoreValue.textContent = score;
+    scoreArc.setAttribute("stroke-dasharray", `${dash} ${circumference}`);
+    scoreArc.style.color =
+      score >= 90 ? "#5F8B5F" : score >= 80 ? "#C49B3F" : "#c0392b";
+
+    scoreLabel.textContent =
+      score >= 90 ? "发音优秀！" : score >= 80 ? "发音良好" : "继续加油";
+
+    scoreDiv.removeAttribute("hidden");
+
+    /* if from recommendation, check for next phoneme */
+    const selectedBtn = document.querySelector(".page-phonetics .phonetics-phonemes button.selected");
+    const currentPhoneme = selectedBtn ? selectedBtn.dataset.phoneme : null;
+    if (score >= 90 && recommendedPhonemes.length > 0 && currentPhoneme === recommendedPhonemes[0]) {
+      recommendedPhonemes.shift();
+      if (recommendedPhonemes.length > 0) {
+        setTimeout(() => {
+          const toast = document.createElement("div");
+          toast.className = "makeup-toast";
+          toast.textContent = "发音优秀！试试练下一个 /" + recommendedPhonemes[0] + "/";
+          toast.setAttribute("role", "status");
+          document.querySelector(".screen")?.appendChild(toast);
+          requestAnimationFrame(() => {
+            toast.classList.add("show");
+            setTimeout(() => {
+              toast.classList.remove("show");
+              setTimeout(() => toast.remove(), 400);
+            }, 2200);
+          });
+        }, 600);
+      } else {
+        recommendedPhonemes = [];
+      }
+    }
+  }, 2000);
+});
+
+/* close detail + clear selection when leaving phonetics page */
+const phPage = document.querySelector(".page-phonetics");
+if (phPage) {
+  const observer = new MutationObserver(() => {
+    if (!phPage.classList.contains("active")) {
+      closePhoneticsDetail({ clearSelection: true });
+      /* clear recommended phonemes */
+      recommendedPhonemes = [];
+    }
+  });
+  observer.observe(phPage, { attributes: true, attributeFilter: ["class"] });
+}
+
+/* ════════════════════════════════════════════
+   单词消消乐 (word-match) — Duolingo 风格配对
+   ════════════════════════════════════════════ */
+
+const wordPairSets = {
+  course: [
+    { en: "coffee", zh: "咖啡" }, { en: "morning", zh: "早晨" }, { en: "hello", zh: "你好" },
+    { en: "water", zh: "水" }, { en: "apple", zh: "苹果" }, { en: "family", zh: "家庭" },
+    { en: "school", zh: "学校" }, { en: "music", zh: "音乐" }, { en: "book", zh: "书" },
+    { en: "friend", zh: "朋友" },
+  ],
+  daily: [
+    { en: "apple", zh: "苹果" }, { en: "music", zh: "音乐" }, { en: "window", zh: "窗户" },
+    { en: "garden", zh: "花园" }, { en: "book", zh: "书" }, { en: "water", zh: "水" },
+    { en: "morning", zh: "早晨" }, { en: "family", zh: "家庭" }, { en: "phone", zh: "电话" },
+    { en: "school", zh: "学校" },
+  ],
+  food: [
+    { en: "coffee", zh: "咖啡" }, { en: "bread", zh: "面包" }, { en: "rice", zh: "米饭" },
+    { en: "chicken", zh: "鸡肉" }, { en: "salad", zh: "沙拉" }, { en: "soup", zh: "汤" },
+    { en: "cake", zh: "蛋糕" }, { en: "juice", zh: "果汁" }, { en: "cheese", zh: "奶酪" },
+    { en: "sugar", zh: "糖" },
+  ],
+  travel: [
+    { en: "travel", zh: "旅行" }, { en: "hotel", zh: "酒店" }, { en: "ticket", zh: "票" },
+    { en: "station", zh: "车站" }, { en: "airport", zh: "机场" }, { en: "beach", zh: "海滩" },
+    { en: "bridge", zh: "桥" }, { en: "map", zh: "地图" }, { en: "passport", zh: "护照" },
+    { en: "museum", zh: "博物馆" },
+  ],
+  work: [
+    { en: "office", zh: "办公室" }, { en: "meeting", zh: "会议" }, { en: "report", zh: "报告" },
+    { en: "email", zh: "邮件" }, { en: "project", zh: "项目" }, { en: "client", zh: "客户" },
+    { en: "deadline", zh: "截止日期" }, { en: "salary", zh: "工资" }, { en: "interview", zh: "面试" },
+    { en: "contract", zh: "合同" },
+  ],
+};
+
+let wmTheme = "course";
+let wmRound = 1;
+const wmMaxRounds = 3;
+let wmRoundScores = [];
+let wmCurrentPairs = [];
+
+let wmState = {
+  selectedLeft: null,
+  selectedRight: null,
+  matched: new Set(),
+  locked: false,
+  attempts: 0,
+  correct: 0,
+  timerSec: 0,
+  timerInterval: null,
+  started: false,
+  streakCount: 0,
+  bestStreak: 0,
+};
+
+const wmPage = document.querySelector(".page-word-match");
+const wmBoard = wmPage?.querySelector(".wm-board");
+const wmColLeft = wmPage?.querySelector(".wm-col-left");
+const wmColRight = wmPage?.querySelector(".wm-col-right");
+const wmTimerEl = wmPage?.querySelector(".wm-timer span");
+const wmMatchedEl = wmPage?.querySelector(".wm-matched");
+const wmTotalEl = wmPage?.querySelector(".wm-total-pairs");
+const wmComplete = wmPage?.querySelector(".wm-complete");
+const wmRoundEnd = wmPage?.querySelector(".wm-round-end");
+const wmRoundInfo = wmPage?.querySelector(".wm-round-info strong");
+
+const shuffleArr = (arr) => arr.sort(() => Math.random() - 0.5);
+
+const startWMTimer = () => {
+  if (wmState.timerInterval) return;
+  wmState.timerInterval = setInterval(() => {
+    wmState.timerSec++;
+    const m = Math.floor(wmState.timerSec / 60);
+    const s = wmState.timerSec % 60;
+    if (wmTimerEl) wmTimerEl.textContent = `${m}:${String(s).padStart(2, "0")}`;
+  }, 1000);
+};
+
+const stopWMTimer = () => {
+  clearInterval(wmState.timerInterval);
+  wmState.timerInterval = null;
+};
+
+const resetWMState = () => {
+  stopWMTimer();
+  wmState = {
+    selectedLeft: null,
+    selectedRight: null,
+    matched: new Set(),
+    locked: false,
+    attempts: 0,
+    correct: 0,
+    timerSec: 0,
+    timerInterval: null,
+    started: false,
+    streakCount: 0,
+    bestStreak: 0,
+  };
+  if (wmTimerEl) wmTimerEl.textContent = "0:00";
+  if (wmMatchedEl) wmMatchedEl.textContent = "0";
+  if (wmComplete) wmComplete.setAttribute("hidden", "");
+  if (wmRoundEnd) wmRoundEnd.setAttribute("hidden", "");
+};
+
+const getWMWordPairs = () => {
+  const pool = wordPairSets[wmTheme] || wordPairSets.daily;
+  const count = 8;
+  const shuffled = shuffleArr([...pool]);
+  return shuffled.slice(0, Math.min(count, pool.length));
+};
+
+const initWMGame = () => {
+  resetWMState();
+  if (!wmBoard) return;
+
+  wmCurrentPairs = getWMWordPairs();
+
+  if (wmTotalEl) wmTotalEl.textContent = wmCurrentPairs.length;
+  if (wmRoundInfo) wmRoundInfo.textContent = "1";
+  wmRound = 1;
+  wmRoundScores = [];
+
+  const leftOrder = shuffleArr(wmCurrentPairs.map((p, i) => ({ ...p, key: i })));
+  const rightOrder = shuffleArr(wmCurrentPairs.map((p, i) => ({ ...p, key: i })));
+
+  wmColLeft.innerHTML = leftOrder.map((p) =>
+    `<button class="wm-tile" type="button" data-key="${p.key}" data-side="left">${p.en}</button>`
+  ).join("");
+
+  wmColRight.innerHTML = rightOrder.map((p) =>
+    `<button class="wm-tile" type="button" data-key="${p.key}" data-side="right">${p.zh}</button>`
+  ).join("");
+};
+
+const startNewWMRound = () => {
+  stopWMTimer();
+  wmState = {
+    selectedLeft: null,
+    selectedRight: null,
+    matched: new Set(),
+    locked: false,
+    attempts: 0,
+    correct: 0,
+    timerSec: 0,
+    timerInterval: null,
+    started: false,
+    streakCount: 0,
+    bestStreak: 0,
+  };
+  if (wmTimerEl) wmTimerEl.textContent = "0:00";
+  if (wmMatchedEl) wmMatchedEl.textContent = "0";
+  if (wmTotalEl) wmTotalEl.textContent = wmCurrentPairs.length;
+  if (wmRoundInfo) wmRoundInfo.textContent = `${wmRound}`;
+
+  const leftOrder = shuffleArr(wmCurrentPairs.map((p, i) => ({ ...p, key: i })));
+  const rightOrder = shuffleArr(wmCurrentPairs.map((p, i) => ({ ...p, key: i })));
+
+  wmColLeft.innerHTML = leftOrder.map((p) =>
+    `<button class="wm-tile" type="button" data-key="${p.key}" data-side="left">${p.en}</button>`
+  ).join("");
+
+  wmColRight.innerHTML = rightOrder.map((p) =>
+    `<button class="wm-tile" type="button" data-key="${p.key}" data-side="right">${p.zh}</button>`
+  ).join("");
+};
+
+const checkWMMatch = () => {
+  try {
+    if (wmState.selectedLeft === null || wmState.selectedRight === null) return;
+
+  const leftBtn = wmColLeft.querySelector(`[data-key="${wmState.selectedLeft}"]`);
+  const rightBtn = wmColRight.querySelector(`[data-key="${wmState.selectedRight}"]`);
+
+  wmState.attempts++;
+
+  if (wmState.selectedLeft === wmState.selectedRight) {
+    /* correct */
+    haptic.correct();
+    wmState.correct++;
+    wmState.streakCount++;
+    if (wmState.streakCount > wmState.bestStreak) wmState.bestStreak = wmState.streakCount;
+    wmState.matched.add(wmState.selectedLeft);
+
+    leftBtn.classList.add("correct");
+    rightBtn.classList.add("correct");
+
+    setTimeout(() => {
+      leftBtn.classList.add("matched");
+      rightBtn.classList.add("matched");
+    }, 300);
+
+    if (wmMatchedEl) wmMatchedEl.textContent = wmState.correct;
+
+    /* check round complete */
+    if (wmState.correct === wmCurrentPairs.length) {
+      stopWMTimer();
+      const acc = Math.round((wmState.correct / wmState.attempts) * 100);
+      wmRoundScores.push({ acc, time: wmState.timerSec, streak: wmState.bestStreak });
+
+      if (wmRound < wmMaxRounds) {
+        /* show round end */
+        const abortToken = { aborted: false };
+        wmPage._abortToken = abortToken;
+        setTimeout(() => {
+          if (abortToken.aborted) return;
+          const m = Math.floor(wmState.timerSec / 60);
+          const s = String(wmState.timerSec % 60).padStart(2, "0");
+          if (wmRoundEnd) {
+            wmRoundEnd.querySelector(".wm-round-time").textContent = `${m}:${s}`;
+            wmRoundEnd.querySelector(".wm-round-acc").textContent = `${acc}%`;
+            wmRoundEnd.querySelector(".wm-round-streak").textContent = wmState.bestStreak;
+            wmRoundEnd.removeAttribute("hidden");
+          }
+        }, 400);
+      } else {
+        /* final round complete */
+        setTimeout(() => {
+          const totalTime = wmRoundScores.reduce((s, r) => s + r.time, 0) + wmState.timerSec;
+          const totalAcc = Math.round(wmRoundScores.reduce((s, r) => s + r.acc, 0) / wmRoundScores.length);
+          const bestStreak = Math.max(...wmRoundScores.map((r) => r.streak), wmState.bestStreak);
+          const m = Math.floor(totalTime / 60);
+          const ss = String(totalTime % 60).padStart(2, "0");
+          if (wmComplete) {
+            wmComplete.querySelector(".wm-final-time").textContent = `${m}:${ss}`;
+            wmComplete.querySelector(".wm-final-acc").textContent = `${totalAcc}%`;
+            wmComplete.querySelector(".wm-final-score").textContent = `✦ ${bestStreak}`;
+            wmComplete.removeAttribute("hidden");
+          }
+        }, 500);
+      }
+    }
+  } else {
+    /* wrong */
+    haptic.wrong();
+    wmState.streakCount = 0;
+    leftBtn.classList.add("wrong");
+    rightBtn.classList.add("wrong");
+  }
+
+  /* reset selection after delay */
+  wmState.locked = true;
+  const capturedLeft = wmState.selectedLeft;
+  const capturedRight = wmState.selectedRight;
+  const wasMatch = wmState.matched.has(capturedLeft);
+  setTimeout(() => {
+    leftBtn?.classList.remove("selected", "correct", "wrong");
+    rightBtn?.classList.remove("selected", "correct", "wrong");
+    wmState.selectedLeft = null;
+    wmState.selectedRight = null;
+    wmState.locked = false;
+  }, wasMatch ? 400 : 500);
+  } catch (err) {
+    console.error("checkWMMatch error:", err);
+  }
+};
+
+/* theme selector */
+wmPage?.querySelector(".wm-theme")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-wm-theme]");
+  if (!btn) return;
+  wmPage.querySelectorAll("[data-wm-theme]").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  wmTheme = btn.dataset.wmTheme;
+  initWMGame();
+});
+
+wmBoard?.addEventListener("click", (e) => {
+  const tile = e.target.closest(".wm-tile");
+  if (!tile || wmState.locked) return;
+  if (tile.classList.contains("matched") || tile.classList.contains("correct")) return;
+
+  /* speak English word when tapping left tile */
+  if (tile.dataset.side === "left" && typeof speechSynthesis !== "undefined") {
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(tile.textContent.trim());
+    utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+    utter.rate = 0.85;
+    speechSynthesis.speak(utter);
+  }
+
+  /* start timer on first tap */
+  if (!wmState.started) {
+    wmState.started = true;
+    startWMTimer();
+  }
+
+  const side = tile.dataset.side;
+  const key = parseInt(tile.dataset.key);
+
+  if (side === "left") {
+    /* deselect previous left */
+    if (wmState.selectedLeft !== null) {
+      const prev = wmColLeft.querySelector(`[data-key="${wmState.selectedLeft}"]`);
+      prev?.classList.remove("selected");
+    }
+    if (wmState.selectedLeft === key && wmState.selectedRight !== null) {
+      /* tapping same left tile re-selects */
+      wmState.selectedLeft = key;
+      tile.classList.add("selected");
+      checkWMMatch();
+      return;
+    }
+    wmState.selectedLeft = key;
+    tile.classList.add("selected");
+  } else {
+    /* deselect previous right */
+    if (wmState.selectedRight !== null) {
+      const prev = wmColRight.querySelector(`[data-key="${wmState.selectedRight}"]`);
+      prev?.classList.remove("selected");
+    }
+    if (wmState.selectedRight === key && wmState.selectedLeft !== null) {
+      wmState.selectedRight = key;
+      tile.classList.add("selected");
+      checkWMMatch();
+      return;
+    }
+    wmState.selectedRight = key;
+    tile.classList.add("selected");
+  }
+
+  /* if both sides selected, check match */
+  if (wmState.selectedLeft !== null && wmState.selectedRight !== null) {
+    checkWMMatch();
+  }
+});
+
+/* restart button */
+wmPage?.querySelector(".wm-restart-btn")?.addEventListener("click", () => {
+  initWMGame();
+});
+
+/* next round button */
+wmPage?.querySelector(".wm-next-round-btn")?.addEventListener("click", () => {
+  wmRound++;
+  /* abort any pending round-end/complete popups */
+  if (wmPage._abortToken) wmPage._abortToken.aborted = true;
+  wmRoundEnd?.setAttribute("hidden", "");
+  startNewWMRound();
+});
+
+/* back / done button handled by global data-target handler */
+
+/* re-init game when entering the page */
+if (wmPage) {
+  const wmObserver = new MutationObserver(() => {
+    if (wmPage.classList.contains("active") && wmBoard?.children[0]?.children.length === 0) {
+      initWMGame();
+    } else if (!wmPage.classList.contains("active")) {
+      stopWMTimer();
+    }
+  });
+  wmObserver.observe(wmPage, { attributes: true, attributeFilter: ["class"] });
+
+  /* initial load */
+  if (wmPage.classList.contains("active")) {
+    initWMGame();
+  }
+}
+
+/* ════════════════════════════════════════════
+   错题本页 (errorbook)
+   ════════════════════════════════════════════ */
+
+const EB_KEY = "yks_errorbook";
+
+/* seed data for first load */
+function seedErrorbook() {
+  if (STORE.get(STORE.KEYS.ERRORBOOK)) return;
+  const seed = {
+    correctedCount: 12,
+    errors: [
+      { id: "eb1", cat: "grammar", date: "今天", mistake: "I go to school yesterday.", correct: "I went to school yesterday.", note: "过去时间用过去时，go 的过去式是 went", mastered: false },
+      { id: "eb2", cat: "pronounce", date: "今天", mistake: "θ/ → 发成了 /s", correct: "think · /θɪŋk/ · 舌尖轻触上齿", note: "/θ/ 需要舌尖轻触上齿，气流从舌齿间通过", mastered: false },
+      { id: "eb3", cat: "spell", date: "昨天", mistake: "recieve", correct: "receive", note: "记住：i before e except after c", mastered: false },
+      { id: "eb4", cat: "colloc", date: "昨天", mistake: "make a decision (✓) / do a decision (✗)", correct: "make a decision · make a mistake · make progress", note: "make 常用于表示「产生结果」的搭配", mastered: false },
+      { id: "eb5", cat: "grammar", date: "2 天前", mistake: "He don't like apples.", correct: "He doesn't like apples.", note: "第三人称单数用 doesn't，不是 don't", mastered: false },
+      { id: "eb6", cat: "pronounce", date: "3 天前", mistake: "v/ → 发成了 /w", correct: "very · /ˈveri/ · 上齿轻触下唇", note: "/v/ 上齿触碰下唇并振动声带，/w/ 双唇收圆无接触", mastered: false },
+    ]
+  };
+  try { STORE.setJSON(STORE.KEYS.ERRORBOOK, seed); } catch {}
+}
+
+/* render errorbook cards from localStorage data */
+function renderErrorbookCards(ebData, filterCat) {
+  const list = document.querySelector(".eb-list");
+  if (!list) return;
+
+  const errors = ebData.errors || [];
+  const visible = errors.filter(e => !e.mastered && (filterCat === "all" || !filterCat || e.cat === filterCat));
+
+  const catLabels = { grammar: "语法", pronounce: "发音", spell: "拼写", colloc: "搭配" };
+
+  list.innerHTML = visible.map(e => `
+    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}">
+      <div class="eb-card-head">
+        <span class="eb-type-tag">${catLabels[e.cat] || e.cat}</span>
+        <span class="eb-date">${e.date}</span>
+      </div>
+      <div class="eb-mistake">
+        <span class="eb-label">你的${e.cat === 'pronounce' ? '发音' : e.cat === 'spell' ? '拼写' : e.cat === 'colloc' ? '搭配' : '回答'}</span>
+        <strong>${e.mistake}</strong>
+      </div>
+      <div class="eb-correct">
+        <span class="eb-label">正确${e.cat === 'pronounce' ? '发音' : e.cat === 'spell' ? '拼写' : e.cat === 'colloc' ? '搭配' : '表达'}</span>
+        <strong>${e.correct}</strong>
+      </div>
+      <p class="eb-note">💡 ${e.note}</p>
+      <div class="eb-card-actions">
+        <button class="mode-button" type="button">重新练习</button>
+        <button type="button">已掌握</button>
+      </div>
+    </article>
+  `).join("");
+
+  /* update category active state */
+  document.querySelectorAll("[data-eb-cat]").forEach(b => {
+    b.classList.toggle("active", b.dataset.ebCat === (filterCat || "all"));
+  });
+
+  return visible.length;
+}
+
+/* sync errorbook stats from localStorage */
+function syncErrorbook() {
+  seedErrorbook();
+  let ebData;
+  try {
+    ebData = JSON.parse(STORE.get(STORE.KEYS.ERRORBOOK)) || { errors: [], correctedCount: 0 };
+  } catch { ebData = { errors: [], correctedCount: 0 }; }
+
+  /* render with current filter */
+  const activeCat = document.querySelector("[data-eb-cat].active")?.dataset?.ebCat || "all";
+  const reviewCount = renderErrorbookCards(ebData, activeCat);
+
+  /* update stats */
+  const statEls = document.querySelectorAll(".eb-stats article");
+  if (statEls.length >= 3) {
+    statEls[0].querySelector("strong").textContent = reviewCount;
+    statEls[1].querySelector("strong").textContent = ebData.correctedCount;
+
+    /* 连续正确 — 联动 streak */
+    let streak = 0;
+    try {
+      const data = JSON.parse(STORE.get(STORE.KEYS.STREAK));
+      if (data && data.days) streak = data.days;
+    } catch {}
+    statEls[2].querySelector("strong").textContent = streak + " 天";
+  }
+
+  /* toggle empty state */
+  const allVisible = (ebData.errors || []).filter(e => !e.mastered).length;
+  document.querySelector(".eb-empty")?.toggleAttribute("hidden", allVisible > 0);
+  document.querySelector(".eb-categories")?.toggleAttribute("hidden", allVisible === 0);
+  document.querySelector(".eb-actions-bar")?.toggleAttribute("hidden", allVisible === 0);
+}
+
+/* category filter */
+document.querySelector(".eb-categories")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const cat = btn.dataset.ebCat || "all";
+  try {
+    const ebData = JSON.parse(STORE.get(STORE.KEYS.ERRORBOOK));
+    if (ebData) renderErrorbookCards(ebData, cat);
+  } catch {}
+  document.querySelectorAll("[data-eb-cat]").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+});
+
+/* card actions */
+document.querySelector(".eb-list")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const card = btn.closest(".eb-card");
+  const text = btn.textContent.trim();
+  const ebId = card?.dataset?.ebId;
+
+  if (text === "已掌握" && ebId) {
+    card.style.transition = "opacity 0.35s ease, transform 0.35s ease";
+    card.style.opacity = "0";
+    card.style.transform = "translateX(24px)";
+    setTimeout(() => {
+      try {
+        const ebData = JSON.parse(STORE.get(STORE.KEYS.ERRORBOOK));
+        if (ebData) {
+          const err = ebData.errors.find(e => e.id === ebId);
+          if (err && !err.mastered) {
+            err.mastered = true;
+            ebData.correctedCount = (ebData.correctedCount || 0) + 1;
+          }
+          STORE.setJSON(STORE.KEYS.ERRORBOOK, ebData);
+        }
+      } catch {}
+      syncErrorbook();
+    }, 350);
+  } else if (text === "重新练习") {
+    switchPage("word-practice");
+  }
+});
+
+/* retry all */
+document.querySelector(".eb-retry-all")?.addEventListener("click", () => {
+  switchPage("word-practice");
+});
+
+/* enter hook */
+pageHooks.errorbook = {
+  onEnter() {
+    syncErrorbook();
+  },
+};
+
+/* ════════════════════════════════════════════
+   设置页 (settings)
+   ════════════════════════════════════════════ */
+/* toggle switches */
+document.querySelectorAll(".toggle").forEach((toggle) => {
+  toggle.addEventListener("click", () => {
+    toggle.classList.toggle("on");
+  });
+});
+
+/* segmented controls (每日目标 10/15/30) */
+document.querySelectorAll(".segmented-control button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const group = btn.closest(".segmented-control");
+    group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+  });
+});
+
+/* small switches (US/UK, 小/中/大) */
+document.querySelectorAll(".small-switch button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const group = btn.closest(".small-switch");
+    group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    /* accent switch also updates phonetics page */
+    if (group.dataset.switch === "accent") {
+      switchPhoneticsAccent(btn.dataset.accent);
+    }
+    /* fontsize switch syncs reader (global) */
+    if (group.dataset.switch === "fontsize") {
+      applyGlobalFontSize(parseInt(btn.dataset.font, 10));
+    }
+  });
+});
+
+/* ════════════════════════════════════════════
+   课程页 (lesson) — Falou 4-step flow
+   ════════════════════════════════════════════ */
+const lessonStepNames = ["听", "说", "写", "挑战"];
+
+function updateLessonStepStrip() {
+  const strip = document.querySelector(".lesson-stage-strip");
+
+  if (!strip) return;
+  const spans = strip.querySelectorAll("span");
+  spans.forEach((s, i) => {
+    s.classList.remove("done", "active");
+    if (i + 1 < lessonStep) s.classList.add("done");
+    else if (i + 1 === lessonStep) s.classList.add("active");
+  });
+
+  /* hide all step cards */
+  document.querySelectorAll(".lesson-step-card[data-step]").forEach((c) => c.setAttribute("hidden", ""));
+
+  /* show current step card (steps 1-4) */
+  if (lessonStep >= LESSON_STEP.LISTEN && lessonStep <= LESSON_STEP.CHALLENGE) {
+    const card = document.querySelector(`.lesson-step-card[data-step="${lessonStep}"]`);
+    if (card) card.removeAttribute("hidden");
+  }
+  /* step 5 = summary, handled by revealLessonSummary */
+}
+
+const advanceLessonStep = () => {
+  try {
+    if (lessonStep < LESSON_STEP.CHALLENGE) {
+      lessonStep++;
+      if (lessonStep === LESSON_STEP.SPEAK) {
+        speakIndex = 0;
+        resetSpeakFlow();
+      }
+      if (lessonStep === LESSON_STEP.WRITE) {
+        const input = document.querySelector(".wi-input");
+        input?.focus();
+        updateLessonStepStrip();
+        return;
+      }
+      updateLessonStepStrip();
+    } else if (lessonStep === LESSON_STEP.CHALLENGE) {
+      lessonStep = LESSON_STEP.DONE;
+      revealLessonSummary();
+    }
+  } catch (err) {
+    console.error("advanceLessonStep error:", err);
+  }
+};
+
+updateLessonStepStrip();
+
+const revealLessonSummary = () => {
+  /* hide all step cards */
+  document.querySelectorAll(".lesson-step-card[data-step]").forEach((c) => c.setAttribute("hidden", ""));
+  const extension = document.querySelector(".lesson-extension");
+  const summary = document.querySelector(".lesson-summary");
+
+  if (extension) extension.removeAttribute("hidden");
+  if (summary) summary.removeAttribute("hidden");
+
+  updateLessonStepStrip();
+
+  /* randomise summary score slightly */
+  const scoreEl = summary?.querySelector(".summary-score strong");
+  if (scoreEl) scoreEl.textContent = Math.min(99, Math.max(60, coachBaseScore + Math.floor((Math.random() - 0.4) * 8)));
+};
+
+/* step strip click */
+document.querySelector(".lesson-stage-strip")?.addEventListener("click", (e) => {
+  const span = e.target.closest("span");
+  if (!span) return;
+  const spans = Array.from(e.currentTarget.querySelectorAll("span"));
+  const idx = spans.indexOf(span);
+  if (idx < 0) return;
+  const targetStep = idx + 1;
+  /* allow going to any already-unlocked or next step (max step 4) */
+  if (targetStep <= lessonStep + 1 && targetStep <= LESSON_STEP.CHALLENGE) {
+    lessonStep = targetStep;
+    if (lessonStep === LESSON_STEP.SPEAK) {
+      speakIndex = 0;
+      resetSpeakFlow();
+    }
+    if (lessonStep === LESSON_STEP.WRITE) {
+      const input = document.querySelector(".wi-input");
+      input?.focus(); /* 同步聚焦，保持用户手势链 */
+    }
+    updateLessonStepStrip();
+  }
+});
+
+/* ── Lesson step-card interactions (delegated on the lesson page) ── */
+const lessonPage = document.querySelector(".page-lesson-detail");
+lessonPage?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+
+  /* replay / play button (any step card) */
+  if (btn.closest(".step-kicker") && btn.querySelector("svg") && !btn.classList.contains("step-play-btn")) {
+    const icon = btn.querySelector("svg");
+    if (icon) { icon.style.transform = "scale(0.9)"; setTimeout(() => icon.style.transform = "", 160); }
+    return;
+  }
+
+  /* Step 1: continue button */
+  if (btn.closest(".step-action") && lessonStep === LESSON_STEP.LISTEN) {
+    advanceLessonStep();
+    return;
+  }
+
+  /* Step 3: typing check */
+  if (btn.classList.contains("wa-reset")) {
+    resetWriteInput();
+    return;
+  }
+  if (btn.classList.contains("wa-check")) {
+    checkWriteInput();
+    return;
+  }
+
+  /* Step 3: hint reveal */
+  if (btn.classList.contains("ws-hint-btn")) {
+    revealWriteHint(btn);
+    return;
+  }
+
+  /* Step 2 complete → advance to Step 3 (user tap = keyboard trigger) */
+  if (btn.classList.contains("step2-done")) {
+    step2Complete = false;
+    advanceLessonStep();
+    return;
+  }
+
+  /* push-talk (Step 2 & Step 4) */
+  if (btn.closest(".push-talk-area")) {
+    handlePushTalk(btn);
+    return;
+  }
+});
+
+/* Step 3: enable check button as user types, toggle prompt */
+lessonPage?.addEventListener("input", (e) => {
+  if (!e.target.classList.contains("wi-input")) return;
+  const val = e.target.value.trim();
+  const checkBtn = document.querySelector(".wa-check");
+  if (checkBtn) checkBtn.disabled = val === "";
+  /* show/hide prompt */
+  const bubble = e.target.closest(".ws-input-bubble");
+  if (bubble) bubble.classList.toggle("has-value", val !== "");
+});
+
+/* ── Step 2 Falou flow ── */
+function resetSpeakFlow() {
+  speakIndex = 0;
+  step2Complete = false;
+  const hint = document.querySelector(".low-score-hint");
+  if (hint) hint.setAttribute("hidden", "");
+  const score = document.querySelector(".speak-score");
+  if (score) score.setAttribute("hidden", "");
+  /* reset push-talk button back to normal */
+  const pushBtn = document.querySelector(".step-speak .push-talk-button");
+  if (pushBtn) {
+    pushBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a4 4 0 0 0 4-4V7a4 4 0 0 0-8 0v4a4 4 0 0 0 4 4Z"/><path d="M5 21a7 7 0 0 1 14 0"/></svg>';
+    pushBtn.classList.remove("step2-done");
+  }
+  updateSpeakDisplay();
+}
+
+function updateSpeakDisplay() {
+  const item = speakSequence[speakIndex];
+  if (!item) return;
+
+  /* update focus area */
+  const label = document.querySelector(".sf-label");
+  const word = document.querySelector(".sf-word");
+  const hintEl = document.querySelector(".sf-hint");
+  if (label) label.textContent = item.label;
+  if (word) word.textContent = item.text;
+  if (hintEl) hintEl.textContent = item.hint;
+
+  /* update progress dots */
+  const progress = document.querySelector(".speak-progress");
+  if (progress) {
+    progress.innerHTML = "";
+    speakSequence.forEach((_, i) => {
+      const dot = document.createElement("span");
+      dot.className = "sp-dot";
+      if (i < speakIndex) dot.classList.add("done");
+      if (i === speakIndex) dot.classList.add("active");
+      progress.appendChild(dot);
+    });
+  }
+}
+
+/* step2Complete declared at top of file (BUG-02 fix) */
+
+function advanceSpeakItem() {
+  speakIndex++;
+  if (speakIndex < speakSequence.length) {
+    /* show score briefly then transition */
+    const score = document.querySelector(".speak-score");
+    if (score) score.removeAttribute("hidden");
+    setTimeout(() => {
+      if (score) score.setAttribute("hidden", "");
+      updateSpeakDisplay();
+    }, 600);
+  } else {
+    /* Step 2 done — show "继续" button, wait for user tap */
+    step2Complete = true;
+    const pushBtn = document.querySelector(".step-speak .push-talk-button");
+    if (pushBtn) {
+      pushBtn.textContent = "继续写作";
+      pushBtn.classList.add("step2-done");
+    }
+  }
+}
+
+/* ── Write input (Step 3) ── */
+const TARGET_SENTENCE = "My name is Li Ming.";
+
+function resetWriteInput() {
+  const input = document.querySelector(".wi-input");
+  const checkBtn = document.querySelector(".wa-check");
+  const bubble = document.querySelector(".ws-you .ws-content");
+  if (input) {
+    input.value = "";
+    input.focus();
+  }
+  if (bubble) bubble.classList.remove("correct-bubble", "wrong-bubble");
+  if (checkBtn) {
+    checkBtn.disabled = true;
+    checkBtn.textContent = "检查";
+    checkBtn.style.background = "";
+    checkBtn.style.color = "";
+  }
+}
+
+function checkWriteInput() {
+  const input = document.querySelector(".wi-input");
+  const checkBtn = document.querySelector(".wa-check");
+  const bubble = document.querySelector(".ws-you .ws-content");
+  if (!input) return;
+
+  const userAnswer = input.value.trim();
+  /* Normalize: collapse spaces, trim trailing period issues */
+  const normalized = userAnswer.replace(/\s+/g, " ");
+  const targetNorm = TARGET_SENTENCE.replace(/\s+/g, " ");
+
+  if (normalized === targetNorm || normalized.replace(/\.$/, "") === targetNorm.replace(/\.$/, "")) {
+    /* correct */
+    haptic.correct();
+    if (bubble) { bubble.classList.add("correct-bubble"); bubble.classList.remove("wrong-bubble"); }
+    if (checkBtn) {
+      checkBtn.textContent = "✓ 正确！";
+      checkBtn.disabled = true;
+      checkBtn.style.background = "var(--moss-500)";
+      checkBtn.style.color = "#fff";
+    }
+    setTimeout(() => advanceLessonStep(), 700);
+  } else {
+    /* wrong */
+    haptic.wrong();
+    if (bubble) { bubble.classList.add("wrong-bubble"); bubble.classList.remove("correct-bubble"); }
+    if (checkBtn) {
+      checkBtn.textContent = "不对，再试试";
+      checkBtn.style.background = "rgba(200,100,80,0.2)";
+      checkBtn.style.color = "#a04030";
+    }
+    /* encouragement after wrong answer */
+    const encEl = document.getElementById("wsHint");
+    const encourageTexts = ["没关系，记住这个句子就好。", "别着急，多看一遍。", "已经很接近了，再试试。"];
+    const encourage = encourageTexts[Math.floor(Math.random() * encourageTexts.length)];
+    if (encEl) {
+      encEl.textContent = encourage;
+      encEl.removeAttribute("hidden");
+    }
+    setTimeout(() => {
+      if (bubble) bubble.classList.remove("wrong-bubble");
+      if (checkBtn) {
+        checkBtn.textContent = "检查";
+        checkBtn.style.background = "";
+        checkBtn.style.color = "";
+      }
+      if (encEl) {
+        encEl.textContent = "";
+        encEl.setAttribute("hidden", "");
+      }
+    }, 1500);
+  }
+}
+
+let hintTimer = null;
+
+function revealWriteHint(btn) {
+  const input = document.querySelector(".wi-input");
+  if (!input) return;
+
+  /* already revealing, ignore */
+  if (hintTimer) return;
+
+  /* save current user input */
+  const previous = input.value;
+
+  /* show answer in the bubble */
+  input.value = TARGET_SENTENCE;
+  input.style.color = "var(--moss-600)";
+
+  hintTimer = setTimeout(() => {
+    input.value = previous;
+    input.style.color = "";
+    hintTimer = null;
+    input.focus();
+  }, 1000);
+}
+
+function handlePushTalk(btn) {
+  if (!btn.classList.contains("push-talk-button")) return;
+  btn.style.transform = "scale(0.92)";
+  btn.style.background = "var(--moss-200)";
+  setTimeout(() => {
+    btn.style.transform = "";
+    btn.style.background = "";
+    const score = Math.min(94, Math.max(50, coachBaseScore - 15 + Math.floor((Math.random() - 0.4) * 12)));
+    coachBaseScore = Math.round(coachBaseScore * 0.9 + score * 0.1);
+
+    if (lessonStep === LESSON_STEP.SPEAK) {
+      /* Step 2: AI graded speaking — must pass ≥60 to advance */
+      if (score >= 60) {
+        lessonLowScoreCount = 0;
+        const hint = document.querySelector(".low-score-hint");
+        if (hint) hint.setAttribute("hidden", "");
+        const scoreEl = document.querySelector(".speak-score strong");
+        if (scoreEl) scoreEl.textContent = score;
+        advanceSpeakItem();
+      } else {
+        lessonLowScoreCount++;
+        if (lessonLowScoreCount >= 3) {
+          const hint = document.querySelector(".low-score-hint");
+          if (hint) {
+            hint.innerHTML = `<p>这句话有点长，先把这几个词读准？</p>
+            <span class="ls-syllables"><em>my</em><em>name</em><em>is</em></span>
+            <button type="button" class="small-ghost">逐个练习</button>`;
+            hint.removeAttribute("hidden");
+          }
+        }
+      }
+    } else if (lessonStep === LESSON_STEP.CHALLENGE) {
+      /* Step 4: free response, no gate */
+      setTimeout(() => advanceLessonStep(), 400);
+    }
+  }, 800);
+}
+
+/* push-to-talk — delegated on lesson page for multiple buttons */
+let pushTimer = null;
+let activePushBtn = null;
+
+lessonPage?.addEventListener("pointerdown", (e) => {
+  const btn = e.target.closest(".push-talk-button");
+  if (!btn) return;
+  haptic.recordStart();
+  activePushBtn = btn;
+  btn.classList.add("recording");
+  btn.querySelector("span").textContent = "正在听...";
+  btn.setAttribute("aria-label", "正在录音");
+
+  pushTimer = setTimeout(() => {
+    if (!activePushBtn) return;
+    activePushBtn.classList.remove("recording");
+    const score = Math.min(95, Math.max(45, coachBaseScore - 20 + Math.floor((Math.random() - 0.4) * 10)));
+    activePushBtn.querySelector("span").textContent = `得分 ${score}`;
+    activePushBtn.setAttribute("aria-label", `得分 ${score}`);
+
+    if (lessonStep === LESSON_STEP.SPEAK) {
+      if (score < 60) {
+        lessonLowScoreCount++;
+        if (lessonLowScoreCount >= 3) {
+          const hint = document.querySelector(".low-score-hint");
+          if (hint) {
+            hint.innerHTML = `<p>这句话有点长，先把这几个词读准？</p>
+            <span class="ls-syllables"><em>my</em><em>name</em><em>is</em></span>
+            <button type="button" class="small-ghost">逐个练习</button>`;
+            hint.removeAttribute("hidden");
+          }
+        }
+      } else {
+        lessonLowScoreCount = 0;
+        const hint = document.querySelector(".low-score-hint");
+        if (hint) hint.setAttribute("hidden", "");
+        const scoreEl = document.querySelector(".speak-score strong");
+        if (scoreEl) scoreEl.textContent = score;
+        advanceSpeakItem();
+      }
+    } else if (lessonStep === LESSON_STEP.CHALLENGE) {
+      setTimeout(() => advanceLessonStep(), 400);
+    }
+
+    /* reset label after a moment */
+    setTimeout(() => {
+      if (activePushBtn) {
+        activePushBtn.querySelector("span").textContent = "按住说话";
+        activePushBtn.setAttribute("aria-label", "按住说话");
+        activePushBtn = null;
+      }
+    }, 1500);
+  }, 1600);
+});
+
+lessonPage?.addEventListener("pointerup", () => {
+  if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+  if (activePushBtn?.classList.contains("recording")) {
+    activePushBtn.classList.remove("recording");
+    activePushBtn.querySelector("span").textContent = "按住说话";
+    activePushBtn = null;
+  }
+});
+
+lessonPage?.addEventListener("pointerleave", (e) => {
+  /* fire when pointer leaves the lesson page entirely — cancel any active push-talk */
+  if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+  if (activePushBtn?.classList.contains("recording")) {
+    activePushBtn.classList.remove("recording");
+    activePushBtn.querySelector("span").textContent = "按住说话";
+    activePushBtn = null;
+  }
+});
+
+/* summary → navigate */
+document.querySelector(".lesson-summary")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const target = btn.dataset.target;
+  if (target) {
+    /* reset lesson state for next visit */
+    lessonStep = LESSON_STEP.LISTEN;
+    lessonLowScoreCount = 0;
+    speakIndex = 0;
+    updateLessonStepStrip();
+    /* restore normal layout */
+    document.querySelector(".lesson-stage-strip")?.removeAttribute("hidden");
+    document.querySelector(".lesson-extension")?.setAttribute("hidden", "");
+    document.querySelector(".lesson-summary")?.setAttribute("hidden", "");
+    resetSpeakFlow();
+    resetWriteInput();
+    const h1 = document.querySelector(".page-lesson-detail .sub-nav h1");
+    if (h1) h1.textContent = "自我介绍";
+    switchPage(target);
+  }
+});
+
+/* lesson extension buttons */
+document.querySelector(".lesson-extension")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const target = btn.dataset.target;
+  if (target) switchPage(target);
+});
+
+/* ════════════════════════════════════════════
+   词库页 (vocab)
+   ════════════════════════════════════════════ */
+
+function syncVocab() {
+  let store;
+  try { store = STORE.getJSON(STORE.KEYS.WORDS, {}); }
+  catch { store = {}; }
+
+  /* seed demo data on first visit */
+  if (Object.keys(store).length === 0) {
+    const now = Date.now();
+    const seed = [
+      { text: "coffee", trans: "/ˈkɒfi/ · 咖啡", type: "reading", count: 4, struggles: 0, lastSeen: now - 3600000, reviews: 3 },
+      { text: "please", trans: "/pliːz/ · 请", type: "course", count: 2, struggles: 0, lastSeen: now - 86400000, reviews: 1 },
+      { text: "large", trans: "/lɑːrdʒ/ · 大号的", type: "course", count: 1, struggles: 1, lastSeen: now - 172800000, reviews: 1 },
+      { text: "nervous", trans: "/ˈnɜːrvəs/ · 紧张的", type: "course", count: 2, struggles: 2, lastSeen: now - 259200000, reviews: 0 },
+      { text: "station", trans: "/ˈsteɪʃən/ · 车站", type: "reading", count: 3, struggles: 0, lastSeen: now - 7200000, reviews: 2 },
+      { text: "sugar", trans: "/ˈʃʊɡər/ · 糖", type: "reading", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
+      { text: "morning", trans: "/ˈmɔːrnɪŋ/ · 早晨", type: "course", count: 5, struggles: 0, lastSeen: now - 1800000, reviews: 4 },
+      { text: "hello", trans: "/həˈloʊ/ · 你好", type: "course", count: 8, struggles: 0, lastSeen: now - 600000, reviews: 5 },
+      { text: "restaurant", trans: "/ˈrestərɑːnt/ · 餐厅", type: "reading", count: 2, struggles: 1, lastSeen: now - 43200000, reviews: 1 },
+      { text: "airport", trans: "/ˈerpɔːrt/ · 机场", type: "reading", count: 3, struggles: 0, lastSeen: now - 7200000, reviews: 2 },
+      { text: "menu", trans: "/ˈmenjuː/ · 菜单", type: "lookup", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
+      { text: "neighbor", trans: "/ˈneɪbər/ · 邻居", type: "reading", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
+      { text: "journey", trans: "/ˈdʒɜːrni/ · 旅程", type: "course", count: 2, struggles: 0, lastSeen: now - 72000000, reviews: 2 },
+      { text: "delicious", trans: "/dɪˈlɪʃəs/ · 美味的", type: "reading", count: 1, struggles: 1, lastSeen: now - 259200000, reviews: 0 },
+      { text: "important", trans: "/ɪmˈpɔːrtnt/ · 重要的", type: "course", count: 3, struggles: 0, lastSeen: now - 3600000, reviews: 3 },
+      { text: "weather", trans: "/ˈweðər/ · 天气", type: "course", count: 4, struggles: 0, lastSeen: now - 7200000, reviews: 4 },
+      { text: "ticket", trans: "/ˈtɪkɪt/ · 票", type: "lookup", count: 2, struggles: 0, lastSeen: now - 86400000, reviews: 1 },
+      { text: "breakfast", trans: "/ˈbrekfəst/ · 早餐", type: "reading", count: 2, struggles: 0, lastSeen: now - 3600000, reviews: 2 },
+    ];
+    seed.forEach(w => { store[w.text] = w; });
+    try { STORE.setJSON(STORE.KEYS.WORDS, store); } catch {}
+  }
+
+  const words = Object.values(store);
+
+  /* stats */
+  const total = words.length;
+  const mastered = words.filter(w => (w.reviews || 0) >= 3 && (w.struggles || 0) === 0).length;
+  const toReview = words.filter(w => {
+    if ((w.struggles || 0) > 0) return true;
+    const days = (Date.now() - w.lastSeen) / 86400000;
+    return (w.reviews || 0) < 3 || days > 1.5;
+  }).length;
+
+  const statEls = document.querySelectorAll(".vocab-stats article");
+  if (statEls.length >= 3) {
+    statEls[0].querySelector("strong").textContent = total;
+    statEls[1].querySelector("strong").textContent = mastered;
+    statEls[2].querySelector("strong").textContent = toReview;
+  }
+
+  /* capacity hint */
+  const cap = document.querySelector(".vocab-limit span");
+  if (cap) cap.textContent = `还可保存 ${Math.max(0, 500 - total)} 个词`;
+
+  /* render word list */
+  const list = document.querySelector(".word-list");
+  if (list) {
+    const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
+    list.innerHTML = words.length === 0 ? "" : words.map(w => {
+      const isMastered = (w.reviews || 0) >= 3 && (w.struggles || 0) === 0;
+      const needsReview = !isMastered && ((w.struggles || 0) > 0 || (Date.now() - w.lastSeen) / 86400000 > 1.5);
+      let tagClass = "";
+      let tagText = sourceLabels[w.type] || (w.type || "");
+      if (isMastered) { tagClass = ""; }
+      else if ((w.struggles || 0) > 0) { tagClass = "warn"; tagText = "需加强"; }
+      else if (needsReview) { tagClass = "review"; tagText = "待复习"; }
+      return `
+        <article>
+          <div><strong>${w.text}</strong><span>${w.trans || ""} · ${w.type || ""}</span></div>
+          <em class="${tagClass}">${tagText}</em>
+        </article>`;
+    }).join("");
+    /* show/hide empty state */
+    document.querySelector(".vocab-empty")?.toggleAttribute("hidden", words.length > 0);
+    document.querySelector(".vocab-no-results")?.setAttribute("hidden", "");
+  }
+
+  /* update review deck from real data */
+  const candidates = Object.values(store)
+    .filter(w => (w.struggles || 0) > 0 || (w.reviews || 0) < 3)
+    .sort((a, b) => (b.struggles || 0) - (a.struggles || 0) || a.lastSeen - b.lastSeen)
+    .slice(0, 5);
+  if (candidates.length > 0) {
+    vocabReviewDeck.length = 0;
+    const now = Date.now();
+    candidates.forEach(w => {
+      const daysUntil = Math.max(0.5, Math.ceil(((w.lastSeen || now) + 86400000 * ((w.reviews || 0) + 1) - now) / 86400000 * 2) / 2);
+      const nextLabel = daysUntil <= 0.5 ? "今晚" : daysUntil <= 1 ? "明天" : Math.ceil(daysUntil) + "天后";
+      vocabReviewDeck.push({
+        word: w.text,
+        phonetic: w.trans || "",
+        meaning: w.trans || "",
+        source: (w.type === "course" ? "课程" : w.type === "reading" ? "阅读" : "查词") + (w.count ? " · 出现" + w.count + "次" : ""),
+        nextReview: nextLabel
+      });
+    });
+  }
+  vocabReviewIndex = 0;
+  vocabKnown = 0;
+  vocabUnknown = 0;
+  updateFlashCard();
+  document.querySelector(".vocab-review-done")?.setAttribute("hidden", "");
+  if (candidates.length > 0) {
+    document.querySelector(".flash-card")?.removeAttribute("hidden");
+    document.querySelector(".vocab-review-summary")?.removeAttribute("hidden");
+  } else {
+    document.querySelector(".flash-card")?.setAttribute("hidden", "");
+    document.querySelector(".vocab-review-summary")?.setAttribute("hidden", "");
+  }
+}
+
+let vocabReviewDeck = [
+  { word: "station", phonetic: "/ˈsteɪʃən/", meaning: "车站", source: "A1 阅读", nextReview: "今晚" },
+  { word: "nervous", phonetic: "/ˈnɜːrvəs/", meaning: "紧张的", source: "课程", nextReview: "明天" },
+  { word: "please", phonetic: "/pliːz/", meaning: "请", source: "课程", nextReview: "2天后" },
+  { word: "large", phonetic: "/lɑːrdʒ/", meaning: "大号的", source: "课程", nextReview: "3天后" },
+  { word: "sugar", phonetic: "/ˈʃʊɡər/", meaning: "糖", source: "阅读", nextReview: "5天后" },
+];
+let vocabReviewIndex = 0;
+let vocabKnown = 0;
+let vocabUnknown = 0;
+
+function updateVocabDetailCard() {
+  const detail = document.querySelector(".word-detail-card");
+  if (!detail) return;
+  const current = vocabReviewDeck[vocabReviewIndex] || vocabReviewDeck[0];
+  if (!current) return;
+  const title = detail.querySelector(".detail-head strong");
+  const sub = detail.querySelector(".detail-head small");
+  const sources = detail.querySelectorAll(".detail-sources span");
+  if (title) title.textContent = current.word || "coffee";
+  if (sub) sub.textContent = `${getDisplayPhonetic(current.phonetic || "")} · ${current.meaning || ""}`.trim();
+  if (sources[0]) sources[0].textContent = current.source || "课程";
+  if (sources[1]) sources[1].textContent = "下次复习：" + (current.nextReview || "今晚");
+}
+const updateFlashCard = () => {
+  const card = document.querySelector(".flash-card");
+  if (!card) return;
+
+  if (vocabReviewIndex >= vocabReviewDeck.length) {
+    /* all cards done */
+    card.setAttribute("hidden", "");
+    const summary = document.querySelector(".vocab-review-summary");
+    if (summary) summary.setAttribute("hidden", "");
+    const done = document.querySelector(".vocab-review-done");
+    if (done) {
+      done.removeAttribute("hidden");
+      done.querySelector("span").textContent = `认识 ${vocabKnown} 张 · 不认识 ${vocabUnknown} 张`;
+      done.querySelector("p").textContent = `${vocabUnknown} 张不认识的卡已安排到明天复习。`;
+    }
+    return;
+  }
+
+  const w = vocabReviewDeck[vocabReviewIndex];
+  card.querySelector("h2").textContent = w.word;
+  card.querySelector("span").textContent = `${getDisplayPhonetic(w.phonetic)} · ${w.meaning}`;
+  card.querySelector("small").textContent = `来自 ${w.source} · 下次复习：${w.nextReview}`;
+};
+
+/* flash card 不认识 / 认识 */
+document.querySelector(".flash-card")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const text = btn.textContent.trim();
+
+  if (text === "认识") {
+    vocabKnown++;
+  } else {
+    vocabUnknown++;
+  }
+  vocabReviewIndex++;
+  updateFlashCard();
+});
+
+/* word list item click → detail card */
+document.querySelector(".word-list")?.addEventListener("click", (e) => {
+  const article = e.target.closest("article");
+  if (!article) return;
+
+  const strong = article.querySelector("strong");
+  const span = article.querySelector("div > span");
+  if (!strong) return;
+
+  const detail = document.querySelector(".word-detail-card");
+  if (!detail) return;
+
+  detail.querySelector(".detail-head strong").textContent = strong.textContent;
+  const phoneticMeaning = span?.textContent || "";
+  detail.querySelector(".detail-head small").textContent = phoneticMeaning;
+  /* keep the training card anchored while updating the selected word */
+  document.querySelector(".word-list")?.removeAttribute("hidden");
+  document.querySelector(".vocab-tabs")?.removeAttribute("hidden");
+  document.querySelector(".vocab-source-tabs")?.removeAttribute("hidden");
+  detail.removeAttribute("hidden");
+});
+
+/* word detail card actions */
+document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const text = btn.textContent.trim();
+
+  if (text === "打开查词") {
+    screen?.classList.remove("search-open");
+    document.querySelector(".dictionary-sheet")?.removeAttribute("hidden");
+    screen?.classList.add("sheet-open");
+  } else if (text === "开始训练") {
+    /* hide detail, go to word-practice */
+    document.querySelector(".word-detail-card")?.removeAttribute("hidden");
+    document.querySelector(".word-list")?.removeAttribute("hidden");
+    document.querySelector(".vocab-tabs")?.removeAttribute("hidden");
+    document.querySelector(".vocab-source-tabs")?.removeAttribute("hidden");
+    switchPage("word-practice");
+  }
+});
+
+/* vocab back button uses the normal navigation handler; keep the training card persistent. */
+
+/* vocab tab filtering — toggle visibility of word list items based on tab */
+document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+
+  const filter = btn.textContent.trim();
+  
+  /* 收藏标签跳转到收藏页面 */
+  if (filter === "收藏") {
+    switchPage("favorites");
+    return;
+  }
+
+  /* update active state */
+  e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  const items = document.querySelectorAll(".word-list article");
+  const empty = document.querySelector(".vocab-empty");
+  const noResults = document.querySelector(".vocab-no-results");
+  const flashCard = document.querySelector(".flash-card");
+  const reviewSummary = document.querySelector(".vocab-review-summary");
+  const reviewDone = document.querySelector(".vocab-review-done");
+  const wordList = document.querySelector(".word-list");
+
+  let visibleCount = 0;
+
+  items.forEach((item) => {
+    const em = item.querySelector("em");
+    const tag = em?.textContent.trim() || "";
+    let show = false;
+
+    switch (filter) {
+      case "全部": show = true; break;
+      case "待复习": show = tag === "待复习" || em?.classList.contains("review"); break;
+      case "已掌握": show = tag !== "待复习" && tag !== "需加强" && !em?.classList.contains("review") && !em?.classList.contains("warn"); break;
+      case "需加强": show = tag === "需加强" || em?.classList.contains("warn"); break;
+    }
+
+    if (show) {
+      item.removeAttribute("hidden");
+      visibleCount++;
+    } else {
+      item.setAttribute("hidden", "");
+    }
+  });
+
+  /* toggle empty states */
+  if (visibleCount === 0) {
+    wordList?.setAttribute("hidden", "");
+    noResults?.removeAttribute("hidden");
+    if (flashCard) flashCard.setAttribute("hidden", "");
+    if (reviewSummary) reviewSummary.setAttribute("hidden", "");
+  } else {
+    wordList?.removeAttribute("hidden");
+    noResults?.setAttribute("hidden", "");
+  }
+  /* hide review sections when filtering */
+  if (filter !== "全部") {
+    if (flashCard) flashCard.setAttribute("hidden", "");
+    if (reviewSummary) reviewSummary.setAttribute("hidden", "");
+    if (reviewDone) reviewDone.setAttribute("hidden", "");
+  } else {
+    if (flashCard && vocabReviewIndex < vocabReviewDeck.length) flashCard.removeAttribute("hidden");
+    if (reviewSummary && vocabReviewIndex < vocabReviewDeck.length) reviewSummary.removeAttribute("hidden");
+  }
+});
+
+/* vocab source tabs — also activate parent handler */
+document.querySelector(".vocab-source-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+});
+
+/* vocab limit CTA */
+document.querySelector(".vocab-limit button")?.addEventListener("click", () => {
+  switchPage("profile");
+});
+
+/* review done → reset */
+document.querySelector(".vocab-review-done")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  /* reset review */
+  vocabReviewIndex = 0;
+  vocabKnown = 0;
+  vocabUnknown = 0;
+  document.querySelector(".vocab-review-done")?.setAttribute("hidden", "");
+  document.querySelector(".flash-card")?.removeAttribute("hidden");
+  document.querySelector(".vocab-review-summary")?.removeAttribute("hidden");
+  updateFlashCard();
+});
+
+/* initialize flash card */
+updateFlashCard();
+
+function resetVocabTrainingView() {
+  const tabs = document.querySelectorAll(".vocab-tabs button");
+  tabs.forEach((button, index) => button.classList.toggle("active", index === 0));
+
+  const sourceTabs = document.querySelectorAll(".vocab-source-tabs button");
+  sourceTabs.forEach((button, index) => button.classList.toggle("active", index === 0));
+
+  document.querySelector(".word-detail-card")?.removeAttribute("hidden");
+  document.querySelector(".vocab-tabs")?.removeAttribute("hidden");
+  document.querySelector(".vocab-source-tabs")?.removeAttribute("hidden");
+  document.querySelector(".word-list")?.removeAttribute("hidden");
+  document.querySelector(".vocab-empty")?.setAttribute("hidden", "");
+  document.querySelector(".vocab-no-results")?.setAttribute("hidden", "");
+  document.querySelector(".vocab-review-done")?.setAttribute("hidden", "");
+}
+/* enter hook — sync with localStorage on page show */
+pageHooks.vocab = {
+  onEnter() {
+    resetVocabTrainingView();
+    syncVocab();
+  },
+};
+
+/* ════════════════════════════════════════════
+   口语陪练页 (coach)
+   ════════════════════════════════════════════ */
+const coachScenes = {
+  "今日推荐": {
+    label: "今日推荐",
+    title: "用一句话完成点单",
+    duration: "自由对话",
+    opener: "Hi, what would you like today?",
+    hint: "💡 提示：可以说 \"I'd like...\" 点单，问价格用 \"How much...\"，要小杯说 \"Small, please.\"",
+    userSamples: [
+      "A cup of coffee, please.",
+      "Small, please.",
+      "I'd like a latte.",
+      "How much is it?",
+      "Thank you, that's all.",
+    ],
+    aiReplies: [
+      "Sure! Would you like it small or large?",
+      "That'll be $3.50. Anything else?",
+      "Hot or iced?",
+      "Here you go. Have a nice day!",
+      "Would you like a pastry with that?",
+    ],
+    fluencyNotes: [
+      "流利度 {score} · 这句说得很自然。",
+      "流利度 {score} · 发音清晰，继续保持。",
+      "流利度 {score} · 语调不错，像母语者。",
+    ],
+  },
+  "机场问路": {
+    label: "机场",
+    title: "在机场问路和指路",
+    duration: "情景对话",
+    opener: "Excuse me, how do I get to Terminal 3?",
+    hint: "💡 提示：问路用 \"Where is...\" 或 \"How do I get to...\"，指路用 \"Go straight\" \"Turn left\" \"It's on your right.\"",
+    userSamples: [
+      "Go straight, then turn left at the sign.",
+      "It's on your right, near Gate 12.",
+      "Where is the baggage claim?",
+      "You'll see it after security.",
+      "Follow the signs for Terminal 3.",
+    ],
+    aiReplies: [
+      "Thanks! Is it far from here?",
+      "Got it. And where can I find a restroom?",
+      "Thank you so much!",
+      "Oh, I see the sign now. Appreciate it!",
+      "One more question — where's the nearest café?",
+    ],
+    fluencyNotes: [
+      "流利度 {score} · 指路很清晰，方向词用得好。",
+      "流利度 {score} · 发音标准，机场场景很实用。",
+      "流利度 {score} · 节奏自然，继续保持。",
+    ],
+  },
+  "购物结账": {
+    label: "购物",
+    title: "购物时沟通价格和尺码",
+    duration: "情景对话",
+    opener: "How much is this shirt?",
+    hint: "💡 提示：问尺码 \"Do you have this in medium?\"，砍价 \"Is there any discount?\"，试穿 \"Can I try this on?\"",
+    userSamples: [
+      "Do you have this in blue?",
+      "Can I try it on?",
+      "I'll take it. Where do I pay?",
+      "Is there any discount?",
+      "Do you have a larger size?",
+    ],
+    aiReplies: [
+      "This one is $29.99. We have it in blue and black.",
+      "Sure! The fitting room is over there.",
+      "That'll be $29.99. Cash or card?",
+      "We have a 20% discount today.",
+      "Let me check in the back. What size do you need?",
+    ],
+    fluencyNotes: [
+      "流利度 {score} · 购物用语很地道。",
+      "流利度 {score} · 发音清楚，表达自然。",
+      "流利度 {score} · 和店员沟通很顺畅。",
+    ],
+  },
+};
+
+let currentCoachScene = "今日推荐";
+
+const getActiveScene = () => currentCoachScene;
+
+const getSceneData = () => {
+  return coachScenes[currentCoachScene] || coachScenes["今日推荐"];
+};
+
+/* scene switching — now handled by navigateToCoachScene / applyCoachScene */
+
+/* end button */
+document.querySelector(".page-coach .ghost-text")?.addEventListener("click", () => {
+  /* show summary, hide chat and controls */
+  document.querySelector(".coach-summary")?.removeAttribute("hidden");
+  document.querySelector(".coach-controls")?.setAttribute("hidden", "");
+
+  /* hide loading bubble in chat */
+  const loading = document.querySelector(".chat-panel .bubble.loading");
+  if (loading) loading.remove();
+
+  /* after short delay show end section */
+  setTimeout(() => {
+    document.querySelector(".coach-summary")?.setAttribute("hidden", "");
+    document.querySelector(".chat-panel")?.setAttribute("hidden", "");
+    document.querySelector(".coach-end")?.removeAttribute("hidden");
+  }, 1800);
+});
+
+/* coach controls: hint + type */
+document.querySelector(".coach-controls")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const text = btn.textContent.trim();
+
+  if (text === "提示") {
+    if (!chatPanel) return;
+    const loading = chatPanel.querySelector(".bubble.loading");
+    if (loading) loading.remove();
+    const data = getSceneData();
+    chatPanel.appendChild(createBubble("coach-note", data.hint));
+  }
+
+  if (text === "键入") {
+    if (!chatPanel) return;
+    const loading = chatPanel.querySelector(".bubble.loading");
+    if (loading) loading.remove();
+    const data = getSceneData();
+    /* pick user sample based on scene context */
+    const msg = data.userSamples[0];
+    chatPanel.appendChild(createBubble("bubble user", msg));
+    /* simulate AI response */
+    setTimeout(() => {
+      chatPanel.appendChild(createBubble("bubble ai", data.aiReplies[0]));
+      /* update summary stats */
+      const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
+      if (stats.length >= 2) {
+        stats[0].textContent = parseInt(stats[0].textContent) + 1;
+      }
+    }, 1200);
+  }
+});
+
+/* coach end actions */
+document.querySelector(".coach-end")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  const text = btn.textContent.trim();
+
+  if (text === "再来一次") {
+    /* reset chat with current scene's opener */
+    document.querySelector(".coach-end")?.setAttribute("hidden", "");
+    document.querySelector(".coach-controls")?.removeAttribute("hidden");
+    if (chatPanel) {
+      chatPanel.removeAttribute("hidden");
+      chatPanel.querySelectorAll(".bubble, .fluency, .coach-note").forEach((b) => b.remove());
+      chatPanel.appendChild(createBubble("bubble ai", getSceneData().opener));
+    }
+    /* reset summary stats */
+    const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
+    if (stats.length >= 3) { stats[0].textContent = "0"; stats[2].textContent = "0"; }
+  }
+
+  if (text === "换个场景") {
+    /* reset and navigate back to practice */
+    document.querySelector(".coach-end")?.setAttribute("hidden", "");
+    document.querySelector(".coach-controls")?.removeAttribute("hidden");
+    if (chatPanel) {
+      chatPanel.removeAttribute("hidden");
+      chatPanel.querySelectorAll(".bubble, .fluency, .coach-note").forEach((b) => b.remove());
+      chatPanel.appendChild(createBubble("bubble ai", getSceneData().opener));
+    }
+    switchPage("practice");
+  }
+});
+
+/* record button in coach (handled by [data-record-toggle]) but also inject user bubble on stop */
+document.querySelector(".coach-controls [data-record-toggle]")?.addEventListener("click", function () {
+  const isRecording = this.classList.contains("recording");
+  if (!isRecording) {
+    /* stopped recording → inject user bubble */
+    if (!chatPanel) return;
+    const loading = chatPanel.querySelector(".bubble.loading");
+    if (loading) loading.remove();
+
+    const data = getSceneData();
+    const responses = data.userSamples;
+    const msg = responses[Math.floor(Math.random() * responses.length)];
+    chatPanel.appendChild(createBubble("bubble user", msg));
+
+    /* add fluency note — sliding-average scoring for realism */
+    const score = Math.min(99, Math.max(60, coachBaseScore + Math.floor((Math.random() - 0.4) * 8)));
+    coachBaseScore = Math.round(coachBaseScore * 0.9 + score * 0.1);
+    setTimeout(() => {
+      const note = data.fluencyNotes[Math.floor(Math.random() * data.fluencyNotes.length)].replace("{score}", score);
+      chatPanel.appendChild(createBubble("fluency", note));
+      /* update summary stats */
+      const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
+      if (stats.length >= 1) stats[0].textContent = parseInt(stats[0].textContent) + 1;
+      if (stats.length >= 2) {
+        const prev = parseInt(stats[1].textContent) || 84;
+        stats[1].textContent = Math.round((prev + score) / 2);
+      }
+
+      /* simulate AI response */
+      setTimeout(() => {
+        const replies = data.aiReplies;
+        chatPanel.appendChild(createBubble("bubble ai", replies[Math.floor(Math.random() * replies.length)]));
+        /* add loading indicator */
+        const loader = document.createElement("div");
+        loader.className = "bubble ai loading";
+        loader.setAttribute("aria-label", "等待回复");
+        for (let i = 0; i < 3; i++) loader.appendChild(document.createElement("span"));
+        chatPanel.appendChild(loader);
+      }, 1000);
+    }, 400);
+  }
+});
+
+/* ════════════════════════════════════════════
+   每日一听 (listening-daily)
+   ════════════════════════════════════════════ */
+
+/* play button */
+document.querySelector(".ld-play-btn")?.addEventListener("click", function () {
+  const orig = this.querySelector("span").textContent;
+  if (this.classList.contains("playing")) {
+    this.classList.remove("playing");
+    this.querySelector("span").textContent = "播放";
+    /* hide transcript on stop */
+    document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
+    document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
+    return;
+  }
+  this.classList.add("playing");
+  this.querySelector("span").textContent = "正在播放...";
+  /* auto-show transcript after first play */
+  setTimeout(() => {
+    document.querySelector(".ld-transcript")?.removeAttribute("hidden");
+    document.querySelector(".ld-subtitle-btn")?.classList.add("active");
+  }, 2000);
+  setTimeout(() => {
+    this.classList.remove("playing");
+    this.querySelector("span").textContent = orig;
+  }, 3200);
+});
+
+/* subtitle toggle */
+document.querySelector(".ld-subtitle-btn")?.addEventListener("click", function () {
+  const transcript = document.querySelector(".ld-transcript");
+  const showing = transcript?.toggleAttribute("hidden");
+  this.classList.toggle("active", showing);
+});
+
+/* close transcript */
+document.querySelector(".ld-close-transcript")?.addEventListener("click", () => {
+  document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
+  document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
+});
+
+/* checklist tap */
+document.querySelector(".ld-checklist")?.addEventListener("click", (e) => {
+  const article = e.target.closest("article");
+  if (!article) return;
+  const check = article.querySelector(".ld-check");
+  if (!check) return;
+  check.classList.toggle("done");
+  check.textContent = check.classList.contains("done") ? "✓" : "";
+});
+
+/* more items click — switch to today card */
+document.querySelector(".ld-more")?.addEventListener("click", (e) => {
+  const item = e.target.closest("[data-ld-play]");
+  if (!item) return;
+  const title = item.querySelector("strong")?.textContent || "每日一听";
+  const meta = item.querySelector("span")?.textContent || "";
+  /* update today card */
+  const card = document.querySelector(".ld-today-card");
+  if (card) {
+    card.querySelector("h2").textContent = title;
+    card.querySelector(".ld-today-meta").textContent = meta;
+  }
+  /* reset play state */
+  const playBtn = document.querySelector(".ld-play-btn");
+  if (playBtn) {
+    playBtn.classList.remove("playing");
+    playBtn.querySelector("span").textContent = "播放";
+  }
+  document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
+  document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
+  /* scroll to top */
+  card?.scrollIntoView({ behavior: "smooth" });
+});
+
+/* ════════════════════════════════════════════
+   语法便签 (grammar-notes)
+   ════════════════════════════════════════════ */
+
+/* view tabs */
+document.querySelector(".gn-tabs")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  document.querySelector(".gn-tabs").querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  const isToday = btn.textContent.trim() === "今日推荐";
+  /* show/hide cards based on view */
+  document.querySelectorAll("[data-gn-cat]").forEach((card) => {
+    if (isToday) {
+      card.toggleAttribute("hidden", !card.classList.contains("gn-today-card"));
+    } else {
+      const cat = card.dataset.gnCat;
+      const activeFilter = document.querySelector(".gn-cat-grid button.active")?.dataset.gnFilter || "时态";
+      card.toggleAttribute("hidden", cat !== activeFilter);
+    }
+  });
+  /* toggle categories section visibility */
+  document.querySelector(".gn-categories")?.toggleAttribute("hidden", isToday);
+  document.querySelector(".gn-saved")?.toggleAttribute("hidden", isToday);
+});
+
+/* 收藏按钮 — use delegation for all save buttons */
+document.querySelector(".page-grammar-notes")?.addEventListener("click", (e) => {
+  const saveBtn = e.target.closest("[data-grammar-save]");
+  if (!saveBtn) return;
+  
+  /* 获取语法项的标题 */
+  const grammarCard = saveBtn.closest(".gn-card");
+  const term = grammarCard?.querySelector(".gn-title")?.textContent || "语法项";
+  const source = "来自：语法便签";
+  
+  saveBtn.classList.toggle("saved");
+  const span = saveBtn.querySelector("span");
+  const isSaved = saveBtn.classList.contains("saved");
+  span.textContent = isSaved ? "已收藏" : "收藏";
+  if (isSaved) {
+    saveBtn.querySelector("svg").style.fill = "var(--moss-600)";
+    saveBtn.querySelector("svg").style.stroke = "var(--moss-600)";
+    addFavorite(term, "grammar", source);
+  } else {
+    saveBtn.querySelector("svg").style.fill = "none";
+    saveBtn.querySelector("svg").style.stroke = "currentColor";
+    removeFavorite(term);
+  }
+});
+
+/* 分类按钮 — filter grammar cards */
+document.querySelector(".gn-cat-grid")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  /* update active */
+  document.querySelector(".gn-cat-grid").querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+
+  const filter = btn.dataset.gnFilter;
+
+  /* switch view tabs to "全部语法" so filtered cards are visible */
+  const gnTabs = document.querySelector(".gn-tabs");
+  if (gnTabs) {
+    gnTabs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    const allTab = Array.from(gnTabs.querySelectorAll("button")).find((b) => b.textContent.trim() === "全部语法");
+    if (allTab) allTab.classList.add("active");
+  }
+
+  /* show matching cards, hide non-matching */
+  document.querySelectorAll("[data-gn-cat]").forEach((card) => {
+    card.toggleAttribute("hidden", card.dataset.gnCat !== filter);
+  });
+
+  /* show categories & saved sections for browsing */
+  document.querySelector(".gn-categories")?.removeAttribute("hidden");
+  document.querySelector(".gn-saved")?.removeAttribute("hidden");
+
+  /* visual feedback */
+  btn.style.transform = "scale(0.94)";
+  setTimeout(() => { btn.style.transform = ""; }, 150);
+});
+
+/* 关闭浮层（backdrop点击） */
+document.querySelector(".sheet-backdrop")?.addEventListener("click", () => {
+  if (screen?.classList.contains("replay-open")) closeReplay();
+});
+
+/* ══════════════════════════════════════════
+   补签机制 (Makeup Check-in) — v3.5 §17
+   ══════════════════════════════════════════ */
+const makeupCard = document.querySelector(".makeup-card");
+const makeupBtn = makeupCard?.querySelector("button");
+let makeupRemaining = 1; /* 本月剩余 */
+
+const updateMakeupUI = () => {
+  if (!makeupCard) return;
+  const h2 = makeupCard.querySelector("h2");
+  const span = makeupCard.querySelector("span");
+  if (makeupRemaining > 0) {
+    h2.textContent = `本月还有 ${makeupRemaining} 次免费补签`;
+    span.textContent = "历史最长连续天数会一直保留。";
+    if (makeupBtn) {
+      makeupBtn.disabled = false;
+      makeupBtn.textContent = "使用";
+      makeupBtn.style.opacity = "1";
+    }
+  } else {
+    h2.textContent = "本月补签次数已用完";
+    span.textContent = "下月 1 日自动补充 1 次。";
+    if (makeupBtn) {
+      makeupBtn.disabled = true;
+      makeupBtn.textContent = "已用";
+      makeupBtn.style.opacity = "0.5";
+    }
+  }
+};
+
+makeupBtn?.addEventListener("click", () => {
+  if (makeupRemaining <= 0) return;
+
+  showConfirm("使用 1 次补签机会，恢复连续打卡记录？", "补签", () => {
+    makeupRemaining--;
+    updateMakeupUI();
+
+    /* 庆祝提示 */
+    const toast = document.createElement("div");
+    toast.className = "makeup-toast";
+    toast.textContent = "欢迎回来，补签成功 ✦ 连续打卡已恢复";
+    toast.setAttribute("role", "status");
+    document.querySelector(".screen")?.appendChild(toast);
+    requestAnimationFrame(() => {
+      toast.classList.add("show");
+      setTimeout(() => {
+        toast.classList.remove("show");
+        setTimeout(() => toast.remove(), 400);
+      }, 2200);
+    });
+  });
+});
+
+/* 补签按钮（漏签栏）：复用补签逻辑，无次数时跳会员页 */
+const streakMakeupBtn = document.getElementById("streakMakeupBtn");
+streakMakeupBtn?.addEventListener("click", () => {
+  if (makeupRemaining <= 0) {
+    switchPage("member");
+    return;
+  }
+  makeupBtn?.click();
+});
+
+/* ══════════════════════════════════════════
+   成长回放 (Growth Replay) — v3.5 付费功能
+   ══════════════════════════════════════════ */
+const replayModal = document.querySelector(".replay-modal");
+const replayCompare = document.querySelector(".replay-compare");
+const replayEmpty = document.querySelector(".replay-empty");
+const replayLocked = document.querySelector(".replay-locked");
+
+/* 模拟：当前是否为会员 + 是否有足够录音数据 */
+const isReplayUnlocked = () => {
+  /* 原型中通过 localStorage 模拟会员状态 */
+  return STORE.get(STORE.KEYS.REPLAY_UNLOCKED) === "true";
+};
+
+const hasReplayData = () => {
+  /* 原型：假设已有足够数据 */
+  return true;
+};
+
+const openReplay = () => {
+  if (!replayModal) return;
+
+  replayCompare?.setAttribute("hidden", "");
+  replayEmpty?.setAttribute("hidden", "");
+  replayLocked?.setAttribute("hidden", "");
+
+  if (!hasReplayData()) {
+    replayEmpty?.removeAttribute("hidden");
+  } else if (!isReplayUnlocked()) {
+    replayLocked?.removeAttribute("hidden");
+  } else {
+    replayCompare?.removeAttribute("hidden");
+  }
+
+  replayModal?.removeAttribute("hidden");
+  screen?.classList.add("replay-open");
+};
+
+const closeReplay = () => {
+  screen?.classList.remove("replay-open");
+  setTimeout(() => replayModal?.setAttribute("hidden", ""), 360);
+};
+
+/* 我的页入口 */
+document.querySelector(".growth-replay")?.addEventListener("click", openReplay);
+
+/* 学习页入口 */
+document.querySelector(".growth-link")?.addEventListener("click", openReplay);
+
+/* 播放按钮 */
+document.querySelector(".replay-compare")?.addEventListener("click", (e) => {
+  const playBtn = e.target.closest(".replay-play-btn");
+  if (!playBtn) return;
+  const wasPlaying = playBtn.classList.contains("playing");
+  /* reset all */
+  document.querySelectorAll(".replay-play-btn").forEach((b) => {
+    b.classList.remove("playing");
+    b.querySelector("svg").innerHTML = '<path d="M8 5v14l11-7z"/>';
+  });
+  if (!wasPlaying) {
+    playBtn.classList.add("playing");
+    playBtn.querySelector("svg").innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+  }
+});
+
+/* 模拟解锁（开发用：双击锁图标） */
+document.querySelector(".replay-locked")?.addEventListener("dblclick", () => {
+  STORE.set(STORE.KEYS.REPLAY_UNLOCKED, "true");
+  closeReplay();
+  setTimeout(openReplay, 400);
+});
+
+/* 关闭回放 */
+document.querySelector(".replay-modal .sheet-handle")?.addEventListener("click", closeReplay);
+
+/* ══════════════════════════════════════════
+   1. 每日小建议轮换 — v3.5 §23.1
+   ══════════════════════════════════════════ */
+const dailyTips = [
+  "先把 \"Hello\" 说顺，比背 10 个单词更有用",
+  "今天只需要比昨天多说一句",
+  "不用追求完美，开口就是进步",
+  "把每个音读清楚，比读快更重要",
+  "学语言就像种花，每天都浇一点水",
+  "你上次已经把 \"Good morning\" 说得很自然了",
+  "累了就少学一点，休息也是学习的一部分",
+  "试试今天跟读时录下来，听听自己的变化",
+  "语气比语法更重要，先让人听懂你",
+  "主动开口 > 被动听课，开口效果翻倍",
+  "模仿母语者的节奏，比记单词更有效",
+  "今天遇到的生词，明天可能就变成老朋友了",
+  "不急着学新东西，把昨天的巩固好",
+  "大声说出来，小声没用",
+  "连续打卡的你，已经赢了昨天的自己",
+  "英语不是学出来的，是说出来的",
+  "别怕说错，母语者也天天说错",
+  "把英语当成你的声音玩具，别当任务",
+  "哪怕只说对一个单词，也是进步",
+  "一天一个句子，三个月就能聊日常"
+];
+
+const updateDailyTip = () => {
+  const tipTarget = document.querySelector(".bird-note p");
+  if (!tipTarget) return;
+  const dayOfYear = Math.floor((new Date() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+  const tip = dailyTips[dayOfYear % dailyTips.length];
+  tipTarget.textContent = tip;
+};
+
+updateDailyTip();
+
+/* ══════════════════════════════════════════
+   2. Streak 颜色动态 — v3.5 §17
+   ══════════════════════════════════════════ */
+const streakColors = {
+  orange: "#C8914A", /* 3 days */
+  red:    "#A0522D", /* 7 days */
+  gold:   "#C8914A"  /* 30 days */
+};
+
+const updateStreakColors = (days) => {
+  const color = days >= 30 ? streakColors.gold : days >= 7 ? streakColors.red : days >= 3 ? streakColors.orange : null;
+  if (!color) return;
+
+  /* 首页学习数据卡 — 连续天数 strong */
+  const homeStreak = document.querySelector(".home-stats article:first-child strong");
+  if (homeStreak) homeStreak.style.color = color;
+
+  /* 我的页 — streak 卡片 strong */
+  const streakStrong = document.querySelector(".streak-card strong");
+  if (streakStrong) streakStrong.style.color = color;
+
+  /* 我的页 — profile badge "连续 X 天" */
+  const profileBadge = document.querySelector(".profile-badges span:last-child");
+  if (profileBadge) profileBadge.style.color = color;
+
+  /* 课程完成页 — ld-streak */
+  const ldStreak = document.querySelector(".ld-streak strong");
+  if (ldStreak) ldStreak.style.color = color;
+};
+
+/* current streak = 3 (from HTML "连续 3 天"), simulate 3-day orange */
+updateStreakColors(3);
+
+/* ══════════════════════════════════════════
+   4. 阅读页排序/筛选 — v3.5 §10
+   ══════════════════════════════════════════ */
+document.querySelector(".reading-filter-overlay")?.addEventListener("click", (e) => {
+  const sortBtn = e.target.closest("[data-sort]");
+  const filterBtn = e.target.closest("[data-filter]");
+  if (!sortBtn && !filterBtn) return;
+
+  /* update active */
+  if (sortBtn) {
+    sortBtn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    sortBtn.classList.add("active");
+  }
+  if (filterBtn) {
+    filterBtn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+    filterBtn.classList.add("active");
+  }
+
+  /* visual pulse */
+  const btn = sortBtn || filterBtn;
+  btn.style.transform = "scale(0.94)";
+  setTimeout(() => { btn.style.transform = ""; }, 150);
+});
+
+/* ══════════════════════════════════════════
+   5. 成就徽章系统 — v3.6
+   ══════════════════════════════════════════ */
+
+/* ── 徽章数据定义 ── */
+const badgeDefs = [
+  {
+    id: "streak",
+    name: "连续开口",
+    icon: "🔥",
+    desc: "每天坚持开口说英语",
+    tiers: [
+      { label: "3 天", value: 3, achieved: true },
+      { label: "7 天", value: 7, achieved: false },
+      { label: "14 天", value: 14, achieved: false },
+      { label: "30 天", value: 30, achieved: false },
+      { label: "100 天", value: 100, achieved: false },
+    ],
+  },
+  {
+    id: "words",
+    name: "新词收集",
+    icon: "📖",
+    desc: "在课程和阅读中收集新词",
+    tiers: [
+      { label: "10 词", value: 10, achieved: true },
+      { label: "50 词", value: 50, achieved: true },
+      { label: "100 词", value: 100, achieved: false },
+      { label: "500 词", value: 500, achieved: false },
+      { label: "1000 词", value: 1000, achieved: false },
+    ],
+  },
+  {
+    id: "habit",
+    name: "习惯养成",
+    icon: "⭐",
+    desc: "培养每日学习的良好习惯",
+    tiers: [
+      { label: "7 天", value: 7, achieved: true },
+      { label: "21 天", value: 21, achieved: false },
+      { label: "66 天", value: 66, achieved: false },
+    ],
+  },
+  {
+    id: "speaking",
+    name: "口语达人",
+    icon: "🎙️",
+    desc: "在口语陪练中勇敢开口",
+    tiers: [
+      { label: "10 次", value: 10, achieved: true },
+      { label: "50 次", value: 50, achieved: false },
+      { label: "100 次", value: 100, achieved: false },
+      { label: "500 次", value: 500, achieved: false },
+    ],
+  },
+  {
+    id: "perfect",
+    name: "满分高手",
+    icon: "🎯",
+    desc: "课程练习获得满分评价",
+    tiers: [
+      { label: "5 次", value: 5, achieved: false },
+      { label: "20 次", value: 20, achieved: false },
+      { label: "50 次", value: 50, achieved: false },
+    ],
+  },
+  {
+    id: "course",
+    name: "课程达人",
+    icon: "📚",
+    desc: "完成课程单元学习",
+    tiers: [
+      { label: "5 课", value: 5, achieved: true },
+      { label: "20 课", value: 20, achieved: false },
+      { label: "50 课", value: 50, achieved: false },
+      { label: "100 课", value: 100, achieved: false },
+    ],
+  },
+  {
+    id: "early",
+    name: "早起鸟",
+    icon: "🌅",
+    desc: "早上 8 点前完成学习",
+    tiers: [
+      { label: "1 次", value: 1, achieved: false },
+      { label: "5 次", value: 5, achieved: false },
+      { label: "20 次", value: 20, achieved: false },
+    ],
+  },
+  {
+    id: "night",
+    name: "夜猫子",
+    icon: "🌙",
+    desc: "晚上 10 点后坚持练习",
+    tiers: [
+      { label: "1 次", value: 1, achieved: false },
+      { label: "5 次", value: 5, achieved: false },
+      { label: "20 次", value: 20, achieved: false },
+    ],
+  },
+  {
+    id: "social",
+    name: "分享达人",
+    icon: "📤",
+    desc: "分享学习记录给朋友",
+    tiers: [
+      { label: "1 次", value: 1, achieved: false },
+      { label: "5 次", value: 5, achieved: false },
+      { label: "10 次", value: 10, achieved: false },
+    ],
+  },
+  {
+    id: "xp",
+    name: "经验达人",
+    icon: "⚡",
+    desc: "积累学习经验值",
+    tiers: [
+      { label: "500 XP", value: 500, achieved: true },
+      { label: "2000 XP", value: 2000, achieved: false },
+      { label: "5000 XP", value: 5000, achieved: false },
+      { label: "10000 XP", value: 10000, achieved: false },
+    ],
+  },
+  {
+    id: "comeback",
+    name: "卷土重来",
+    icon: "🔄",
+    desc: "中断后重新开始学习",
+    tiers: [
+      { label: "1 次", value: 1, achieved: false },
+      { label: "3 次", value: 3, achieved: false },
+      { label: "5 次", value: 5, achieved: false },
+    ],
+  },
+  {
+    id: "challenge",
+    name: "挑战达人",
+    icon: "🏆",
+    desc: "完成限时挑战活动",
+    tiers: [
+      { label: "1 次", value: 1, achieved: false },
+      { label: "5 次", value: 5, achieved: false },
+      { label: "10 次", value: 10, achieved: false },
+    ],
+  },
+  {
+    id: "review",
+    name: "复习先锋",
+    icon: "🔁",
+    desc: "主动复习已学内容",
+    tiers: [
+      { label: "5 次", value: 5, achieved: false },
+      { label: "20 次", value: 20, achieved: false },
+      { label: "50 次", value: 50, achieved: false },
+    ],
+  },
+  {
+    id: "pronounce",
+    name: "发音之星",
+    icon: "💬",
+    desc: "发音评分达到优秀",
+    tiers: [
+      { label: "80 分", value: 80, achieved: true },
+      { label: "90 分", value: 90, achieved: false },
+      { label: "95 分", value: 95, achieved: false },
+    ],
+  },
+  {
+    id: "combo",
+    name: "连击高手",
+    icon: "✨",
+    desc: "连续答对课程题目",
+    tiers: [
+      { label: "10 连", value: 10, achieved: false },
+      { label: "25 连", value: 25, achieved: false },
+      { label: "50 连", value: 50, achieved: false },
+    ],
+  },
+];
+
+/* ── 辅助函数 ── */
+const getBadgeHighestTier = (badge) => {
+  const tiers = badge.tiers;
+  for (let i = tiers.length - 1; i >= 0; i--) {
+    if (tiers[i].achieved) return i;
+  }
+  return -1;
+};
+
+const countUnlockedBadges = () => {
+  let count = 0;
+  badgeDefs.forEach((b) => { if (getBadgeHighestTier(b) >= 0) count++; });
+  return count;
+};
+
+const countTotalTiers = () => badgeDefs.reduce((sum, b) => sum + b.tiers.length, 0);
+
+/* ── 渲染徽章总览网格 ── */
+const badgeModal = document.querySelector(".badge-modal");
+const badgeGrid = document.getElementById("badgeModalGrid");
+const badgeDetail = document.getElementById("badgeDetail");
+const badgeModalSub = document.getElementById("badgeModalSub");
+
+const renderBadgeGrid = () => {
+  if (!badgeGrid) return;
+  const unlocked = countUnlockedBadges();
+  if (badgeModalSub) badgeModalSub.textContent = `已解锁 ${unlocked} / ${badgeDefs.length}`;
+
+  badgeGrid.innerHTML = badgeDefs.map((b) => {
+    const topTier = getBadgeHighestTier(b);
+    const unlocked = topTier >= 0;
+    const tierLabel = unlocked ? `Lv.${topTier + 1} ${b.tiers[topTier].label}` : "未解锁";
+    return `<article class="badge-card${unlocked ? " unlocked" : ""}" data-badge="${b.id}">
+      <span class="badge-icon">${b.icon}</span>
+      <span class="badge-name">${b.name}</span>
+      <span class="badge-tier">${tierLabel}</span>
+    </article>`;
+  }).join("");
+
+  /* 点击徽章卡片 → 显示详情 */
+  badgeGrid.querySelectorAll(".badge-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      const id = card.dataset.badge;
+      const badge = badgeDefs.find((b) => b.id === id);
+      if (badge) showBadgeDetail(badge);
+    });
+  });
+};
+
+/* ── 显示徽章详情（次级底部弹窗）── */
+const badgeDetailSheet = document.getElementById("badgeDetailSheet");
+
+const showBadgeDetail = (badge) => {
+  if (!badgeDetailSheet || !screen) return;
+
+  const topTier = getBadgeHighestTier(badge);
+  const unlocked = topTier >= 0;
+
+  const iconEl = document.getElementById("badgeDetailIcon");
+  if (iconEl) {
+    iconEl.textContent = badge.icon;
+    iconEl.className = "badge-detail-icon" + (unlocked ? "" : " locked");
+  }
+
+  const nameEl = document.getElementById("badgeDetailName");
+  if (nameEl) nameEl.textContent = badge.name;
+
+  const descEl = document.getElementById("badgeDetailDesc");
+  if (descEl) descEl.textContent = unlocked
+    ? `${badge.desc} · 当前 ${badge.tiers[topTier].label}`
+    : badge.desc;
+
+  const tiersEl = document.getElementById("badgeDetailTiers");
+  if (tiersEl) {
+    tiersEl.innerHTML = badge.tiers.map((t, i) => {
+      let cls = "";
+      if (t.achieved) cls = "achieved";
+      else if (i === topTier + 1) cls = "current";
+      return `<div class="badge-tier-row${cls ? " " + cls : ""}">
+        <span class="tier-dot"></span>
+        <span>Lv.${i + 1} · ${t.label}</span>
+        ${t.achieved ? '<span style="margin-left:auto;font-size:11px;color:#28C7B7">✓</span>' : ""}
+      </div>`;
+    }).join("");
+  }
+
+  badgeDetailSheet.removeAttribute("hidden");
+  screen.classList.add("badge-detail-open");
+};
+
+/* ── 关闭详情次级弹窗 ── */
+const closeBadgeDetail = () => {
+  screen?.classList.remove("badge-detail-open");
+  setTimeout(() => badgeDetailSheet?.setAttribute("hidden", ""), 360);
+};
+
+/* 详情返回按钮 */
+document.querySelector(".badge-detail-back")?.addEventListener("click", closeBadgeDetail);
+
+/* ── 打开/关闭总览弹窗 ── */
+const openBadgeModal = () => {
+  if (!badgeModal || !screen) return;
+  renderBadgeGrid();
+  screen.classList.remove("badge-detail-open");
+  badgeDetailSheet?.setAttribute("hidden", "");
+  badgeModal.removeAttribute("hidden");
+  screen.classList.add("badge-open");
+};
+
+const closeBadgeModal = () => {
+  screen?.classList.remove("badge-open", "badge-detail-open");
+  setTimeout(() => {
+    badgeModal?.setAttribute("hidden", "");
+    badgeDetailSheet?.setAttribute("hidden", "");
+  }, 360);
+};
+
+/* "全部" 按钮 */
+document.querySelector(".badge-section .section-title button")?.addEventListener("click", openBadgeModal);
+
+/* 已解锁徽章点击 → 打开总览弹窗 */
+document.querySelector(".badge-grid")?.addEventListener("click", (e) => {
+  const article = e.target.closest("article");
+  if (!article) return;
+  if (article.classList.contains("unlocked")) {
+    openBadgeModal();
+  } else {
+    const days = article.querySelector("strong")?.textContent.trim() || "30";
+    showInlineTip(article, `连续打卡 ${days} 天可解锁`);
+  }
+});
+
+const showInlineTip = (el, msg) => {
+  document.querySelector(".inline-tip")?.remove();
+  const tip = document.createElement("span");
+  tip.className = "inline-tip";
+  tip.textContent = msg;
+  tip.setAttribute("role", "tooltip");
+  el.style.position = "relative";
+  el.appendChild(tip);
+  requestAnimationFrame(() => tip.classList.add("show"));
+  setTimeout(() => {
+    tip.classList.remove("show");
+    setTimeout(() => tip.remove(), 300);
+  }, 2200);
+};
+
+/* 点击遮罩关闭 */
+document.querySelector(".sheet-backdrop")?.addEventListener("click", () => {
+  if (screen?.classList.contains("badge-detail-open")) closeBadgeDetail();
+  else if (screen?.classList.contains("badge-open")) closeBadgeModal();
+});
+
+/* 下拉手柄关闭 */
+badgeModal?.querySelector(".sheet-handle")?.addEventListener("click", closeBadgeModal);
+badgeDetailSheet?.querySelector(".sheet-handle")?.addEventListener("click", closeBadgeDetail);
+
+/* ══════════════════════════════════════════
+   6. 低分拆分音节 — v3.5 §9（连续3次<60分）
+   注：阈值已从 ≥2 改为 ≥3，内容在展示时动态注入
+   ══════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════
+   7. 退出登录确认框 — v3.5 §16
+   ══════════════════════════════════════════ */
+/* ── 通用自定义确认弹窗 ── */
+let confirmCallback = null;
+
+function showConfirm(message, okLabel, onOk) {
+  const overlay = document.getElementById("appConfirm");
+  const msg = document.getElementById("appConfirmMsg");
+  const okBtn = overlay?.querySelector(".confirm-ok");
+  if (!overlay || !msg || !okBtn) return;
+  msg.textContent = message;
+  okBtn.textContent = okLabel || "确认";
+  confirmCallback = onOk;
+  overlay.removeAttribute("hidden");
+}
+
+document.getElementById("appConfirm")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (btn?.classList.contains("confirm-ok")) {
+    if (confirmCallback) confirmCallback();
+    confirmCallback = null;
+    e.currentTarget.setAttribute("hidden", "");
+    return;
+  }
+  if (btn?.classList.contains("confirm-cancel") || !e.target.closest(".confirm-card")) {
+    confirmCallback = null;
+    e.currentTarget.setAttribute("hidden", "");
+  }
+});
+
+/* 退出登录 */
+document.querySelector(".logout-button")?.addEventListener("click", () => {
+  showConfirm("退出后本设备学习记录仍保留，下次登录自动同步。", "确认退出", () => {
+    STORE.remove(STORE.KEYS.ONBOARDING_COMPLETE);
+    window.location.hash = "";
+    location.reload();
+  });
+});
+
+/* ── 右滑返回手势 ── */
+let swipeBackStartX = 0;
+let swipeBackStartY = 0;
+let swipeBackActive = false;
+let swipeBackPage = null;
+let swipeBackTranslating = false;
+
+screen?.addEventListener("pointerdown", (e) => {
+  const active = document.querySelector(".page.active");
+  if (!active || mainPages.has(active.dataset.page)) return;
+  if (e.clientX > 24) return;
+
+  swipeBackStartX = e.clientX;
+  swipeBackStartY = e.clientY;
+  swipeBackActive = true;
+  swipeBackPage = active;
+});
+
+screen?.addEventListener("pointermove", (e) => {
+  if (!swipeBackActive || !swipeBackPage) return;
+
+  const dx = e.clientX - swipeBackStartX;
+  const dy = e.clientY - swipeBackStartY;
+
+  if (Math.abs(dy) > Math.abs(dx) * 1.3) {
+    swipeBackActive = false;
+    if (swipeBackTranslating) {
+      swipeBackPage.style.transition = "transform 0.2s ease";
+      swipeBackPage.style.transform = "";
+      swipeBackTranslating = false;
+    }
+    swipeBackPage = null;
+    return;
+  }
+
+  if (dx > 8) {
+    swipeBackTranslating = true;
+    swipeBackPage.style.transition = "none";
+    swipeBackPage.style.transform = `translateX(${Math.min(dx * 0.5, 120)}px)`;
+  }
+});
+
+screen?.addEventListener("pointerup", (e) => {
+  if (!swipeBackActive) { swipeBackActive = false; swipeBackPage = null; return; }
+  swipeBackActive = false;
+
+  const dx = e.clientX - swipeBackStartX;
+
+  if (swipeBackTranslating && swipeBackPage) {
+    swipeBackPage.style.transition = "transform 0.2s ease";
+    swipeBackPage.style.transform = dx >= 80 ? "translateX(100%)" : "";
+    swipeBackTranslating = false;
+  }
+
+  if (dx >= 80 && swipeBackPage) {
+    const backBtn = swipeBackPage.querySelector(".back-button");
+    if (backBtn) {
+      setTimeout(() => {
+        backBtn.click();
+        if (swipeBackPage) {
+          swipeBackPage.style.transition = "";
+          swipeBackPage.style.transform = "";
+        }
+      }, 200);
+    } else {
+      swipeBackPage.style.transition = "";
+      swipeBackPage.style.transform = "";
+    }
+  }
+
+  swipeBackPage = null;
+});
+
+screen?.addEventListener("pointercancel", () => {
+  swipeBackActive = false;
+  if (swipeBackTranslating && swipeBackPage) {
+    swipeBackPage.style.transition = "transform 0.2s ease";
+    swipeBackPage.style.transform = "";
+    swipeBackTranslating = false;
+  }
+  swipeBackPage = null;
+});
+
+/* ── Browser back/forward: sync page to hash ── */
+window.addEventListener("hashchange", () => {
+  const target = window.location.hash.replace("#", "") || "home";
+  switchPage(target, { silent: true });
+});
+
+/* ── 练习页个性化推荐 → 跳转音标专项并聚焦弱项 ── */
+document.getElementById("practice-recommend-btn")?.addEventListener("click", () => {
+  rememberPhoneticsViewport();
+  closePhoneticsDetail({ clearSelection: true });
+  /* clean up any lingering panels from other pages */
+  screen?.classList.remove("sheet-open", "search-open");
+  document.querySelector(".word-detail-card")?.removeAttribute("hidden");
+  document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  document.querySelector(".coach-controls")?.setAttribute("hidden", "");
+  document.querySelector(".coach-end")?.setAttribute("hidden", "");
+  document.querySelector(".coach-summary")?.setAttribute("hidden", "");
+
+  const recEl = document.getElementById("practiceRecommend");
+  const text = recEl ? recEl.textContent : "";
+  const matches = text.match(/\/([^/]+)\//g);
+  if (matches) {
+    recommendedPhonemes = matches.map((m) => m.replace(/\//g, ""));
+    switchPage("phonetics");
+  } else {
+    /* no specific phonemes → go to coach for tone/scene tips */
+    switchPage("coach");
+  }
+});
+
+/* ══════════════════════════════════════════
+   通知页：点击标记已读
+   ══════════════════════════════════════════ */
+document.querySelector(".notify-list")?.addEventListener("click", (e) => {
+  const item = e.target.closest(".notify-item");
+  if (item) item.classList.remove("unread");
+});
+
+/* ══════════════════════════════════════════
+   收藏页数据同步
+   ══════════════════════════════════════════ */
+function syncFavorites() {
+  const favList = document.querySelector(".fav-list");
+  if (!favList) return;
+
+  /* 读取收藏数据 */
+  let favorites = [];
+  try {
+    favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+  } catch {}
+
+  /* 更新筛选标签计数 */
+  const counts = { all: favorites.length, word: 0, grammar: 0, article: 0 };
+  favorites.forEach(f => {
+    if (counts[f.category] !== undefined) counts[f.category]++;
+  });
+
+  document.querySelectorAll(".fav-tabs button").forEach(btn => {
+    const filter = btn.dataset.favFilter;
+    const em = btn.querySelector("em");
+    if (em && counts[filter] !== undefined) {
+      em.textContent = counts[filter];
+    }
+  });
+
+  /* 清空现有列表并重新渲染 */
+  favList.innerHTML = "";
+
+  if (favorites.length === 0) {
+    favList.innerHTML = `
+      <div class="fav-empty" style="text-align:center;padding:40px;color:var(--text-muted);">
+        <p>暂无收藏内容</p>
+        <p style="font-size:12px;margin-top:8px;">在学习过程中点击收藏按钮添加</p>
+      </div>
+    `;
+    return;
+  }
+
+  /* 渲染收藏项 */
+  favorites.forEach(f => {
+    const item = document.createElement("article");
+    item.className = "fav-item";
+    item.dataset.favCat = f.category;
+    item.innerHTML = `
+      <div class="fav-item-left">
+        <span class="fav-term">${f.term}</span>
+        <span class="fav-meta">${f.source || "来自：学习"}</span>
+      </div>
+      <span class="fav-cat-tag">${f.category === "word" ? "单词" : f.category === "grammar" ? "语法" : "文章"}</span>
+    `;
+    favList.appendChild(item);
+  });
+}
+
+/* 进入收藏页时刷新数据 */
+pageHooks.favorites = {
+  onEnter() {
+    syncFavorites();
+  },
+};
+
+/* 添加收藏的通用函数 */
+function addFavorite(term, category, source) {
+  try {
+    let favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+    /* 避免重复收藏 */
+    const exists = favorites.some(f => f.term === term);
+    if (!exists) {
+      favorites.push({
+        term,
+        category: category || "word",
+        source: source || "",
+        addedAt: Date.now()
+      });
+      STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
+      showToast("已加入收藏");
+    } else {
+      showToast("已在收藏夹中");
+    }
+  } catch {}
+}
+
+/* 移除收藏的通用函数 */
+function removeFavorite(term) {
+  try {
+    let favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+    favorites = favorites.filter(f => f.term !== term);
+    STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
+    showToast("已取消收藏");
+  } catch {}
+}
+
+/* ══════════════════════════════════════════
+   收藏页：筛选标签
+   ══════════════════════════════════════════ */
+document.querySelectorAll(".fav-tabs button").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".fav-tabs button").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    const filter = btn.dataset.favFilter;
+    document.querySelectorAll(".fav-item").forEach((item) => {
+      if (filter === "all" || item.dataset.favCat === filter) {
+        item.removeAttribute("hidden");
+      } else {
+        item.setAttribute("hidden", "");
+      }
+    });
+  });
+});
+
+/* ══════════════════════════════════════════
+   分享页按钮
+   ══════════════════════════════════════════ */
+document.querySelector(".share-actions .primary-action")?.addEventListener("click", () => {
+  showToast("图片已保存到相册");
+});
+document.querySelector(".share-actions button:not(.primary-action)")?.addEventListener("click", () => {
+  showToast("链接已复制");
+});
+
+/* ══════════════════════════════════════════
+   会员页按钮
+   ══════════════════════════════════════════ */
+document.getElementById("startTrialBtn")?.addEventListener("click", () => {
+  showConfirm("确认开始 7 天免费试用？试用期结束后 ¥38/月，可随时取消。", "开始试用", () => {
+    showToast("试用已开启，欢迎加入会员");
+  });
+});
+document.querySelector(".member-restore")?.addEventListener("click", () => {
+  showToast("正在检查已有购买记录...");
+});
+
+/* 会员页隐私/条款链接 */
+(function() {
+  var links = document.querySelectorAll(".member-fine-print a");
+  if (links[0]) {
+    links[0].addEventListener("click", function(e) { e.preventDefault(); showSettingsSheet("privacy"); });
+  }
+  if (links[1]) {
+    links[1].addEventListener("click", function(e) { e.preventDefault(); showSettingsSheet("terms"); });
+  }
+})();
+
+/* ══════════════════════════════════════════
+   词典卡片：语速切换 + 跟读
+   ══════════════════════════════════════════ */
+document.querySelector(".dict-audio")?.addEventListener("click", function(e) {
+  var btn = e.target.closest("button");
+  if (!btn) return;
+  document.querySelectorAll(".dict-audio button").forEach(function(b) { b.classList.remove("active"); });
+  btn.classList.add("active");
+  showToast("已切换为" + btn.textContent.trim() + "播放");
+});
+
+document.querySelector(".speak-muted")?.addEventListener("click", function() {
+  this.classList.toggle("speak-active");
+  if (this.classList.contains("speak-active")) {
+    this.textContent = "正在跟读...";
+    this.setAttribute("aria-label", "正在录音");
+    showToast("请对着麦克风朗读上方例句");
+  } else {
+    this.textContent = "跟读";
+    this.setAttribute("aria-label", "跟读（需麦克风权限）");
+  }
+});
+
+/* ══════════════════════════════════════════
+   showToast 轻提示
+   ══════════════════════════════════════════ */
+function showToast(msg) {
+  var toast = document.createElement("div");
+  toast.className = "makeup-toast";
+  toast.textContent = msg;
+  toast.setAttribute("role", "status");
+  document.querySelector(".screen")?.appendChild(toast);
+  requestAnimationFrame(function() {
+    toast.classList.add("show");
+    setTimeout(function() {
+      toast.classList.remove("show");
+      setTimeout(function() { toast.remove(); }, 400);
+    }, 2000);
+  });
+}
+
+/* ══════════════════════════════════════════
+   课程页 — Falou式微课程（Micro Lesson）
+   每课 ≈ 8 步 · 1-3 分钟 · 高频完成感
+   ══════════════════════════════════════════ */
+(function() {
+  const micBtn    = document.querySelector(".ls-mic");
+  const wordEl    = document.querySelector(".ls-card-sentence");
+  const transEl   = document.querySelector(".ls-card-trans");
+  const card      = document.querySelector(".ls-card");
+  const bird      = document.querySelector(".ls-bird span");
+  const titleEl   = document.getElementById("lessonTitle");
+  const subtitleEl= document.querySelector(".lesson-copy p");
+  const progressFill = document.getElementById("lessonProgressFill");
+  const energyEl    = document.getElementById("lessonEnergy");
+
+  if (!micBtn || !wordEl) return;
+
+  /* Level-based speaking course engines */
+  const lessonThemes = [
+    {
+      theme: "在咖啡店点单",
+      _level: "A1",
+      goal: "在咖啡店点一杯咖啡，并回答冷热选择",
+      stages: [
+        { type: "word", text: "coffee", trans: "咖啡", hint: "先听发音，再慢慢跟读这个词" },
+        { type: "phrase", text: "a coffee", trans: "一杯咖啡", hint: "两个词连起来，自然一点" },
+        { type: "phrase", text: "hot coffee", trans: "热咖啡", hint: "后面点单可能会用到" },
+        { type: "phrase", text: "iced coffee", trans: "冰咖啡", hint: "记住 iced 是「冰的」" },
+        { type: "sentence", text: "I want a coffee.", trans: "我想要一杯咖啡。", hint: "先听，再跟着说整句" },
+        { type: "sentence", text: "I'd like a coffee.", trans: "我想要一杯咖啡。", hint: "在店里更常用这种说法" },
+        { type: "scene", text: "Can I get a coffee?", trans: "我可以要一杯咖啡吗？", hint: "📍 咖啡店柜台" },
+        { type: "scene", text: "I'd like a coffee, please.", trans: "请给我一杯咖啡。", hint: "加上 please 更礼貌" },
+        { type: "scene", text: "Can I have an iced coffee?", trans: "我可以要一杯冰咖啡吗？", hint: "把刚才的词放进真实场景" },
+        { type: "dialogue", role: "clerk", listenOnly: true, text: "What would you like?", trans: "你想点什么？" },
+        { type: "dialogue", role: "user", text: "I'd like a coffee.", trans: "我想要一杯咖啡。", hint: "coffee · I'd like a coffee" },
+        { type: "dialogue", role: "clerk", listenOnly: true, text: "Hot or iced?", trans: "热的还是冰的？" },
+        { type: "dialogue", role: "user", text: "Iced, please.", trans: "冰的，谢谢。", hint: "iced · Iced, please." },
+        { type: "dialogue", role: "clerk", listenOnly: true, text: "Anything else?", trans: "还要别的吗？" },
+        { type: "dialogue", role: "user", text: "No, thanks.", trans: "不用了，谢谢。", hint: "No thanks · That's all" },
+        { type: "dialogue", role: "clerk", listenOnly: true, text: "Alright. One iced coffee.", trans: "好的，一杯冰咖啡。" },
+        {
+          type: "complete",
+          text: "完成！",
+          trans: "我会做什么\n\n✓ 在咖啡店点一杯咖啡\n✓ 回答热咖啡还是冰咖啡\n✓ 礼貌地完成一次点单",
+          hint: "今天不需要学很多，你已经能在店里点咖啡了",
+        },
+      ],
+    },
+    {
+      theme: "第一次见面",
+      _level: "A1",
+      goal: "完成一次基础自我介绍",
+      stages: [
+        { type: "word", text: "name", trans: "名字", hint: "先把这个词读顺" },
+        { type: "word", text: "nice", trans: "好的；令人愉快的", hint: "见面问候里常常用到" },
+        { type: "phrase", text: "my name", trans: "我的名字", hint: "两个词连起来读" },
+        { type: "phrase", text: "Nice to meet you", trans: "很高兴认识你", hint: "问候常用语，语调轻一点" },
+        { type: "sentence", text: "My name is Li Ming.", trans: "我叫李明。", hint: "用刚才的词组成一句" },
+        { type: "sentence", text: "Nice to meet you.", trans: "很高兴认识你。", hint: "说一整句，中间自然停顿" },
+        { type: "scene", text: "What's your name?", trans: "你叫什么名字？", hint: "别人问你名字时可以这样听" },
+        { type: "scene", text: "Nice to meet you too.", trans: "我也很高兴认识你。", hint: "回应别人的问候" },
+        { type: "dialogue", role: "other", listenOnly: true, text: "Hi, what's your name?", trans: "嗨，你叫什么名字？" },
+        { type: "dialogue", role: "user", text: "My name is Li Ming.", trans: "我叫李明。", hint: "my name · Li Ming" },
+        { type: "dialogue", role: "other", listenOnly: true, text: "Nice to meet you.", trans: "很高兴认识你。" },
+        { type: "dialogue", role: "user", text: "Nice to meet you too.", trans: "我也很高兴认识你。", hint: "Nice to meet you too" },
+        {
+          type: "complete",
+          text: "完成！",
+          trans: "我会做什么\n\n✓ 向别人介绍自己的名字\n✓ 回应初次见面问候\n✓ 完成一次自我介绍",
+          hint: "重点是敢开口，不追求完美",
+        },
+      ],
+    },
+    {
+      theme: "聊周末",
+      _level: "A2",
+      goal: "完成一次持续性日常聊天",
+      stages: [
+        { text: "I usually...", trans: "我通常……", type: "core", hint: "A2 开始练持续聊天的开头" },
+        { text: "I usually stay home.\nI usually watch movies.\nI usually meet friends.", trans: "我通常待在家 / 看电影 / 见朋友", type: "phrase", hint: "先跟着提示说，不急着自由发挥" },
+        { text: "I usually stay home on weekends.", trans: "我周末通常待在家。", type: "sentence", hint: "on weekends 放在句末更自然" },
+        { text: "What do you usually do on weekends?\nstay home · watch movies · meet friends", trans: "你周末通常做什么？", type: "guided", hint: "提示会逐渐减少，先用给出的词回答" },
+        { text: "A: What do you usually do on weekends?\nUser: I usually watch movies.\nA: Sounds nice. Who do you watch with?\nUser: With my friends.", trans: "周末闲聊对话", type: "dialogue", hint: "A2 重点是接住第二个问题" },
+        { text: "Talk about your weekend.", trans: "完成：聊一聊你的周末", type: "complete", hint: "你可以连续回答两轮了" },
+      ],
+    },
+    {
+      theme: "健康预约",
+      _level: "A2",
+      goal: "完成一个常见服务场景",
+      stages: [
+        { text: "I need to...", trans: "我需要……", type: "core", hint: "服务场景里 need to 很常用" },
+        { text: "I need to see a doctor.\nI need to make an appointment.\nI need to change the time.", trans: "看医生 / 预约 / 改时间", type: "phrase", hint: "每句都从 I need to 开始" },
+        { text: "I need to make an appointment for tomorrow.", trans: "我需要预约明天。", type: "sentence", hint: "for tomorrow 放在最后" },
+        { text: "How can I help you?\nsee a doctor · make an appointment · change the time", trans: "我能帮你什么？", type: "guided", hint: "用 I need to... 回答" },
+        { text: "Staff: How can I help you?\nUser: I need to make an appointment.\nStaff: For today or tomorrow?\nUser: Tomorrow, please.", trans: "预约服务对话", type: "dialogue", hint: "听懂选择题并回答" },
+        { text: "Book a simple appointment.", trans: "完成：预约一个服务", type: "complete", hint: "你完成了一个真实服务微任务" },
+      ],
+    },
+    {
+      theme: "讲一次旅行",
+      _level: "B1",
+      goal: "讲述经历并补充原因",
+      stages: [
+        { text: "I went to...", trans: "我去了……", type: "core", hint: "B1 开始讲经历，先给出事件" },
+        { text: "I went to Shanghai last year. It was exciting.", trans: "我去年去了上海，很让人兴奋。", type: "example", hint: "真实例句 = 事件 + 感受" },
+        { text: "I went to Beijing / Chengdu / Hangzhou.", trans: "替换地点表达经历", type: "swap", hint: "先替换地点，再补充感受" },
+        { text: "Where did you go?\nWhen did you go?\nHow was it?", trans: "提示表达：去哪、何时、感受", type: "prompted", hint: "按照三个提示说一小段" },
+        { text: "I went to Chengdu last year. The food was great, and people were friendly.", trans: "半自由表达示例", type: "semi_free", hint: "加 and 连接两个细节" },
+        { text: "A: Tell me about a trip.\nUser: I went to Chengdu last year.\nA: Why did you like it?\nUser: Because the food was great.", trans: "经历交流", type: "exchange", hint: "B1 要能回答 why" },
+        { text: "Tell one travel experience.", trans: "完成：讲一次旅行经历", type: "complete", hint: "你能讲一段经历了" },
+      ],
+    },
+    {
+      theme: "推荐一部电影",
+      _level: "B1",
+      goal: "表达观点并给出原因",
+      stages: [
+        { text: "I recommend...", trans: "我推荐……", type: "core", hint: "先直接给观点" },
+        { text: "I recommend this movie because it is funny.", trans: "我推荐这部电影，因为它很有趣。", type: "example", hint: "because 后面给原因" },
+        { text: "funny / moving / exciting", trans: "有趣 / 感人 / 刺激", type: "swap", hint: "替换评价词" },
+        { text: "What movie do you recommend?\nWhy?", trans: "提示表达：推荐什么，为什么", type: "prompted", hint: "先一句观点，再一句原因" },
+        { text: "I recommend Coco because it is moving and easy to understand.", trans: "半自由表达示例", type: "semi_free", hint: "加入 and 扩展理由" },
+        { text: "A: What movie do you recommend?\nUser: I recommend Coco.\nA: Why?\nUser: Because it is moving.", trans: "观点交流", type: "exchange", hint: "重点是观点清楚" },
+        { text: "Recommend one movie.", trans: "完成：推荐一部电影", type: "complete", hint: "你完成了观点表达微任务" },
+      ],
+    },
+    {
+      theme: "远程办公好不好",
+      _level: "B2",
+      goal: "参与一个较复杂讨论",
+      stages: [
+        { text: "Remote work can be helpful, but it also has problems.", trans: "远程办公有帮助，但也有问题。", type: "topic", hint: "B2 先接收话题和两面性" },
+        { text: "on the one hand / on the other hand / in my view", trans: "一方面 / 另一方面 / 在我看来", type: "key_expression", hint: "这些是讨论型表达的骨架" },
+        { text: "Some people like remote work because it saves time.", trans: "理解观点：支持远程办公", type: "understand", hint: "先理解别人的观点" },
+        { text: "I agree. / I partly agree. / I disagree.", trans: "选择立场", type: "choose_view", hint: "先选立场，再扩展" },
+        { text: "I partly agree because remote work saves time, but communication can be harder.", trans: "扩展观点", type: "expand_view", hint: "用 because + but 做平衡表达" },
+        { text: "What do you think about remote work?", trans: "自由表达", type: "free", hint: "说出你的立场和一个理由" },
+        { text: "A: Do you prefer remote work?\nUser: I partly agree with it.\nA: Why?\nUser: It saves time, but teamwork is harder.", trans: "讨论模拟", type: "discuss", hint: "B2 要能处理追问" },
+        { text: "Discuss remote work.", trans: "完成：参与远程办公讨论", type: "complete", hint: "你已经能表达平衡观点" },
+      ],
+    },
+    {
+      theme: "AI 会不会改变教育",
+      _level: "B2",
+      goal: "表达并扩展抽象观点",
+      stages: [
+        { text: "AI may change education in many ways.", trans: "AI 可能会在很多方面改变教育。", type: "topic", hint: "先进入抽象话题" },
+        { text: "personalized learning / replace teachers / improve access", trans: "个性化学习 / 取代老师 / 提高可及性", type: "key_expression", hint: "抓住关键词再开口" },
+        { text: "AI can help students learn at their own pace.", trans: "理解观点：AI 能帮助学生按自己的节奏学习", type: "understand", hint: "听懂一个支持观点" },
+        { text: "I think AI will support teachers, not replace them.", trans: "选择立场", type: "choose_view", hint: "立场要明确" },
+        { text: "It can save time, but students still need human guidance.", trans: "扩展观点", type: "expand_view", hint: "用 but 加限制条件" },
+        { text: "How will AI change learning?", trans: "自由表达", type: "free", hint: "说一个变化和一个原因" },
+        { text: "A: Will AI replace teachers?\nUser: I don't think so.\nA: Why not?\nUser: Students still need human guidance.", trans: "讨论模拟", type: "discuss", hint: "回答 why not" },
+        { text: "Discuss AI and education.", trans: "完成：讨论 AI 与教育", type: "complete", hint: "你完成了抽象话题表达" },
+      ],
+    },
+    {
+      theme: "项目汇报",
+      _level: "C1",
+      goal: "完成结构化职场表达",
+      stages: [
+        { text: "The project is on track, but we need to manage one risk.", trans: "真实材料输入：项目正常推进，但有一个风险。", type: "input", hint: "C1 先处理真实职场信息" },
+        { text: "progress / risk / next step", trans: "提炼观点：进展、风险、下一步", type: "extract", hint: "先提炼三点" },
+        { text: "First, we finished the prototype. Second, the timeline is tight. Next, we need user feedback.", trans: "结构化表达", type: "structure", hint: "用 First / Second / Next 组织" },
+        { text: "I understand the concern, but we can reduce the risk by testing earlier.", trans: "反驳训练", type: "rebuttal", hint: "先承认，再提出方案" },
+        { text: "Give a 30-second project update.", trans: "长篇回答", type: "long_answer", hint: "目标是清楚，不是背稿" },
+        { text: "Manager: What's the main risk?\nUser: The timeline is tight.\nManager: How will you handle it?\nUser: We will test earlier and adjust the scope.", trans: "会议模拟", type: "meeting", hint: "职场重点是回应追问" },
+        { text: "Deliver a project update.", trans: "完成：项目汇报", type: "complete", hint: "你完成了一次职场汇报" },
+      ],
+    },
+    {
+      theme: "给出建议",
+      _level: "C1",
+      goal: "在会议里提出可执行建议",
+      stages: [
+        { text: "The team is spending too much time on manual work.", trans: "真实材料输入：团队手工工作太多。", type: "input", hint: "先抓住问题" },
+        { text: "problem / impact / proposal", trans: "观点提炼：问题、影响、建议", type: "extract", hint: "职场建议要有结构" },
+        { text: "The problem is manual work. It slows us down. I suggest we automate the report.", trans: "结构化表达", type: "structure", hint: "问题 + 影响 + 建议" },
+        { text: "That may take time, but it will save time every week.", trans: "反驳训练", type: "rebuttal", hint: "回应成本担忧" },
+        { text: "Give one practical suggestion to your team.", trans: "长篇回答", type: "long_answer", hint: "说出建议和收益" },
+        { text: "Lead: Why should we do this now?\nUser: It saves time every week.\nLead: What is the first step?\nUser: We can automate one report first.", trans: "会议模拟", type: "meeting", hint: "回答要可执行" },
+        { text: "Make a meeting suggestion.", trans: "完成：会议建议", type: "complete", hint: "你能在会议里推进事情了" },
+      ],
+    },
+    {
+      theme: "自由与责任",
+      _level: "C2",
+      goal: "完成深度抽象表达和追问",
+      stages: [
+        { text: "Freedom without responsibility can become harmful.", trans: "真实话题：没有责任的自由可能有害。", type: "topic_input", hint: "C2 处理抽象观点" },
+        { text: "One view values personal choice. Another view emphasizes social responsibility.", trans: "多观点输入", type: "multi_view", hint: "先看到两种立场" },
+        { text: "I believe freedom and responsibility should balance each other.", trans: "立场选择", type: "stance", hint: "立场要有张力" },
+        { text: "Speak for 45 seconds: where should society draw the line?", trans: "即兴表达", type: "impromptu", hint: "围绕边界展开" },
+        { text: "If freedom causes harm, who should be responsible?", trans: "深度追问", type: "deep_followup", hint: "回答追问时先定义条件" },
+        { text: "Opponent: Individual freedom should come first.\nUser: I agree partly, but freedom needs limits when it harms others.", trans: "辩论模拟", type: "debate", hint: "承认一部分，再推进自己的立场" },
+        { text: "Debate freedom and responsibility.", trans: "完成：深度表达", type: "complete", hint: "你完成了一次抽象辩论" },
+      ],
+    },
+    {
+      theme: "全球化",
+      _level: "C2",
+      goal: "进行跨文化深度讨论",
+      stages: [
+        { text: "Globalization connects people, but it can also weaken local cultures.", trans: "真实话题：全球化连接人，也可能削弱本土文化。", type: "topic_input", hint: "先处理复杂命题" },
+        { text: "economic opportunity / cultural identity / inequality", trans: "多观点输入：经济机会、文化身份、不平等", type: "multi_view", hint: "抽象话题先抓维度" },
+        { text: "I think globalization is valuable, but it must protect cultural diversity.", trans: "立场选择", type: "stance", hint: "给出有条件的立场" },
+        { text: "Speak for 45 seconds: what should countries protect?", trans: "即兴表达", type: "impromptu", hint: "说一个观点，两个理由" },
+        { text: "Can local identity survive in a global market?", trans: "深度追问", type: "deep_followup", hint: "先回答 yes/no，再解释" },
+        { text: "Opponent: Globalization makes cultures the same.\nUser: It can, but people can also share culture more widely.", trans: "辩论模拟", type: "debate", hint: "处理反方观点" },
+        { text: "Debate globalization.", trans: "完成：跨文化讨论", type: "complete", hint: "你完成了一次 C2 深度表达" },
+      ],
+    },
+  ];
+
+  const lessonEngineMap = {
+    "Pre-A1": "A1",
+    A1: "A1",
+    A2: "A2",
+    B1: "B1",
+    B2: "B2",
+    C1: "C1",
+    C2: "C2",
+  };
+
+  const getLessonEngineLevel = () => lessonEngineMap[getUserLevel()] || "A1";
+
+  const getLessonDeck = () => {
+    const engineLevel = getLessonEngineLevel();
+    const deck = lessonThemes.filter((theme) => theme._level === engineLevel);
+    return deck.length ? deck : lessonThemes.filter((theme) => theme._level === "A1");
+  };
+
+  window._lessonThemes = lessonThemes;
+
+  /* Level-aware encouragement pool */
+  const feedbackPool = {
+    core: ["核心表达很清楚", "已经开口了，很好", "先说顺这一句就够了"],
+    phrase: ["替换得不错", "结构开始稳定了", "这个表达很常用"],
+    sentence: ["句子自然多了", "节奏不错", "已经能说完整句了"],
+    guided: ["按提示回答得很好", "反应更快了", "继续保持这个节奏"],
+    dialogue: ["对话接得住", "很像真实场景", "已经能完成这个小任务了"],
+    complete: ["完成一课，很棒", "这就是开口能力", "今天这个微任务拿下了"],
+    example: ["例句读得很稳", "表达更完整了", "这句可以直接用"],
+    swap: ["替换表达很灵活", "开始会举一反三了", "这个变化很自然"],
+    prompted: ["提示表达完成得不错", "内容组织更清楚了", "已经能回答关键问题了"],
+    semi_free: ["半自由表达不错", "开始有自己的内容了", "表达更像真实聊天了"],
+    exchange: ["追问也接住了", "交流感出来了", "回答有原因了"],
+    topic: ["话题理解到位", "观点入口很清楚", "讨论感开始了"],
+    key_expression: ["关键表达抓住了", "这些短语很有用", "表达骨架搭起来了"],
+    understand: ["观点理解清楚", "听懂核心意思了", "可以开始选择立场了"],
+    choose_view: ["立场很明确", "观点开头不错", "先表态很重要"],
+    expand_view: ["观点扩展得更完整", "理由和转折都有了", "表达更成熟了"],
+    free: ["自由表达不错", "你的观点出来了", "继续说下去"],
+    discuss: ["讨论模拟完成", "追问处理得不错", "很有交流感"],
+    input: ["材料重点抓住了", "信息输入完成", "职场语境进入了"],
+    extract: ["提炼很清楚", "结构意识很好", "重点抓得准"],
+    structure: ["结构化表达不错", "层次清楚", "这很像会议表达"],
+    rebuttal: ["回应反对意见很稳", "先承认再推进，很好", "表达更有说服力了"],
+    long_answer: ["长回答开始成型", "逻辑保持住了", "表达有完整度"],
+    meeting: ["会议追问接住了", "职场沟通感很强", "回答很可执行"],
+    topic_input: ["抽象话题进入了", "命题理解不错", "可以展开深层表达了"],
+    multi_view: ["多观点抓得清楚", "思考更立体了", "讨论维度建立了"],
+    stance: ["立场有深度", "表达有判断力", "观点站稳了"],
+    impromptu: ["即兴表达不错", "继续把观点展开", "表达很有张力"],
+    deep_followup: ["深度追问接住了", "回答更细了", "抽象表达更稳"],
+    debate: ["辩论回应有力量", "反方观点处理得好", "高级表达感出来了"],
+    word: ["发音不错", "很好的开始", "这个词读顺了"],
+    scene: ["场景句很自然", "像真实生活里会说", "这句可以直接用"],
+    full: ["越来越自然了", "节奏很好", "这就是语感"],
+    natural: ["听起来很地道", "你已经可以自由表达了", "这句话记住了"],
+  };
+
+  const stageLabels = {
+    word: "认识单词",
+    phrase: "扩展词组",
+    sentence: "短句",
+    scene: "场景句",
+    core: "核心表达",
+    guided: "提示式回答",
+    dialogue: "情景对话",
+    complete: "完成",
+    example: "真实例句",
+    swap: "观点替换",
+    prompted: "提示表达",
+    semi_free: "半自由表达",
+    exchange: "情景交流",
+    topic: "话题输入",
+    key_expression: "关键表达",
+    understand: "观点理解",
+    choose_view: "观点选择",
+    expand_view: "观点扩展",
+    free: "自由表达",
+    discuss: "讨论模拟",
+    input: "真实材料输入",
+    extract: "观点提炼",
+    structure: "结构化表达",
+    rebuttal: "反驳训练",
+    long_answer: "长篇回答",
+    meeting: "会议模拟",
+    topic_input: "真实话题",
+    multi_view: "多观点输入",
+    stance: "立场选择",
+    impromptu: "即兴表达",
+    deep_followup: "深度追问",
+    debate: "辩论模拟",
+    full: "真实场景",
+    natural: "情景确认",
+  };
+/* ══════════════════════════════════════════
+     隐藏系统 1：词库追踪（localStorage）
+     ══════════════════════════════════════════ */
+  const WORD_STORE_KEY = "yks_words";
+
+  function wordStore() {
+    return STORE.getJSON(STORE.KEYS.WORDS, {});
+  }
+
+  function wordSave(store) {
+    STORE.setJSON(STORE.KEYS.WORDS, store);
+  }
+
+  function wordTrack(text, trans, type, struggled) {
+    const store = wordStore();
+    const key = text.toLowerCase().trim();
+    const entry = store[key] || { text, trans, type, count: 0, struggles: 0, lastSeen: 0, reviews: 0 };
+    entry.count++;
+    entry.lastSeen = Date.now();
+    if (struggled) entry.struggles++;
+    store[key] = entry;
+    wordSave(store);
+    /* 同步更新连续天数 */
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const sk = STORE.getJSON(STORE.KEYS.STREAK, { days: 0, lastDate: "" });
+      if (sk.lastDate !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        sk.days = sk.lastDate === yesterday ? sk.days + 1 : 1;
+        sk.lastDate = today;
+        STORE.setJSON(STORE.KEYS.STREAK, sk);
+      }
+    } catch {}
+  }
+
+  function wordGetReviewCandidates() {
+    const store = wordStore();
+    const now = Date.now();
+    return Object.values(store)
+      .filter(w => {
+        const days = (now - w.lastSeen) / 86400000;
+        return w.struggles > 0 || (days > 1.5 && w.reviews < 3);
+      })
+      .sort((a, b) => b.struggles - a.struggles || a.lastSeen - b.lastSeen);
+  }
+
+  function wordMarkReviewed(text) {
+    const store = wordStore();
+    const key = text.toLowerCase().trim();
+    if (store[key]) {
+      store[key].reviews++;
+      store[key].lastSeen = Date.now();
+      wordSave(store);
+    }
+  }
+  let themeIndex   = 0;
+  let stageIndex   = 0;
+  let recording    = false;
+  let timer        = null;
+  let evaluated    = false;
+  let needsHelp    = false;  /* 用户在当前阶段是否用了重听/听原音 */
+  let energy       = 1;      /* 能量值，完成阶段后增加 */
+
+  function ct()  { const deck = getLessonDeck(); return deck[themeIndex % deck.length]; }
+  function cs()  { return ct().stages[stageIndex]; }
+  function total(){ return ct().stages.length; }
+
+  const roleLabels = { clerk: "店员", other: "对方", user: "轮到你" };
+
+  function formatStageText(s) {
+    if (s.type === "complete") return s.text || "完成！";
+    if (s.type === "dialogue" && s.role === "clerk") return "Clerk: " + s.text;
+    if (s.type === "dialogue" && s.role === "other") return "A: " + s.text;
+    return s.text;
+  }
+
+  function formatStageTrans(s) {
+    if (s.type === "dialogue" && s.role && s.role !== "user") {
+      return (roleLabels[s.role] || "对方") + " · " + s.trans;
+    }
+    if (s.type === "dialogue" && s.role === "user") {
+      return "轮到你 · " + s.trans;
+    }
+    return s.trans;
+  }
+
+  function getMicLabel(s, isEvaluated) {
+    if (isEvaluated) return s.type === "complete" ? "完成本课" : "继续下一步";
+    if (s.listenOnly) return "听完了，继续";
+    if (s.type === "complete") return "完成本课";
+    return "按住说话";
+  }
+
+  function isListenStage(s) {
+    return Boolean(s.listenOnly || (s.type === "dialogue" && s.role && s.role !== "user"));
+  }
+
+  function loadStage() {
+    const s = cs();
+    const displayText = formatStageText(s);
+    wordEl.textContent = displayText;
+    transEl.textContent = formatStageTrans(s);
+    wordEl.classList.toggle("is-long", displayText.length > 28 || displayText.includes("\n"));
+    card.classList.remove("passed");
+    evaluated = false;
+    needsHelp  = false;
+    if (timer) { clearTimeout(timer); timer = null; }
+    recording = false;
+    micBtn.classList.remove("recording");
+    const micLabel = micBtn.querySelector("span");
+    if (micLabel) micLabel.textContent = getMicLabel(s, false);
+    if (progressFill) progressFill.style.width = (stageIndex / Math.max(total() - 1, 1) * 100) + "%";
+    if (titleEl) titleEl.textContent = ct().theme;
+    if (subtitleEl) {
+      subtitleEl.textContent = (stageLabels[s.type] || "练习") + " · " + (stageIndex + 1) + "/" + total();
+    }
+    if (bird) bird.textContent = isListenStage(s) ? "👂" : "🙂";
+    if (isListenStage(s)) {
+      setTimeout(() => speakLessonText(1), 420);
+    }
+    /* 重置收藏按钮状态 - 收藏只在当前页面有效 */
+    const replayBtn = document.querySelector(".ls-replay");
+    if (replayBtn) {
+      replayBtn.classList.remove("active");
+      replayBtn.setAttribute("aria-pressed", "false");
+    }
+    /* 更新能量显示 */
+    if (energyEl) {
+      energyEl.textContent = energy;
+    }
+    /* 计算并保存当前学习进度 */
+    const progressPercent = Math.round((stageIndex / Math.max(total() - 1, 1)) * 100);
+    
+    /* 同步当前阶段、主题和进度到首页 */
+    try {
+      STORE.set(STORE.KEYS.PHASE, s.type);
+      STORE.setJSON(STORE.KEYS.CURRENT_THEME, { theme: ct().theme, idx: themeIndex });
+      STORE.set(STORE.KEYS.THEME_PROGRESS, JSON.stringify({ themeIndex, stageIndex, progress: progressPercent }));
+    } catch {}
+  }
+
+  function randomFeedback(type) {
+    const pool = feedbackPool[type] || feedbackPool.word;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function showToast(msg, duration) {
+    const toast = document.createElement("div");
+    toast.className = "makeup-toast";
+    toast.textContent = msg;
+    toast.setAttribute("role", "status");
+    document.querySelector(".screen")?.appendChild(toast);
+    requestAnimationFrame(() => {
+      toast.classList.add("show");
+      setTimeout(() => {
+        toast.classList.remove("show");
+        setTimeout(() => toast.remove(), 400);
+      }, duration || 1400);
+    });
+  }
+
+  /* ── 完成一课 ── */
+  function finishTheme() {
+    const doneGoal = ct().goal;
+    if (progressFill) progressFill.style.width = "100%";
+    if (bird) bird.textContent = "🎉";
+    card.classList.add("passed");
+    card.style.transform = "scale(1.04)";
+    setTimeout(() => { card.style.transform = ""; }, 300);
+    showToast(doneGoal ? "完成：" + doneGoal + " 🎉" : "太棒了！完成一课 🎉", 2200);
+    navigator.vibrate?.([10, 60, 10, 60, 10]);
+
+    /* 停顿后进入下一课 */
+    setTimeout(() => {
+      stageIndex = 0;
+      themeIndex++;
+
+      /* 保存进度 */
+      try {
+        STORE.setJSON(STORE.KEYS.THEME_PROGRESS, { themeIndex: themeIndex % lessonThemes.length, stageIndex: 0 });
+      } catch {}
+
+      loadStage();
+    }, 2500);
+  }
+
+  function advance() {
+    const s = cs();
+    /* 隐藏系统1：追踪每个练习过的词 */
+    if (s.type !== "complete") {
+      wordTrack(s.text, s.trans, s.type, needsHelp);
+    }
+    if (s.type !== "complete") {
+      showToast(randomFeedback(s.type));
+    }
+    navigator.vibrate?.([10, 80, 10]);
+
+    /* 更新能量值 - 完成阶段后增加 */
+    energy++;
+    if (energyEl) {
+      energyEl.textContent = energy;
+    }
+
+    stageIndex++;
+    if (stageIndex >= total()) {
+      finishTheme();
+    } else {
+      setTimeout(() => loadStage(), 500);
+    }
+  }
+
+  /* 听原音 */
+  function speakLessonText(rate = 1) {
+    const s = cs();
+    const t = s?.text;
+    if (!t) return;
+    if (typeof speechSynthesis === "undefined") {
+      showToast("当前浏览器不支持语音播放");
+      return;
+    }
+    speechSynthesis.cancel();
+    const spoken = t.replace(/^(Clerk|User|A|Role play):\s*/i, "");
+    const u = new SpeechSynthesisUtterance(spoken);
+    u.lang = "en-US";
+    u.rate = rate;
+    speechSynthesis.speak(u);
+  }
+
+  micBtn.addEventListener("click", function() {
+    const s = cs();
+    const micLabel = micBtn.querySelector("span");
+
+    if (recording) return;
+
+    if (evaluated) {
+      advance();
+      return;
+    }
+
+    if (isListenStage(s)) {
+      evaluated = true;
+      card.classList.add("passed");
+      if (micLabel) micLabel.textContent = getMicLabel(s, true);
+      if (bird) bird.textContent = "😊";
+      navigator.vibrate?.([10, 40, 10]);
+      return;
+    }
+
+    if (s.type === "complete") {
+      evaluated = true;
+      card.classList.add("passed");
+      if (micLabel) micLabel.textContent = "完成本课";
+      if (bird) bird.textContent = "🎉";
+      navigator.vibrate?.([10, 60, 10]);
+      return;
+    }
+
+    recording = true;
+    micBtn.classList.add("recording");
+    if (micLabel) micLabel.textContent = "正在聆听…";
+    if (bird) bird.textContent = "🎤";
+    navigator.vibrate?.([10]);
+
+    timer = setTimeout(function() {
+      micBtn.classList.remove("recording");
+      recording = false;
+      evaluated = true;
+      if (micLabel) micLabel.textContent = getMicLabel(s, true);
+      card.classList.add("passed");
+      if (bird) bird.textContent = "😊";
+      navigator.vibrate?.([10, 40, 10]);
+    }, 1500);
+  });
+
+  const showLessonHint = () => {
+    needsHelp = true;
+    const s = cs();
+    const hint = s.hint || s.trans || "\u5148\u542c\u6e05\u91cd\u97f3\uff0c\u518d\u81ea\u7136\u8ddf\u8bfb\u4e00\u904d";
+    showToast(hint, 2200);
+  };
+
+  const toggleLessonFavorite = (btn) => {
+    const active = btn.classList.toggle("active");
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+    showToast(active ? "\u5df2\u52a0\u5165\u6536\u85cf" : "\u5df2\u53d6\u6d88\u6536\u85cf");
+  };
+
+  const cardSound = document.querySelector(".ls-card-sound");
+  cardSound?.setAttribute("role", "button");
+  cardSound?.setAttribute("tabindex", "0");
+  cardSound?.setAttribute("aria-label", "\u64ad\u653e\u5f53\u524d\u5185\u5bb9");
+  cardSound?.addEventListener("click", () => speakLessonText(1));
+  cardSound?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      speakLessonText(1);
+    }
+  });
+
+  document.querySelector(".ls-listen")?.addEventListener("click", () => {
+    needsHelp = true;
+    speakLessonText(0.72);
+  });
+
+  document.querySelector(".ls-follow")?.addEventListener("click", () => {
+    showLessonHint();
+  });
+
+  document.querySelector(".ls-replay")?.addEventListener("click", (e) => {
+    toggleLessonFavorite(e.currentTarget);
+  });
+pageHooks.lesson = {
+    ...pageHooks.lesson,
+    onEnter() {
+      try {
+        const saved = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
+        themeIndex = (saved && typeof saved.themeIndex === "number") ? saved.themeIndex % lessonThemes.length : 0;
+        stageIndex = (saved && typeof saved.stageIndex === "number") ? saved.stageIndex : 0;
+      } catch {
+        themeIndex = 0;
+        stageIndex = 0;
+      }
+      loadStage();
+    },
+  };
+
+  loadStage();
+})();
+
+/* ══════════════════════════════════════════
+   暗色模式切换
+   ══════════════════════════════════════════ */
+(function() {
+  var THEME_KEY = "yikeshuo-theme";
+  var themeToggle = document.getElementById("themeToggle");
+
+  var setTheme = function(dark) {
+    if (dark) {
+      document.documentElement.setAttribute("data-theme", "dark");
+      if (themeToggle) themeToggle.classList.add("on");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+      if (themeToggle) themeToggle.classList.remove("on");
+    }
+    try { STORE.set(STORE.KEYS.DARK_THEME, dark ? "dark" : "light"); } catch(e) {}
+  };
+
+  /* init from localStorage */
+  var saved = null;
+  try { saved = STORE.get(STORE.KEYS.DARK_THEME); } catch(e) {}
+  setTheme(saved === "dark");
+
+  themeToggle?.addEventListener("click", function() {
+    var isDark = document.documentElement.hasAttribute("data-theme");
+    setTheme(!isDark);
+  });
+})();

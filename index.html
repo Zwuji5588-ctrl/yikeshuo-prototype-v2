@@ -1,0 +1,2810 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>亦可说 首页高保真原型</title>
+    <link rel="stylesheet" href="./styles.css?v=298" />
+  </head>
+  <body>
+    <main class="stage" aria-label="亦可说首页高保真原型">
+      <section class="phone" aria-label="iPhone 14 Pro 预览">
+        <div class="status-bar" aria-hidden="true">
+          <span id="statusTime">9:41</span>
+          <div class="status-icons">
+            <span class="signal"></span>
+            <span class="wifi"></span>
+            <span class="battery"></span>
+          </div>
+        </div>
+
+        <div class="screen">
+          <section class="page page-home active" data-page="home">
+            <!-- 1. Header: 72px, greeting + search -->
+            <header class="home-header">
+              <div class="home-header-left">
+                <h1 class="home-greeting" id="greeting">晚上好</h1>
+                <p class="home-sub">今天开口一点点就够了</p>
+              </div>
+              <button class="home-search-btn" type="button" aria-label="查词" data-sheet="dictionary-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m21 21-4.35-4.35" />
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                </svg>
+                查词
+              </button>
+            </header>
+
+            <!-- 2. Hero Continue Learning Card: 345×248, radius 32 -->
+            <section class="hero-card" aria-label="继续今天的学习">
+              <div class="hero-scene" aria-hidden="true">
+                <span class="hero-sun"></span>
+                <span class="hero-win hero-win-a"></span>
+                <span class="hero-win hero-win-b"></span>
+                <span class="hero-counter"></span>
+                <span class="hero-steam hero-steam-a"></span>
+                <span class="hero-steam hero-steam-b"></span>
+                <span class="hero-path"></span>
+              </div>
+
+              <div class="hero-body">
+                <div class="hero-meta">
+                  <span class="hero-meta-level" id="heroLevel">A1</span>
+                  <span class="hero-meta-day" id="heroDay">第 1 天</span>
+                </div>
+                <h2 class="hero-title" id="heroTitle">第一课：自我介绍</h2>
+                <p class="hero-desc" id="heroDesc">先听一句，再自然地说出自己的名字</p>
+                <div class="hero-progress" aria-label="今日进度 18%">
+                  <div class="hero-progress-track">
+                    <span class="hero-progress-fill" id="heroProgressFill" style="width:18%"></span>
+                  </div>
+                  <span class="hero-progress-label" id="heroProgressText">今日进度 18%</span>
+                </div>
+                <button class="hero-cta" type="button" data-target="lesson">继续学习</button>
+              </div>
+            </section>
+
+            <!-- 3. Four-Step Learning Flow: 从学习页移入 -->
+            <section class="step-flow" aria-label="学习流程">
+              <h3 class="sf-heading">今天只做这四步</h3>
+              <div class="sf-row">
+                <div class="sf-step sf-step-done" id="homeStep1">
+                  <span class="sf-step-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="3"/><path d="M12 5V3m0 0L9 6m3-3l3 3M3 17l3-3m12 3l-3-3"/></svg>
+                  </span>
+                  <span class="sf-step-label">建立信心</span>
+                </div>
+                <span class="sf-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 16 16"><path d="M4 8h8"/><path d="m8 4 4 4-4 4"/></svg>
+                </span>
+                <div class="sf-step sf-step-current" id="homeStep2">
+                  <span class="sf-step-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="9" x2="15" y2="9"/></svg>
+                  </span>
+                  <span class="sf-step-label">形成表达</span>
+                </div>
+                <span class="sf-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 16 16"><path d="M4 8h8"/><path d="m8 4 4 4-4 4"/></svg>
+                </span>
+                <div class="sf-step" id="homeStep3">
+                  <span class="sf-step-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  </span>
+                  <span class="sf-step-label">真实场景</span>
+                </div>
+                <span class="sf-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 16 16"><path d="M4 8h8"/><path d="m8 4 4 4-4 4"/></svg>
+                </span>
+                <div class="sf-step" id="homeStep4">
+                  <span class="sf-step-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.86L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+                  </span>
+                  <span class="sf-step-label">情景确认</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 4. Micro Progress Card: 345×96, radius 24 -->
+            <section class="micro-progress" aria-label="学习数据">
+              <article class="mp-item">
+                <strong class="mp-value" id="mpStreak">3</strong>
+                <span class="mp-label">连续天数</span>
+              </article>
+              <article class="mp-item">
+                <strong class="mp-value" id="mpWords">18</strong>
+                <span class="mp-label">累计词汇</span>
+              </article>
+              <article class="mp-item">
+                <strong class="mp-value" id="mpMins">12</strong>
+                <span class="mp-label">今日分钟</span>
+              </article>
+            </section>
+
+            <!-- 5. Bird Encouragement Card: 345×92, radius 24 -->
+            <section class="bird-note" aria-label="今日鼓励">
+              <div class="note-bird" aria-hidden="true">
+                <span class="bird bird-profile">
+                  <span class="bird-head"></span>
+                  <span class="bird-cheek"></span>
+                  <span class="bird-body"></span>
+                  <span class="bird-wing"></span>
+                  <span class="bird-eye"></span>
+                  <span class="bird-beak"></span>
+                  <span class="bird-leg bird-leg-a"></span>
+                  <span class="bird-leg bird-leg-b"></span>
+                </span>
+              </div>
+              <p>先把 "My name is..." 说顺就好</p>
+            </section>
+          </section>
+
+          <section class="page page-practice" data-page="practice" aria-label="练习页">
+            <header class="top-row practice-top">
+              <div>
+                <h1>练习</h1>
+              </div>
+            </header>
+
+            <section class="speaking-card" aria-label="口语陪练">
+              <div class="speaking-ambient" aria-hidden="true">
+                <span class="mic-ring"></span>
+                <span class="sound-wave wave-a"></span>
+                <span class="sound-wave wave-b"></span>
+              </div>
+              <div class="speaking-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 15a4 4 0 0 0 4-4V7a4 4 0 0 0-8 0v4a4 4 0 0 0 4 4Z" />
+                  <path d="M6 11a6 6 0 0 0 12 0" />
+                  <path d="M12 17v4" />
+                </svg>
+              </div>
+              <div class="speaking-copy">
+                <h2>口语陪练</h2>
+                <p>今日推荐：咖啡店点单 · 3 分钟轻对话</p>
+              </div>
+              <button class="light-action" type="button" data-target="coach">开始</button>
+            </section>
+
+            <section class="practice-recommend" aria-label="个性化推荐">
+              <div class="recommend-main">
+                <span class="recommend-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 19V9" />
+                    <path d="M12 19V5" />
+                    <path d="M19 19v-7" />
+                  </svg>
+                </span>
+                <div>
+                  <p>个性化推荐</p>
+                  <h3 id="practiceRecommend">先练 /m/ 和 /n/，你的自我介绍会更稳。</h3>
+                </div>
+              </div>
+              <button type="button" id="practice-recommend-btn">去练</button>
+            </section>
+
+            <section class="scene-chips" aria-label="场景快选">
+              <button class="chip active" type="button">今日推荐</button>
+              <button class="chip" type="button">咖啡店</button>
+              <button class="chip" type="button">机场</button>
+              <button class="chip" type="button">购物</button>
+            </section>
+
+            <section class="scenario-list extended-section" aria-label="更多场景">
+              <div class="section-title">
+                <span>场景训练</span>
+              </div>
+              <article><div><strong>咖啡店</strong><span>A1 · 免费</span></div><em>今日推荐</em></article>
+              <article><div><strong>机场值机</strong><span>A1 · 免费</span></div><em>3 分钟</em></article>
+              <article><div><strong>酒店入住</strong><span>A2 · 会员</span></div><em>锁定</em></article>
+            </section>
+
+            <section class="training-section" aria-label="核心训练">
+              <div class="section-title">
+                <span>核心训练</span>
+              </div>
+              <div class="training-grid">
+                <button class="training-tile accent-moss" type="button" data-target="phonetics">
+                  <span class="tile-badge">3</span>
+                  <span class="training-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 12h4l4-6v12l-4-6H4Z" />
+                      <path d="M16 9a4 4 0 0 1 0 6" />
+                      <path d="M19 6a8 8 0 0 1 0 12" />
+                    </svg>
+                  </span>
+                  <strong>音标专项</strong>
+                  <small>/m/ /n/ 需要再稳一点</small>
+                </button>
+                <button class="training-tile accent-wheat" type="button" data-target="vocab">
+                  <span class="training-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3V5Z" />
+                      <path d="M8 9h7" />
+                      <path d="M8 13h5" />
+                    </svg>
+                  </span>
+                  <strong>单词训练</strong>
+                  <small>今日课程 6 个核心词</small>
+                </button>
+                <button class="training-tile accent-sky" type="button" data-target="listening-daily">
+                  <span class="tile-badge">1</span>
+                  <span class="training-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 12a8 8 0 0 1 16 0" />
+                      <path d="M7 12v4a2 2 0 0 1-2 2H4v-6h3Z" />
+                      <path d="M17 12h3v6h-1a2 2 0 0 1-2-2v-4Z" />
+                    </svg>
+                  </span>
+                  <strong>听力训练</strong>
+                  <small>慢速跟听，不看文字</small>
+                </button>
+                <button class="training-tile accent-coral" type="button" data-target="errorbook">
+                  <span class="training-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 4h14v16H5z" />
+                      <path d="M8 8h8" />
+                      <path d="M8 12h5" />
+                      <path d="m15 15 2 2 3-4" />
+                    </svg>
+                  </span>
+                  <strong>错题本</strong>
+                  <small>还没有新的错题</small>
+                </button>
+              </div>
+            </section>
+
+            <section class="fun-row" aria-label="趣味训练">
+              <div class="section-title">
+                <span>趣味训练</span>
+                <button type="button" data-fun-more>更多</button>
+              </div>
+              <div class="fun-scroll">
+                <article class="fun-card" data-target="daily-challenge" role="button" tabindex="0">
+                  <strong>每日挑战</strong>
+                  <span>完成 1 句机场问路</span>
+                </article>
+                <article class="fun-card" data-target="word-match" role="button" tabindex="0">
+                  <strong>单词消消乐</strong>
+                  <span>用今天的核心词</span>
+                </article>
+              </div>
+          </section>
+          </section>
+
+          <section class="page page-reading" data-page="reading" aria-label="阅读页">
+            <header class="top-row reading-top">
+              <div>
+                <h1>阅读</h1>
+              </div>
+              <button class="icon-button" type="button" aria-label="筛选文章" data-reading-filter>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5h16" />
+                  <path d="M7 12h10" />
+                  <path d="M10 19h4" />
+                </svg>
+              </button>
+            </header>
+
+            <section class="continue-reading" aria-label="继续阅读">
+              <div class="book-mark" aria-hidden="true">
+                <span></span>
+              </div>
+              <div class="cr-body">
+                <h2>A cup of coffee, please</h2>
+                <div class="cr-meta">
+                  <span class="cr-progress">读到 42%</span>
+                  <span class="cr-label" data-target="reader" role="button" tabindex="0">继续阅读</span>
+                </div>
+              </div>
+            </section>
+
+            <!-- 阅读导航：下拉切换 + 二级胶囊 -->
+            <div class="reading-nav-bar">
+              <div class="rn-dropdown" data-rn-dropdown>
+                <button class="rn-dropdown-toggle" type="button" data-rn-toggle>
+                  <span data-rn-label>推荐</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" width="12" height="12"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+                <div class="rn-dropdown-menu" hidden data-rn-menu>
+                  <button class="rn-dropdown-item active" type="button" data-rn="recommend">推荐</button>
+                  <button class="rn-dropdown-item" type="button" data-rn="news">资讯</button>
+                  <button class="rn-dropdown-item" type="button" data-rn="article">文章</button>
+                  <button class="rn-dropdown-item" type="button" data-rn="book">书籍</button>
+                </div>
+              </div>
+              <div class="rn-sub-scroll" data-rn-sub-row></div>
+            </div>
+
+            <template data-rn-subs="recommend">
+              <button class="rn-sub active" type="button" data-sub="today">今日推荐</button><button class="rn-sub" type="button" data-sub="week">本周推荐</button>
+            </template>
+            <template data-rn-subs="article">
+              <button class="rn-sub active" type="button" data-sub="all">全部</button><button class="rn-sub" type="button" data-sub="daily">日常</button><button class="rn-sub" type="button" data-sub="culture">文化</button><button class="rn-sub" type="button" data-sub="food">美食</button><button class="rn-sub" type="button" data-sub="travel">旅行</button><button class="rn-sub" type="button" data-sub="work">职场</button>
+            </template>
+            <template data-rn-subs="news">
+              <button class="rn-sub active" type="button" data-sub="today">今日</button><button class="rn-sub" type="button" data-sub="week">本周</button>
+            </template>
+            <template data-rn-subs="book">
+              <button class="rn-sub active" type="button" data-sub="literature">文学</button><button class="rn-sub" type="button" data-sub="travelogue">游记</button><button class="rn-sub" type="button" data-sub="encyclopedia">百科</button><button class="rn-sub" type="button" data-sub="biography">传记</button><button class="rn-sub" type="button" data-sub="business">商业</button><button class="rn-sub" type="button" data-sub="tech">科技</button>
+            </template>
+
+            <section class="article-list" aria-label="文章列表">
+              <!-- 日常 -->
+              <article class="article-card" data-target="reader" data-cat="daily">
+                <div class="article-cover cover-cafe" aria-hidden="true">
+                  <span class="cover-cup"></span>
+                  <span class="cover-window"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A1</span>
+                    <span>日常</span>
+                  </div>
+                  <h2>A cup of coffee, please</h2>
+                  <p>在咖啡店点单，听懂常见问句，并试着自然回应。</p>
+                  <div class="article-meta">
+                    <span>4 分钟</span>
+                    <span>6 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 日常 -->
+              <article class="article-card" data-target="reader" data-cat="daily">
+                <div class="article-cover cover-home" aria-hidden="true">
+                  <span class="cover-lamp"></span>
+                  <span class="cover-book"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A1</span>
+                    <span>日常</span>
+                  </div>
+                  <h2>Good morning, neighbor!</h2>
+                  <p>早上遇到邻居，用英语打招呼、聊几句天气。</p>
+                  <div class="article-meta">
+                    <span>3 分钟</span>
+                    <span>5 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 旅行 -->
+              <article class="article-card" data-target="reader" data-cat="travel">
+                <div class="article-cover cover-street" aria-hidden="true">
+                  <span class="cover-road"></span>
+                  <span class="cover-sign"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A1</span>
+                    <span>旅行</span>
+                  </div>
+                  <h2>Where is the station?</h2>
+                  <p>用简单句问路，理解方向词和地点表达。</p>
+                  <div class="article-meta">
+                    <span>5 分钟</span>
+                    <span>8 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 旅行 -->
+              <article class="article-card" data-target="reader" data-cat="travel">
+                <div class="article-cover cover-cafe" aria-hidden="true">
+                  <span class="cover-cup"></span>
+                  <span class="cover-window"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A2</span>
+                    <span>旅行</span>
+                  </div>
+                  <h2>At the airport</h2>
+                  <p>在机场办理登机、托运行李，听懂广播通知。</p>
+                  <div class="article-meta">
+                    <span>6 分钟</span>
+                    <span>10 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 美食 -->
+              <article class="article-card" data-target="reader" data-cat="food">
+                <div class="article-cover cover-home" aria-hidden="true">
+                  <span class="cover-lamp"></span>
+                  <span class="cover-book"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A1</span>
+                    <span>美食</span>
+                  </div>
+                  <h2>A small dinner</h2>
+                  <p>邀请朋友来家里吃饭，聊食材、做法和口味。</p>
+                  <div class="article-meta">
+                    <span>4 分钟</span>
+                    <span>7 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 美食 -->
+              <article class="article-card read" data-target="reader" data-cat="food">
+                <div class="article-cover cover-street" aria-hidden="true">
+                  <span class="cover-road"></span>
+                  <span class="cover-sign"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A2</span>
+                    <span>美食</span>
+                  </div>
+                  <h2>Ordering at a restaurant</h2>
+                  <p>在西餐厅看菜单、点前菜主菜、礼貌地提需求。</p>
+                  <div class="article-meta">
+                    <span>已读</span>
+                    <span>9 个生词</span>
+                  </div>
+                </div>
+                <span class="read-check">✓</span>
+              </article>
+
+              <!-- 文化 -->
+              <article class="article-card" data-target="reader" data-cat="culture">
+                <div class="article-cover cover-cafe" aria-hidden="true">
+                  <span class="cover-cup"></span>
+                  <span class="cover-window"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A2</span>
+                    <span>文化</span>
+                  </div>
+                  <h2>Spring Festival morning</h2>
+                  <p>用英语介绍中国新年习俗，贴春联、包饺子、拜年。</p>
+                  <div class="article-meta">
+                    <span>5 分钟</span>
+                    <span>8 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 文化 -->
+              <article class="article-card" data-target="reader" data-cat="culture">
+                <div class="article-cover cover-home" aria-hidden="true">
+                  <span class="cover-lamp"></span>
+                  <span class="cover-book"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>B1</span>
+                    <span>文化</span>
+                  </div>
+                  <h2>The old library</h2>
+                  <p>一座百年图书馆的故事，感受文字与时光的交汇。</p>
+                  <div class="article-meta">
+                    <span>7 分钟</span>
+                    <span>12 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 职场 -->
+              <article class="article-card" data-target="reader" data-cat="work">
+                <div class="article-cover cover-street" aria-hidden="true">
+                  <span class="cover-road"></span>
+                  <span class="cover-sign"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>A2</span>
+                    <span>职场</span>
+                  </div>
+                  <h2>My first day at work</h2>
+                  <p>入职第一天，认识同事、听懂办公室日常用语。</p>
+                  <div class="article-meta">
+                    <span>5 分钟</span>
+                    <span>9 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 职场 -->
+              <article class="article-card" data-target="reader" data-cat="work">
+                <div class="article-cover cover-cafe" aria-hidden="true">
+                  <span class="cover-cup"></span>
+                  <span class="cover-window"></span>
+                </div>
+                <div class="article-copy">
+                  <div class="article-tags">
+                    <span>B1</span>
+                    <span>职场</span>
+                  </div>
+                  <h2>Writing an email</h2>
+                  <p>学习英文邮件的开头结尾、礼貌用语和常见格式。</p>
+                  <div class="article-meta">
+                    <span>4 分钟</span>
+                    <span>6 个生词</span>
+                  </div>
+                </div>
+              </article>
+
+              <!-- 今日资讯 -->
+              <article class="article-card" data-target="reader" data-cat="today">
+                <div class="article-cover cover-street" aria-hidden="true"><span class="cover-road"></span><span class="cover-sign"></span></div>
+                <div class="article-copy">
+                  <div class="article-tags"><span>A2</span><span>资讯</span></div>
+                  <h2>AI starts writing novels</h2>
+                  <p>一篇关于人工智能写作的短篇新闻，了解科技英语表达。</p>
+                  <div class="article-meta"><span>3 分钟</span><span>5 个生词</span></div>
+                </div>
+              </article>
+              <article class="article-card" data-target="reader" data-cat="week">
+                <div class="article-cover cover-cafe" aria-hidden="true"><span class="cover-cup"></span><span class="cover-window"></span></div>
+                <div class="article-copy">
+                  <div class="article-tags"><span>B1</span><span>资讯</span></div>
+                  <h2>World's tallest garden opens</h2>
+                  <p>一座空中花园在迪拜开放，适合积累环保与建筑词汇。</p>
+                  <div class="article-meta"><span>4 分钟</span><span>7 个生词</span></div>
+                </div>
+              </article>
+
+              <article class="article-card" data-target="reader" data-cat="literature">
+                <div class="article-cover cover-home" aria-hidden="true"><span class="cover-lamp"></span><span class="cover-book"></span></div>
+                <div class="article-copy">
+                  <div class="article-tags"><span>A1</span><span>文学</span></div>
+                  <h2>The Little Prince (ch.1)</h2>
+                  <p>小王子第一章英文简写版，适合 A1 入门阅读。</p>
+                  <div class="article-meta"><span>2 分钟</span><span>4 个生词</span></div>
+                </div>
+              </article>
+              <article class="article-card" data-target="reader" data-cat="travelogue">
+                <div class="article-cover cover-street" aria-hidden="true"><span class="cover-road"></span><span class="cover-sign"></span></div>
+                <div class="article-copy">
+                  <div class="article-tags"><span>A2</span><span>游记</span></div>
+                  <h2>Charlotte's Web (excerpt)</h2>
+                  <p>经典儿童文学英文节选，温暖治愈的农场故事。</p>
+                  <div class="article-meta"><span>5 分钟</span><span>8 个生词</span></div>
+                </div>
+              </article>
+              <article class="article-card" data-target="reader" data-cat="biography">
+                <div class="article-cover cover-cafe" aria-hidden="true"><span class="cover-cup"></span><span class="cover-window"></span></div>
+                <div class="article-copy">
+                  <div class="article-tags"><span>B1</span><span>传记</span></div>
+                  <h2>Born a Crime (extract)</h2>
+                  <p>Trevor Noah 自传精选段落，幽默且充满文化碰撞。</p>
+                  <div class="article-meta"><span>6 分钟</span><span>10 个生词</span></div>
+                </div>
+              </article>
+              <article class="article-card" data-target="reader" data-cat="tech">
+                <div class="article-cover cover-home" aria-hidden="true"><span class="cover-lamp"></span><span class="cover-book"></span></div>
+                <div class="article-copy">
+                  <div class="article-tags"><span>B2</span><span>科技</span></div>
+                  <h2>Sapiens (preview)</h2>
+                  <p>《人类简史》英文版预览，练习学术类英文阅读。</p>
+                  <div class="article-meta"><span>8 分钟</span><span>14 个生词</span></div>
+                </div>
+              </article>
+            </section>
+
+            <section class="reading-empty" aria-label="阅读列表为空" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" />
+                <path d="M8 7h8" />
+              </svg>
+              <p>还没有阅读内容</p>
+              <span>完成 A1 阶段学习后解锁第一篇文章。</span>
+              <div class="reading-empty-cards" aria-hidden="true">
+                <article class="empty-card"><span></span><span></span></article>
+                <article class="empty-card"><span></span><span></span></article>
+                <article class="empty-card"><span></span><span></span></article>
+              </div>
+            </section>
+
+            <section class="reading-stats extended-section" aria-label="阅读数据">
+              <article><strong>42%</strong><span>今日进度</span></article>
+              <article><strong>6</strong><span>新词</span></article>
+              <article><strong>4m</strong><span>预计时长</span></article>
+            </section>
+
+            <section class="quiet-list extended-section" aria-label="稍后阅读">
+              <div class="section-title">
+                <span>稍后阅读</span>
+              </div>
+              <article><strong>At the airport</strong><span>A1 · 出行 · 5 分钟</span></article>
+              <article><strong>A small dinner</strong><span>A1 · 生活 · 4 分钟</span></article>
+            </section>
+          </section>
+
+          <!-- ═══ 阅读器 sub-page ═══ -->
+          <section class="page page-reader" data-page="reader" aria-label="阅读器">
+            <!-- 底部进度条可拖拽 -->
+            <div class="reader-progress" aria-hidden="true" id="readerProgressBar">
+              <span id="readerProgressFill" style="width:22%"><i id="readerProgressThumb"></i></span>
+            </div>
+
+            <header class="sub-nav reader-top-bar">
+              <button class="back-button" type="button" data-target="reading" aria-label="返回阅读列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg></button>
+              <strong>A cup of coffee, please</strong>
+              <div class="font-controls">
+                <button class="font-btn listen-toggle" type="button" aria-label="边听边读" data-listen=""><svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16"><path d="M3 18v-6a9 9 0 0 1 18 0v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3v5Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3v5Z" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+                <button class="font-btn aa-btn" type="button" aria-label="字体设置" id="readerAaBtn">Aa</button>
+              </div>
+            </header>
+
+            <div class="reader-aa-panel" id="readerAaPanel" hidden>
+              <div class="aa-row"><span class="aa-label">字号</span><div class="aa-opts"><button type="button" data-font="-1">A-</button><button type="button" data-font="0" class="active">标准</button><button type="button" data-font="1">A+</button><button type="button" data-font="2">A++</button></div></div>
+              <div class="aa-row"><span class="aa-label">行高</span><div class="aa-opts"><button type="button" data-lh="compact">紧凑</button><button type="button" data-lh="normal" class="active">标准</button><button type="button" data-lh="relaxed">舒适</button></div></div>
+              <div class="aa-row"><span class="aa-label">主题</span><div class="aa-opts"><button type="button" data-reader-theme="light" class="active">白天</button><button type="button" data-reader-theme="dark">黑夜</button><button type="button" data-reader-theme="sepia">护眼</button></div></div>
+            </div>
+
+            <article class="reader-content" id="reader-text" aria-label="文章正文">
+              <h1>A cup of coffee, please</h1>
+              <p class="reader-byline">A1 · 日常对话</p>
+              <p>It's a busy Monday morning. <span class="word">Anna</span> walks into a small coffee shop near her office. The shop is warm and smells of fresh coffee.</p>
+              <p>A <span class="word">barista</span> behind the counter smiles at her. <span class="word">Several</span> people are already waiting in line.</p>
+              <p>"Good morning! What can I get for you today?" the barista asks.</p>
+              <p>Anna looks at the menu above the counter. There are so many choices. She feels a little <span class="word">nervous</span> — she's still learning English and sometimes struggles to find the right words.</p>
+              <p>"I'd like a cup of coffee, please," she says slowly, trying to <span class="word">pronounce</span> each word clearly.</p>
+              <p>"Sure! What size — small, medium, or large?"</p>
+              <p>"Medium, please. With a little milk."</p>
+              <p>"Anything else? A <span class="word">croissant</span>, maybe? They're fresh out of the oven."</p>
+              <p>Anna smiles. "Yes, that sounds great. One croissant, please."</p>
+              <p>The barista writes her name on the cup and says, "That'll be $5.50. Your coffee will be ready in just a <span class="word">moment</span>."</p>
+              <p>Anna pays and steps aside to wait. She feels a small sense of <span class="word">achievement</span>. Ordering coffee in English wasn't as hard as she thought.</p>
+              <p>A few minutes later, the barista calls out, "<span class="word">Anna</span>, medium coffee with milk!" She takes her coffee and croissant, finds a quiet corner, and sits down.</p>
+              <p>She takes a sip. The coffee is perfect — not too strong, not too <span class="word">bitter</span>. She opens her notebook and writes down a few new words she learned today: barista, croissant, pronounce.</p>
+              <p>As she leaves, the barista waves. "Have a great day, Anna! See you tomorrow!" Anna waves back. She's already looking forward to her next visit — and her next English <span class="word">conversation</span>.</p>
+            </article>
+
+            <div class="longpress-menu" id="longpress-menu" hidden>
+              <button type="button">听发音</button>
+              <button type="button">加入生词本</button>
+              <button type="button">收藏</button>
+            </div>
+
+            <div class="reader-bottom-bar">
+              <span class="chapter-nav">
+                <button type="button" id="prevChapterBtn">← 上一章</button>
+                <span id="chapterLabel">1 / 3</span>
+                <button type="button" id="nextChapterBtn">下一章 →</button>
+              </span>
+            </div>
+          </section>
+
+          <section class="page page-profile" data-page="profile" aria-label="我的页">
+            <!-- ═══ 身份 Hero ═══ -->
+            <section class="profile-hero" aria-label="成长身份">
+              <button class="settings-button" type="button" aria-label="设置" data-target="settings">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.04.04a2 2 0 0 1-2.83 2.83l-.04-.04A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 0 1-4 0v-.05A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.04.04a2 2 0 0 1-2.83-2.83l.04-.04A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 0 1 0-4h.05A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.04-.04a2 2 0 0 1 2.83-2.83l.04.04A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 0 1 4 0v.05A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.04-.04a2 2 0 0 1 2.83 2.83l-.04.04A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 0 1 0 4h-.05A1.7 1.7 0 0 0 19.4 15Z" />
+                </svg>
+              </button>
+              <div class="profile-avatar" aria-hidden="true">
+                <span class="bird bird-profile">
+                  <span class="bird-head"></span>
+                  <span class="bird-cheek"></span>
+                  <span class="bird-body"></span>
+                  <span class="bird-wing"></span>
+                  <span class="bird-eye"></span>
+                  <span class="bird-beak"></span>
+                  <span class="bird-leg bird-leg-a"></span>
+                  <span class="bird-leg bird-leg-b"></span>
+                </span>
+              </div>
+              <div class="profile-copy">
+                <h1 id="greetingProfile">晚上好</h1>
+                <p class="profile-username" id="profileUsername">可可</p>
+                <div class="profile-badges">
+                  <span id="profileBadge">新手</span>
+                  <span>连续 3 天</span>
+                </div>
+                <div class="xp-line" id="profileXpLine" aria-label="经验值 680/1000">
+                  <span id="profileXpBar" style="width: 68%"></span>
+                </div>
+                <p id="profileNextLevel">还差 320 经验值升到口语学徒</p>
+              </div>
+            </section>
+
+            <!-- ═══ 等级路径 ═══ -->
+            <section class="level-path" aria-label="等级成长路径">
+              <div class="section-title">
+                <span>CEFR 等级</span>
+                <span class="level-current-label">当前：新手</span>
+              </div>
+              <div class="level-ladder" id="levelLadder" aria-hidden="true">
+                <span class="level-rung done"></span>
+                <span class="level-rung current"></span>
+                <span class="level-rung"></span>
+                <span class="level-rung"></span>
+                <span class="level-rung"></span>
+              </div>
+              <div class="level-labels" id="levelLabels">
+                <span data-cefr="Pre-A1" class="active">新手</span>
+                <span data-cefr="A1">学徒</span>
+                <span data-cefr="A2">口语者</span>
+                <span data-cefr="B1">交流者</span>
+                <span data-cefr="B2">精通者</span>
+              </div>
+            </section>
+
+            <!-- ═══ 数据统计 ═══ -->
+            <section class="stats-grid" aria-label="学习数据">
+              <article role="button" tabindex="0" data-stat="streak">
+                <strong>3</strong>
+                <span>累计天数</span>
+              </article>
+              <article role="button" tabindex="0" data-stat="words">
+                <strong>18</strong>
+                <span>掌握词汇</span>
+              </article>
+              <article role="button" tabindex="0" data-stat="speaking">
+                <strong>42</strong>
+                <span>跟读次数</span>
+              </article>
+              <article role="button" tabindex="0" data-stat="pronunciation">
+                <strong>76</strong>
+                <span>平均发音</span>
+              </article>
+            </section>
+
+            <!-- ═══ 连续打卡 Milestone ═══ -->
+            <section class="streak-card" aria-label="连续打卡">
+              <div class="streak-flame" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M12 21c4-3 6-7 6-11a6 6 0 0 0-12 0c0 4 2 8 6 11Z"/><path d="M12 21V11"/><path d="M12 11c-2-2-3-4-3-6a3 3 0 0 1 6 0c0 2-1 4-3 6Z"/></svg>
+              </div>
+              <div class="streak-body">
+                <strong>已连续开口 3 天</strong>
+                <span>保持下去，再坚持 4 天解锁 7 天徽章</span>
+              </div>
+              <div class="streak-dots" aria-hidden="true">
+                <span class="done">3</span>
+                <span class="next">7</span>
+                <span>14</span>
+                <span>30</span>
+              </div>
+              <div class="streak-missed" hidden>
+                <span>昨天漏签了</span>
+                <button type="button" class="streak-makeup-btn" id="streakMakeupBtn">补签</button>
+              </div>
+            </section>
+
+            <!-- ═══ 本月概览 ═══ -->
+            <section class="month-card" aria-label="本月学习概览">
+              <div class="section-title">
+                <span id="monthTitle">5 月概览</span>
+                <span class="month-summary" id="monthSummary">已学 18 天</span>
+              </div>
+              <div class="month-grid" id="monthGrid" aria-hidden="true"></div>
+            </section>
+
+            <!-- ═══ 成长回放 ═══ -->
+            <section class="growth-replay" aria-label="成长回放">
+              <div class="growth-replay-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5-6-3.5Z"/></svg>
+              </div>
+              <div>
+                <p>成长回放</p>
+                <h2>Day 1 vs 今天，听听你的进步</h2>
+              </div>
+              <span class="lock-pill">会员</span>
+            </section>
+
+            <!-- ═══ 长期发音分析 ═══ -->
+            <section class="pronunciation-card" aria-label="长期发音分析">
+              <div class="section-title">
+                <span>长期发音分析</span>
+                <button type="button" data-target="member">解锁</button>
+              </div>
+              <div class="trend-chart" aria-hidden="true">
+                <svg viewBox="0 0 300 92">
+                  <path class="grid-line" d="M0 74H300" />
+                  <path class="grid-line" d="M0 44H300" />
+                  <path class="trend-line" d="M4 70 C42 66 48 56 82 58 C118 60 120 38 154 42 C188 46 192 28 224 31 C254 34 260 20 296 22" />
+                </svg>
+              </div>
+              <div class="weak-phonemes">
+                <span>薄弱音标</span>
+                <em>m</em><em>n</em><em>θ</em>
+              </div>
+              <div class="chart-lock">完成 3 次课程后显示完整趋势</div>
+            </section>
+
+            <!-- ═══ 成就徽章 ═══ -->
+            <section class="badge-section extended-section" aria-label="成就徽章">
+              <div class="section-title">
+                <span>成就徽章</span>
+                <button type="button">全部</button>
+              </div>
+              <div class="badge-grid">
+                <article class="unlocked"><strong>7</strong><span>连续开口</span></article>
+                <article class="unlocked"><strong>18</strong><span>新词收集</span></article>
+                <article><strong>30</strong><span>习惯养成</span></article>
+              </div>
+            </section>
+
+            <!-- ═══ 补签 ═══ -->
+            <section class="makeup-card extended-section" aria-label="补签机会">
+              <div>
+                <p>补签机会</p>
+                <h2>本月还有 1 次免费补签</h2>
+                <span>历史最长连续天数会一直保留。</span>
+              </div>
+              <button type="button">使用</button>
+            </section>
+
+            <!-- ═══ 分享 ═══ -->
+            <section class="share-card extended-section" aria-label="分享成长">
+              <div>
+                <p>成长分享</p>
+                <h2>生成一张今天的学习记录</h2>
+              </div>
+              <button type="button" data-target="share">分享</button>
+            </section>
+          </section>
+
+          <section class="page page-share" data-page="share" aria-label="成长分享">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="profile" aria-label="返回我的页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>成长分享</h1>
+            </header>
+
+            <section class="share-preview-card" aria-label="分享预览">
+              <div class="share-card-inner">
+                <div class="share-card-top">
+                  <div class="share-title-row">
+                    <div class="share-title-text">
+                      <strong>亦可说</strong>
+                      <span>让英语，自然说出来</span>
+                    </div>
+                    <span class="bird bird-profile">
+                      <span class="bird-head"></span>
+                      <span class="bird-cheek"></span>
+                      <span class="bird-body"></span>
+                      <span class="bird-wing"></span>
+                      <span class="bird-eye"></span>
+                      <span class="bird-beak"></span>
+                      <span class="bird-leg bird-leg-a"></span>
+                      <span class="bird-leg bird-leg-b"></span>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="share-stats">
+                  <article><strong id="shareStreak">3</strong><span>连续天数</span></article>
+                  <article><strong id="shareWords">18</strong><span>掌握词汇</span></article>
+                  <article><strong id="shareSpeakCount">42</strong><span>跟读次数</span></article>
+                </div>
+
+                <div class="share-quote">
+                  <p>“先把 My name is... 说顺就好”</p>
+                  <span>—— 今日小鸟鼓励</span>
+                </div>
+
+                <div class="share-footer">
+                  <span id="shareFooter">第 3 天 · A1 破冰期</span>
+                </div>
+              </div>
+            </section>
+
+            <section class="share-actions">
+              <button class="primary-action" type="button">保存图片</button>
+              <button type="button">复制链接</button>
+            </section>
+          </section>
+
+          <!-- ═══ 会员购买页 ═══ -->
+          <section class="page page-member" data-page="member" aria-label="会员购买">
+            <header class="sub-nav">
+              <button class="back-button" type="button" aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>升级会员</h1>
+            </header>
+
+            <section class="member-hero">
+              <span class="member-star" aria-hidden="true">⚡</span>
+              <h2>解锁全部功能</h2>
+              <p>7 天免费试用 · 随时取消 · 无广告</p>
+            </section>
+
+            <section class="member-compare">
+              <div class="compare-col compare-free">
+                <h3>免费</h3>
+                <ul>
+                  <li>A1 全等级课程</li>
+                  <li>A2 每日 1 课</li>
+                  <li>每日 3 轮口语陪练</li>
+                  <li>发音总评分</li>
+                  <li>单词训练 500 词上限</li>
+                  <li>A1 阅读 + A2 每月 2 篇</li>
+                  <li>最近 7 天成长回放</li>
+                </ul>
+              </div>
+              <div class="compare-col compare-pro">
+                <h3>会员</h3>
+                <ul>
+                  <li>全等级课程 A1-C1</li>
+                  <li>无限口语陪练</li>
+                  <li>逐词逐音素发音分析</li>
+                  <li>单词训练无限保存</li>
+                  <li>全部文章，含分级推荐</li>
+                  <li>完整成长回放 + 趋势图表</li>
+                  <li>收藏无限</li>
+                  <li>每月补签 1 次</li>
+                </ul>
+              </div>
+            </section>
+
+            <section class="member-pricing">
+              <button class="pricing-option active" type="button" data-plan="monthly">
+                <strong>¥38</strong>
+                <span>/月</span>
+                <span class="pricing-best" hidden>最受欢迎</span>
+              </button>
+              <button class="pricing-option" type="button" data-plan="yearly">
+                <strong>¥198</strong>
+                <span>/年</span>
+                <small>¥16.5/月</small>
+                <span class="pricing-best">推荐</span>
+              </button>
+              <button class="pricing-option" type="button" data-plan="lifetime">
+                <strong>¥498</strong>
+                <span>终身</span>
+              </button>
+            </section>
+
+            <section class="member-actions">
+              <button class="primary-action" type="button" id="startTrialBtn">开始 7 天免费试用</button>
+              <button class="member-restore" type="button">恢复购买</button>
+            </section>
+
+            <section class="member-fine-print">
+              <p>试用期结束后自动续费，可随时在 App Store 取消。</p>
+              <p>付款将由您的 Apple ID 账户扣款。</p>
+              <p>
+                <a href="#" role="button">隐私政策</a>
+                <span>·</span>
+                <a href="#" role="button">使用条款</a>
+              </p>
+            </section>
+          </section>
+
+          <section class="page page-settings" data-page="settings" aria-label="设置页">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="profile" aria-label="返回我的页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>设置</h1>
+            </header>
+
+            <section class="settings-group" aria-label="学习偏好">
+              <div class="section-title">
+                <span>学习偏好</span>
+              </div>
+              <article class="settings-row">
+                <div>
+                  <strong>每日目标</strong>
+                  <span>默认 15 分钟，适合轻量坚持</span>
+                </div>
+                <div class="segmented-control">
+                  <button type="button">10</button>
+                  <button class="active" type="button">15</button>
+                  <button type="button">30</button>
+                </div>
+              </article>
+              <article class="settings-row">
+                <div>
+                  <strong>发音偏好</strong>
+                  <span>课程与朗读默认使用美音</span>
+                </div>
+                <div class="small-switch" data-switch="accent">
+                  <button class="active" type="button" data-accent="us">US</button>
+                  <button type="button" data-accent="uk">UK</button>
+                </div>
+              </article>
+              <article class="settings-row">
+                <div>
+                  <strong>系统字体</strong>
+                  <span>影响阅读和其他页面的文字大小</span>
+                </div>
+                <div class="small-switch" data-switch="fontsize">
+                  <button type="button" data-font="-1">小</button>
+                  <button class="active" type="button" data-font="0">中</button>
+                  <button type="button" data-font="1">大</button>
+                </div>
+              </article>
+            </section>
+
+            <section class="settings-group" aria-label="显示偏好">
+              <div class="section-title">
+                <span>显示偏好</span>
+              </div>
+              <article class="settings-row">
+                <div>
+                  <strong>暗色模式</strong>
+                  <span>切换深色主题，更适合夜间学习</span>
+                </div>
+                <button class="toggle" type="button" id="themeToggle" aria-label="暗色模式开关"><span></span></button>
+              </article>
+            </section>
+
+            <section class="settings-group" aria-label="通知提醒">
+              <div class="section-title">
+                <span>通知提醒</span>
+              </div>
+              <article class="settings-row">
+                <div>
+                  <strong>学习提醒</strong>
+                  <span>每天 20:00，按你设定的场景提醒</span>
+                </div>
+                <button class="toggle on" type="button" aria-label="学习提醒开关"><span></span></button>
+              </article>
+              <article class="settings-row">
+                <div>
+                  <strong>复习提醒</strong>
+                  <span>有到期单词时才提醒</span>
+                </div>
+                <button class="toggle on" type="button" aria-label="复习提醒开关"><span></span></button>
+              </article>
+              <article class="settings-row">
+                <div>
+                  <strong>成就通知</strong>
+                  <span>连续打卡、阶段升级时发送</span>
+                </div>
+                <button class="toggle" type="button" aria-label="成就通知开关"><span></span></button>
+              </article>
+              <article class="settings-row compact">
+                <strong>音效</strong>
+                <button class="toggle on" type="button" aria-label="音效开关"><span></span></button>
+              </article>
+              <article class="settings-row compact">
+                <strong>震动反馈</strong>
+                <button class="toggle on" type="button" aria-label="震动反馈开关"><span></span></button>
+              </article>
+            </section>
+
+            <section class="settings-group" aria-label="账号与关于">
+              <div class="section-title">
+                <span>账号</span>
+              </div>
+              <article class="settings-link" data-target="member" role="button" tabindex="0">
+                <div><strong>会员状态</strong><span>7 天完整体验中</span></div>
+                <em>查看</em>
+              </article>
+              <article class="settings-link" data-link="feedback">
+                <div><strong>意见反馈</strong><span>告诉我们哪里不好用</span></div>
+                <em>进入</em>
+              </article>
+              <article class="settings-link" data-link="terms">
+                <div><strong>用户协议</strong><span>服务条款与订阅说明</span></div>
+                <em>查看</em>
+              </article>
+              <article class="settings-link" data-link="privacy">
+                <div><strong>隐私政策</strong><span>录音与学习数据如何使用</span></div>
+                <em>查看</em>
+              </article>
+              <article class="settings-link">
+                <div><strong>版本号</strong><span>v1.0.0</span></div>
+                <em></em>
+              </article>
+            </section>
+
+            <button class="logout-button" type="button">退出登录</button>
+          </section>
+
+          <section class="page page-lesson-detail" data-page="lesson" aria-label="课程页">
+            <div class="lesson-shell" aria-label="跟读练习">
+              <!-- ───────────────── TOP BAR ───────────────── -->
+              <header class="ls-topbar">
+                <button class="ls-close" type="button" data-target="home" data-confirm-exit aria-label="退出课程">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7 5.7 18.3M5.7 5.7l12.6 12.6"/></svg>
+                </button>
+
+                <div class="ls-progress" aria-label="课程进度 34%">
+                  <div class="ls-progress-track"></div>
+                  <div class="ls-progress-fill" id="lessonProgressFill"></div>
+                </div>
+
+                <div class="ls-energy" aria-label="剩余爱心 3">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"/></svg>
+                  <span id="lessonEnergy">3</span>
+                </div>
+              </header>
+
+              <section class="lesson-copy" aria-labelledby="lessonTitle">
+                <h1 id="lessonTitle">在咖啡店点单</h1>
+                <p>认识单词 · 1/17</p>
+              </section>
+
+              <section class="lesson-visual" aria-label="跟读区域">
+                <div class="ls-card">
+                  <div class="ls-card-sound" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M11 5 6.5 8.5H3v7h3.5L11 19V5Z"/><path d="M15.3 8.8a4.6 4.6 0 0 1 0 6.4"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg>
+                  </div>
+                  <div>
+                    <div class="ls-card-sentence">coffee</div>
+                    <div class="ls-card-divider"></div>
+                    <div class="ls-card-trans">咖啡</div>
+                  </div>
+                </div>
+
+                <div class="ls-bird" aria-hidden="true">
+                  <span>🙂</span>
+                  <div class="lesson-sun"></div>
+                  <div class="lesson-cloud lesson-cloud-a"></div>
+                  <div class="lesson-cloud lesson-cloud-b"></div>
+                  <div class="lesson-spark lesson-spark-a"></div>
+                  <div class="lesson-spark lesson-spark-b"></div>
+                  <div class="lesson-kid">
+                    <div class="kid-hair kid-hair-a"></div>
+                    <div class="kid-hair kid-hair-b"></div>
+                    <div class="kid-head">
+                      <i class="kid-ear kid-ear-left"></i>
+                      <i class="kid-ear kid-ear-right"></i>
+                      <i class="kid-eye kid-eye-left"></i>
+                      <i class="kid-eye kid-eye-right"></i>
+                      <i class="kid-mouth"></i>
+                    </div>
+                    <div class="kid-arm kid-arm-left"></div>
+                    <div class="kid-arm kid-arm-right"></div>
+                    <div class="kid-body"></div>
+                    <div class="kid-leg kid-leg-left"></div>
+                    <div class="kid-leg kid-leg-right"></div>
+                    <div class="kid-shoe kid-shoe-left"></div>
+                    <div class="kid-shoe kid-shoe-right"></div>
+                  </div>
+                  <div class="lesson-ground"></div>
+                  <div class="lesson-shrub lesson-shrub-left"></div>
+                  <div class="lesson-shrub lesson-shrub-right"></div>
+                </div>
+              </section>
+
+              <div class="ls-bottom">
+                <section class="ls-actions" aria-label="练习操作">
+                  <button class="ls-act-btn ls-listen" type="button" aria-label="慢速播放">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z"/><path d="M12 8v4l3 2"/><path d="M7 4 5 2M17 4l2-2"/></svg>
+                    <span>慢速</span>
+                  </button>
+                  <button class="ls-act-btn ls-follow" type="button" aria-label="发音提示">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z"/><path d="M9 22h6"/><path d="M10 18h4"/><path d="M9.5 10.5h5"/><path d="M12 8v5"/></svg>
+                    <span>提示</span>
+                  </button>
+                  <button class="ls-act-btn ls-replay" type="button" aria-label="收藏当前内容">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>
+                    <span>收藏</span>
+                  </button>
+                </section>
+
+                <button class="ls-mic" type="button" aria-label="按住说话">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8 22h8"/></svg>
+                  <span>按住说话</span>
+                </button>
+
+                <p class="ls-mic-hint">松开结束录音</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="page page-vocab" data-page="vocab" aria-label="单词训练页">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>单词训练</h1>
+              <button class="round-ghost" type="button" aria-label="搜索单词训练" data-sheet="dictionary-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m21 21-4.35-4.35" />
+                  <circle cx="10.5" cy="10.5" r="6.5" />
+                </svg>
+              </button>
+            </header>
+
+            <section class="vocab-stats" aria-label="单词训练统计">
+              <article><strong>18</strong><span>总词数</span></article>
+              <article><strong>7</strong><span>已掌握</span></article>
+              <article><strong>5</strong><span>待复习</span></article>
+            </section>
+
+            <section class="vocab-limit" aria-label="单词训练容量提示">
+              <span>还可保存 432 个词</span>
+              <button type="button" data-target="member">会员无限保存</button>
+            </section>
+
+            <section class="vocab-tabs" aria-label="单词训练筛选">
+              <button class="active" type="button">待复习</button>
+              <button type="button">需加强</button>
+              <button type="button">收藏</button>
+              <button type="button">已掌握</button>
+            </section>
+
+            <section class="word-detail-card" aria-label="单词详情">
+              <div class="detail-head">
+                <strong>coffee</strong>
+                <small>/ˈkɒfi/ · n. 咖啡</small>
+              </div>
+              <div class="detail-sources">
+                <p>出现记录</p>
+                <span>课程 · 咖啡店点单</span>
+                <span>阅读 · A cup of coffee</span>
+              </div>
+              <div class="detail-actions">
+                <button type="button" data-sheet="dictionary">打开查词</button>
+                <button type="button" data-target="word-practice">开始训练</button>
+              </div>
+            </section>
+
+            <section class="vocab-review-summary" aria-label="本组复习结果">
+              <strong>本组目标：20 张翻卡</strong>
+              <span>认识就升档，不认识会回到更合适的时间点。</span>
+            </section>
+
+            <section class="word-list" aria-label="词条列表">
+              <article>
+                <div><strong>coffee</strong><span>/ˈkɒfi/ · 咖啡</span></div>
+                <em>阅读</em>
+              </article>
+              <article>
+                <div><strong>please</strong><span>/pliːz/ · 请</span></div>
+                <em class="review">待复习</em>
+              </article>
+              <article>
+                <div><strong>large</strong><span>/lɑːrdʒ/ · 大号的</span></div>
+                <em>课程</em>
+              </article>
+              <article>
+                <div><strong>nervous</strong><span>/ˈnɜːrvəs/ · 紧张的</span></div>
+                <em class="warn">需加强</em>
+              </article>
+            </section>
+
+            <section class="vocab-empty" aria-label="单词训练为空" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3V5Z" />
+                <path d="M8 8h7" />
+                <path d="M8 12h5" />
+              </svg>
+              <h2>单词训练还是空的</h2>
+              <p>在课程、阅读或查词中轻触单词即可加入单词训练。</p>
+            </section>
+
+            <section class="vocab-no-results" aria-label="筛选无结果" hidden>
+              <p>当前筛选下没有单词</p>
+              <span>试试切换分类或来源。</span>
+            </section>
+
+            <section class="vocab-review-done" aria-label="复习完成" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 12a8 8 0 1 0 16 0" />
+                <path d="m9 11 2.4 2.8L15 10" />
+              </svg>
+              <h2>本组复习完成</h2>
+              <span>认识 16 张 · 不认识 4 张</span>
+              <p>4 张不认识的卡已安排到明天复习。</p>
+            </section>
+          </section>
+
+          <section class="page page-coach" data-page="coach" aria-label="口语陪练页">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>咖啡店点单</h1>
+              <button class="ghost-text" type="button">结束</button>
+            </header>
+
+            <section class="coach-scene" aria-label="场景推荐">
+              <div class="mini-bird" aria-hidden="true">
+                <span class="bird bird-profile">
+                  <span class="bird-head"></span>
+                  <span class="bird-cheek"></span>
+                  <span class="bird-body"></span>
+                  <span class="bird-wing"></span>
+                  <span class="bird-eye"></span>
+                  <span class="bird-beak"></span>
+                  <span class="bird-leg bird-leg-a"></span>
+                  <span class="bird-leg bird-leg-b"></span>
+                </span>
+              </div>
+              <div>
+                <p>今日推荐</p>
+                <h1>用一句话完成点单</h1>
+                <span>自由对话</span>
+              </div>
+            </section>
+
+            <section class="chat-panel" aria-label="对话">
+              <div class="bubble ai">Hi, what would you like today?</div>
+              <div class="bubble user">A cup of coffee, please.</div>
+              <div class="fluency">流利度 86 · 这句说得很自然。</div>
+              <div class="bubble ai">Would you like it small or large?</div>
+              <div class="coach-note">自由表达没有标准答案，系统会看流利度和表达完整性。</div>
+              <div class="bubble ai loading" aria-label="等待回复"><span></span><span></span><span></span></div>
+            </section>
+
+            <section class="coach-summary" aria-label="本次对话小结" hidden>
+              <p>本次小结</p>
+              <h2>完成了一次咖啡店点单</h2>
+              <div class="summary-stats">
+                <article><strong>3</strong><span>完成句数</span></article>
+                <article><strong>84</strong><span>平均流利度</span></article>
+                <article><strong>2</strong><span>新表达</span></article>
+              </div>
+              <div class="summary-expressions">
+                <p>你用了这些表达</p>
+                <strong>A cup of coffee, please.</strong>
+                <strong>Small, please. Thank you.</strong>
+              </div>
+            </section>
+
+          </section>
+
+          <!-- 口语陪练固定底栏 -->
+          <section class="coach-controls" aria-label="录音操作" hidden>
+            <button type="button">提示</button>
+            <button class="record-button" type="button" aria-label="点击开始录音" data-record-toggle>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="7" />
+              </svg>
+              <span>开始</span>
+            </button>
+            <button type="button">键入</button>
+          </section>
+
+          <section class="coach-end" aria-label="练习结束" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 0 16 0" />
+              <path d="m9 11 2.4 2.8L15 10" />
+            </svg>
+            <h2>这次说得很好</h2>
+            <p>再练一次会更稳，也可以换个场景。</p>
+            <button class="primary-action" type="button" data-target="coach">再来一次</button>
+            <button type="button" class="switch-scene" data-target="practice">换个场景</button>
+          </section>
+
+          <section class="page page-word-practice" data-page="word-practice" aria-label="单词练习页">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>单词练习</h1>
+            </header>
+
+            <section class="wp-stats" aria-label="单词练习统计">
+              <article><strong>6</strong><span>今日核心词</span></article>
+              <article><strong>4</strong><span>已练稳</span></article>
+              <article><strong>2</strong><span>需复习</span></article>
+            </section>
+
+            <section class="wp-mode-strip" aria-label="训练模式">
+              <button class="active" type="button" data-wp-mode="look">看</button>
+              <button type="button" data-wp-mode="speak">说</button>
+              <button type="button" data-wp-mode="listen">听</button>
+              <button type="button" data-wp-mode="spell">拼</button>
+            </section>
+
+            <!-- 看 · 认读 -->
+            <section class="wp-panel" data-wp-panel="look" aria-label="认读">
+              <div class="wp-card-header">
+                <span class="wp-card-counter">1 / 6</span>
+              </div>
+              <div class="wp-word-row">
+                <h1 class="wp-word">suit</h1>
+                <button class="wp-pronounce-btn" type="button" aria-label="听发音">
+                  <svg viewBox="0 0 24 24"><path d="M4 12h4l4-6v12l-4-6H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
+                </button>
+              </div>
+              <p class="wp-phonetic">/suːt/ <em>美</em></p>
+              <p class="wp-meaning">n. 套装；西装；诉讼<br>v. 适合；相配</p>
+              <div class="wp-phonics" aria-label="自然拼读分解">
+                <div class="phonics-letter"><strong>S</strong><span>s</span></div>
+                <span class="phonics-plus">+</span>
+                <div class="phonics-letter"><strong>ui</strong><span>uː</span></div>
+                <span class="phonics-plus">+</span>
+                <div class="phonics-letter"><strong>t</strong><span>t</span></div>
+              </div>
+              <div class="wp-example">
+                <strong>The blue suit looks good on you.</strong>
+                <span>这套蓝色西装你穿起来很好看。</span>
+              </div>
+            </section>
+
+            <section class="wp-actions" data-wp-actions="look" aria-label="认读操作">
+              <button class="wp-action-btn" type="button" data-wp-action="phonics">自然拼读</button>
+              <button class="wp-action-btn" type="button" data-wp-action="syllable">音节拼读</button>
+            </section>
+
+            <!-- 说 · 跟读 -->
+            <section class="wp-panel" data-wp-panel="speak" aria-label="跟读" hidden>
+              <div class="wp-card-header">
+                <span class="wp-card-counter">1 / 6</span>
+              </div>
+              <h1 class="wp-word">suit</h1>
+              <p class="wp-phonetic">/suːt/ <em>美</em></p>
+            </section>
+
+            <!-- 听 · 辨音 -->
+            <section class="wp-panel" data-wp-panel="listen" aria-label="辨音" hidden>
+              <div class="wp-card-header">
+                <span class="wp-card-counter">1 / 6</span>
+              </div>
+              <div class="wp-listen-player">
+                <button class="wp-listen-play" type="button" aria-label="播放发音">
+                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+              </div>
+              <div class="wp-listen-opts">
+                <button type="button">suit</button>
+                <button type="button">sweet</button>
+                <button type="button">seat</button>
+              </div>
+            </section>
+
+            <!-- 拼 · 拼写 -->
+            <section class="wp-panel" data-wp-panel="spell" aria-label="拼写" hidden>
+              <div class="wp-card-header">
+                <span class="wp-card-counter">1 / 6</span>
+              </div>
+              <div class="wp-spell-player">
+                <button class="wp-spell-play" type="button" aria-label="播放发音">
+                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <span class="wp-spell-phonetic">suːt</span>
+              </div>
+              <div class="wp-spell-slots" data-spell-slots>
+                <div class="spell-slot" tabindex="0" data-spell-index="0" aria-label="字母 1"></div>
+                <div class="spell-slot" tabindex="0" data-spell-index="1" aria-label="字母 2"></div>
+                <div class="spell-slot" tabindex="0" data-spell-index="2" aria-label="字母 3"></div>
+                <div class="spell-slot" tabindex="0" data-spell-index="3" aria-label="字母 4"></div>
+              </div>
+              <p class="wp-spell-meaning">n. 套装；西装</p>
+            </section>
+
+          </section>
+
+          <!-- ═══ 单词消消乐 sub-page ═══ -->
+          <section class="page page-word-match" data-page="word-match" aria-label="单词消消乐">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>单词消消乐</h1>
+            </header>
+
+            <!-- 主题选择 -->
+            <section class="wm-theme" aria-label="主题选择">
+              <span>单词主题</span>
+              <div>
+                <button type="button" data-wm-theme="course" class="active">课程</button>
+                <button type="button" data-wm-theme="daily">日常</button>
+                <button type="button" data-wm-theme="food">美食</button>
+                <button type="button" data-wm-theme="travel">旅行</button>
+                <button type="button" data-wm-theme="work">工作</button>
+              </div>
+            </section>
+
+            <section class="wm-status" aria-label="游戏状态">
+              <div class="wm-round-info">
+                <span>第 <strong>1</strong>/3 轮</span>
+              </div>
+              <div class="wm-timer">
+                <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="8" x2="8" y2="4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="8" y1="8" x2="11" y2="8" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>
+                <span>0:00</span>
+              </div>
+              <div class="wm-progress">
+                <span class="wm-matched">0</span><span>/<span class="wm-total-pairs">6</span></span>
+              </div>
+            </section>
+
+            <div class="wm-board" aria-label="配对面板">
+              <div class="wm-col wm-col-left">
+                <!-- English tiles inserted by JS -->
+              </div>
+              <div class="wm-col wm-col-right">
+                <!-- Chinese tiles inserted by JS -->
+              </div>
+            </div>
+
+            <!-- 本轮完成弹窗 -->
+            <section class="wm-round-end" aria-label="本轮完成" hidden>
+              <div class="wm-round-icon">👍</div>
+              <h2>本轮完成</h2>
+              <div class="wm-round-stats">
+                <article><strong class="wm-round-time">0:15</strong><span>用时</span></article>
+                <article><strong class="wm-round-acc">100%</strong><span>正确率</span></article>
+                <article><strong class="wm-round-streak">3</strong><span>连对</span></article>
+              </div>
+              <div class="wm-round-actions">
+                <button class="wm-next-round-btn" type="button">下一轮</button>
+                <button class="wm-quit-btn" type="button" data-target="practice">退出</button>
+              </div>
+            </section>
+
+            <!-- 全部完成弹窗 -->
+            <section class="wm-complete" aria-label="全部完成" hidden>
+              <div class="wm-complete-icon">🎉</div>
+              <h2>全部正确！</h2>
+              <div class="wm-complete-stats">
+                <article><strong class="wm-final-time">0:32</strong><span>总用时</span></article>
+                <article><strong class="wm-final-acc">100%</strong><span>正确率</span></article>
+                <article><strong class="wm-final-score">✦ 3</strong><span>连对记录</span></article>
+              </div>
+              <div class="wm-complete-actions">
+                <button class="wm-restart-btn" type="button">再来一局</button>
+                <button class="wm-done-btn" type="button" data-target="practice">返回练习</button>
+              </div>
+            </section>
+          </section>
+
+          <!-- ═══ 音标专项 sub-page ═══ -->
+          <section class="page page-phonetics" data-page="phonetics" aria-label="音标专项页">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>音标专项</h1>
+            </header>
+
+            <!-- 元音卡片 -->
+            <section class="phonetics-card" aria-label="元音">
+              <div class="phonetics-card-head">
+                <strong>24个元音</strong>
+                <div class="phonetics-sub-tabs" data-phonetics-filter="vowel">
+                  <span data-filter-value="monophthong">单元音</span>
+                  <span data-filter-value="diphthong">双元音</span>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">前元音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="iː" data-vowel="monophthong">iː</button>
+                  <button type="button" data-phoneme="ɪ" data-vowel="monophthong">ɪ</button>
+                  <button type="button" data-phoneme="e" data-vowel="monophthong">e</button>
+                  <button type="button" data-phoneme="æ" data-vowel="monophthong">æ</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">中元音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="ɜː" data-vowel="monophthong">ɜː</button>
+                  <button type="button" data-phoneme="ə" data-vowel="monophthong">ə</button>
+                  <button type="button" data-phoneme="ʌ" data-vowel="monophthong">ʌ</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">后元音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="uː" data-vowel="monophthong">uː</button>
+                  <button type="button" data-phoneme="ʊ" data-vowel="monophthong">ʊ</button>
+                  <button type="button" data-phoneme="ɔː" data-vowel="monophthong">ɔː</button>
+                  <button type="button" data-phoneme="ɒ" data-vowel="monophthong">ɒ</button>
+                  <button type="button" data-phoneme="ɑː" data-vowel="monophthong">ɑː</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">开合双元音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="eɪ" data-vowel="diphthong">eɪ</button>
+                  <button type="button" data-phoneme="aɪ" data-vowel="diphthong">aɪ</button>
+                  <button type="button" data-phoneme="ɔɪ" data-vowel="diphthong">ɔɪ</button>
+                  <button type="button" data-phoneme="əʊ" data-vowel="diphthong">əʊ</button>
+                  <button type="button" data-phoneme="aʊ" data-vowel="diphthong">aʊ</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">儿化元音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="ɪə" data-vowel="diphthong">ɪə</button>
+                  <button type="button" data-phoneme="eə" data-vowel="diphthong">eə</button>
+                  <button type="button" data-phoneme="ʊə" data-vowel="diphthong">ʊə</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 辅音卡片 -->
+            <section class="phonetics-card" aria-label="辅音">
+              <div class="phonetics-card-head">
+                <strong>24个辅音</strong>
+                <div class="phonetics-sub-tabs" data-phonetics-filter="consonant">
+                  <span data-filter-value="voiceless">清辅音</span>
+                  <span data-filter-value="voiced">浊辅音</span>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">爆破音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="p" data-voice="voiceless">p</button>
+                  <button type="button" data-phoneme="b" data-voice="voiced">b</button>
+                  <button type="button" data-phoneme="t" data-voice="voiceless">t</button>
+                  <button type="button" data-phoneme="d" data-voice="voiced">d</button>
+                  <button type="button" data-phoneme="k" data-voice="voiceless">k</button>
+                  <button type="button" data-phoneme="g" data-voice="voiced">g</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">摩擦音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="f" data-voice="voiceless">f</button>
+                  <button type="button" data-phoneme="v" data-voice="voiced">v</button>
+                  <button type="button" data-phoneme="θ" data-voice="voiceless">θ</button>
+                  <button type="button" data-phoneme="ð" data-voice="voiced">ð</button>
+                  <button type="button" data-phoneme="s" data-voice="voiceless">s</button>
+                  <button type="button" data-phoneme="z" data-voice="voiced">z</button>
+                  <button type="button" data-phoneme="ʃ" data-voice="voiceless">ʃ</button>
+                  <button type="button" data-phoneme="ʒ" data-voice="voiced">ʒ</button>
+                  <button type="button" data-phoneme="h" data-voice="voiceless">h</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">破擦音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="tʃ" data-voice="voiceless">tʃ</button>
+                  <button type="button" data-phoneme="dʒ" data-voice="voiced">dʒ</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">辅音连缀</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="tr" data-voice="voiceless">tr</button>
+                  <button type="button" data-phoneme="dr" data-voice="voiced">dr</button>
+                  <button type="button" data-phoneme="ts" data-voice="voiceless">ts</button>
+                  <button type="button" data-phoneme="dz" data-voice="voiced">dz</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">鼻辅音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="m" data-voice="voiced">m</button>
+                  <button type="button" data-phoneme="n" data-voice="voiced">n</button>
+                  <button type="button" data-phoneme="ŋ" data-voice="voiced">ŋ</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">舌边音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="l" data-voice="voiced">l</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">卷舌音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="r" data-voice="voiced">r</button>
+                </div>
+              </div>
+              <div class="phonetics-row">
+                <span class="phonetics-label">半元音</span>
+                <div class="phonetics-phonemes">
+                  <button type="button" data-phoneme="w" data-voice="voiced">w</button>
+                  <button type="button" data-phoneme="j" data-voice="voiced">j</button>
+                </div>
+              </div>
+            </section>
+
+          </section>
+
+          <!-- 音标详情浮层 -->
+          <section class="phonetics-detail" role="dialog" aria-modal="true" aria-label="音标详情" hidden>
+            <div class="phonetics-detail-handle"></div>
+            <h2 class="phonetics-detail-phoneme">iː</h2>
+            <p class="phonetics-detail-hint">前高长元音，嘴角向两边拉开，舌尖抵下齿。</p>
+            <div class="phonetics-detail-example">
+              <strong>see</strong>
+              <span>/siː/ · v. 看见</span>
+            </div>
+            <div class="phonetics-detail-actions">
+              <button class="phonetics-detail-listen" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
+                <span>听示范发音</span>
+              </button>
+              <button class="phonetics-record-btn" type="button" aria-label="录音对比发音">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                <span>录音对比</span>
+              </button>
+            </div>
+            <div class="phonetics-score" hidden>
+              <div class="phonetics-score-ring">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(232,224,212,0.6)" stroke-width="5"/>
+                  <circle class="score-arc" cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 176"/>
+                </svg>
+                <strong class="phonetics-score-value">85</strong>
+              </div>
+              <span class="phonetics-score-label">发音得分</span>
+            </div>
+          </section>
+          <!-- ═══ 错题本 sub-page ═══ -->
+          <section class="page page-errorbook" data-page="errorbook" aria-label="错题本页">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>错题本</h1>
+            </header>
+
+            <section class="eb-stats" aria-label="错题统计">
+              <article><strong>6</strong><span>待复习</span></article>
+              <article><strong>12</strong><span>已纠正</span></article>
+              <article><strong>5 天</strong><span>连续正确</span></article>
+            </section>
+
+            <!-- 分类标签 -->
+            <section class="eb-categories" aria-label="分类">
+              <button type="button" class="active" data-eb-cat="all">全部</button>
+              <button type="button" data-eb-cat="grammar">语法</button>
+              <button type="button" data-eb-cat="pronounce">发音</button>
+              <button type="button" data-eb-cat="spell">拼写</button>
+              <button type="button" data-eb-cat="colloc">搭配</button>
+            </section>
+
+            <section class="eb-list" aria-label="错题列表">
+              <article class="eb-card" data-eb-cat="grammar">
+                <div class="eb-card-head">
+                  <span class="eb-type-tag">语法</span>
+                  <span class="eb-date">今天</span>
+                </div>
+                <div class="eb-mistake">
+                  <span class="eb-label">你的回答</span>
+                  <strong>I go to school yesterday.</strong>
+                </div>
+                <div class="eb-correct">
+                  <span class="eb-label">正确表达</span>
+                  <strong>I went to school yesterday.</strong>
+                </div>
+                <p class="eb-note">💡 过去时间用过去时，go 的过去式是 went</p>
+                <div class="eb-card-actions">
+                  <button class="mode-button" type="button">重新练习</button>
+                  <button type="button">已掌握</button>
+                </div>
+              </article>
+
+              <article class="eb-card" data-eb-cat="pronounce">
+                <div class="eb-card-head">
+                  <span class="eb-type-tag">发音</span>
+                  <span class="eb-date">今天</span>
+                </div>
+                <div class="eb-mistake">
+                  <span class="eb-label">你的发音</span>
+                  <strong>θ/ → 发成了 /s</strong>
+                </div>
+                <div class="eb-correct">
+                  <span class="eb-label">正确发音</span>
+                  <strong>think · /θɪŋk/ · 舌尖轻触上齿</strong>
+                </div>
+                <p class="eb-note">💡 /θ/ 需要舌尖轻触上齿，气流从舌齿间通过</p>
+                <div class="eb-card-actions">
+                  <button class="mode-button" type="button">重新练习</button>
+                  <button type="button">已掌握</button>
+                </div>
+              </article>
+
+              <article class="eb-card" data-eb-cat="spell">
+                <div class="eb-card-head">
+                  <span class="eb-type-tag">拼写</span>
+                  <span class="eb-date">昨天</span>
+                </div>
+                <div class="eb-mistake">
+                  <span class="eb-label">你的拼写</span>
+                  <strong>recieve</strong>
+                </div>
+                <div class="eb-correct">
+                  <span class="eb-label">正确拼写</span>
+                  <strong>receive</strong>
+                </div>
+                <p class="eb-note">💡 记住：i before e except after c</p>
+                <div class="eb-card-actions">
+                  <button class="mode-button" type="button">重新练习</button>
+                  <button type="button">已掌握</button>
+                </div>
+              </article>
+
+              <article class="eb-card" data-eb-cat="colloc">
+                <div class="eb-card-head">
+                  <span class="eb-type-tag">搭配</span>
+                  <span class="eb-date">昨天</span>
+                </div>
+                <div class="eb-mistake">
+                  <span class="eb-label">你的搭配</span>
+                  <strong>make a decision (✓) / do a decision (✗)</strong>
+                </div>
+                <div class="eb-correct">
+                  <span class="eb-label">正确搭配</span>
+                  <strong>make a decision · make a mistake · make progress</strong>
+                </div>
+                <p class="eb-note">💡 make 常用于表示"产生结果"的搭配，do 表示"执行动作"</p>
+                <div class="eb-card-actions">
+                  <button class="mode-button" type="button">重新练习</button>
+                  <button type="button">已掌握</button>
+                </div>
+              </article>
+
+              <article class="eb-card" data-eb-cat="grammar">
+                <div class="eb-card-head">
+                  <span class="eb-type-tag">语法</span>
+                  <span class="eb-date">2 天前</span>
+                </div>
+                <div class="eb-mistake">
+                  <span class="eb-label">你的回答</span>
+                  <strong>He don't like apples.</strong>
+                </div>
+                <div class="eb-correct">
+                  <span class="eb-label">正确表达</span>
+                  <strong>He doesn't like apples.</strong>
+                </div>
+                <p class="eb-note">💡 第三人称单数用 doesn't，不是 don't</p>
+                <div class="eb-card-actions">
+                  <button class="mode-button" type="button">重新练习</button>
+                  <button type="button">已掌握</button>
+                </div>
+              </article>
+
+              <article class="eb-card" data-eb-cat="pronounce">
+                <div class="eb-card-head">
+                  <span class="eb-type-tag">发音</span>
+                  <span class="eb-date">3 天前</span>
+                </div>
+                <div class="eb-mistake">
+                  <span class="eb-label">你的发音</span>
+                  <strong>v/ → 发成了 /w</strong>
+                </div>
+                <div class="eb-correct">
+                  <span class="eb-label">正确发音</span>
+                  <strong>very · /ˈveri/ · 上齿轻触下唇</strong>
+                </div>
+                <p class="eb-note">💡 /v/ 上齿触碰下唇并振动声带，/w/ 双唇收圆无接触</p>
+                <div class="eb-card-actions">
+                  <button class="mode-button" type="button">重新练习</button>
+                  <button type="button">已掌握</button>
+                </div>
+              </article>
+            </section>
+
+            <section class="eb-actions-bar">
+              <button class="eb-retry-all" type="button">全部重练</button>
+            </section>
+
+            <section class="eb-empty" aria-label="错题本为空" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4h14v16H5z" />
+                <path d="M8 8h8" />
+                <path d="M8 12h5" />
+                <path d="m15 15 2 2 3-4" />
+              </svg>
+              <p>还没有新的错题</p>
+              <span>继续练习，错误会收集到这里。</span>
+            </section>
+          </section>
+
+          <!-- ═══ 每日一听 sub-page ═══ -->
+          <section class="page page-listening-daily" data-page="listening-daily" aria-label="每日一听">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>每日一听</h1>
+            </header>
+
+            <div class="ld-streak" aria-label="连续天数">
+              <span>🔥</span><strong>连续 7 天</strong><em>再坚持 3 天解锁奖励</em>
+            </div>
+
+            <section class="ld-today-card" aria-label="今日推荐">
+              <div class="ld-today-art" aria-hidden="true">
+                <span class="ld-art-wave"></span>
+                <span class="ld-art-wave"></span>
+                <span class="ld-art-wave"></span>
+              </div>
+              <div class="ld-today-body">
+                <span class="ld-today-tag">A1 · 日常</span>
+                <h2>Where is the nearest station?</h2>
+                <span class="ld-today-meta">0:32 · 问路指路</span>
+                <div class="ld-today-actions">
+                  <button class="ld-play-btn" type="button" aria-label="播放音频">
+                    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg>
+                    <span>播放</span>
+                  </button>
+                  <button class="ld-subtitle-btn" type="button" aria-label="显示字幕">📝 字幕</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 字幕面板（默认隐藏） -->
+            <section class="ld-transcript" aria-label="字幕" hidden>
+              <div class="ld-transcript-head">
+                <strong>📝 字幕</strong>
+                <button class="ld-close-transcript" type="button" aria-label="关闭字幕">✕</button>
+              </div>
+              <div class="ld-transcript-lines">
+                <p><span>A:</span> Excuse me, where is the nearest station?</p>
+                <p><span>B:</span> Go straight, then turn left at the traffic light.</p>
+                <p><span>A:</span> Is it far from here?</p>
+                <p><span>B:</span> No, it's about five minutes' walk.</p>
+              </div>
+            </section>
+
+            <section class="ld-checklist" aria-label="今日任务">
+              <article>
+                <span class="ld-check done">✓</span>
+                <div><strong>先听一遍，不看字幕</strong><span>训练听力直觉</span></div>
+              </article>
+              <article>
+                <span class="ld-check done">✓</span>
+                <div><strong>看字幕跟读一遍</strong><span>纠正发音和语调</span></div>
+              </article>
+              <article>
+                <span class="ld-check"></span>
+                <div><strong>不看字幕复述一遍</strong><span>测试真正听懂多少</span></div>
+              </article>
+              <article>
+                <span class="ld-check"></span>
+                <div><strong>用自己的话总结内容</strong><span>从输入到输出</span></div>
+              </article>
+            </section>
+
+            <section class="ld-more" aria-label="更多推荐">
+              <div class="section-title"><span>更多推荐</span></div>
+              <article class="ld-more-item" data-ld-play>
+                <div class="ld-more-icon">🎧</div>
+                <div>
+                  <strong>咖啡店点单</strong>
+                  <span>A1 · 0:28 · 日常对话</span>
+                </div>
+                <em>▶</em>
+              </article>
+              <article class="ld-more-item" data-ld-play>
+                <div class="ld-more-icon">🎧</div>
+                <div>
+                  <strong>自我介绍</strong>
+                  <span>A1 · 0:35 · 社交问候</span>
+                </div>
+                <em>▶</em>
+              </article>
+              <article class="ld-more-item" data-ld-play>
+                <div class="ld-more-icon">🎧</div>
+                <div>
+                  <strong>天气对话</strong>
+                  <span>A2 · 0:42 · 日常闲聊</span>
+                </div>
+                <em>▶</em>
+              </article>
+              <article class="ld-more-item" data-ld-play>
+                <div class="ld-more-icon">🎧</div>
+                <div>
+                  <strong>机场登机</strong>
+                  <span>A2 · 0:38 · 旅行出行</span>
+                </div>
+                <em>▶</em>
+              </article>
+              <article class="ld-more-item" data-ld-play>
+                <div class="ld-more-icon">🎧</div>
+                <div>
+                  <strong>餐厅点菜</strong>
+                  <span>A1 · 0:25 · 餐饮美食</span>
+                </div>
+                <em>▶</em>
+              </article>
+            </section>
+          </section>
+
+          <!-- ═══ 语法便签 sub-page ═══ -->
+          <section class="page page-grammar-notes" data-page="grammar-notes" aria-label="语法便签">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>语法便签</h1>
+            </header>
+
+            <section class="gn-tabs" aria-label="语法视图">
+              <button type="button" class="active">今日推荐</button>
+              <button type="button">全部语法</button>
+            </section>
+
+            <!-- 今日推荐语法点 -->
+            <section class="gn-today-card" aria-label="今日语法点" data-gn-cat="时态">
+              <div class="gn-today-head">
+                <span class="gn-today-icon">📌</span>
+                <span class="gn-today-label">今日语法点</span>
+                <span class="gn-level-tag">A1</span>
+              </div>
+              <h2>一般现在时 · be 动词</h2>
+              <div class="gn-rule">
+                <p>主语 + <strong>am / is / are</strong> + 名词/形容词</p>
+              </div>
+              <div class="gn-examples">
+                <div class="gn-example"><span>I <em>am</em> a student.</span><small>我是一名学生。</small></div>
+                <div class="gn-example"><span>He <em>is</em> from China.</span><small>他来自中国。</small></div>
+                <div class="gn-example"><span>They <em>are</em> happy.</span><small>他们很开心。</small></div>
+              </div>
+              <div class="gn-tips">
+                <p><strong>💡 小贴士：</strong>I 用 am，he/she/it 用 is，we/you/they 用 are。记住这个口诀："我用 am，你用 are，is 连着他她它"。</p>
+              </div>
+              <button class="gn-save-btn" type="button" data-grammar-save>
+                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span>收藏</span>
+              </button>
+            </section>
+
+            <!-- 第二个语法点：冠词 -->
+            <section class="gn-card" aria-label="冠词" data-gn-cat="冠词" hidden>
+              <div class="gn-card-head">
+                <span class="gn-level-tag">A1</span>
+                <strong>冠词 a / an / the</strong>
+              </div>
+              <div class="gn-rule">
+                <p><strong>a / an</strong>（不定冠词）+ 单数可数名词 · <strong>the</strong>（定冠词）+ 特指</p>
+              </div>
+              <div class="gn-examples">
+                <div class="gn-example"><span><em>a</em> book · <em>an</em> apple</span><small>泛指一个</small></div>
+                <div class="gn-example"><span><em>the</em> book on the desk</span><small>特指桌上的那本</small></div>
+              </div>
+              <div class="gn-tips">
+                <p><strong>💡 小贴士：</strong>an 用于元音音素开头的词前（an hour ✔，a hour ✗）。第一次提到用 a/an，再次提到用 the。</p>
+              </div>
+              <button class="gn-save-btn" type="button" data-grammar-save>
+                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span>收藏</span>
+              </button>
+            </section>
+
+            <!-- 第三个语法点：一般过去时 -->
+            <section class="gn-card" aria-label="一般过去时" data-gn-cat="时态" hidden>
+              <div class="gn-card-head">
+                <span class="gn-level-tag">A2</span>
+                <strong>一般过去时</strong>
+              </div>
+              <div class="gn-rule">
+                <p>主语 + 动词过去式 + 其他</p>
+              </div>
+              <div class="gn-examples">
+                <div class="gn-example"><span>I <em>went</em> to the park yesterday.</span><small>我昨天去了公园。</small></div>
+                <div class="gn-example"><span>She <em>didn't go</em> to school.</span><small>她没有去上学。</small></div>
+                <div class="gn-example"><span><em>Did</em> you <em>see</em> the movie?</span><small>你看了那部电影吗？</small></div>
+              </div>
+              <div class="gn-tips">
+                <p><strong>💡 小贴士：</strong>规则动词加 -ed，不规则动词需要单独记忆（go→went, see→saw, eat→ate）。否定和疑问用 did + 动词原形。</p>
+              </div>
+              <button class="gn-save-btn" type="button" data-grammar-save>
+                <svg viewBox="0 0 24 24" width="16" height="16"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                <span>收藏</span>
+              </button>
+            </section>
+
+            <section class="gn-categories" aria-label="分类浏览">
+              <div class="section-title"><span>分类浏览</span></div>
+              <div class="gn-cat-grid">
+                <button type="button" data-gn-filter="时态" class="active">时态</button>
+                <button type="button" data-gn-filter="句型">句型</button>
+                <button type="button" data-gn-filter="词性">词性</button>
+                <button type="button" data-gn-filter="从句">从句</button>
+                <button type="button" data-gn-filter="冠词">冠词</button>
+                <button type="button" data-gn-filter="介词">介词</button>
+                <button type="button" data-gn-filter="连词">连词</button>
+                <button type="button" data-gn-filter="比较级">比较级</button>
+              </div>
+            </section>
+
+            <section class="gn-saved" aria-label="已收藏">
+              <div class="section-title"><span>已收藏 <em>3 条</em></span></div>
+              <article class="gn-saved-item">
+                <strong>be 动词用法</strong>
+                <span>I am / You are / He is — 最基础也最重要的语法点</span>
+              </article>
+              <article class="gn-saved-item">
+                <strong>冠词 a / an / the</strong>
+                <span>不定冠词与定冠词的区别和使用场景</span>
+              </article>
+              <article class="gn-saved-item dimmed">
+                <strong>一般过去时</strong>
+                <span>规则与不规则动词的过去式变化</span>
+              </article>
+              <article class="gn-saved-item dimmed">
+                <strong>there be 句型</strong>
+                <span>There is / There are 表示存在的用法</span>
+              </article>
+            </section>
+          </section>
+
+          <section class="onboarding-flow" aria-label="首次进入引导流程">
+            <div class="onboarding-step active" data-onboarding-step="0">
+              <header class="onboard-hero">
+                <h1>亦可说</h1>
+                <p>科学分级&nbsp;•&nbsp;CEFR标准&nbsp;•&nbsp;开口就是进步</p>
+              </header>
+
+              <section class="onboard-intro" aria-label="课程设计说明">
+                <h2>课程设计依据</h2>
+                <p>课程对标 <strong>CEFR 国际标准</strong>（欧洲共同语言参考框架），采用<strong>SM-2间隔重复</strong>算法安排复习，结合 <strong>AI 发音反馈</strong>。每天15-30分钟，按系统路径学习，0基础到 CEFR B2（流利交流）仅需约12个月。</p>
+              </section>
+
+              <section class="onboard-stages" aria-label="学习阶段">
+                <article class="stage-card">
+                  <span class="stage-marker"></span>
+                  <div class="stage-body">
+                    <div class="stage-head">
+                      <strong>A1&nbsp;→&nbsp;A2</strong>
+                      <span>阶段1-2&nbsp;•&nbsp;30-60天</span>
+                    </div>
+                    <p>日常问候、自我介绍、点餐问路</p>
+                  </div>
+                </article>
+                <article class="stage-card">
+                  <span class="stage-marker"></span>
+                  <div class="stage-body">
+                    <div class="stage-head">
+                      <strong>B1&nbsp;→&nbsp;B1+</strong>
+                      <span>阶段3-4&nbsp;•&nbsp;90-180天</span>
+                    </div>
+                    <p>工作沟通、观点表达、话题讨论</p>
+                  </div>
+                </article>
+                <article class="stage-card">
+                  <span class="stage-marker"></span>
+                  <div class="stage-body">
+                    <div class="stage-head">
+                      <strong>B2&nbsp;→&nbsp;B2+</strong>
+                      <span>阶段5-6&nbsp;•&nbsp;365天+</span>
+                    </div>
+                    <p>流利交流、地道表达、深度对话</p>
+                  </div>
+                </article>
+              </section>
+
+              <section class="onboard-features" aria-label="核心特色">
+                <div class="feat-chip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M6 20v-1a6 6 0 0 1 12 0v1"/><path d="m12 12 3-1v3l-2 1-3-1v-3Z"/></svg>
+                  <span>CEFR标准</span>
+                </div>
+                <div class="feat-chip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4z"/><path d="M8 10h4M8 14h2"/><path d="M14 3v3"/><path d="M4 2h6v2H4z"/></svg>
+                  <span>分级阅读</span>
+                </div>
+                <div class="feat-chip">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4Z"/><path d="M4 10h16v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10Z"/><path d="M9 14h6M9 18h3"/></svg>
+                  <span>SM-2记忆</span>
+                </div>
+              </section>
+
+              <section class="onboard-cta">
+                <button class="primary-action" type="button" data-onboarding-action="next">开始水平测试</button>
+                <button class="text-link" type="button" data-onboarding-action="finish">已有账号？直接进入</button>
+              </section>
+            </div>
+
+            <div class="onboarding-step" data-onboarding-step="1">
+              <header class="onboarding-panel-title">
+                <p>水平测试</p>
+                <h1>测一测你的当前级别</h1>
+              </header>
+
+              <section class="quiz-progress" aria-label="测试进度">
+                <div class="quiz-meta">
+                  <span id="quiz-counter">第1题&nbsp;•&nbsp;共5题</span>
+                  <span class="quiz-badge" id="quiz-level">当前级别：A1</span>
+                </div>
+                <div class="quiz-bar" id="quiz-bar" aria-hidden="true">
+                  <span class="filled"></span><span></span><span></span><span></span><span></span>
+                </div>
+              </section>
+
+              <section class="quiz-question" aria-label="测试题目">
+                <h2 id="quiz-title">"Hello" 是什么意思？</h2>
+              </section>
+
+              <section class="quiz-options" id="quiz-opts" aria-label="选项">
+                <button class="quiz-opt" type="button" data-correct><span class="quiz-abc">A</span><span class="quiz-text">你好</span></button>
+                <button class="quiz-opt" type="button"><span class="quiz-abc">B</span><span class="quiz-text">再见</span></button>
+                <button class="quiz-opt" type="button"><span class="quiz-abc">C</span><span class="quiz-text">谢谢</span></button>
+                <button class="quiz-opt" type="button"><span class="quiz-abc">D</span><span class="quiz-text">对不起</span></button>
+              </section>
+            </div>
+
+            <div class="onboarding-step" data-onboarding-step="2">
+              <header class="eval-header">
+                <strong id="eval-level">A1（零基础）</strong>
+                <p>你的当前水平</p>
+                <span id="eval-suggest"></span>
+              </header>
+
+              <section class="eval-path" aria-label="学习路径">
+                <h3>你的专属学习路径</h3>
+                <p>亦可说课程严格对标 CEFR 国际标准。从你的水平出发，每天15-30分钟，系统会通过SM-2 算法安排复习巩固，AI陪你开口练习，每个阶段都有明确的学习目标。跟着学，就能看到进步。</p>
+
+                <div class="eval-stages" id="eval-stages">
+                  <article class="eval-stage current" data-eval-stage="Pre-A1">
+                    <span class="eval-marker"></span>
+                    <div class="eval-stage-body">
+                      <div class="stage-head">
+                        <strong>A1</strong>
+                        <span>阶段1&nbsp;•&nbsp;零基础&nbsp;•&nbsp;15-30天</span>
+                      </div>
+                      <p>认识字母、简单问候</p>
+                    </div>
+                  </article>
+                  <article class="eval-stage" data-eval-stage="A1">
+                    <span class="eval-marker"></span>
+                    <div class="eval-stage-body">
+                      <div class="stage-head">
+                        <strong>A1</strong>
+                        <span>阶段1&nbsp;•&nbsp;入门&nbsp;•&nbsp;30-60天</span>
+                      </div>
+                      <p>自我介绍、基本需求表达</p>
+                    </div>
+                  </article>
+                  <article class="eval-stage" data-eval-stage="A2">
+                    <span class="eval-marker"></span>
+                    <div class="eval-stage-body">
+                      <div class="stage-head">
+                        <strong>A2</strong>
+                        <span>阶段2&nbsp;•&nbsp;基础&nbsp;•&nbsp;60-90天</span>
+                      </div>
+                      <p>日常对话、简单描述</p>
+                    </div>
+                  </article>
+                  <article class="eval-stage" data-eval-stage="B1">
+                    <span class="eval-marker"></span>
+                    <div class="eval-stage-body">
+                      <div class="stage-head">
+                        <strong>B1</strong>
+                        <span>阶段3&nbsp;•&nbsp;中级&nbsp;•&nbsp;90-180天</span>
+                      </div>
+                      <p>工作沟通、观点表达</p>
+                    </div>
+                  </article>
+                  <article class="eval-stage" data-eval-stage="B2">
+                    <span class="eval-marker"></span>
+                    <div class="eval-stage-body">
+                      <div class="stage-head">
+                        <strong>B2</strong>
+                        <span>阶段4&nbsp;•&nbsp;中高级&nbsp;•&nbsp;180-365天</span>
+                      </div>
+                      <p>流利交流、地道表达</p>
+                    </div>
+                  </article>
+                </div>
+              </section>
+
+              <section class="eval-cta">
+                <button class="primary-action" type="button" data-onboarding-action="finish">开始学习</button>
+                <button class="text-link" type="button" data-onboarding-action="finish">跳过，直接进入 App</button>
+              </section>
+            </div>
+
+            <div class="onboarding-step" data-onboarding-step="3">
+              <header class="onboarding-panel-title">
+                <p>保存进度</p>
+                <h1>保存进度后，直接开始第一节课</h1>
+              </header>
+              <section class="level-test-card compact" aria-label="起点选择">
+                <p>起点选择</p>
+                <strong>我是零基础，先从 Hello 开始</strong>
+                <div>
+                  <button type="button">直接开始</button>
+                  <button type="button">做 1 分钟测试</button>
+                </div>
+              </section>
+              <section class="login-stack" aria-label="注册登录">
+                <button type="button">Apple ID 登录</button>
+                <button type="button">微信登录</button>
+                <button type="button">手机号登录</button>
+              </section>
+            </div>
+
+            <div class="onboarding-actions">
+              <div class="dots" aria-hidden="true">
+                <span class="active"></span><span></span><span></span><span></span>
+              </div>
+              <button class="primary-action" type="button" data-onboarding-action="next">下一步</button>
+            </div>
+          </section>
+
+          <!-- ═══ 每日挑战 sub-page ═══ -->
+          <section class="page page-daily-challenge" data-page="daily-challenge" aria-label="每日挑战">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>每日挑战</h1>
+            </header>
+
+            <section class="dc-today" aria-label="今日挑战">
+              <div class="dc-badge" aria-hidden="true">&#127942;</div>
+              <span class="dc-kicker">今日挑战</span>
+              <h2>机场问路</h2>
+              <p>用英语说出一句完整的机场问路对话，包含"Where is..."和至少一个方向词。</p>
+              <div class="dc-meta">
+                <span>难度：A1 · 口语</span>
+                <span>预计 3 分钟</span>
+              </div>
+              <button class="primary-action" type="button" data-target="coach">开始挑战</button>
+            </section>
+
+            <section class="dc-streak" aria-label="挑战记录">
+              <div class="section-title"><span>挑战记录</span></div>
+              <div class="dc-streak-row">
+                <article class="dc-day done">一</article>
+                <article class="dc-day done">二</article>
+                <article class="dc-day done">三</article>
+                <article class="dc-day today">四</article>
+                <article class="dc-day">五</article>
+                <article class="dc-day">六</article>
+                <article class="dc-day">日</article>
+              </div>
+              <p class="dc-streak-hint">本周已完成 3 天，今天完成就能连 4 天</p>
+            </section>
+
+            <section class="dc-history" aria-label="历史挑战">
+              <div class="section-title"><span>历史挑战</span></div>
+              <article class="dc-history-item">
+                <div class="dc-history-left">
+                  <strong>自我介绍</strong>
+                  <span>用"My name is..."介绍自己并回答一个追问</span>
+                </div>
+                <span class="dc-result done">已完成</span>
+              </article>
+              <article class="dc-history-item">
+                <div class="dc-history-left">
+                  <strong>咖啡店点单</strong>
+                  <span>说出一句完整的点单对话</span>
+                </div>
+                <span class="dc-result done">已完成</span>
+              </article>
+              <article class="dc-history-item skipped">
+                <div class="dc-history-left">
+                  <strong>酒店入住</strong>
+                  <span>用英语询问房间楼层和早餐时间</span>
+                </div>
+                <span class="dc-result">已跳过</span>
+              </article>
+            </section>
+          </section>
+
+          <!-- ═══ 通知页 sub-page ═══ -->
+          <section class="page page-notifications" data-page="notifications" aria-label="通知列表">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="home" aria-label="返回首页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>通知</h1>
+            </header>
+
+            <section class="notify-list" aria-label="通知列表">
+              <article class="notify-item unread">
+                <span class="notify-icon notify-icon-badge" aria-hidden="true">&#11088;</span>
+                <div class="notify-body">
+                  <strong>成就解锁：开口第一句</strong>
+                  <p>你完成了第一次跟读练习，继续加油！</p>
+                  <time>2 小时前</time>
+                </div>
+              </article>
+              <article class="notify-item unread">
+                <span class="notify-icon notify-icon-remind" aria-hidden="true">&#128276;</span>
+                <div class="notify-body">
+                  <strong>学习提醒</strong>
+                  <p>今天的「自我介绍」课程还没完成，花 12 分钟拿下它。</p>
+                  <time>昨天 20:00</time>
+                </div>
+              </article>
+              <article class="notify-item unread">
+                <span class="notify-icon notify-icon-streak" aria-hidden="true">&#128293;</span>
+                <div class="notify-body">
+                  <strong>连续打卡 3 天</strong>
+                  <p>再坚持 4 天就能解锁「一周坚持」徽章。</p>
+                  <time>2 天前</time>
+                </div>
+              </article>
+              <article class="notify-item">
+                <span class="notify-icon notify-icon-tip" aria-hidden="true">&#128161;</span>
+                <div class="notify-body">
+                  <strong>学习小贴士</strong>
+                  <p>睡前 10 分钟复习比一次性背 30 分钟更有效。</p>
+                  <time>3 天前</time>
+                </div>
+              </article>
+              <article class="notify-item">
+                <span class="notify-icon notify-icon-sys" aria-hidden="true">&#128295;</span>
+                <div class="notify-body">
+                  <strong>系统消息</strong>
+                  <p>「亦可说」已更新至 v0.2，新增语法便签和每日一听。</p>
+                  <time>5 天前</time>
+                </div>
+              </article>
+            </section>
+          </section>
+
+          <!-- ═══ 收藏页 sub-page ═══ -->
+          <section class="page page-favorites" data-page="favorites" aria-label="收藏夹">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="vocab" aria-label="返回单词训练页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>收藏夹</h1>
+            </header>
+
+            <nav class="fav-tabs" aria-label="收藏筛选">
+              <button class="active" type="button" data-fav-filter="all">全部 <em>8</em></button>
+              <button type="button" data-fav-filter="word">单词 <em>3</em></button>
+              <button type="button" data-fav-filter="grammar">语法 <em>3</em></button>
+              <button type="button" data-fav-filter="article">文章 <em>2</em></button>
+            </nav>
+
+            <section class="fav-list" aria-label="收藏列表">
+              <article class="fav-item" data-fav-cat="word">
+                <div class="fav-item-left">
+                  <span class="fav-term">coffee</span>
+                  <span class="fav-meta">来自：课程 · 咖啡店点单</span>
+                </div>
+                <span class="fav-cat-tag">单词</span>
+              </article>
+              <article class="fav-item" data-fav-cat="word">
+                <div class="fav-item-left">
+                  <span class="fav-term">boarding pass</span>
+                  <span class="fav-meta">来自：阅读 · 机场值机</span>
+                </div>
+                <span class="fav-cat-tag">单词</span>
+              </article>
+              <article class="fav-item" data-fav-cat="word">
+                <div class="fav-item-left">
+                  <span class="fav-term">reservation</span>
+                  <span class="fav-meta">来自：查词 · 酒店入住</span>
+                </div>
+                <span class="fav-cat-tag">单词</span>
+              </article>
+              <article class="fav-item" data-fav-cat="grammar">
+                <div class="fav-item-left">
+                  <span class="fav-term">现在完成时 vs 一般过去时</span>
+                  <span class="fav-meta">来自：语法便签</span>
+                </div>
+                <span class="fav-cat-tag">语法</span>
+              </article>
+              <article class="fav-item" data-fav-cat="grammar">
+                <div class="fav-item-left">
+                  <span class="fav-term">a / an / the 怎么选</span>
+                  <span class="fav-meta">来自：语法便签</span>
+                </div>
+                <span class="fav-cat-tag">语法</span>
+              </article>
+              <article class="fav-item" data-fav-cat="grammar">
+                <div class="fav-item-left">
+                  <span class="fav-term">介词 in / on / at 速查</span>
+                  <span class="fav-meta">来自：课程 · 自我介绍</span>
+                </div>
+                <span class="fav-cat-tag">语法</span>
+              </article>
+              <article class="fav-item" data-fav-cat="article">
+                <div class="fav-item-left">
+                  <span class="fav-term">A cup of coffee, please</span>
+                  <span class="fav-meta">A1 · 日常 · 读到 42%</span>
+                </div>
+                <span class="fav-cat-tag">文章</span>
+              </article>
+              <article class="fav-item" data-fav-cat="article">
+                <div class="fav-item-left">
+                  <span class="fav-term">Ordering at a restaurant</span>
+                  <span class="fav-meta">A2 · 美食 · 未开始</span>
+                </div>
+                <span class="fav-cat-tag">文章</span>
+              </article>
+            </section>
+          </section>
+
+          <div class="sheet-backdrop" data-close-sheet></div>
+          <section class="dictionary-search-sheet" aria-label="搜索单词">
+            <div class="search-pill">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m21 21-4.35-4.35" />
+                <circle cx="10.5" cy="10.5" r="6.5" />
+              </svg>
+              <input type="text" class="search-input" placeholder="输入单词..." value="" autocomplete="off" />
+              <button type="button" class="search-clear" aria-label="清除" hidden>✕</button>
+              <button type="button" data-close-sheet aria-label="关闭查词">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="search-suggestion" data-search-suggestions>
+              <p>常查单词</p>
+              <div>
+                <button type="button">coffee</button>
+                <button type="button">station</button>
+                <button type="button">please</button>
+                <button type="button">travel</button>
+                <button type="button">morning</button>
+              </div>
+            </div>
+            <div class="search-preview" data-search-result hidden>
+              <h2></h2>
+              <span class="search-result-phonetic"></span>
+              <button type="button" data-add-to-vocab>加入单词训练</button>
+            </div>
+            <div class="search-empty" data-search-empty>
+              <p>输入单词开始查询</p>
+              <span>支持英中互译 · 显示音标和释义</span>
+            </div>
+          </section>
+
+          <section class="phone-keyboard" aria-label="手机键盘区">
+            <div class="keyboard-row">
+              <span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span>
+            </div>
+            <div class="keyboard-row middle">
+              <span>a</span><span>s</span><span>d</span><span>f</span><span>g</span><span>h</span><span>j</span><span>k</span><span>l</span>
+            </div>
+            <div class="keyboard-row lower">
+              <span class="wide">⇧</span><span>z</span><span>x</span><span>c</span><span>v</span><span>b</span><span>n</span><span>m</span><span class="wide">⌫</span>
+            </div>
+            <div class="keyboard-row action">
+              <span class="wide">123</span><span class="space">space</span><span class="wide green">搜索</span>
+            </div>
+          </section>
+
+          <section class="dictionary-sheet" aria-label="查词卡片">
+            <span class="sheet-handle" aria-hidden="true"></span>
+            <div class="dict-head">
+              <div>
+                <h2>coffee</h2>
+                <p>ˈkɒfi</p>
+              </div>
+              <div class="dict-audio">
+                <button type="button">正常速</button>
+                <button type="button">慢速</button>
+              </div>
+            </div>
+            <div class="definition-list">
+              <p><span>n.</span> 咖啡；一杯咖啡</p>
+              <p><span>场景</span> 点单、寒暄、休息时间常用</p>
+              <p><span>记忆</span> 常和 cup of / hot / iced 一起出现</p>
+            </div>
+            <div class="dict-meta">
+              <span>来自：课程 · 咖啡店点单</span>
+              <span>轻触查词，不会自动加入单词训练</span>
+            </div>
+            <div class="example-box">
+              <strong>Can I have a cup of coffee?</strong>
+              <span>我可以要一杯咖啡吗？</span>
+              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
+            </div>
+            <button class="sheet-primary" type="button" data-add-to-vocab>加入单词训练</button>
+          </section>
+
+          <!-- ═══ 成长回放浮层 ═══ -->
+          <section class="replay-modal" role="dialog" aria-modal="true" aria-label="成长回放" hidden>
+            <span class="sheet-handle" aria-hidden="true"></span>
+            <div class="replay-head">
+              <h2>成长回放</h2>
+              <p>对比 Day 1 和今天的发音变化</p>
+            </div>
+
+            <!-- 已解锁：对比播放 -->
+            <div class="replay-compare" hidden>
+              <div class="replay-track" data-replay="day1">
+                <p class="replay-label">Day 1</p>
+                <div class="replay-wave" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span>
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <button class="replay-play-btn" type="button" aria-label="播放 Day 1 录音">
+                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <span class="replay-score">发音 56</span>
+              </div>
+              <div class="replay-track" data-replay="today">
+                <p class="replay-label">今天</p>
+                <div class="replay-wave" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span>
+                  <span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <button class="replay-play-btn" type="button" aria-label="播放今天录音">
+                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+                <span class="replay-score">82</span>
+              </div>
+              <p class="replay-note">3 个月，发音从 56 提升到 82</p>
+            </div>
+
+            <!-- 空状态 -->
+            <div class="replay-empty" hidden>
+              <p>完成 3 次课程后，可对比 Day 1 和今天的发音变化</p>
+            </div>
+
+            <!-- 未付费 -->
+            <div class="replay-locked" hidden>
+              <div class="replay-lock-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              </div>
+              <p>成长回放是会员功能</p>
+              <span>记录每一次进步，听到自己的变化</span>
+              <button type="button" data-target="member">了解会员</button>
+            </div>
+          </section>
+
+          <!-- ═══ 成就徽章总览弹窗 ═══ -->
+          <section class="badge-modal" role="dialog" aria-modal="true" aria-label="成就徽章总览" hidden>
+            <span class="sheet-handle" aria-hidden="true"></span>
+            <div class="badge-modal-head">
+              <h2>成就徽章</h2>
+              <p id="badgeModalSub">已解锁 2 / 15</p>
+            </div>
+            <div class="badge-modal-grid" id="badgeModalGrid">
+              <!-- JS 动态渲染 -->
+            </div>
+          </section>
+
+          <!-- ═══ 徽章详情次级弹窗 ═══ -->
+          <section class="badge-detail-sheet" id="badgeDetailSheet" aria-label="徽章详情" hidden>
+            <span class="sheet-handle" aria-hidden="true"></span>
+            <div class="badge-detail">
+              <button class="badge-detail-back" type="button" aria-label="返回徽章列表">
+                <svg viewBox="0 0 24 24"><path d="M15 18 9 12l6-6"/></svg>
+              </button>
+              <div class="badge-detail-icon" id="badgeDetailIcon"></div>
+              <h3 id="badgeDetailName"></h3>
+              <p id="badgeDetailDesc"></p>
+              <div class="badge-detail-tiers" id="badgeDetailTiers"></div>
+            </div>
+          </section>
+
+          <div class="wp-fixed-bar" hidden>
+            <button class="wp-fixed-btn" type="button" data-wp-action="star" aria-label="收藏">
+              <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 6.91-1.01z"/></svg>
+              <span>收藏</span>
+            </button>
+            <button class="wp-fixed-btn" type="button" data-wp-action="mastered">
+              <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+              <span>掌握</span>
+            </button>
+          </div>
+
+          <div class="wp-speak-bar" hidden>
+            <button class="wp-speak-btn" type="button" aria-label="按住跟读">
+              <svg viewBox="0 0 24 24"><path d="M12 15a4 4 0 0 0 4-4V7a4 4 0 0 0-8 0v4a4 4 0 0 0 4 4z"/><path d="M6 11a6 6 0 0 0 12 0"/></svg>
+              <span>按住跟读</span>
+            </button>
+            <p>松开后查看发音评分</p>
+          </div>
+
+          <nav class="tab-bar" aria-label="底部导航">
+            <button class="tab active" type="button" aria-label="首页" data-target="home">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 10.5 12 3l9 7.5" />
+                <path d="M5.5 10v10h13V10" />
+              </svg>
+              <span>首页</span>
+            </button>
+            <button class="tab" type="button" aria-label="练习" data-target="practice">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 15a4 4 0 0 0 4-4V7a4 4 0 0 0-8 0v4a4 4 0 0 0 4 4Z" />
+                <path d="M6 11a6 6 0 0 0 12 0" />
+              </svg>
+              <span>练习</span>
+            </button>
+            <button class="tab" type="button" aria-label="阅读" data-target="reading">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" />
+                <path d="M8 7h8" />
+              </svg>
+              <span>阅读</span>
+            </button>
+            <button class="tab" type="button" aria-label="我的" data-target="profile">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+              <span>我的</span>
+            </button>
+          </nav>
+
+        </div>
+
+        <div class="settings-sheet-overlay" id="settingsSheet" hidden>
+          <div class="settings-sheet">
+            <div class="settings-sheet-handle"></div>
+            <div class="settings-sheet-body" id="settingsSheetBody"></div>
+            <button class="settings-sheet-close" type="button">关闭</button>
+          </div>
+        </div>
+
+        <!-- 阅读筛选浮层 -->
+        <div class="reading-filter-overlay" hidden>
+          <div class="reading-filter-sheet">
+            <div class="reading-filter-handle"></div>
+            <div class="reading-filter-head">
+              <span>筛选</span>
+              <button class="reading-filter-close" type="button" aria-label="关闭筛选面板">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+            <div class="reading-filter-section">
+              <span class="reading-filter-label">排序方式</span>
+              <div class="reading-filter-options">
+                <button type="button" class="active" data-sort="default">推荐</button>
+                <button type="button" data-sort="newest">最新</button>
+                <button type="button" data-sort="shortest">最短时长</button>
+              </div>
+            </div>
+            <div class="reading-filter-section">
+              <span class="reading-filter-label">筛选</span>
+              <div class="reading-filter-options">
+                <button type="button" class="active" data-filter="all">全部</button>
+                <button type="button" data-filter="unread">未读</button>
+                <button type="button" data-filter="read">已读</button>
+              </div>
+            </div>
+            <div class="reading-filter-section">
+              <span class="reading-filter-label">难度等级</span>
+              <div class="reading-filter-options">
+                <button type="button" class="active" data-level="all">全部</button>
+                <button type="button" data-level="a1">A1</button>
+                <button type="button" data-level="a2">A2</button>
+                <button type="button" data-level="b1">B1</button>
+                <button type="button" data-level="b2">B2</button>
+                <button type="button" data-level="c1">C1+</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <div class="confirm-overlay" id="appConfirm" hidden>
+      <div class="confirm-card">
+        <p id="appConfirmMsg"></p>
+        <div class="confirm-actions">
+          <button class="confirm-cancel" type="button">取消</button>
+          <button class="confirm-ok" type="button">确认</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 基础设施 -->
+    <script src="./js/store.js?v=1"></script>
+    <script src="./js/delay.js?v=1"></script>
+    <script src="./js/state.js?v=1"></script>
+    <!-- 引导保护 -->
+    <script>
+    (function(){try{var ok=STORE.get(STORE.KEYS.ONBOARDING_COMPLETE)==="true";var s=STORE.getJSON(STORE.KEYS.STREAK),w=STORE.getJSON(STORE.KEYS.WORDS);var h=(s&&s.days>0)||(w&&Object.keys(w).length>0);if(ok||h){if(h&&!ok)STORE.set(STORE.KEYS.ONBOARDING_COMPLETE,"true");document.querySelector(".onboarding-flow")?.classList.add("hidden");document.querySelector(".screen")?.classList.remove("onboarding-open")}}catch(e){}})();
+    </script>
+    <!-- 功能模块 -->
+    <script src="./data/speak-rhythm.js?v=3"></script>
+    <script src="./data/reader-enhance.js?v=5"></script>
+    <script src="./data/timeout-guard.js?v=2"></script>
+    <script src="./app.js?v=288"></script>
+  </body>
+</html>
