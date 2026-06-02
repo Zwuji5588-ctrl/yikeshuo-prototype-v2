@@ -402,6 +402,7 @@ function syncHomeProgress() {
 pageHooks.home = {
   onEnter() {
     syncHomeProgress();
+    syncPronunciationCard();
   },
 };
 
@@ -485,10 +486,38 @@ function syncProfileStats() {
   buildMonthGrid();
 }
 
+/* ══════════════════════════════════════════
+   长期发音分析卡片数据同步
+   ══════════════════════════════════════════ */
+function syncPronunciationCard() {
+  /* 统计发音练习次数 */
+  let practiceCount = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    Object.values(store).forEach(w => {
+      practiceCount += (w.practiceCount || 0);
+    });
+  } catch {}
+  
+  const chartLock = document.querySelector(".pronunciation-card .chart-lock");
+  const weakPhonemes = document.querySelector(".pronunciation-card .weak-phonemes");
+  
+  if (practiceCount >= 3) {
+    /* 练习3次以上：显示薄弱音标，隐藏锁提示 */
+    if (chartLock) chartLock.style.display = "none";
+    if (weakPhonemes) weakPhonemes.style.display = "";
+  } else {
+    /* 练习不足3次：显示锁提示，隐藏薄弱音标 */
+    if (chartLock) chartLock.style.display = "";
+    if (weakPhonemes) weakPhonemes.style.display = "none";
+  }
+}
+
 /* 进入我的页时刷新数据 */
 pageHooks.profile = {
   onEnter() {
     syncProfileStats();
+    syncPronunciationCard();
   },
 };
 
