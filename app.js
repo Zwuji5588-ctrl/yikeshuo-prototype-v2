@@ -6889,20 +6889,13 @@ function showToast(msg) {
     const active = btn.classList.toggle("active");
     btn.setAttribute("aria-pressed", active ? "true" : "false");
     const s = cs();
-    const itemType = "lesson";
-    const itemId = s.text || itemType + "_" + stageIndex;
+    const term = s.text || "lesson_" + stageIndex;
+    const subText = s.sub || "";
     if (active) {
-      addToFavorites({
-        id: itemId,
-        type: itemType,
-        text: s.text || "当前课程",
-        subText: s.sub || "",
-        date: Date.now()
-      });
+      addFavorite(term, "lesson", subText);
     } else {
-      removeFromFavorites(itemId);
+      removeFavorite(term);
     }
-    showToast(active ? "已加入收藏" : "已取消收藏");
   };
 
   const cardSound = document.querySelector(".ls-card-sound");
