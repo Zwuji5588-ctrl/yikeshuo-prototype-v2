@@ -1922,11 +1922,11 @@
                 <h2>Where is the nearest station?</h2>
                 <span class="ld-today-meta">0:32 · 问路指路</span>
                 <div class="ld-today-actions">
+                  <button class="ld-subtitle-btn" type="button" aria-label="显示字幕">📝 字幕</button>
                   <button class="ld-play-btn" type="button" aria-label="播放音频">
                     <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg>
                     <span>播放</span>
                   </button>
-                  <button class="ld-subtitle-btn" type="button" aria-label="显示字幕">📝 字幕</button>
                 </div>
               </div>
             </section>
@@ -1937,11 +1937,11 @@
                 <strong>📝 字幕</strong>
                 <button class="ld-close-transcript" type="button" aria-label="关闭字幕">✕</button>
               </div>
-              <div class="ld-transcript-lines">
-                <p><span>A:</span> Excuse me, where is the nearest station?</p>
-                <p><span>B:</span> Go straight, then turn left at the traffic light.</p>
-                <p><span>A:</span> Is it far from here?</p>
-                <p><span>B:</span> No, it's about five minutes' walk.</p>
+              <div class="ld-transcript-lines" data-type="dialog">
+                <p class="dialog-left">Excuse me, where is the nearest station?</p>
+                <p class="dialog-right">Go straight, then turn left at the traffic light.</p>
+                <p class="dialog-left">Is it far from here?</p>
+                <p class="dialog-right">No, it's about five minutes' walk.</p>
               </div>
             </section>
 
@@ -1972,7 +1972,7 @@
                   <strong>咖啡店点单</strong>
                   <span>A1 · 0:28 · 日常对话</span>
                 </div>
-                <em>▶</em>
+                <em class="ld-more-play-btn">▶</em>
               </article>
               <article class="ld-more-item" data-ld-play>
                 <div class="ld-more-icon">🎧</div>
@@ -1980,7 +1980,7 @@
                   <strong>自我介绍</strong>
                   <span>A1 · 0:35 · 社交问候</span>
                 </div>
-                <em>▶</em>
+                <em class="ld-more-play-btn">▶</em>
               </article>
               <article class="ld-more-item" data-ld-play>
                 <div class="ld-more-icon">🎧</div>
@@ -1988,7 +1988,7 @@
                   <strong>天气对话</strong>
                   <span>A2 · 0:42 · 日常闲聊</span>
                 </div>
-                <em>▶</em>
+                <em class="ld-more-play-btn">▶</em>
               </article>
               <article class="ld-more-item" data-ld-play>
                 <div class="ld-more-icon">🎧</div>
@@ -1996,7 +1996,7 @@
                   <strong>机场登机</strong>
                   <span>A2 · 0:38 · 旅行出行</span>
                 </div>
-                <em>▶</em>
+                <em class="ld-more-play-btn">▶</em>
               </article>
               <article class="ld-more-item" data-ld-play>
                 <div class="ld-more-icon">🎧</div>
@@ -2004,7 +2004,7 @@
                   <strong>餐厅点菜</strong>
                   <span>A1 · 0:25 · 餐饮美食</span>
                 </div>
-                <em>▶</em>
+                <em class="ld-more-play-btn">▶</em>
               </article>
             </section>
           </section>
@@ -2546,9 +2546,25 @@
               </div>
             </div>
             <div class="search-preview" data-search-result hidden>
-              <h2></h2>
-              <span class="search-result-phonetic"></span>
-              <button type="button" data-add-to-vocab>加入单词训练</button>
+              <div class="search-word-row">
+                <h2></h2>
+                <button type="button" class="search-play-btn" aria-label="播放发音">
+                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+              </div>
+              <div class="search-result-item">
+                <span class="search-label">音标</span>
+                <span class="search-result-phonetic"></span>
+              </div>
+              <div class="search-result-item">
+                <span class="search-label">释义</span>
+                <span class="search-result-definition"></span>
+              </div>
+              <div class="search-result-examples">
+                <span class="search-label">例句</span>
+                <p><strong><span></span><button type="button" class="search-play-btn" aria-label="播放发音"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></strong><span></span></p>
+              </div>
+              <button type="button" data-add-to-vocab>收藏</button>
             </div>
             <div class="search-empty" data-search-empty>
               <p>输入单词开始查询</p>
@@ -2597,7 +2613,17 @@
               <span>我可以要一杯咖啡吗？</span>
               <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
             </div>
-            <button class="sheet-primary" type="button" data-add-to-vocab>加入单词训练</button>
+            <div class="example-box">
+              <strong>I need my morning coffee.</strong>
+              <span>我需要我的晨间咖啡。</span>
+              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
+            </div>
+            <div class="example-box">
+              <strong>Would you like some coffee?</strong>
+              <span>你想喝点咖啡吗？</span>
+              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
+            </div>
+            <button class="sheet-primary" type="button" data-add-to-vocab>收藏</button>
           </section>
 
           <!-- ═══ 成长回放浮层 ═══ -->

@@ -1197,31 +1197,31 @@ document.querySelector(".login-stack")?.addEventListener("click", (e) => {
    ════════════════════════════════════════════ */
 
 const mockDictionary = {
-  coffee: { phonetic: "/ˈkɒfi/", meaning: "n. 咖啡；一杯咖啡", zh: "咖啡" },
-  station: { phonetic: "/ˈsteɪʃn/", meaning: "n. 车站；站台", zh: "车站" },
-  please: { phonetic: "/pliːz/", meaning: "int. 请；拜托", zh: "请" },
-  travel: { phonetic: "/ˈtrævl/", meaning: "v. 旅行；行进 n. 旅行", zh: "旅行" },
-  morning: { phonetic: "/ˈmɔːrnɪŋ/", meaning: "n. 早晨；上午", zh: "早晨" },
-  apple: { phonetic: "/ˈæpl/", meaning: "n. 苹果", zh: "苹果" },
-  garden: { phonetic: "/ˈɡɑːrdn/", meaning: "n. 花园；庭院", zh: "花园" },
-  window: { phonetic: "/ˈwɪndoʊ/", meaning: "n. 窗户；窗口", zh: "窗户" },
-  school: { phonetic: "/skuːl/", meaning: "n. 学校；学院", zh: "学校" },
-  family: { phonetic: "/ˈfæməli/", meaning: "n. 家庭；家人", zh: "家庭" },
-  music: { phonetic: "/ˈmjuːzɪk/", meaning: "n. 音乐；乐曲", zh: "音乐" },
-  hotel: { phonetic: "/hoʊˈtel/", meaning: "n. 酒店；旅馆", zh: "酒店" },
-  ticket: { phonetic: "/ˈtɪkɪt/", meaning: "n. 票；入场券", zh: "票" },
-  airport: { phonetic: "/ˈerpɔːrt/", meaning: "n. 机场；航空站", zh: "机场" },
-  bread: { phonetic: "/bred/", meaning: "n. 面包", zh: "面包" },
-  anna: { phonetic: "/ˈænə/", meaning: "n. 安娜（人名）", zh: "安娜" },
-  barista: { phonetic: "/bəˈriːstə/", meaning: "n. 咖啡师；咖啡店员", zh: "咖啡师" },
-  several: { phonetic: "/ˈsevrəl/", meaning: "adj. 几个的；数个的", zh: "几个" },
-  nervous: { phonetic: "/ˈnɜːrvəs/", meaning: "adj. 紧张的；焦虑的", zh: "紧张" },
-  pronounce: { phonetic: "/prəˈnaʊns/", meaning: "v. 发音；读", zh: "发音" },
-  croissant: { phonetic: "/ˈkwæsɒ̃/", meaning: "n. 可颂；羊角面包", zh: "可颂" },
-  moment: { phonetic: "/ˈmoʊmənt/", meaning: "n. 片刻；瞬间", zh: "片刻" },
-  achievement: { phonetic: "/əˈtʃiːvmənt/", meaning: "n. 成就；成绩", zh: "成就" },
-  bitter: { phonetic: "/ˈbɪtər/", meaning: "adj. 苦的；苦涩的", zh: "苦" },
-  conversation: { phonetic: "/ˌkɒnvərˈseɪʃn/", meaning: "n. 对话；交谈", zh: "对话" },
+  coffee: { phonetic: "/ˈkɒfi/", meaning: "n. 咖啡；一杯咖啡", zh: "咖啡", examples: [["Can I have a cup of coffee?", "我可以要一杯咖啡吗？"], ["I need my morning coffee.", "我需要我的晨间咖啡。"]] },
+  station: { phonetic: "/ˈsteɪʃn/", meaning: "n. 车站；站台", zh: "车站", examples: [["I'll meet you at the station.", "我在车站等你。"], ["The train arrived at the station.", "火车到站了。"]] },
+  please: { phonetic: "/pliːz/", meaning: "int. 请；拜托", zh: "请", examples: [["Please come in.", "请进。"], ["Could you please help me?", "你能帮我一下吗？"]] },
+  travel: { phonetic: "/ˈtrævl/", meaning: "v. 旅行；行进 n. 旅行", zh: "旅行", examples: [["I love to travel.", "我喜欢旅行。"], ["They travel a lot for work.", "他们经常出差。"]] },
+  morning: { phonetic: "/ˈmɔːrnɪŋ/", meaning: "n. 早晨；上午", zh: "早晨", examples: [["Good morning!", "早上好！"], ["I drink coffee every morning.", "我每天早上喝咖啡。"]] },
+  apple: { phonetic: "/ˈæpl/", meaning: "n. 苹果", zh: "苹果", examples: [["I eat an apple every day.", "我每天吃一个苹果。"], ["The apple is red.", "苹果是红色的。"]] },
+  garden: { phonetic: "/ˈɡɑːrdn/", meaning: "n. 花园；庭院", zh: "花园", examples: [["She has a beautiful garden.", "她有一个漂亮的花园。"], ["We walked in the garden.", "我们在花园里散步。"]] },
+  window: { phonetic: "/ˈwɪndoʊ/", meaning: "n. 窗户；窗口", zh: "窗户", examples: [["Open the window, please.", "请打开窗户。"], ["The window is broken.", "窗户坏了。"]] },
+  school: { phonetic: "/skuːl/", meaning: "n. 学校；学院", zh: "学校", examples: [["I go to school every day.", "我每天去上学。"], ["The school is near my home.", "学校在我家附近。"]] },
+  family: { phonetic: "/ˈfæməli/", meaning: "n. 家庭；家人", zh: "家庭", examples: [["I love my family.", "我爱我的家人。"], ["We are a happy family.", "我们是一个幸福的家庭。"]] },
+  music: { phonetic: "/ˈmjuːzɪk/", meaning: "n. 音乐；乐曲", zh: "音乐", examples: [["I love music.", "我喜欢音乐。"], ["She plays music every day.", "她每天都演奏音乐。"]] },
+  hotel: { phonetic: "/hoʊˈtel/", meaning: "n. 酒店；旅馆", zh: "酒店", examples: [["We stayed at a nice hotel.", "我们住在一家不错的酒店。"], ["The hotel has a swimming pool.", "这家酒店有游泳池。"]] },
+  ticket: { phonetic: "/ˈtɪkɪt/", meaning: "n. 票；入场券", zh: "票", examples: [["I bought a ticket for the movie.", "我买了一张电影票。"], ["Show me your ticket, please.", "请出示你的票。"]] },
+  airport: { phonetic: "/ˈerpɔːrt/", meaning: "n. 机场；航空站", zh: "机场", examples: [["We arrived at the airport early.", "我们很早就到了机场。"], ["The airport is very busy.", "机场非常繁忙。"]] },
+  bread: { phonetic: "/bred/", meaning: "n. 面包", zh: "面包", examples: [["I had bread for breakfast.", "我早餐吃了面包。"], ["She baked fresh bread.", "她烤了新鲜面包。"]] },
+  anna: { phonetic: "/ˈænə/", meaning: "n. 安娜（人名）", zh: "安娜", examples: [["Anna is my friend.", "安娜是我的朋友。"], ["Anna likes to read.", "安娜喜欢阅读。"]] },
+  barista: { phonetic: "/bəˈriːstə/", meaning: "n. 咖啡师；咖啡店员", zh: "咖啡师", examples: [["The barista made a great coffee.", "咖啡师做了一杯很棒的咖啡。"], ["I want to be a barista.", "我想成为一名咖啡师。"]] },
+  several: { phonetic: "/ˈsevrəl/", meaning: "adj. 几个的；数个的", zh: "几个", examples: [["I have several books.", "我有几本书。"], ["There are several options.", "有几个选择。"]] },
+  nervous: { phonetic: "/ˈnɜːrvəs/", meaning: "adj. 紧张的；焦虑的", zh: "紧张", examples: [["I feel nervous before exams.", "考试前我感到紧张。"], ["Don't be nervous.", "别紧张。"]] },
+  pronounce: { phonetic: "/prəˈnaʊns/", meaning: "v. 发音；读", zh: "发音", examples: [["How do you pronounce this word?", "这个词怎么发音？"], ["She pronounces it correctly.", "她发音正确。"]] },
+  croissant: { phonetic: "/ˈkwæsɒ̃/", meaning: "n. 可颂；羊角面包", zh: "可颂", examples: [["I had a croissant for breakfast.", "我早餐吃了一个可颂。"], ["The croissant is delicious.", "可颂很好吃。"]] },
+  moment: { phonetic: "/ˈmoʊmənt/", meaning: "n. 片刻；瞬间", zh: "片刻", examples: [["Wait a moment.", "等一下。"], ["I'll be back in a moment.", "我马上回来。"]] },
+  achievement: { phonetic: "/əˈtʃiːvmənt/", meaning: "n. 成就；成绩", zh: "成就", examples: [["This is a great achievement.", "这是一项伟大的成就。"], ["He is proud of his achievements.", "他为自己的成就感到骄傲。"]] },
+  bitter: { phonetic: "/ˈbɪtər/", meaning: "adj. 苦的；苦涩的", zh: "苦", examples: [["The coffee is bitter.", "咖啡很苦。"], ["Life can be bitter sometimes.", "生活有时会很苦。"]] },
+  conversation: { phonetic: "/ˌkɒnvərˈseɪʃn/", meaning: "n. 对话；交谈", zh: "对话", examples: [["We had a good conversation.", "我们进行了一次愉快的对话。"], ["She joined our conversation.", "她加入了我们的对话。"]] },
 };
 
 const performDictionarySearch = (query) => {
@@ -1239,7 +1239,24 @@ const performDictionarySearch = (query) => {
   const entry = mockDictionary[query.toLowerCase()];
   if (entry) {
     result.querySelector("h2").textContent = query;
-    result.querySelector(".search-result-phonetic").textContent = `${getDisplayPhonetic(entry.phonetic)} · ${entry.meaning}`;
+    result.querySelector(".search-result-phonetic").textContent = getDisplayPhonetic(entry.phonetic);
+    result.querySelector(".search-result-definition").textContent = entry.meaning;
+    
+    const examplesContainer = result.querySelector(".search-result-examples");
+    if (examplesContainer && entry.examples) {
+      const label = examplesContainer.querySelector(".search-label");
+      examplesContainer.innerHTML = label ? `<span class="search-label">${label.textContent}</span>` : '';
+      examplesContainer.innerHTML += entry.examples.map(([en, zh], index) => 
+        `<p><strong><span>${en}</span><button type="button" class="search-play-btn" aria-label="播放发音" data-text="${en.replace(/"/g, '&quot;')}" data-index="${index}"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></strong><span>${zh}</span></p>`
+      ).join("");
+    }
+    
+    const button = result.querySelector("[data-add-to-vocab]");
+    if (button) {
+      button.textContent = "收藏";
+      button.classList.remove("added");
+    }
+    
     result.removeAttribute("hidden");
     empty?.setAttribute("hidden", "");
     suggestions?.setAttribute("hidden", "");
@@ -1348,10 +1365,32 @@ document.querySelectorAll("[data-add-to-vocab]").forEach((button) => {
       if (word && typeof wordTrack === "function") {
         wordTrack(word, phonetic || "", "lookup", false);
       }
+      // 添加到收藏列表
+      if (word && typeof addFavorite === "function") {
+        addFavorite(word, "word", "lookup");
+      }
     }
     button.classList.add("added");
-    button.textContent = "已加入单词训练";
+    button.textContent = "已收藏";
   });
+});
+
+// 搜索结果发音按钮
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".search-play-btn");
+  if (!btn) return;
+  
+  const text = btn.dataset.text || btn.closest(".search-word-row")?.querySelector("h2")?.textContent;
+  if (!text) return;
+  
+  // 使用Web Speech API播放发音
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 0.9;
+    window.speechSynthesis.speak(utterance);
+  }
 });
 
 document
@@ -4917,6 +4956,57 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
 
   if (text === "打开查词") {
     screen?.classList.remove("search-open");
+    
+    /* 填充 dictionary-sheet 内容 */
+    const detail = document.querySelector(".word-detail-card");
+    const word = detail?.querySelector(".detail-head strong")?.textContent?.trim() || "coffee";
+    const dictSheet = document.querySelector(".dictionary-sheet");
+    
+    if (dictSheet) {
+      /* 从 mockDictionary 获取单词数据 */
+      const entry = mockDictionary[word.toLowerCase()];
+      
+      if (entry) {
+        /* 填充单词和音标 */
+        const h2 = dictSheet.querySelector("h2");
+        if (h2) h2.textContent = word;
+        
+        const phoneticP = dictSheet.querySelector(".dict-head p");
+        if (phoneticP) phoneticP.textContent = getDisplayPhonetic(entry.phonetic);
+        
+        /* 填充释义 */
+        const definitionList = dictSheet.querySelector(".definition-list");
+        if (definitionList && entry.meaning) {
+          definitionList.innerHTML = `
+            <p><span>n.</span> ${entry.meaning}</p>
+            <p><span>场景</span> 点单、寒暄、休息时间常用</p>
+            <p><span>记忆</span> 常和 cup of / hot / iced 一起出现</p>
+          `;
+        }
+        
+        /* 只保留一个例句 */
+        const exampleContainer = dictSheet.querySelector(".dict-meta");
+        if (exampleContainer) {
+          /* 删除所有 example-box */
+          dictSheet.querySelectorAll(".example-box").forEach(el => el.remove());
+          
+          /* 添加一个新的 example-box */
+          if (entry.examples && entry.examples.length > 0) {
+            const [en, zh] = entry.examples[0];
+            const exampleBox = document.createElement("div");
+            exampleBox.className = "example-box";
+            exampleBox.innerHTML = `
+              <strong>${en}</strong>
+              <span>${zh}</span>
+              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
+            `;
+            /* 插入到 dict-meta 之后 */
+            exampleContainer.after(exampleBox);
+          }
+        }
+      }
+    }
+    
     document.querySelector(".dictionary-sheet")?.removeAttribute("hidden");
     screen?.classList.add("sheet-open");
   } else if (text === "开始训练") {
@@ -5278,35 +5368,161 @@ document.querySelector(".coach-controls [data-record-toggle]")?.addEventListener
    每日一听 (listening-daily)
    ════════════════════════════════════════════ */
 
-/* play button */
-document.querySelector(".ld-play-btn")?.addEventListener("click", function () {
-  const orig = this.querySelector("span").textContent;
-  if (this.classList.contains("playing")) {
-    this.classList.remove("playing");
-    this.querySelector("span").textContent = "播放";
+// 场景字幕数据
+const ldScenes = {
+  "咖啡店点单": {
+    type: "dialog",
+    lines: [
+      { speaker: "left", text: "Can I have a coffee, please?" },
+      { speaker: "right", text: "Sure, what kind would you like?" },
+      { speaker: "left", text: "A latte, please." },
+      { speaker: "right", text: "Would you like any sugar?" }
+    ]
+  },
+  "自我介绍": {
+    type: "dialog",
+    lines: [
+      { speaker: "left", text: "Hi, my name is John." },
+      { speaker: "right", text: "Nice to meet you, John. I'm Sarah." },
+      { speaker: "left", text: "Where are you from?" },
+      { speaker: "right", text: "I'm from New York." }
+    ]
+  },
+  "天气对话": {
+    type: "dialog",
+    lines: [
+      { speaker: "left", text: "What's the weather like today?" },
+      { speaker: "right", text: "It's sunny and warm." },
+      { speaker: "left", text: "Perfect for a walk!" },
+      { speaker: "right", text: "Yes, let's go outside." }
+    ]
+  },
+  "机场登机": {
+    type: "dialog",
+    lines: [
+      { speaker: "left", text: "Which gate is for flight 123?" },
+      { speaker: "right", text: "Gate 15, please go straight." },
+      { speaker: "left", text: "Thank you very much." },
+      { speaker: "right", text: "You're welcome, have a good flight." }
+    ]
+  },
+  "餐厅点菜": {
+    type: "dialog",
+    lines: [
+      { speaker: "left", text: "May I see the menu?" },
+      { speaker: "right", text: "Sure, here you are." },
+      { speaker: "left", text: "I'll have the steak, please." },
+      { speaker: "right", text: "Would you like fries with that?" }
+    ]
+  },
+  "问路指路": {
+    type: "dialog",
+    lines: [
+      { speaker: "left", text: "Excuse me, where is the nearest station?" },
+      { speaker: "right", text: "Go straight, then turn left at the traffic light." },
+      { speaker: "left", text: "Is it far from here?" },
+      { speaker: "right", text: "No, it's about five minutes' walk." }
+    ]
+  }
+};
+
+/* play button - 使用事件委托 */
+document.addEventListener("click", function(e) {
+  const btn = e.target.closest(".ld-play-btn");
+  if (!btn) return;
+  
+  if (btn.classList.contains("playing")) {
+    btn.classList.remove("playing");
     /* hide transcript on stop */
     document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
     document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
+    // 停止语音播放
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
     return;
   }
-  this.classList.add("playing");
-  this.querySelector("span").textContent = "正在播放...";
+  btn.classList.add("playing");
   /* auto-show transcript after first play */
   setTimeout(() => {
     document.querySelector(".ld-transcript")?.removeAttribute("hidden");
     document.querySelector(".ld-subtitle-btn")?.classList.add("active");
   }, 2000);
-  setTimeout(() => {
-    this.classList.remove("playing");
-    this.querySelector("span").textContent = orig;
-  }, 3200);
+  
+  // 逐句播放功能
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+    
+    const transcriptLines = document.querySelector(".ld-transcript-lines");
+    const sentences = [];
+    
+    if (transcriptLines) {
+      const paragraphs = transcriptLines.querySelectorAll("p");
+      paragraphs.forEach(p => {
+        const text = p.textContent || p.innerText;
+        if (text.trim()) {
+          sentences.push(text.trim());
+        }
+      });
+    }
+    
+    if (sentences.length === 0) {
+      sentences.push("每日一听内容");
+    }
+    
+    let currentIndex = 0;
+    
+    const playNext = () => {
+      if (currentIndex >= sentences.length || !btn.classList.contains("playing")) {
+        // 播放完成或被停止
+        btn.classList.remove("playing");
+        document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
+        document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
+        return;
+      }
+      
+      const utterance = new SpeechSynthesisUtterance(sentences[currentIndex]);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.8;
+      
+      utterance.onend = () => {
+        currentIndex++;
+        // 每句话之间停顿500毫秒
+        setTimeout(playNext, 500);
+      };
+      
+      utterance.onerror = () => {
+        currentIndex++;
+        setTimeout(playNext, 500);
+      };
+      
+      window.speechSynthesis.speak(utterance);
+    };
+    
+    playNext();
+  }
 });
 
-/* subtitle toggle */
-document.querySelector(".ld-subtitle-btn")?.addEventListener("click", function () {
+/* subtitle toggle - 使用事件委托 */
+document.addEventListener("click", function(e) {
+  const btn = e.target.closest(".ld-subtitle-btn");
+  if (!btn) return;
+  
   const transcript = document.querySelector(".ld-transcript");
-  const showing = transcript?.toggleAttribute("hidden");
-  this.classList.toggle("active", showing);
+  if (!transcript) return;
+  
+  // 检查字幕当前是否隐藏
+  const isHidden = transcript.hasAttribute("hidden");
+  
+  if (isHidden) {
+    // 字幕隐藏中，点击后显示
+    transcript.removeAttribute("hidden");
+    btn.classList.add("active");
+  } else {
+    // 字幕显示中，点击后隐藏
+    transcript.setAttribute("hidden", "");
+    btn.classList.remove("active");
+  }
 });
 
 /* close transcript */
@@ -5327,8 +5543,10 @@ document.querySelector(".ld-checklist")?.addEventListener("click", (e) => {
 
 /* more items click — switch to today card */
 document.querySelector(".ld-more")?.addEventListener("click", (e) => {
+  const playBtn = e.target.closest(".ld-more-play-btn");
   const item = e.target.closest("[data-ld-play]");
   if (!item) return;
+  
   const title = item.querySelector("strong")?.textContent || "每日一听";
   const meta = item.querySelector("span")?.textContent || "";
   /* update today card */
@@ -5337,16 +5555,60 @@ document.querySelector(".ld-more")?.addEventListener("click", (e) => {
     card.querySelector("h2").textContent = title;
     card.querySelector(".ld-today-meta").textContent = meta;
   }
-  /* reset play state */
-  const playBtn = document.querySelector(".ld-play-btn");
-  if (playBtn) {
-    playBtn.classList.remove("playing");
-    playBtn.querySelector("span").textContent = "播放";
+  
+  // 更新字幕内容
+  const transcriptLines = document.querySelector(".ld-transcript-lines");
+  if (transcriptLines && ldScenes[title]) {
+    const scene = ldScenes[title];
+    transcriptLines.dataset.type = scene.type || "dialog";
+    
+    if (scene.type === "dialog") {
+      // 对话场景 - 微信聊天框样式
+      transcriptLines.innerHTML = scene.lines.map(line => 
+        `<p class="dialog-${line.speaker}">${line.text}</p>`
+      ).join("");
+    } else {
+      // 文章场景 - 阅读排版样式
+      transcriptLines.innerHTML = scene.lines.map(line => 
+        `<p>${line.text}</p>`
+      ).join("");
+    }
+  }
+  
+  // 停止当前播放
+  const mainPlayBtn = document.querySelector(".ld-play-btn");
+  if (mainPlayBtn) {
+    mainPlayBtn.classList.remove("playing");
   }
   document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
   document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
-  /* scroll to top */
-  card?.scrollIntoView({ behavior: "smooth" });
+  
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+  
+  // 如果点击的是播放按钮，则自动播放
+  if (playBtn) {
+    setTimeout(() => {
+      if (mainPlayBtn) {
+        mainPlayBtn.click();
+      }
+    }, 100);
+  }
+  
+  // 安全滚动到顶部区域
+  if (card) {
+    const currentScrollY = window.scrollY || window.pageYOffset;
+    const cardOffsetTop = card.offsetTop;
+    const targetScrollY = Math.max(0, cardOffsetTop - 80);
+    
+    if (Math.abs(currentScrollY - targetScrollY) > 50) {
+      window.scrollTo({
+        top: targetScrollY,
+        behavior: "smooth"
+      });
+    }
+  }
 });
 
 /* ════════════════════════════════════════════
