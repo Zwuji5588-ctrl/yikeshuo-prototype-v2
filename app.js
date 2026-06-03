@@ -5645,11 +5645,11 @@ const badgeDefs = [
     icon: "🔥",
     desc: "每天坚持开口说英语",
     tiers: [
-      { label: "3 天", value: 3, achieved: true },
-      { label: "7 天", value: 7, achieved: false },
-      { label: "14 天", value: 14, achieved: false },
-      { label: "30 天", value: 30, achieved: false },
-      { label: "100 天", value: 100, achieved: false },
+      { label: "3 天", value: 3 },
+      { label: "7 天", value: 7 },
+      { label: "14 天", value: 14 },
+      { label: "30 天", value: 30 },
+      { label: "100 天", value: 100 },
     ],
   },
   {
@@ -5658,11 +5658,11 @@ const badgeDefs = [
     icon: "📖",
     desc: "在课程和阅读中收集新词",
     tiers: [
-      { label: "10 词", value: 10, achieved: true },
-      { label: "50 词", value: 50, achieved: true },
-      { label: "100 词", value: 100, achieved: false },
-      { label: "500 词", value: 500, achieved: false },
-      { label: "1000 词", value: 1000, achieved: false },
+      { label: "10 词", value: 10 },
+      { label: "50 词", value: 50 },
+      { label: "100 词", value: 100 },
+      { label: "500 词", value: 500 },
+      { label: "1000 词", value: 1000 },
     ],
   },
   {
@@ -5671,9 +5671,9 @@ const badgeDefs = [
     icon: "⭐",
     desc: "培养每日学习的良好习惯",
     tiers: [
-      { label: "7 天", value: 7, achieved: true },
-      { label: "21 天", value: 21, achieved: false },
-      { label: "66 天", value: 66, achieved: false },
+      { label: "7 天", value: 7 },
+      { label: "21 天", value: 21 },
+      { label: "66 天", value: 66 },
     ],
   },
   {
@@ -5682,10 +5682,10 @@ const badgeDefs = [
     icon: "🎙️",
     desc: "在口语陪练中勇敢开口",
     tiers: [
-      { label: "10 次", value: 10, achieved: true },
-      { label: "50 次", value: 50, achieved: false },
-      { label: "100 次", value: 100, achieved: false },
-      { label: "500 次", value: 500, achieved: false },
+      { label: "10 次", value: 10 },
+      { label: "50 次", value: 50 },
+      { label: "100 次", value: 100 },
+      { label: "500 次", value: 500 },
     ],
   },
   {
@@ -5694,9 +5694,9 @@ const badgeDefs = [
     icon: "🎯",
     desc: "课程练习获得满分评价",
     tiers: [
-      { label: "5 次", value: 5, achieved: false },
-      { label: "20 次", value: 20, achieved: false },
-      { label: "50 次", value: 50, achieved: false },
+      { label: "5 次", value: 5 },
+      { label: "20 次", value: 20 },
+      { label: "50 次", value: 50 },
     ],
   },
   {
@@ -5705,10 +5705,10 @@ const badgeDefs = [
     icon: "📚",
     desc: "完成课程单元学习",
     tiers: [
-      { label: "5 课", value: 5, achieved: true },
-      { label: "20 课", value: 20, achieved: false },
-      { label: "50 课", value: 50, achieved: false },
-      { label: "100 课", value: 100, achieved: false },
+      { label: "5 课", value: 5 },
+      { label: "20 课", value: 20 },
+      { label: "50 课", value: 50 },
+      { label: "100 课", value: 100 },
     ],
   },
   {
@@ -5717,9 +5717,9 @@ const badgeDefs = [
     icon: "🌅",
     desc: "早上 8 点前完成学习",
     tiers: [
-      { label: "1 次", value: 1, achieved: false },
-      { label: "5 次", value: 5, achieved: false },
-      { label: "20 次", value: 20, achieved: false },
+      { label: "1 次", value: 1 },
+      { label: "5 次", value: 5 },
+      { label: "20 次", value: 20 },
     ],
   },
   {
@@ -5728,9 +5728,9 @@ const badgeDefs = [
     icon: "🌙",
     desc: "晚上 10 点后坚持练习",
     tiers: [
-      { label: "1 次", value: 1, achieved: false },
-      { label: "5 次", value: 5, achieved: false },
-      { label: "20 次", value: 20, achieved: false },
+      { label: "1 次", value: 1 },
+      { label: "5 次", value: 5 },
+      { label: "20 次", value: 20 },
     ],
   },
   {
@@ -5739,9 +5739,9 @@ const badgeDefs = [
     icon: "📤",
     desc: "分享学习记录给朋友",
     tiers: [
-      { label: "1 次", value: 1, achieved: false },
-      { label: "5 次", value: 5, achieved: false },
-      { label: "10 次", value: 10, achieved: false },
+      { label: "1 次", value: 1 },
+      { label: "5 次", value: 5 },
+      { label: "10 次", value: 10 },
     ],
   },
   {
@@ -5750,10 +5750,10 @@ const badgeDefs = [
     icon: "⚡",
     desc: "积累学习经验值",
     tiers: [
-      { label: "500 XP", value: 500, achieved: true },
-      { label: "2000 XP", value: 2000, achieved: false },
-      { label: "5000 XP", value: 5000, achieved: false },
-      { label: "10000 XP", value: 10000, achieved: false },
+      { label: "500 XP", value: 500 },
+      { label: "2000 XP", value: 2000 },
+      { label: "5000 XP", value: 5000 },
+      { label: "10000 XP", value: 10000 },
     ],
   },
   {
@@ -5762,9 +5762,9 @@ const badgeDefs = [
     icon: "🔄",
     desc: "中断后重新开始学习",
     tiers: [
-      { label: "1 次", value: 1, achieved: false },
-      { label: "3 次", value: 3, achieved: false },
-      { label: "5 次", value: 5, achieved: false },
+      { label: "1 次", value: 1 },
+      { label: "3 次", value: 3 },
+      { label: "5 次", value: 5 },
     ],
   },
   {
@@ -5773,9 +5773,9 @@ const badgeDefs = [
     icon: "🏆",
     desc: "完成限时挑战活动",
     tiers: [
-      { label: "1 次", value: 1, achieved: false },
-      { label: "5 次", value: 5, achieved: false },
-      { label: "10 次", value: 10, achieved: false },
+      { label: "1 次", value: 1 },
+      { label: "5 次", value: 5 },
+      { label: "10 次", value: 10 },
     ],
   },
   {
@@ -5784,9 +5784,9 @@ const badgeDefs = [
     icon: "🔁",
     desc: "主动复习已学内容",
     tiers: [
-      { label: "5 次", value: 5, achieved: false },
-      { label: "20 次", value: 20, achieved: false },
-      { label: "50 次", value: 50, achieved: false },
+      { label: "5 次", value: 5 },
+      { label: "20 次", value: 20 },
+      { label: "50 次", value: 50 },
     ],
   },
   {
@@ -5795,9 +5795,9 @@ const badgeDefs = [
     icon: "💬",
     desc: "发音评分达到优秀",
     tiers: [
-      { label: "80 分", value: 80, achieved: true },
-      { label: "90 分", value: 90, achieved: false },
-      { label: "95 分", value: 95, achieved: false },
+      { label: "80 分", value: 80 },
+      { label: "90 分", value: 90 },
+      { label: "95 分", value: 95 },
     ],
   },
   {
@@ -5806,12 +5806,136 @@ const badgeDefs = [
     icon: "✨",
     desc: "连续答对课程题目",
     tiers: [
-      { label: "10 连", value: 10, achieved: false },
-      { label: "25 连", value: 25, achieved: false },
-      { label: "50 连", value: 50, achieved: false },
+      { label: "10 连", value: 10 },
+      { label: "25 连", value: 25 },
+      { label: "50 连", value: 50 },
     ],
   },
 ];
+
+/* ── 获取真实学习数据 ── */
+const getLearningStats = () => {
+  let streak = 0;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.lastDate === today) {
+      streak = data.days;
+    } else {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak = data.lastDate === yesterday ? data.days + 1 : 1;
+    }
+  } catch {}
+
+  let wordCount = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    wordCount = Object.keys(store).length;
+  } catch {}
+
+  let speakCount = 0;
+  try {
+    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+    Object.values(store).forEach(w => {
+      speakCount += (w.practiceCount || 0);
+    });
+    speakCount = Math.max(speakCount, wordCount * 2);
+  } catch {}
+
+  let xp = Math.round(wordCount * 20 + speakCount * 5 + streak * 10);
+  let courseCount = Math.min(Math.floor(wordCount / 5), 100);
+  
+  const now = new Date();
+  const hour = now.getHours();
+  const earlyCount = parseInt(STORE.get("yks_early_count") || "0");
+  const nightCount = parseInt(STORE.get("yks_night_count") || "0");
+  if (hour < 8 && STORE.get("yks_today_early") !== today) {
+    STORE.set("yks_today_early", today);
+    STORE.set("yks_early_count", (earlyCount + 1).toString());
+  }
+  if (hour >= 22 && STORE.get("yks_today_night") !== today) {
+    STORE.set("yks_today_night", today);
+    STORE.set("yks_night_count", (nightCount + 1).toString());
+  }
+
+  return {
+    streak,
+    wordCount,
+    speakCount,
+    xp,
+    courseCount,
+    earlyCount: parseInt(STORE.get("yks_early_count") || "0"),
+    nightCount: parseInt(STORE.get("yks_night_count") || "0"),
+    perfectCount: parseInt(STORE.get("yks_perfect_count") || "0"),
+    comebackCount: parseInt(STORE.get("yks_comeback_count") || "0"),
+    challengeCount: parseInt(STORE.get("yks_challenge_count") || "0"),
+    reviewCount: parseInt(STORE.get("yks_review_count") || "0"),
+    maxPronounceScore: parseInt(STORE.get("yks_max_pronounce") || "0"),
+    maxCombo: parseInt(STORE.get("yks_max_combo") || "0"),
+    shareCount: parseInt(STORE.get("yks_share_count") || "0"),
+  };
+};
+
+/* ── 同步徽章状态 ── */
+const syncBadgeStatus = () => {
+  const stats = getLearningStats();
+  
+  badgeDefs.forEach(badge => {
+    badge.tiers.forEach(tier => {
+      let achieved = false;
+      switch (badge.id) {
+        case "streak":
+          achieved = stats.streak >= tier.value;
+          break;
+        case "words":
+          achieved = stats.wordCount >= tier.value;
+          break;
+        case "habit":
+          achieved = stats.streak >= tier.value;
+          break;
+        case "speaking":
+          achieved = stats.speakCount >= tier.value;
+          break;
+        case "perfect":
+          achieved = stats.perfectCount >= tier.value;
+          break;
+        case "course":
+          achieved = stats.courseCount >= tier.value;
+          break;
+        case "early":
+          achieved = stats.earlyCount >= tier.value;
+          break;
+        case "night":
+          achieved = stats.nightCount >= tier.value;
+          break;
+        case "social":
+          achieved = stats.shareCount >= tier.value;
+          break;
+        case "xp":
+          achieved = stats.xp >= tier.value;
+          break;
+        case "comeback":
+          achieved = stats.comebackCount >= tier.value;
+          break;
+        case "challenge":
+          achieved = stats.challengeCount >= tier.value;
+          break;
+        case "review":
+          achieved = stats.reviewCount >= tier.value;
+          break;
+        case "pronounce":
+          achieved = stats.maxPronounceScore >= tier.value;
+          break;
+        case "combo":
+          achieved = stats.maxCombo >= tier.value;
+          break;
+        default:
+          achieved = false;
+      }
+      tier.achieved = achieved;
+    });
+  });
+};
 
 /* ── 辅助函数 ── */
 const getBadgeHighestTier = (badge) => {
@@ -5838,6 +5962,7 @@ const badgeModalSub = document.getElementById("badgeModalSub");
 
 const renderBadgeGrid = () => {
   if (!badgeGrid) return;
+  syncBadgeStatus();
   const unlocked = countUnlockedBadges();
   if (badgeModalSub) badgeModalSub.textContent = `已解锁 ${unlocked} / ${badgeDefs.length}`;
 
