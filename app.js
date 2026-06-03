@@ -811,6 +811,9 @@ function syncWordPractice() {
     totalWords = Object.keys(store).length;
   } catch {}
   
+  /* 更新真实词汇总数 */
+  wpRealTotal = Math.max(totalWords, 6);
+  
   /* 已练稳数量 */
   let masteredCount = 0;
   try {
@@ -830,22 +833,34 @@ function syncWordPractice() {
   /* 更新统计显示 */
   const stats = document.querySelectorAll(".wp-stats article strong");
   if (stats.length >= 3) {
-    stats[0].textContent = Math.max(totalWords, 6);
+    stats[0].textContent = wpRealTotal;
     stats[1].textContent = masteredCount;
     stats[2].textContent = Math.max(reviewCount, 2);
   }
   
-  /* 更新卡片计数 */
-  const counter = document.querySelector(".wp-card-counter");
-  if (counter) {
-    counter.textContent = `1 / ${Math.max(totalWords, 6)}`;
-  }
+  /* 恢复上次进度 */
+  try {
+    const progress = STORE.getJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
+    wpIndex = progress.index;
+  } catch {}
+  
+  /* 更新所有面板的计数器 */
+  document.querySelectorAll(".wp-card-counter").forEach(counter => {
+    counter.textContent = `${wpIndex + 1} / ${wpRealTotal}`;
+  });
 }
 
 /* 进入单词练习页时刷新数据 */
 pageHooks["word-practice"] = {
   onEnter() {
+    wpBar?.removeAttribute("hidden");
     syncWordPractice();
+    /* 渲染当前进度的单词内容 */
+    renderWPPanel(wpCurrentMode);
+  },
+  onLeave() {
+    wpBar?.setAttribute("hidden", "");
+    speakBar?.setAttribute("hidden", "");
   },
 };
 
@@ -2871,7 +2886,8 @@ const wpDeck = [
 let wpIndex = 0;
 const wpDone = new Set();
 const wpReview = new Set();
-const wpTotal = wpDeck.length;
+let wpTotal = wpDeck.length;
+let wpRealTotal = 6;
 let wpCurrentMode = "look";
 
 /* ── 模式切换 ── */
@@ -2931,7 +2947,7 @@ const renderWPPanel = (mode) => {
   if (!w) return;
 
   const counter = document.querySelector(`[data-wp-panel="${mode}"] .wp-card-counter`);
-  if (counter) counter.textContent = `${wpIndex + 1} / ${wpTotal}`;
+  if (counter) counter.textContent = `${wpIndex + 1} / ${wpRealTotal}`;
 
   if (mode === "look") {
     const panel = document.querySelector('[data-wp-panel="look"]');
@@ -3040,6 +3056,15 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
 document.querySelector('[data-wp-panel="look"] .wp-pronounce-btn')?.addEventListener("click", function () {
   this.classList.add("playing");
   setTimeout(() => this.classList.remove("playing"), 1400);
+  
+  const word = this.closest(".wp-word-row").querySelector(".wp-word")?.textContent?.trim();
+  if (!word || typeof speechSynthesis === "undefined") return;
+  
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(word);
+  utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+  utter.rate = 0.85;
+  speechSynthesis.speak(utter);
 });
 
 /* ── 听模式：play + choose ── */
@@ -3142,6 +3167,12 @@ document.querySelector('[data-wp-panel="spell"]')?.addEventListener("click", (e)
 /* ── 推进到下一个词 ── */
 const advanceWP = () => {
   wpIndex++;
+  
+  /* 保存当前进度 */
+  try {
+    STORE.setJSON(STORE.KEYS.WP_PROGRESS, { index: wpIndex });
+  } catch {}
+  
   if (wpIndex >= wpTotal) {
     finishWPDeck();
   } else {
@@ -3172,6 +3203,11 @@ const finishWPDeck = () => {
     wpIndex = 0;
     wpDone.clear();
     wpReview.clear();
+    
+    /* 重置存储的进度 */
+    try {
+      STORE.setJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
+    } catch {}
     const stats2 = document.querySelectorAll(".wp-stats article");
     if (stats2.length >= 3) {
       stats2[1].querySelector("strong").textContent = "4";

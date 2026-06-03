@@ -20,6 +20,7 @@ const STORE = {
     REPLAY_UNLOCKED:        "yikeshouReplayUnlocked",
     DARK_THEME:             "yikeshuo-theme",
     READER_PROGRESS:        "yks_reader_progress",
+    WP_PROGRESS:            "yks_wp_progress",
   }),
 
   /** 读 JSON，失败返回 fallback */

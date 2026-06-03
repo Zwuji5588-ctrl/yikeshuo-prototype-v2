@@ -8657,12 +8657,13 @@ svg {
 }
 
 /* 鈹€鈹€ 鐪嬫ā寮忔搷浣滄爮 鈹€鈹€ */
-.wp-actions[data-wp-actions] {
+.page-word-practice .wp-actions[data-wp-actions="look"] {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   margin-bottom: 18px;
+  margin-top: 80px !important;
   flex-wrap: wrap;
 }
 
@@ -8671,13 +8672,13 @@ svg {
 }
 
 .wp-action-btn {
-  height: 42px;
-  padding: 0 18px;
+  height: 61px;
+  padding: 0 27px;
   border: 1px solid rgba(var(--border-rgb), 0.78);
   border-radius: 999px;
   background: rgba(var(--paper-rgb), 0.8);
   color: var(--ink);
-  font-size: 13px;
+  font-size: 19px;
   font-weight: 620;
   white-space: nowrap;
   transition: background 0.2s;
