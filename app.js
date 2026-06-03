@@ -4968,11 +4968,16 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
       
       if (entry) {
         /* 填充单词和音标 */
-        const h2 = dictSheet.querySelector("h2");
-        if (h2) h2.textContent = word;
-        
-        const phoneticP = dictSheet.querySelector(".dict-head p");
-        if (phoneticP) phoneticP.textContent = getDisplayPhonetic(entry.phonetic);
+        const wordRow = dictSheet.querySelector(".dict-word-row");
+        if (wordRow) {
+          const wordMain = wordRow.querySelector(".dict-word-main");
+          const h2 = wordMain?.querySelector("h2");
+          const phoneticP = wordRow.querySelector("p");
+          const playBtn = wordMain?.querySelector(".dict-word-play-btn");
+          if (h2) h2.textContent = word;
+          if (phoneticP) phoneticP.textContent = getDisplayPhonetic(entry.phonetic);
+          if (playBtn) playBtn.dataset.text = word;
+        }
         
         /* 填充释义 */
         const definitionList = dictSheet.querySelector(".definition-list");
@@ -4984,7 +4989,7 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
           `;
         }
         
-        /* 只保留一个例句 */
+        /* 只保留一个例句并带播放按钮 */
         const exampleContainer = dictSheet.querySelector(".dict-meta");
         if (exampleContainer) {
           /* 删除所有 example-box */
@@ -4996,9 +5001,8 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
             const exampleBox = document.createElement("div");
             exampleBox.className = "example-box";
             exampleBox.innerHTML = `
-              <strong>${en}</strong>
+              <strong>${en}<button type="button" class="dict-example-play-btn" aria-label="播放例句发音" data-text="${en.replace(/"/g, '&quot;')}"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></strong>
               <span>${zh}</span>
-              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
             `;
             /* 插入到 dict-meta 之后 */
             exampleContainer.after(exampleBox);
@@ -5016,6 +5020,73 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
     document.querySelector(".vocab-tabs")?.removeAttribute("hidden");
     document.querySelector(".vocab-source-tabs")?.removeAttribute("hidden");
     switchPage("word-practice");
+  }
+});
+
+/* 查词弹窗的播放按钮功能 - 使用事件委托 */
+document.addEventListener("click", function(e) {
+  const dictSheet = document.querySelector(".dictionary-sheet");
+  if (!dictSheet || dictSheet.hasAttribute("hidden")) return;
+  
+  /* 单词播放按钮 */
+  const wordPlayBtn = e.target.closest(".dict-word-play-btn");
+  if (wordPlayBtn) {
+    /* 切换播放状态 */
+    if (wordPlayBtn.classList.contains("playing")) {
+      wordPlayBtn.classList.remove("playing");
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      return;
+    }
+    
+    /* 停止其他播放 */
+    dictSheet.querySelectorAll(".dict-word-play-btn, .dict-example-play-btn").forEach(btn => {
+      btn.classList.remove("playing");
+    });
+    
+    const word = wordPlayBtn.dataset.text || dictSheet.querySelector(".dict-word-row h2")?.textContent;
+    if (word && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      wordPlayBtn.classList.add("playing");
+      const utterance = new SpeechSynthesisUtterance(word);
+      utterance.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+      utterance.rate = 0.85;
+      utterance.onend = () => wordPlayBtn.classList.remove("playing");
+      utterance.onerror = () => wordPlayBtn.classList.remove("playing");
+      window.speechSynthesis.speak(utterance);
+    }
+    return;
+  }
+  
+  /* 例句播放按钮 */
+  const examplePlayBtn = e.target.closest(".dict-example-play-btn");
+  if (examplePlayBtn) {
+    /* 切换播放状态 */
+    if (examplePlayBtn.classList.contains("playing")) {
+      examplePlayBtn.classList.remove("playing");
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      return;
+    }
+    
+    /* 停止其他播放 */
+    dictSheet.querySelectorAll(".dict-word-play-btn, .dict-example-play-btn").forEach(btn => {
+      btn.classList.remove("playing");
+    });
+    
+    const text = examplePlayBtn.dataset.text;
+    if (text && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      examplePlayBtn.classList.add("playing");
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.8;
+      utterance.onend = () => examplePlayBtn.classList.remove("playing");
+      utterance.onerror = () => examplePlayBtn.classList.remove("playing");
+      window.speechSynthesis.speak(utterance);
+    }
   }
 });
 

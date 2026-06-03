@@ -2590,13 +2590,14 @@
           <section class="dictionary-sheet" aria-label="查词卡片">
             <span class="sheet-handle" aria-hidden="true"></span>
             <div class="dict-head">
-              <div>
-                <h2>coffee</h2>
+              <div class="dict-word-row">
+                <div class="dict-word-main">
+                  <h2>coffee</h2>
+                  <button type="button" class="dict-word-play-btn" aria-label="播放发音">
+                    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                  </button>
+                </div>
                 <p>ˈkɒfi</p>
-              </div>
-              <div class="dict-audio">
-                <button type="button">正常速</button>
-                <button type="button">慢速</button>
               </div>
             </div>
             <div class="definition-list">
@@ -2609,19 +2610,8 @@
               <span>轻触查词，不会自动加入单词训练</span>
             </div>
             <div class="example-box">
-              <strong>Can I have a cup of coffee?</strong>
+              <strong>Can I have a cup of coffee?<button type="button" class="dict-example-play-btn" aria-label="播放例句发音" data-text="Can I have a cup of coffee?"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button></strong>
               <span>我可以要一杯咖啡吗？</span>
-              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
-            </div>
-            <div class="example-box">
-              <strong>I need my morning coffee.</strong>
-              <span>我需要我的晨间咖啡。</span>
-              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
-            </div>
-            <div class="example-box">
-              <strong>Would you like some coffee?</strong>
-              <span>你想喝点咖啡吗？</span>
-              <button type="button" class="speak-muted" aria-label="跟读（需麦克风权限）">跟读</button>
             </div>
             <button class="sheet-primary" type="button" data-add-to-vocab>收藏</button>
           </section>

@@ -7744,6 +7744,126 @@ svg {
   font-size: 14px;
 }
 
+/* 查词弹窗单词行样式 */
+.dict-word-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.dict-word-row h2 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dict-word-row .dict-word-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dict-word-row p {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-muted);
+  padding-left: 0;
+}
+
+.dict-word-play-btn,
+.dict-example-play-btn {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--moss-500);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--moss-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+
+.dict-word-play-btn svg,
+.dict-example-play-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.dict-word-play-btn:hover {
+  transform: scale(1.05);
+}
+
+/* 例句播放按钮悬停不变大 */
+.dict-example-play-btn:hover {
+  transform: none;
+  border-color: var(--moss-700);
+}
+
+/* 点击播放后变深青色 */
+.dict-word-play-btn.playing,
+.dict-example-play-btn.playing {
+  background: var(--moss-500);
+  color: white;
+  border-color: var(--moss-500);
+  transform: scale(1);
+}
+
+/* 例句播放按钮样式 - 查词弹窗专用 */
+.dictionary-sheet .example-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(var(--paper-rgb), 0.6);
+  margin-top: 12px;
+  position: relative;
+}
+
+.dictionary-sheet .example-box strong {
+  font-size: 15px;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.dictionary-sheet .example-box span {
+  font-size: 14px;
+  color: var(--text-muted);
+  display: block;
+}
+
+.dictionary-sheet .example-box .dict-example-play-btn {
+  position: static;
+  transform: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--moss-500);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--moss-700);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 22px;
+  vertical-align: middle;
+}
+
+.dictionary-sheet .example-box .dict-example-play-btn:hover {
+  transform: none;
+  border-color: var(--moss-700);
+}
+
 .dict-audio {
   display: grid;
   gap: 6px;
@@ -7818,6 +7938,29 @@ svg {
   color: var(--moss-700);
   font-size: 12px;
   font-weight: 700;
+}
+
+.dictionary-sheet .example-box .dict-example-play-btn {
+  position: static;
+  transform: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--moss-500);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--moss-700);
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.dictionary-sheet .example-box .dict-example-play-btn:hover {
+  transform: none;
+  border-color: var(--moss-700);
 }
 
 .example-box button.speak-muted {
