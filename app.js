@@ -1070,8 +1070,11 @@ document.querySelectorAll("[data-close-sheet]").forEach((trigger) => {
   trigger.addEventListener("click", () => {
     screen?.classList.remove("sheet-open");
     screen?.classList.remove("search-open");
+    screen?.classList.remove("coach-type-open");
     document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
     document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+    coachTypeInput?.setAttribute("hidden", "");
+    coachControls?.removeAttribute("hidden");
     /* also clear search input */
     const input = document.querySelector(".search-input");
     if (input) { input.value = ""; input.dispatchEvent(new Event("input")); }
@@ -1100,6 +1103,25 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
     }
     /* trigger input event for UI updates */
     input.dispatchEvent(new Event("input"));
+    return;
+  }
+
+  /* coach type-open mode — type into coach input */
+  if (screen?.classList.contains("coach-type-open")) {
+    const typeInput = document.querySelector(".type-text-input");
+    if (!typeInput) return;
+
+    if (char === "⌫") {
+      typeInput.value = typeInput.value.slice(0, -1);
+    } else if (char === "⇧" || char === "123" || char === "space") {
+      /* ignore modifier keys */
+    } else if (char === "搜索") {
+      /* simulate send */
+      document.querySelector(".coach-type-input .type-submit-btn")?.click();
+    } else {
+      typeInput.value += char.toLowerCase();
+    }
+    typeInput.dispatchEvent(new Event("input"));
     return;
   }
 
@@ -5323,6 +5345,10 @@ document.querySelector(".page-coach .ghost-text")?.addEventListener("click", () 
   /* show summary, hide chat and controls */
   document.querySelector(".coach-summary")?.removeAttribute("hidden");
   document.querySelector(".coach-controls")?.setAttribute("hidden", "");
+  /* also dismiss keyboard if open */
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  coachTypeInput?.setAttribute("hidden", "");
+  screen?.classList.remove("coach-type-open");
 
   /* hide loading bubble in chat */
   const loading = document.querySelector(".chat-panel .bubble.loading");
@@ -5346,33 +5372,35 @@ document.querySelector(".coach-controls")?.addEventListener("click", (e) => {
     if (!chatPanel) return;
     const loading = chatPanel.querySelector(".bubble.loading");
     if (loading) loading.remove();
+    /* remove any existing hint first */
+    const existingHint = chatPanel.querySelector(".coach-note");
+    if (existingHint) existingHint.remove();
     const data = getSceneData();
-    chatPanel.appendChild(createBubble("coach-note", data.hint));
+    const hint = createBubble("coach-note", data.hint);
+    chatPanel.appendChild(hint);
     scrollChatToBottom();
+    /* auto-hide after 1.5 seconds */
+    setTimeout(() => {
+      if (hint.parentNode) hint.remove();
+    }, 1500);
   }
 
   if (text === "键入") {
     if (!chatPanel) return;
-    /* 隐藏录音控制栏，显示键入输入框 */
+    /* 隐藏录音控制栏，显示键入输入框 + 手机键盘 */
     coachControls?.setAttribute("hidden", "");
     coachTypeInput?.removeAttribute("hidden");
-    /* 聚焦输入框并弹出键盘 */
-    const typeInput = document.querySelector(".type-text-input");
-    if (typeInput) {
-      setTimeout(() => {
-        typeInput.focus();
-        /* 在移动端，点击输入框区域来触发键盘 */
-        typeInput.click();
-        /* 尝试触摸点击 */
-        const touchEvent = new TouchEvent('touchstart', {
-          bubbles: true,
-          cancelable: true,
-          touches: [new Touch({ identifier: 0, target: typeInput })]
-        });
-        typeInput.dispatchEvent(touchEvent);
-      }, 200);
-    }
+    document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+    screen?.classList.add("coach-type-open");
   }
+});
+
+/* 键入输入框的关闭按钮 — 回到录音模式 */
+document.querySelector(".coach-type-input .type-close-btn")?.addEventListener("click", () => {
+  coachTypeInput?.setAttribute("hidden", "");
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  screen?.classList.remove("coach-type-open");
+  coachControls?.removeAttribute("hidden");
 });
 
 /* 键入输入框的发送按钮 */
@@ -5383,8 +5411,10 @@ document.querySelector(".coach-type-input .type-submit-btn")?.addEventListener("
   const msg = typeInput.value.trim();
   typeInput.value = "";
   
-  /* 隐藏输入框，显示录音控制栏 */
+  /* 隐藏输入框 + 手机键盘，显示录音控制栏 */
   coachTypeInput?.setAttribute("hidden", "");
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  screen?.classList.remove("coach-type-open");
   coachControls?.removeAttribute("hidden");
   
   /* 添加用户消息 */

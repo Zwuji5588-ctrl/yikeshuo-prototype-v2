@@ -5800,6 +5800,37 @@ svg {
 
 .coach-type-input[hidden] { display: none; }
 
+.screen.coach-type-open .coach-type-input {
+  bottom: 200px;
+  z-index: 12;
+  transition: bottom 260ms ease;
+}
+
+.coach-type-input .type-close-btn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 50%;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.coach-type-input .type-close-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: var(--ink);
+}
+
+.coach-type-input .type-close-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+
 .coach-type-input .type-text-input {
   flex: 1;
   height: 48px;
@@ -7696,6 +7727,11 @@ svg {
   transform: translateY(0);
 }
 
+.screen.coach-type-open .phone-keyboard {
+  transform: translateY(0);
+  z-index: 11;
+}
+
 .screen.spell-open .phone-keyboard {
   transform: translateY(0);
   z-index: 10;
@@ -7703,6 +7739,7 @@ svg {
 
 /* hide tab bar when phone keyboard is up (like a real phone) */
 .screen.search-open .tab-bar,
+.screen.coach-type-open .tab-bar,
 .screen.spell-open .tab-bar,
 .screen.sheet-open .tab-bar {
   opacity: 0;
