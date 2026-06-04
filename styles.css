@@ -5660,38 +5660,55 @@ svg {
 }
 
 .chat-panel {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   margin-top: 18px;
+  padding-bottom: 20px;
+  height: calc(100vh - 340px);
+  min-height: 200px;
+  max-height: calc(100vh - 340px);
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  /* 隐藏滚动条 */
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE/Edge */
+}
+
+.chat-panel::-webkit-scrollbar {
+  display: none; /* Chrome/Safari/Opera */
 }
 
 .bubble {
-  max-width: 260px;
-  padding: 13px 15px;
-  border-radius: 20px;
-  box-shadow: var(--shadow-sm);
-  font-size: 14px;
-  line-height: 22px;
+  max-width: 75%;
+  padding: 10px 14px;
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 .bubble.ai {
-  justify-self: start;
-  border-bottom-left-radius: 6px;
-  background: rgba(var(--paper-rgb), 0.88);
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: #f0f0f0;
+  color: #333;
 }
 
 .bubble.user {
-  justify-self: end;
-  border-bottom-right-radius: 6px;
-  background: var(--moss-100);
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: var(--moss-700);
+  color: white;
 }
 
 .fluency {
-  justify-self: end;
-  max-width: 240px;
+  align-self: flex-end;
+  max-width: 80%;
   color: var(--clay);
   font-size: 11px;
   line-height: 16px;
+  margin: -4px 0 4px;
 }
 
 .bubble.loading {
@@ -5762,6 +5779,57 @@ svg {
   width: 30px;
   height: 30px;
   stroke-width: 2.2;
+}
+
+/* 口语陪练键入输入区域 */
+.coach-type-input {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 8;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 16px 20px 20px;
+  border: 1px solid rgba(var(--border-rgb), 0.72);
+  border-radius: 30px;
+  background: rgba(var(--paper-rgb), 0.95);
+  box-shadow: 0 -10px 26px rgba(15, 23, 42, 0.06);
+}
+
+.coach-type-input[hidden] { display: none; }
+
+.coach-type-input .type-text-input {
+  flex: 1;
+  height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--moss-200);
+  border-radius: 24px;
+  background: var(--paper);
+  font-size: 15px;
+  color: var(--ink);
+  outline: none;
+}
+
+.coach-type-input .type-text-input:focus {
+  border-color: var(--moss-500);
+}
+
+.coach-type-input .type-text-input::placeholder {
+  color: var(--muted);
+}
+
+.coach-type-input .type-submit-btn {
+  height: 48px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 24px;
+  background: var(--moss-600);
+  color: var(--paper);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
 }
 
 .record-button.recording {
@@ -7986,9 +8054,38 @@ svg {
 }
 
 .page-coach {
+  display: flex;
+  flex-direction: column;
   bottom: 34px;
   border-radius: 0 0 28px 28px;
   padding-bottom: 190px;
+  overflow-y: hidden;
+}
+
+.page-coach .sub-nav {
+  flex-shrink: 0;
+  padding-top: 12px;
+  padding-bottom: 8px;
+  margin-bottom: 0;
+}
+
+.coach-scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-top: 1px;
+}
+
+.coach-scroll-area::-webkit-scrollbar {
+  display: none;
+}
+
+.coach-scroll-area .chat-panel {
+  height: auto;
+  min-height: 200px;
+  max-height: none;
+  overflow-y: visible;
 }
 
 .page-lesson-detail {
@@ -12233,7 +12330,7 @@ svg {
 .page-coach .coach-scene p { color: var(--moss-600); }
 .page-coach .mini-bird { background: rgba(var(--paper-rgb),0.78); }
 .page-coach .bubble.ai { background: rgba(var(--paper-rgb),0.88); }
-.page-coach .bubble.user { background: var(--moss-100); }
+.page-coach .bubble.user { background: var(--moss-300); }
 .page-coach .bubble.loading span { color: var(--muted); }
 .page-coach .coach-controls {
   background: rgba(var(--paper-rgb),0.9);

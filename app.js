@@ -16,9 +16,18 @@ let step2Complete = false;
 const wpBar = document.querySelector(".wp-fixed-bar");
 const speakBar = document.querySelector(".wp-speak-bar");
 const coachControls = document.querySelector(".coach-controls");
+const coachTypeInput = document.querySelector(".coach-type-input");
 const coachEnd = document.querySelector(".coach-end");
 const searchInput = document.querySelector(".search-input");
 const chatPanel = document.querySelector(".chat-panel");
+const coachScrollArea = document.querySelector(".coach-scroll-area");
+
+/* 滚动对话到屏幕底部 */
+const scrollChatToBottom = () => {
+  if (coachScrollArea) {
+    coachScrollArea.scrollTop = coachScrollArea.scrollHeight;
+  }
+};
 
 /* recommended phonemes from practice-recommend "去练" button */
 let recommendedPhonemes = [];
@@ -2330,6 +2339,7 @@ const navigateToCoachScene = (sceneName, displayLabel) => {
       loading.textContent = data.opener || "Hi, what would you like today?";
       chatPanel.appendChild(loading);
       chatPanel.removeAttribute("hidden");
+      scrollChatToBottom();
     }
     document.querySelector(".coach-summary")?.setAttribute("hidden", "");
     document.querySelector(".coach-end")?.setAttribute("hidden", "");
@@ -2361,6 +2371,7 @@ const applyCoachScene = (displayLabel) => {
     loading.className = "bubble ai";
     loading.textContent = data.opener || "Hi, what would you like today?";
     chatPanel.appendChild(loading);
+    scrollChatToBottom();
   }
   /* reset UI state */
   document.querySelector(".coach-summary")?.setAttribute("hidden", "");
@@ -5337,25 +5348,71 @@ document.querySelector(".coach-controls")?.addEventListener("click", (e) => {
     if (loading) loading.remove();
     const data = getSceneData();
     chatPanel.appendChild(createBubble("coach-note", data.hint));
+    scrollChatToBottom();
   }
 
   if (text === "键入") {
     if (!chatPanel) return;
+    /* 隐藏录音控制栏，显示键入输入框 */
+    coachControls?.setAttribute("hidden", "");
+    coachTypeInput?.removeAttribute("hidden");
+    /* 聚焦输入框并弹出键盘 */
+    const typeInput = document.querySelector(".type-text-input");
+    if (typeInput) {
+      setTimeout(() => {
+        typeInput.focus();
+        /* 在移动端，点击输入框区域来触发键盘 */
+        typeInput.click();
+        /* 尝试触摸点击 */
+        const touchEvent = new TouchEvent('touchstart', {
+          bubbles: true,
+          cancelable: true,
+          touches: [new Touch({ identifier: 0, target: typeInput })]
+        });
+        typeInput.dispatchEvent(touchEvent);
+      }, 200);
+    }
+  }
+});
+
+/* 键入输入框的发送按钮 */
+document.querySelector(".coach-type-input .type-submit-btn")?.addEventListener("click", () => {
+  const typeInput = document.querySelector(".type-text-input");
+  if (!typeInput || !typeInput.value.trim()) return;
+  
+  const msg = typeInput.value.trim();
+  typeInput.value = "";
+  
+  /* 隐藏输入框，显示录音控制栏 */
+  coachTypeInput?.setAttribute("hidden", "");
+  coachControls?.removeAttribute("hidden");
+  
+  /* 添加用户消息 */
+  if (chatPanel) {
     const loading = chatPanel.querySelector(".bubble.loading");
     if (loading) loading.remove();
-    const data = getSceneData();
-    /* pick user sample based on scene context */
-    const msg = data.userSamples[0];
     chatPanel.appendChild(createBubble("bubble user", msg));
-    /* simulate AI response */
+    scrollChatToBottom();
+    
+    /* 模拟AI回复 */
+    const data = getSceneData();
+    const aiReply = data.aiReplies[Math.floor(Math.random() * data.aiReplies.length)];
     setTimeout(() => {
-      chatPanel.appendChild(createBubble("bubble ai", data.aiReplies[0]));
+      chatPanel.appendChild(createBubble("bubble ai", aiReply));
+      scrollChatToBottom();
       /* update summary stats */
       const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
       if (stats.length >= 2) {
         stats[0].textContent = parseInt(stats[0].textContent) + 1;
       }
     }, 1200);
+  }
+});
+
+/* 输入框回车发送 */
+document.querySelector(".type-text-input")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    document.querySelector(".coach-type-input .type-submit-btn")?.click();
   }
 });
 
@@ -5373,6 +5430,7 @@ document.querySelector(".coach-end")?.addEventListener("click", (e) => {
       chatPanel.removeAttribute("hidden");
       chatPanel.querySelectorAll(".bubble, .fluency, .coach-note").forEach((b) => b.remove());
       chatPanel.appendChild(createBubble("bubble ai", getSceneData().opener));
+      scrollChatToBottom();
     }
     /* reset summary stats */
     const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
@@ -5387,6 +5445,7 @@ document.querySelector(".coach-end")?.addEventListener("click", (e) => {
       chatPanel.removeAttribute("hidden");
       chatPanel.querySelectorAll(".bubble, .fluency, .coach-note").forEach((b) => b.remove());
       chatPanel.appendChild(createBubble("bubble ai", getSceneData().opener));
+      scrollChatToBottom();
     }
     switchPage("practice");
   }
@@ -5405,6 +5464,7 @@ document.querySelector(".coach-controls [data-record-toggle]")?.addEventListener
     const responses = data.userSamples;
     const msg = responses[Math.floor(Math.random() * responses.length)];
     chatPanel.appendChild(createBubble("bubble user", msg));
+    scrollChatToBottom();
 
     /* add fluency note — sliding-average scoring for realism */
     const score = Math.min(99, Math.max(60, coachBaseScore + Math.floor((Math.random() - 0.4) * 8)));
@@ -5412,6 +5472,7 @@ document.querySelector(".coach-controls [data-record-toggle]")?.addEventListener
     setTimeout(() => {
       const note = data.fluencyNotes[Math.floor(Math.random() * data.fluencyNotes.length)].replace("{score}", score);
       chatPanel.appendChild(createBubble("fluency", note));
+      scrollChatToBottom();
       /* update summary stats */
       const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
       if (stats.length >= 1) stats[0].textContent = parseInt(stats[0].textContent) + 1;
@@ -5424,12 +5485,14 @@ document.querySelector(".coach-controls [data-record-toggle]")?.addEventListener
       setTimeout(() => {
         const replies = data.aiReplies;
         chatPanel.appendChild(createBubble("bubble ai", replies[Math.floor(Math.random() * replies.length)]));
+        scrollChatToBottom();
         /* add loading indicator */
         const loader = document.createElement("div");
         loader.className = "bubble ai loading";
         loader.setAttribute("aria-label", "等待回复");
         for (let i = 0; i < 3; i++) loader.appendChild(document.createElement("span"));
         chatPanel.appendChild(loader);
+        scrollChatToBottom();
       }, 1000);
     }, 400);
   }
