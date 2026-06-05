@@ -5651,13 +5651,6 @@ document.querySelector(".coach-controls [data-record-toggle]")?.addEventListener
         const replies = data.aiReplies;
         chatPanel.appendChild(createBubble("bubble ai", replies[Math.floor(Math.random() * replies.length)]));
         scrollChatToBottom();
-        /* add loading indicator */
-        const loader = document.createElement("div");
-        loader.className = "bubble ai loading";
-        loader.setAttribute("aria-label", "等待回复");
-        for (let i = 0; i < 3; i++) loader.appendChild(document.createElement("span"));
-        chatPanel.appendChild(loader);
-        scrollChatToBottom();
       }, 1000);
     }, 400);
   }
