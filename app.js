@@ -3362,12 +3362,6 @@ const finishWPDeck = () => {
   screen?.classList.remove("spell-open");
   document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
 
-  /* hide all panels, actions & fixed bar */
-  document.querySelectorAll("[data-wp-panel]").forEach((p) => (p.hidden = true));
-  document.querySelectorAll("[data-wp-actions]").forEach((a) => (a.hidden = true));
-  wpBar?.setAttribute("hidden", "");
-  speakBar?.setAttribute("hidden", "");
-
   /* update stats */
   const stats = document.querySelectorAll(".wp-stats article");
   if (stats.length >= 3) {
@@ -3375,27 +3369,15 @@ const finishWPDeck = () => {
     stats[2].querySelector("strong").textContent = wpReview.size;
   }
 
-  /* reset for next round */
-  setTimeout(() => {
-    wpIndex = 0;
-    wpDone.clear();
-    wpReview.clear();
-    
-    /* 重置存储的进度 */
-    try {
-      STORE.setJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
-    } catch {}
-    const stats2 = document.querySelectorAll(".wp-stats article");
-    if (stats2.length >= 3) {
-      stats2[1].querySelector("strong").textContent = "4";
-      stats2[2].querySelector("strong").textContent = "2";
-    }
-    if (fixedBar) fixedBar.removeAttribute("hidden");
-    /* reset starred state */
-    const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
-    if (starBtn) starBtn.classList.remove("starred");
-    switchWPMode("look");
-  }, 2400);
+  /* reset */
+  wpIndex = 0;
+  wpDone.clear();
+  wpReview.clear();
+  try {
+    STORE.setJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
+  } catch {}
+
+  switchPage("vocab");
 };
 
 /* mode strip click */

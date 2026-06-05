@@ -7426,7 +7426,7 @@ svg {
   position: absolute;
   z-index: 20;
   left: 50%;
-  bottom: 220px;
+  bottom: 170px;
   transform: translateX(-50%) translateY(20px);
   padding: 12px 22px;
   border-radius: 999px;
@@ -9087,16 +9087,12 @@ svg {
 /* 鈹€鈹€ 鐪嬫ā寮忔搷浣滄爮 鈹€鈹€ */
 /* 看模式操作栏 — 固定在页面底部，不随卡片内容变化 */
 .page-word-practice .wp-actions[data-wp-actions="look"] {
-  position: absolute;
-  bottom: 125px;
-  left: 0;
-  right: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  z-index: 8;
   flex-wrap: wrap;
+  margin-top: 7px;
 }
 
 .wp-actions[data-wp-actions][hidden] {
