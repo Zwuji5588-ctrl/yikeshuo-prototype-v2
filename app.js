@@ -173,11 +173,14 @@ const doSwitchPage = (target, options = {}) => {
     page.classList.toggle("active", page.dataset.page === target);
   });
 
-  screen?.classList.remove("sheet-open", "search-open", "spell-open", "replay-open", "badge-open", "badge-detail-open");
+  screen?.classList.remove("sheet-open", "search-open", "spell-open", "replay-open", "badge-open", "badge-detail-open", "coach-type-open");
   document.querySelector(".badge-modal")?.setAttribute("hidden", "");
   document.getElementById("badgeDetailSheet")?.setAttribute("hidden", "");
   document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
   document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  coachTypeInput?.setAttribute("hidden", "");
+  wmComplete?.setAttribute("hidden", "");
+  wmRoundEnd?.setAttribute("hidden", "");
   screen?.classList.toggle("subpage-open", !mainPages.has(target));
   if (mainPages.has(target)) {
     requestAnimationFrame(() => {
@@ -866,6 +869,11 @@ pageHooks["word-practice"] = {
     syncWordPractice();
     /* 渲染当前进度的单词内容 */
     renderWPPanel(wpCurrentMode);
+    /* 恢复拼写模式的键盘 */
+    if (wpCurrentMode === "spell") {
+      document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+      screen?.classList.add("spell-open");
+    }
   },
   onLeave() {
     wpBar?.setAttribute("hidden", "");
@@ -1099,7 +1107,7 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       input.value = input.value.slice(0, -1);
     } else if (char === "⇧" || char === "123" || char === "space") {
       /* ignore modifier keys */
-    } else if (char === "搜索") {
+    } else if (char === "搜索" || char === "↵") {
       performDictionarySearch(input.value.trim());
     } else {
       input.value += char.toLowerCase();
@@ -1118,9 +1126,33 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       typeInput.value = typeInput.value.slice(0, -1);
     } else if (char === "⇧" || char === "123" || char === "space") {
       /* ignore modifier keys */
-    } else if (char === "搜索") {
-      /* simulate send */
-      document.querySelector(".coach-type-input .type-submit-btn")?.click();
+    } else if (char === "搜索" || char === "↵") {
+      /* 直接执行发送逻辑 */
+      const msg = typeInput.value.trim();
+      if (!msg) return;
+      typeInput.value = "";
+      
+      /* 隐藏输入框 + 手机键盘，显示录音控制栏 */
+      coachTypeInput?.setAttribute("hidden", "");
+      document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+      screen?.classList.remove("coach-type-open");
+      coachControls?.removeAttribute("hidden");
+      
+      /* 添加用户消息 */
+      if (chatPanel) {
+        const loading = chatPanel.querySelector(".bubble.loading");
+        if (loading) loading.remove();
+        chatPanel.appendChild(createBubble("bubble user", msg));
+        scrollChatToBottom();
+        
+        /* 模拟AI回复 */
+        const data = getSceneData();
+        const aiReply = data.aiReplies[Math.floor(Math.random() * data.aiReplies.length)];
+        setTimeout(() => {
+          chatPanel.appendChild(createBubble("bubble ai", aiReply));
+          scrollChatToBottom();
+        }, 1000 + Math.random() * 1000);
+      }
     } else {
       typeInput.value += char.toLowerCase();
     }
@@ -1149,7 +1181,7 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       return;
     }
 
-    if (char === "⇧" || char === "123" || char === "space" || char === "搜索") return;
+    if (char === "⇧" || char === "123" || char === "space" || char === "搜索" || char === "↵") return;
 
     /* type letter into active or first empty slot */
     const target = (idx >= 0 && !activeSlot.textContent) ? activeSlot : allSlots.find((s) => !s.textContent);
@@ -1301,8 +1333,15 @@ const performDictionarySearch = (query) => {
     
     const button = result.querySelector("[data-add-to-vocab]");
     if (button) {
-      button.textContent = "收藏";
-      button.classList.remove("added");
+      const favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+      const isFav = favorites.some(f => f.term === query);
+      if (isFav) {
+        button.textContent = "已收藏";
+        button.classList.add("added");
+      } else {
+        button.textContent = "收藏";
+        button.classList.remove("added");
+      }
     }
     
     result.removeAttribute("hidden");
@@ -1405,21 +1444,30 @@ document.querySelectorAll("[data-trial-record]").forEach((trigger) => {
 
 document.querySelectorAll("[data-add-to-vocab]").forEach((button) => {
   button.addEventListener("click", () => {
-    if (button.classList.contains("added")) return;
     const result = button.closest("[data-search-result]");
     if (result) {
       const word = result.querySelector("h2")?.textContent?.trim();
       const phonetic = result.querySelector(".search-result-phonetic")?.textContent?.trim();
-      if (word && typeof wordTrack === "function") {
-        wordTrack(word, phonetic || "", "lookup", false);
-      }
-      // 添加到收藏列表
-      if (word && typeof addFavorite === "function") {
-        addFavorite(word, "word", "lookup");
+      
+      if (button.classList.contains("added")) {
+        // 取消收藏
+        if (word && typeof removeFavorite === "function") {
+          removeFavorite(word);
+        }
+        button.classList.remove("added");
+        button.textContent = "收藏";
+      } else {
+        // 添加收藏
+        if (word && typeof wordTrack === "function") {
+          wordTrack(word, phonetic || "", "lookup", false);
+        }
+        if (word && typeof addFavorite === "function") {
+          addFavorite(word, "word", "lookup");
+        }
+        button.classList.add("added");
+        button.textContent = "已收藏";
       }
     }
-    button.classList.add("added");
-    button.textContent = "已收藏";
   });
 });
 
@@ -6890,7 +6938,7 @@ function addFavorite(term, category, source) {
       STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
       showToast("已加入收藏");
     } else {
-      showToast("已在收藏夹中");
+      showToast("已加入收藏");
     }
   } catch {}
 }
