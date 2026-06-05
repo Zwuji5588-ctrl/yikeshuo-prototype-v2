@@ -8154,6 +8154,8 @@ svg {
   border-radius: 0 0 28px 28px;
 }
 
+.page-word-practice { overflow: hidden; }
+
 .comprehension-check {
   margin-top: 14px;
   padding: 12px;
@@ -8999,6 +9001,7 @@ svg {
 }
 
 .wp-example {
+  position: relative;
   margin-top: 14px;
   padding: 12px 14px;
   border-radius: 16px;
@@ -9006,7 +9009,58 @@ svg {
   text-align: left;
 }
 
+.wp-example::before {
+  content: "例句：";
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--moss-600);
+  letter-spacing: 0.5px;
+}
+
+.wp-example-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+  margin-left: 6px;
+  border: none;
+  background: none;
+  color: var(--moss-600);
+  cursor: pointer;
+  border-radius: 50%;
+  transition: background 120ms ease;
+  float: right;
+  margin-right: 4px;
+  margin-top: 2px;
+}
+
+.wp-example-play:hover {
+  background: rgba(50, 200, 180, 0.12);
+}
+
+.wp-example-play.playing {
+  animation: pulse-play 0.6s ease infinite;
+}
+
+.wp-example-play svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+@keyframes pulse-play {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
 .wp-example strong {
+  display: block;
+  margin-top: 14px;
   font-size: 14px;
   font-weight: 650;
   line-height: 21px;
@@ -9027,7 +9081,7 @@ svg {
   justify-content: center;
   gap: 8px;
   margin-bottom: 18px;
-  margin-top: 80px !important;
+  margin-top: 110px !important;
   flex-wrap: wrap;
 }
 
@@ -9311,7 +9365,7 @@ svg {
 /* 鈹€鈹€ 鍗曡瘝缁冧範鍥哄畾搴曟爮 鈹€鈹€ */
 .wp-fixed-bar {
   position: absolute;
-  bottom: 0;
+  bottom: 140px;
   left: 0;
   right: 0;
   display: flex;
@@ -9319,7 +9373,6 @@ svg {
   justify-content: center;
   gap: 14px;
   padding: 12px 28px 18px;
-  background: linear-gradient(to top, var(--paper) 55%, transparent);
   z-index: 9;
   pointer-events: none;
 }
@@ -9334,7 +9387,7 @@ svg {
 
 /* push tab bar up when wp bar is visible */
 .wp-fixed-bar:not([hidden]) ~ .tab-bar {
-  bottom: 76px;
+  bottom: 216px;
 }
 
 /* 鈹€鈹€ 璇存ā寮忔寜浣忚窡璇绘爮 鈹€鈹€ */

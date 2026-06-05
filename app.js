@@ -1074,7 +1074,10 @@ document.querySelectorAll("[data-close-sheet]").forEach((trigger) => {
     document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
     document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
     coachTypeInput?.setAttribute("hidden", "");
-    coachControls?.removeAttribute("hidden");
+    /* 只在口语陪练页面才恢复 coachControls */
+    if (currentPage === "coach") {
+      coachControls?.removeAttribute("hidden");
+    }
     /* also clear search input */
     const input = document.querySelector(".search-input");
     if (input) { input.value = ""; input.dispatchEvent(new Event("input")); }
@@ -3124,6 +3127,23 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   }
 });
 
+/* ── 看模式：例句播放按钮 ── */
+document.querySelector('[data-wp-panel="look"]')?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".wp-example-play");
+  if (!btn) return;
+  const w = wpDeck[wpIndex];
+  if (!w || !w.example || typeof speechSynthesis === "undefined") return;
+
+  btn.classList.add("playing");
+  setTimeout(() => btn.classList.remove("playing"), 1600);
+
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(w.example);
+  utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+  utter.rate = 0.8;
+  speechSynthesis.speak(utter);
+});
+
 /* ── 看模式：发音按钮 ── */
 document.querySelector('[data-wp-panel="look"] .wp-pronounce-btn')?.addEventListener("click", function () {
   this.classList.add("playing");
@@ -3137,6 +3157,45 @@ document.querySelector('[data-wp-panel="look"] .wp-pronounce-btn')?.addEventList
   utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
   utter.rate = 0.85;
   speechSynthesis.speak(utter);
+});
+
+/* ── 看模式：自然拼读 + 音节拼读按钮 ── */
+document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".wp-action-btn");
+  if (!btn) return;
+  const action = btn.dataset.wpAction;
+  const w = wpDeck[wpIndex];
+  if (!w) return;
+
+  if (action === "phonics") {
+    /* 自然拼读：展示字母→发音对应关系并朗读 */
+    const parts = w.phonics.map(p => `${p.letter} ${getDisplayPhonetic(p.sound)}`).join("  +  ");
+    showToast("拼读: " + parts, 3000);
+    /* 朗读整个单词 */
+    if (typeof speechSynthesis !== "undefined") {
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(w.word);
+      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+      utter.rate = 0.85;
+      speechSynthesis.speak(utter);
+    }
+  } else if (action === "syllable") {
+    /* 音节拼读：按音节拆分并朗读 */
+    const parts = w.syllables.join(" · ");
+    showToast("音节: " + parts, 3000);
+    /* 逐音节朗读 */
+    if (typeof speechSynthesis !== "undefined") {
+      speechSynthesis.cancel();
+      w.syllables.forEach((syl, i) => {
+        setTimeout(() => {
+          const utter = new SpeechSynthesisUtterance(syl);
+          utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+          utter.rate = 0.7;
+          speechSynthesis.speak(utter);
+        }, i * 500);
+      });
+    }
+  }
 });
 
 /* ── 听模式：play + choose ── */
@@ -6896,10 +6955,10 @@ document.querySelector(".speak-muted")?.addEventListener("click", function() {
 /* ══════════════════════════════════════════
    showToast 轻提示
    ══════════════════════════════════════════ */
-function showToast(msg) {
+function showToast(msg, duration) {
   var toast = document.createElement("div");
   toast.className = "makeup-toast";
-  toast.textContent = msg;
+  toast.innerHTML = msg;
   toast.setAttribute("role", "status");
   document.querySelector(".screen")?.appendChild(toast);
   requestAnimationFrame(function() {
@@ -6907,7 +6966,7 @@ function showToast(msg) {
     setTimeout(function() {
       toast.classList.remove("show");
       setTimeout(function() { toast.remove(); }, 400);
-    }, 2000);
+    }, duration || 2000);
   });
 }
 
