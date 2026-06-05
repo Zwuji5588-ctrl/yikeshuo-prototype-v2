@@ -809,6 +809,7 @@ document.querySelector(".wm-theme")?.addEventListener("click", (e) => {
 pageHooks["word-match"] = {
   onEnter() {
     syncWordMatch();
+    initWMGame();
   },
 };
 

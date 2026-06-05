@@ -9654,27 +9654,27 @@ svg {
   opacity: 1;
   pointer-events: auto;
 }
-.wm-round-icon { font-size: 48px; margin-bottom: 8px; }
-.wm-round-end h2 { font-size: 20px; color: var(--ink); margin-bottom: 16px; }
+.wm-round-icon { font-size: 56px; margin-bottom: 24px; }
+.wm-round-end h2 { font-size: 22px; color: var(--ink); margin-bottom: 42px; }
 .wm-round-stats {
   display: flex;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 48px;
+  margin-bottom: 48px;
 }
 .wm-round-stats article {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 9px;
 }
-.wm-round-stats strong { font-size: 20px; color: var(--moss-600); }
-.wm-round-stats span { font-size: 12px; color: var(--clay); }
+.wm-round-stats strong { font-size: 24px; color: var(--moss-600); }
+.wm-round-stats span { font-size: 13px; color: var(--clay); }
 .wm-round-actions {
   display: flex;
-  gap: 8px;
+  gap: 24px;
 }
 .wm-next-round-btn {
-  padding: 10px 28px;
+  padding: 18px 54px;
   border-radius: 999px;
   background: var(--moss-600);
   color: #fff;
