@@ -835,8 +835,8 @@ function syncWordPractice() {
   /* 需复习数量 */
   let reviewCount = 0;
   try {
-    const errorBook = STORE.getJSON(STORE.KEYS.ERRORBOOK, []);
-    reviewCount = errorBook.length;
+    const errorBook = STORE.getJSON(STORE.KEYS.ERRORBOOK, { errors: [], correctedCount: 0 });
+    reviewCount = Array.isArray(errorBook.errors) ? errorBook.errors.length : 0;
   } catch {}
   
   /* 更新统计显示 */
@@ -1165,6 +1165,8 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
     } else {
       target.classList.add("wrong");
       target.classList.remove("correct");
+      /* 错误提示 */
+      showToast("拼写错误，请重试！", 1200);
     }
 
     /* move active to next slot */
@@ -1183,10 +1185,22 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       const allCorrect = allSlots.every((s) => s.classList.contains("correct"));
       if (allCorrect) {
         wpDone.add(wpIndex);
+        wpReview.delete(wpIndex);
+        /* 拼写正确：切换到"看"模式并进入下一个单词 */
+        switchWPMode("look");
+        setTimeout(() => advanceWP(), 600);
       } else {
         wpReview.add(wpIndex);
+        /* 有错误：清空所有槽位重新输入 */
+        setTimeout(() => {
+          allSlots.forEach((s) => {
+            s.textContent = "";
+            s.classList.remove("correct", "wrong", "active");
+          });
+          allSlots[0]?.classList.add("active");
+          allSlots[0]?.focus();
+        }, 800);
       }
-      setTimeout(() => advanceWP(), 800);
     }
   }
 });
@@ -2984,11 +2998,11 @@ const switchWPMode = (mode) => {
   if (panel) panel.hidden = false;
   if (actions) actions.hidden = false;
 
-  /* ensure fixed bar is visible — only when wp page is active */
+  /* ensure fixed bar is visible — only when wp page is active AND in look mode */
   const fixedBar = document.querySelector(".wp-fixed-bar");
   const wpPageActive = document.querySelector(".page-word-practice")?.classList.contains("active");
   if (fixedBar) {
-    if (wpPageActive) fixedBar.removeAttribute("hidden");
+    if (wpPageActive && mode === "look") fixedBar.removeAttribute("hidden");
     else fixedBar.setAttribute("hidden", "");
   }
 
@@ -3036,7 +3050,7 @@ const renderWPPanel = (mode) => {
       if (phonicsEl && w.phonics) {
         phonicsEl.innerHTML = w.phonics.map((p, i) =>
           (i > 0 ? '<span class="phonics-plus">+</span>' : '') +
-          `<div class="phonics-letter"><strong>${p.letter}</strong><span>${getDisplayPhonetic(p.sound)}</span></div>`
+          `<div class="phonics-letter" data-sound="${p.sound}"><strong>${p.letter}</strong><span>${getDisplayPhonetic(p.sound)}</span></div>`
         ).join("");
       }
 
@@ -3108,23 +3122,66 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   const action = btn.dataset.wpAction;
+  const w = wpDeck[wpIndex];
 
-  if (action === "star") {
-    btn.classList.toggle("starred");
-  } else if (action === "mastered") {
-    btn.classList.add("mastered");
-    wpDone.add(wpIndex);
-    wpReview.delete(wpIndex);
-
-    setTimeout(() => {
-      btn.classList.remove("mastered");
-      advanceWP();
-
-      /* reset starred state for next word */
-      const starBtn = document.querySelector('.wp-fixed-btn[data-wp-action="star"]');
-      if (starBtn) starBtn.classList.remove("starred");
-    }, 320);
+  if (action === "phonics") {
+    /* 自然拼读：展示字母→发音对应关系并朗读 */
+    if (!w) return;
+    const parts = w.phonics.map(p => `${p.letter} ${getDisplayPhonetic(p.sound)}`).join("  +  ");
+    showToast("拼读: " + parts, 3000);
+    if (typeof speechSynthesis !== "undefined") {
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(w.word);
+      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+      utter.rate = 0.85;
+      speechSynthesis.speak(utter);
+    }
+  } else if (action === "syllable") {
+    /* 音节拼读：按音节拆分并朗读 */
+    if (!w) return;
+    const parts = w.syllables.join(" · ");
+    showToast("音节: " + parts, 3000);
+    if (typeof speechSynthesis !== "undefined") {
+      speechSynthesis.cancel();
+      w.syllables.forEach((syl, i) => {
+        setTimeout(() => {
+          const utter = new SpeechSynthesisUtterance(syl);
+          utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+          utter.rate = 0.7;
+          speechSynthesis.speak(utter);
+        }, i * 500);
+      });
+    }
   }
+});
+
+/* ── 音标点击发音 ── */
+document.querySelectorAll(".wp-phonetic")?.forEach(el => {
+  el.addEventListener("click", function() {
+    const w = wpDeck[wpIndex];
+    if (!w || !w.phonetic || typeof speechSynthesis === "undefined") return;
+    
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(w.phonetic);
+    utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+    utter.rate = 0.7;
+    speechSynthesis.speak(utter);
+  });
+});
+
+/* ── 自然拼读单个音标点击发音 ── */
+document.querySelector(".wp-phonics")?.addEventListener("click", function(e) {
+  const letterEl = e.target.closest(".phonics-letter");
+  if (!letterEl) return;
+  
+  const sound = letterEl.dataset.sound;
+  if (!sound || typeof speechSynthesis === "undefined") return;
+  
+  speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(sound);
+  utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+  utter.rate = 0.7;
+  speechSynthesis.speak(utter);
 });
 
 /* ── 看模式：例句播放按钮 ── */
@@ -3159,7 +3216,7 @@ document.querySelector('[data-wp-panel="look"] .wp-pronounce-btn')?.addEventList
   speechSynthesis.speak(utter);
 });
 
-/* ── 看模式：自然拼读 + 音节拼读按钮 ── */
+/* ── 看模式：收藏 + 掌握按钮 ── */
 document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e) => {
   const btn = e.target.closest(".wp-action-btn");
   if (!btn) return;
@@ -3167,34 +3224,23 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
   const w = wpDeck[wpIndex];
   if (!w) return;
 
-  if (action === "phonics") {
-    /* 自然拼读：展示字母→发音对应关系并朗读 */
-    const parts = w.phonics.map(p => `${p.letter} ${getDisplayPhonetic(p.sound)}`).join("  +  ");
-    showToast("拼读: " + parts, 3000);
-    /* 朗读整个单词 */
-    if (typeof speechSynthesis !== "undefined") {
-      speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(w.word);
-      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-      utter.rate = 0.85;
-      speechSynthesis.speak(utter);
-    }
-  } else if (action === "syllable") {
-    /* 音节拼读：按音节拆分并朗读 */
-    const parts = w.syllables.join(" · ");
-    showToast("音节: " + parts, 3000);
-    /* 逐音节朗读 */
-    if (typeof speechSynthesis !== "undefined") {
-      speechSynthesis.cancel();
-      w.syllables.forEach((syl, i) => {
-        setTimeout(() => {
-          const utter = new SpeechSynthesisUtterance(syl);
-          utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-          utter.rate = 0.7;
-          speechSynthesis.speak(utter);
-        }, i * 500);
-      });
-    }
+  if (action === "star") {
+    /* 收藏：切换收藏状态 */
+    btn.classList.toggle("starred");
+  } else if (action === "mastered") {
+    /* 掌握：标记为已掌握，进入下一词 */
+    btn.classList.add("mastered");
+    wpDone.add(wpIndex);
+    wpReview.delete(wpIndex);
+
+    setTimeout(() => {
+      btn.classList.remove("mastered");
+      advanceWP();
+
+      /* reset starred state for next word */
+      const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
+      if (starBtn) starBtn.classList.remove("starred");
+    }, 320);
   }
 });
 
@@ -3346,7 +3392,7 @@ const finishWPDeck = () => {
     }
     if (fixedBar) fixedBar.removeAttribute("hidden");
     /* reset starred state */
-    const starBtn = document.querySelector('.wp-fixed-btn[data-wp-action="star"]');
+    const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
     if (starBtn) starBtn.classList.remove("starred");
     switchWPMode("look");
   }, 2400);

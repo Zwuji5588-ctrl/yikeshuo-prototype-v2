@@ -7426,7 +7426,7 @@ svg {
   position: absolute;
   z-index: 20;
   left: 50%;
-  bottom: 120px;
+  bottom: 220px;
   transform: translateX(-50%) translateY(20px);
   padding: 12px 22px;
   border-radius: 999px;
@@ -8938,6 +8938,8 @@ svg {
   color: var(--clay);
   font-size: 14px;
   line-height: 22px;
+  cursor: pointer;
+  user-select: none;
 }
 
 .wp-phonetic em {
@@ -8976,6 +8978,14 @@ svg {
   border-radius: 14px;
   background: rgba(var(--moss-500-rgb), 0.05);
   min-width: 48px;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s;
+}
+
+.phonics-letter:hover {
+  background: rgba(var(--moss-500-rgb), 0.12);
+  border-style: solid;
 }
 
 .phonics-letter strong {
@@ -9075,13 +9085,17 @@ svg {
 }
 
 /* 鈹€鈹€ 鐪嬫ā寮忔搷浣滄爮 鈹€鈹€ */
+/* 看模式操作栏 — 固定在页面底部，不随卡片内容变化 */
 .page-word-practice .wp-actions[data-wp-actions="look"] {
+  position: absolute;
+  bottom: 125px;
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-bottom: 18px;
-  margin-top: 110px !important;
+  z-index: 8;
   flex-wrap: wrap;
 }
 
@@ -9100,10 +9114,24 @@ svg {
   font-weight: 620;
   white-space: nowrap;
   transition: background 0.2s;
+  transform: scale(0.7);
+  transform-origin: center;
 }
 
 .wp-action-btn:hover {
   background: rgba(var(--moss-500-rgb), 0.08);
+}
+
+.wp-action-btn.starred {
+  border-color: rgba(200, 150, 60, 0.32);
+  background: rgba(255, 245, 225, 0.9);
+  color: #b88630;
+}
+
+.wp-action-btn.mastered {
+  border-color: rgba(var(--moss-500-rgb), 0.36);
+  background: rgba(var(--moss-500-rgb), 0.08);
+  color: var(--moss-600);
 }
 
 /* 鈹€鈹€ 鍚ā寮?鈹€鈹€ */
@@ -9234,19 +9262,19 @@ svg {
 
 .wp-spell-slots input,
 .wp-spell-slots .spell-slot {
-  width: 48px;
-  min-width: 48px;
-  max-width: 48px;
-  height: 56px;
-  min-height: 56px;
-  max-height: 56px;
-  flex: 0 0 48px;
+  width: 41px;
+  min-width: 41px;
+  max-width: 41px;
+  height: 48px;
+  min-height: 48px;
+  max-height: 48px;
+  flex: 0 0 41px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 2px solid rgba(var(--border-rgb), 0.72);
-  border-radius: 14px;
-  font-size: 24px;
+  border-radius: 12px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--ink);
   background: rgba(var(--paper-rgb), 0.72);
@@ -9365,14 +9393,14 @@ svg {
 /* 鈹€鈹€ 鍗曡瘝缁冧範鍥哄畾搴曟爮 鈹€鈹€ */
 .wp-fixed-bar {
   position: absolute;
-  bottom: 140px;
+  bottom: 20px;
   left: 0;
   right: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 14px;
-  padding: 12px 28px 18px;
+  padding: 12px 40px 18px;
   z-index: 9;
   pointer-events: none;
 }
@@ -9482,6 +9510,8 @@ svg {
   font-weight: 620;
   white-space: nowrap;
   backdrop-filter: blur(8px);
+  transform: scale(1.2155);
+  transform-origin: center;
 }
 
 .wp-fixed-btn svg {
