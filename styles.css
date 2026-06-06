@@ -10907,44 +10907,12 @@ svg {
   color: var(--clay);
 }
 
-.ld-play-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 18px;
-  height: 40px;
-  border: none;
-  border-radius: 999px;
-  background: rgba(var(--paper-rgb), 0.74);
-  border: 1px solid rgba(var(--border-rgb), 0.72);
-  color: var(--clay);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  width: fit-content;
-}
-
-.ld-play-btn svg {
-  width: 14px;
-  height: 14px;
-  fill: var(--clay);
-}
-
-.ld-play-btn.playing {
-  background: var(--moss-600);
-  color: #fff;
-}
-
-.ld-play-btn.playing svg {
-  fill: #fff;
-}
-
 .ld-today-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 20px !important;
+  margin-top: 20px;
   width: 100%;
 }
 
@@ -11003,52 +10971,6 @@ svg {
 
 .ld-today-actions .ld-play-btn.playing {
   background: var(--clay);
-}
-
-.ld-subtitle-btn {
-  height: 40px;
-  padding: 0 14px;
-  border: 1px solid rgba(var(--border-rgb), 0.72);
-  border-radius: 999px;
-  background: rgba(var(--paper-rgb), 0.74);
-  color: var(--clay);
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-}
-.ld-subtitle-btn.active {
-  border-color: rgba(var(--moss-500-rgb), 0.28);
-  background: var(--moss-100);
-  color: var(--moss-700);
-}
-
-.ld-subtitle-btn svg {
-  width: 14px;
-  height: 14px;
-  margin-right: 6px;
-  fill: var(--clay);
-}
-
-.ld-practice-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 18px;
-  height: 40px;
-  border: none;
-  border-radius: 999px;
-  background: var(--moss-600);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.ld-practice-btn svg {
-  width: 14px;
-  height: 14px;
-  fill: #fff;
 }
 
 /* 字幕面板 */

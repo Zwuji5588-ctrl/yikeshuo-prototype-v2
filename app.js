@@ -665,7 +665,12 @@ pageHooks["listening-daily"] = {
    每日一听练习页 (listening-practice)
    ══════════════════════════════════════════ */
 
-let lpCurrentStep = 1;
+const LISTENING_SENTENCES = [
+  "Excuse me, where is the nearest station?",
+  "Go straight, then turn left at the traffic light.",
+  "Is it far from here?",
+  "No, it's about five minutes' walk."
+];
 
 function lpShowStep(step) {
   /* 隐藏所有步骤 */
@@ -673,18 +678,12 @@ function lpShowStep(step) {
     el.hidden = el.dataset.lpStage !== String(step);
   });
 
-  /* 显示当前步骤 */
-  const current = document.querySelector(`[data-lp-stage="${step}"]`);
-  if (current) current.hidden = false;
-
   /* 更新进度条 */
   document.querySelectorAll(".lp-step").forEach((el, i) => {
     el.classList.remove("active", "done");
     if (i + 1 < step) el.classList.add("done");
     if (i + 1 === step) el.classList.add("active");
   });
-
-  lpCurrentStep = step;
 }
 
 function lpShowDone() {
@@ -726,21 +725,15 @@ pageHooks["listening-practice"] = {
 
         if (typeof speechSynthesis !== "undefined") {
           speechSynthesis.cancel();
-          const sentences = [
-            "Excuse me, where is the nearest station?",
-            "Go straight, then turn left at the traffic light.",
-            "Is it far from here?",
-            "No, it's about five minutes' walk."
-          ];
           let i = 0;
           const playNext = () => {
-            if (i >= sentences.length) {
+            if (i >= LISTENING_SENTENCES.length) {
               playBtn.classList.remove("playing");
               if (playHint) playHint.textContent = "播放完成";
               if (nextBtn1) nextBtn1.disabled = false;
               return;
             }
-            const u = new SpeechSynthesisUtterance(sentences[i]);
+            const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
             u.lang = "en-US";
             u.rate = 0.8;
             u.onend = () => { i++; setTimeout(playNext, 400); };
@@ -764,16 +757,10 @@ pageHooks["listening-practice"] = {
       replayBtn.onclick = () => {
         if (typeof speechSynthesis !== "undefined") {
           speechSynthesis.cancel();
-          const sentences = [
-            "Excuse me, where is the nearest station?",
-            "Go straight, then turn left at the traffic light.",
-            "Is it far from here?",
-            "No, it's about five minutes' walk."
-          ];
           let i = 0;
           const playNext = () => {
-            if (i >= sentences.length) return;
-            const u = new SpeechSynthesisUtterance(sentences[i]);
+            if (i >= LISTENING_SENTENCES.length) return;
+            const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
             u.lang = "en-US";
             u.rate = 0.8;
             u.onend = () => { i++; setTimeout(playNext, 400); };
