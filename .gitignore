@@ -1,0 +1,5 @@
+node_modules/
+.claude/
+*.docx
+_tmp.txt
+.DS_Store
