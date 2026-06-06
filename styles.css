@@ -10836,13 +10836,21 @@ svg {
 
 /* 浠婃棩鎺ㄨ崘鍗＄墖 */
 .ld-today-card {
-  display: grid;
-  grid-template-columns: 72px 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 14px;
   padding: 18px;
+  padding-bottom: 20px;
   border: 1px solid rgba(168, 195, 163, 0.28);
   border-radius: 24px;
   background: linear-gradient(155deg, rgba(var(--moss-100-rgb), 0.78), rgba(var(--paper-rgb), 0.9));
+}
+
+.ld-today-header {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 14px;
+  align-items: start;
 }
 
 .ld-today-art {
@@ -10877,6 +10885,7 @@ svg {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  width: 100%;
 }
 
 .ld-today-tag {
@@ -10933,16 +10942,10 @@ svg {
 .ld-today-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-
-.ld-today-actions {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 16px;
+  margin-top: 20px !important;
+  width: 100%;
 }
 
 .ld-today-actions .ld-subtitle-btn,
@@ -10950,15 +10953,33 @@ svg {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   flex: 1;
-  padding: 8px 0;
+  padding: 10px 0;
   border-radius: 12px;
   border: 1px solid rgba(var(--border-rgb), 0.52);
   background: transparent;
   color: var(--ink);
   font-size: 11px;
   font-weight: 500;
+  cursor: pointer;
+}
+
+.ld-today-actions .ld-play-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  padding: 10px 0;
+  border-radius: 12px;
+  border: none;
+  background: var(--moss-600);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -10971,22 +10992,6 @@ svg {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.ld-today-actions .ld-play-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex: 1.6;
-  padding: 12px 0;
-  border-radius: 16px;
-  background: var(--moss-600);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
 }
 
 .ld-today-actions .ld-play-btn svg {
