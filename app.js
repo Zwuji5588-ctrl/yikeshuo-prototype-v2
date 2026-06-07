@@ -7231,6 +7231,15 @@ document.querySelector(".logout-button")?.addEventListener("click", () => {
   });
 });
 
+/* 注销账号 */
+document.querySelector('[data-action="logout"]')?.addEventListener("click", () => {
+  showConfirm("注销后所有学习数据将被清除，且无法恢复。确定要注销账号吗？", "确认注销", () => {
+    STORE.clear();
+    window.location.hash = "";
+    location.reload();
+  });
+});
+
 /* ── 右滑返回手势 ── */
 let swipeBackStartX = 0;
 let swipeBackStartY = 0;
@@ -7946,6 +7955,21 @@ function showToast(msg, duration) {
     return Boolean(s.listenOnly || (s.type === "dialogue" && s.role && s.role !== "user"));
   }
 
+  /* 检查收藏状态 */
+  function checkFavoriteStatus() {
+    const s = cs();
+    const term = s.text || "lesson_" + stageIndex;
+    try {
+      const favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+      const exists = favorites.some(f => f.term === term);
+      const replayBtn = document.querySelector(".ls-replay");
+      if (replayBtn) {
+        replayBtn.classList.toggle("active", exists);
+        replayBtn.setAttribute("aria-pressed", exists ? "true" : "false");
+      }
+    } catch {}
+  }
+
   function loadStage() {
     const s = cs();
     const displayText = formatStageText(s);
@@ -7969,12 +7993,11 @@ function showToast(msg, duration) {
     if (isListenStage(s)) {
       setTimeout(() => speakLessonText(1), 420);
     }
-    /* 重置收藏按钮状态 - 收藏只在当前页面有效 */
-    const replayBtn = document.querySelector(".ls-replay");
-    if (replayBtn) {
-      replayBtn.classList.remove("active");
-      replayBtn.setAttribute("aria-pressed", "false");
-    }
+    /* 检查收藏状态 */
+    checkFavoriteStatus();
+    /* 重置慢速和提示按钮状态 */
+    document.querySelector(".ls-listen")?.classList.remove("active");
+    document.querySelector(".ls-follow")?.classList.remove("active");
     /* 更新能量显示 */
     if (energyEl) {
       energyEl.textContent = energy;
@@ -8155,18 +8178,21 @@ function showToast(msg, duration) {
     }
   });
 
-  document.querySelector(".ls-listen")?.addEventListener("click", () => {
+  document.querySelector(".ls-listen")?.addEventListener("click", (e) => {
+    e.currentTarget.classList.add("active");
     needsHelp = true;
     speakLessonText(0.72);
   });
 
-  document.querySelector(".ls-follow")?.addEventListener("click", () => {
+  document.querySelector(".ls-follow")?.addEventListener("click", (e) => {
+    e.currentTarget.classList.add("active");
     showLessonHint();
   });
 
   document.querySelector(".ls-replay")?.addEventListener("click", (e) => {
     toggleLessonFavorite(e.currentTarget);
   });
+
 pageHooks.lesson = {
     ...pageHooks.lesson,
     onEnter() {

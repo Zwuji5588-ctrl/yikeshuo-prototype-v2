@@ -5120,18 +5120,33 @@ svg {
 }
 
 .ls-listen > svg {
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+.ls-listen.active > svg {
   color: #8bcf40;
   background: #ecf9e2;
 }
 
 .ls-follow > svg {
-  color: #ffa832;
-  background: #fff2dd;
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+.ls-follow.active > svg {
+  color: #ffb456;
+  background: rgba(255, 180, 86, 0.15);
 }
 
 .ls-replay > svg {
-  color: #7c7cf5;
-  background: #f0edff;
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+.ls-replay.active > svg {
+  color: #9b9bff;
+  background: rgba(155, 155, 255, 0.15);
 }
 
 .ls-act-btn:active > svg {
@@ -5241,16 +5256,31 @@ svg {
 }
 
 [data-theme="dark"] .ls-listen > svg {
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+[data-theme="dark"] .ls-listen.active > svg {
   color: #8bcf40;
   background: rgba(139, 207, 64, 0.15);
 }
 
 [data-theme="dark"] .ls-follow > svg {
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+[data-theme="dark"] .ls-follow.active > svg {
   color: #ffb456;
   background: rgba(255, 180, 86, 0.15);
 }
 
 [data-theme="dark"] .ls-replay > svg {
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+[data-theme="dark"] .ls-replay.active > svg {
   color: #9b9bff;
   background: rgba(155, 155, 255, 0.15);
 }
@@ -13572,13 +13602,28 @@ svg {
 
 .page-lesson-detail .ls-listen > svg,
 .page-lesson-detail .ls-follow > svg {
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
+.page-lesson-detail .ls-listen.active > svg {
   color: var(--moss-700);
   background: var(--moss-100);
 }
 
+.page-lesson-detail .ls-follow.active > svg {
+  color: #ffb456;
+  background: rgba(255, 180, 86, 0.15);
+}
+
 .page-lesson-detail .ls-replay > svg {
-  color: var(--muted);
+  color: var(--clay);
   background: rgba(var(--border-rgb), 0.38);
+}
+
+.page-lesson-detail .ls-replay.active > svg {
+  color: #9b9bff;
+  background: rgba(155, 155, 255, 0.15);
 }
 
 .page-lesson-detail .ls-mic {
