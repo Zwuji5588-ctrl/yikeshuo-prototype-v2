@@ -2883,7 +2883,7 @@ function showReaderTOC() {
         <ul class="toc-list"></ul>
       </div>
     `;
-    document.body.appendChild(tocOverlay);
+    document.querySelector(".screen").appendChild(tocOverlay);
 
     tocOverlay.querySelector(".toc-close").addEventListener("click", hideReaderTOC);
     tocOverlay.addEventListener("click", (e) => {

@@ -3307,7 +3307,7 @@ svg {
 .page-reader[data-page-effect="simulation"] .reader-content.flip-right {
   transform: rotateY(15deg) translateX(5%);
 }
-#readerTocOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 9999; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px; box-sizing: border-box; }
+#readerTocOverlay { position: absolute; inset: 0; background: rgba(0,0,0,0.4); z-index: 9999; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px; box-sizing: border-box; }
 #readerTocOverlay[hidden] { display: none; }
 .toc-panel { flex: 1; max-width: 480px; max-height: 60vh; background: var(--paper); border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 -4px 30px rgba(0,0,0,0.15); }
 .toc-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid rgba(var(--border-rgb), 0.3); }
