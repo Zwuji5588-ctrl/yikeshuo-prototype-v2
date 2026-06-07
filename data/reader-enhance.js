@@ -180,7 +180,7 @@
     var speed = pct / elapsed; /* percent per minute */
     var remaining = speed > 0.001 ? (1 - pct) / speed : 0;
     if (etaEl) {
-      if (remaining < 0.5) etaEl.textContent = "快读完了";
+      if (remaining < 0.5) etaEl.textContent = "已读完";
       else if (remaining < 1) etaEl.textContent = "不到 1 分钟";
       else etaEl.textContent = "预计 " + Math.ceil(remaining) + " 分钟";
     }
