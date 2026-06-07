@@ -12361,6 +12361,29 @@ svg {
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
+/* 阅读页返回按钮圆形框 */
+.page-reader .back-button.round-ghost {
+  width: 32px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  display: grid !important;
+  place-items: center;
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(var(--primary-rgb), 0.24);
+  border-radius: 50%;
+  background: rgba(var(--moss-100-rgb), 0.6);
+  color: var(--moss-700);
+  padding: 0 !important;
+  justify-self: start;
+  margin-left: 6px;
+}
+
+.page-reader .back-button.round-ghost svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鎴戠殑椤?Falou Teal Editorial 閰嶈壊
    鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
