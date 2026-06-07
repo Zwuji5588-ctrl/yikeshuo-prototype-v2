@@ -2845,7 +2845,8 @@ svg {
 .font-controls {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
+  padding-right: 6px;
 }
 
 .font-btn {
@@ -3262,12 +3263,63 @@ svg {
 .aa-opts { display: flex; gap: 6px; flex: 1; }
 .aa-opts button { flex: 1; height: 32px; border: 1px solid rgba(var(--border-rgb), 0.6); border-radius: 999px; background: rgba(var(--surface-2-rgb), 0.5); color: var(--clay); font-size: 12px; font-weight: 580; }
 .aa-opts button.active { border-color: rgba(var(--moss-500-rgb), 0.28); background: var(--moss-600); color: var(--paper); }
+.toggle-btn { background: var(--clay) !important; color: var(--paper) !important; border-color: var(--clay) !important; }
+.toggle-btn.active { background: var(--moss-600) !important; border-color: var(--moss-600) !important; }
+.action-btn { background: rgba(var(--moss-100-rgb), 0.6) !important; color: var(--moss-700) !important; border-color: rgba(var(--moss-500-rgb), 0.26) !important; font-weight: 600 !important; display: flex; align-items: center; justify-content: center; }
 
 /* 鈹€鈹€ 绔犺妭瀵艰埅 鈹€鈹€ */
 .reader-bottom-bar { margin: 0 4px 24px; display: flex; align-items: center; }
 .chapter-nav { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .chapter-nav button { flex: 1; height: 38px; border: 1px solid rgba(var(--moss-500-rgb), 0.26); border-radius: 999px; background: rgba(var(--moss-100-rgb), 0.6); color: var(--moss-700); font-size: 13px; font-weight: 600; }
 .chapter-nav span { font-size: 12px; font-weight: 600; color: var(--clay); white-space: nowrap; }
+
+/* ═══ 翻书效果动画 ═══ */
+.page-reader[data-page-effect="simulation"] {
+  perspective: 1500px;
+}
+.page-reader[data-page-effect="simulation"] .reader-content {
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.page-reader[data-page-effect="simulation"] .reader-content::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0,0,0,0.1));
+  pointer-events: none;
+}
+
+.page-reader[data-page-effect="slide"] .reader-content {
+  transition: transform 0.4s ease-out;
+}
+
+.page-reader[data-page-effect="scroll"] .reader-content {
+  transition: none;
+  scroll-behavior: smooth;
+}
+
+.page-reader[data-page-effect="simulation"] .reader-content.flip-left {
+  transform: rotateY(-15deg) translateX(-5%);
+}
+.page-reader[data-page-effect="simulation"] .reader-content.flip-right {
+  transform: rotateY(15deg) translateX(5%);
+}
+#readerTocOverlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 9999; display: flex; align-items: flex-end; justify-content: center; padding: 0 12px; box-sizing: border-box; }
+#readerTocOverlay[hidden] { display: none; }
+.toc-panel { flex: 1; max-width: 480px; max-height: 60vh; background: var(--paper); border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 -4px 30px rgba(0,0,0,0.15); }
+.toc-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid rgba(var(--border-rgb), 0.3); }
+.toc-header h2 { font-size: 16px; font-weight: 600; color: var(--ink); margin: 0; }
+.toc-close { width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(var(--border-rgb), 0.2); color: var(--clay); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.toc-list { list-style: none; margin: 0; padding: 12px 0; overflow-y: auto; flex: 1; }
+.toc-item { display: flex; align-items: center; gap: 12px; padding: 12px 20px; cursor: pointer; transition: background 150ms; }
+.toc-item:hover { background: rgba(var(--border-rgb), 0.1); }
+.toc-item.active .toc-num { background: var(--moss-600); color: #fff; }
+.toc-item.active .toc-title { color: var(--moss-700); font-weight: 600; }
+.toc-num { width: 24px; height: 24px; border-radius: 50%; background: rgba(var(--border-rgb), 0.2); color: var(--clay); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.toc-title { font-size: 14px; color: var(--ink); }
 
 /* 鈹€鈹€ Reader UI 鏄鹃殣鎺у埗 鈹€鈹€ */
 .page-reader .reader-top-bar,
@@ -12286,6 +12338,13 @@ svg {
   border-color: rgba(var(--moss-500-rgb), 0.28);
   background: var(--moss-100);
   color: var(--moss-600);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.page-reader .listen-toggle svg {
+  width: 15px;
+  height: 15px;
 }
 
 /* 鈹€鈹€ 瀛椾綋/鍚鎸夐挳婵€娲?鈹€鈹€ */

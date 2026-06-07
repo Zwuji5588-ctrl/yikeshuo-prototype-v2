@@ -2765,6 +2765,13 @@ aaBtn?.addEventListener("click", () => {
 document.addEventListener("click", (e) => {
   if (aaPanel && !aaPanel.hidden && !e.target.closest("#readerAaBtn") && !e.target.closest("#readerAaPanel"))
     aaPanel.setAttribute("hidden", "");
+  
+  /* 书籍目录 - 全局监听，支持底部按钮和Aa面板 */
+  const tocBtn = e.target.closest("button[data-action='toc']");
+  if (tocBtn) {
+    aaPanel?.setAttribute("hidden", "");
+    showReaderTOC();
+  }
 });
 aaPanel?.addEventListener("click", (e) => {
   const fb = e.target.closest("button[data-font]");
@@ -2787,8 +2794,126 @@ aaPanel?.addEventListener("click", (e) => {
     aaPanel.querySelectorAll("[data-reader-theme]").forEach(b => b.classList.remove("active")); tb.classList.add("active");
     readerPage?.removeAttribute("data-reader-theme");
     if (tb.dataset.readerTheme !== "light") readerPage?.setAttribute("data-reader-theme", tb.dataset.readerTheme);
+    return;
+  }
+  /* 翻书效果切换 */
+  const effectBtn = e.target.closest("button[data-page-effect]");
+  if (effectBtn) {
+    aaPanel.querySelectorAll("[data-page-effect]").forEach(b => b.classList.remove("active"));
+    effectBtn.classList.add("active");
+    readerPage?.setAttribute("data-page-effect", effectBtn.dataset.pageEffect);
+    return;
   }
 });
+
+/* ── 翻书效果交互 ── */
+let touchStartX = 0;
+let touchEndX = 0;
+
+if (readerPage) {
+  readerPage.addEventListener("touchstart", (e) => {
+    touchStartX = e.touches[0].clientX;
+  }, { passive: true });
+
+  readerPage.addEventListener("touchend", (e) => {
+    touchEndX = e.changedTouches[0].clientX;
+    handleSwipe();
+  }, { passive: true });
+}
+
+function handleSwipe() {
+  const effect = readerPage?.getAttribute("data-page-effect") || "scroll";
+  const swipeThreshold = 50;
+  const diff = touchStartX - touchEndX;
+
+  if (Math.abs(diff) < swipeThreshold) return;
+
+  if (effect === "simulation") {
+    const content = readerPage?.querySelector(".reader-content");
+    if (!content) return;
+
+    if (diff > 0) {
+      // 左滑，翻到下一页
+      content.classList.add("flip-right");
+      setTimeout(() => {
+        content.classList.remove("flip-right");
+        if (currentChapter < readerChapters.length - 1) {
+          currentChapter++;
+          updateChapterNav();
+          updateReaderHeaderTitle();
+        }
+      }, 600);
+    } else {
+      // 右滑，翻到上一页
+      content.classList.add("flip-left");
+      setTimeout(() => {
+        content.classList.remove("flip-left");
+        if (currentChapter > 0) {
+          currentChapter--;
+          updateChapterNav();
+          updateReaderHeaderTitle();
+        }
+      }, 600);
+    }
+  } else if (effect === "slide") {
+    if (diff > 0 && currentChapter < readerChapters.length - 1) {
+      currentChapter++;
+      updateChapterNav();
+      updateReaderHeaderTitle();
+    } else if (diff < 0 && currentChapter > 0) {
+      currentChapter--;
+      updateChapterNav();
+      updateReaderHeaderTitle();
+    }
+  }
+}
+
+/* ── 书籍目录面板 ── */
+function showReaderTOC() {
+  let tocOverlay = document.getElementById("readerTocOverlay");
+  if (!tocOverlay) {
+    tocOverlay = document.createElement("div");
+    tocOverlay.id = "readerTocOverlay";
+    tocOverlay.innerHTML = `
+      <div class="toc-panel">
+        <header class="toc-header">
+          <h2>书籍目录</h2>
+          <button type="button" class="toc-close" aria-label="关闭目录">×</button>
+        </header>
+        <ul class="toc-list"></ul>
+      </div>
+    `;
+    document.body.appendChild(tocOverlay);
+
+    tocOverlay.querySelector(".toc-close").addEventListener("click", hideReaderTOC);
+    tocOverlay.addEventListener("click", (e) => {
+      if (e.target === tocOverlay) hideReaderTOC();
+    });
+  }
+
+  const tocList = tocOverlay.querySelector(".toc-list");
+  tocList.innerHTML = readerChapters.map((ch, i) => `
+    <li class="toc-item ${i === currentChapter ? 'active' : ''}" data-chapter="${i}">
+      <span class="toc-num">${i + 1}</span>
+      <span class="toc-title">${ch.title}</span>
+    </li>
+  `).join("");
+
+  tocList.querySelectorAll(".toc-item").forEach(item => {
+    item.addEventListener("click", () => {
+      currentChapter = parseInt(item.dataset.chapter);
+      updateChapterNav();
+      updateReaderHeaderTitle();
+      hideReaderTOC();
+    });
+  });
+
+  tocOverlay.hidden = false;
+}
+
+function hideReaderTOC() {
+  document.getElementById("readerTocOverlay")?.setAttribute("hidden", "");
+}
 
 /* ── 章节导航 ── */
 const readerChapters = [{ title: "A cup of coffee, please" }, { title: "Good morning, neighbor!" }, { title: "Where is the station?" }];
@@ -2798,7 +2923,7 @@ function updateChapterNav() {
   const label = document.getElementById("chapterLabel");
   const prev = document.getElementById("prevChapterBtn");
   const next = document.getElementById("nextChapterBtn");
-  if (label) label.textContent = `${currentChapter + 1} / ${readerChapters.length}`;
+  // label 现在是目录按钮，不再更新文本内容
   if (prev) prev.disabled = currentChapter === 0;
   if (next) next.disabled = currentChapter === readerChapters.length - 1;
 }

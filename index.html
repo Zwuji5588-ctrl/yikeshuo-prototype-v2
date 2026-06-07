@@ -637,6 +637,7 @@
               <div class="aa-row"><span class="aa-label">字号</span><div class="aa-opts"><button type="button" data-font="-1">A-</button><button type="button" data-font="0" class="active">标准</button><button type="button" data-font="1">A+</button><button type="button" data-font="2">A++</button></div></div>
               <div class="aa-row"><span class="aa-label">行高</span><div class="aa-opts"><button type="button" data-lh="compact">紧凑</button><button type="button" data-lh="normal" class="active">标准</button><button type="button" data-lh="relaxed">舒适</button></div></div>
               <div class="aa-row"><span class="aa-label">主题</span><div class="aa-opts"><button type="button" data-reader-theme="light" class="active">白天</button><button type="button" data-reader-theme="dark">黑夜</button><button type="button" data-reader-theme="sepia">护眼</button></div></div>
+              <div class="aa-row"><span class="aa-label">翻书效果</span><div class="aa-opts"><button type="button" class="active" data-page-effect="simulation">仿真</button><button type="button" data-page-effect="slide">平移</button><button type="button" data-page-effect="scroll">滚动</button></div></div>
             </div>
 
             <article class="reader-content" id="reader-text" aria-label="文章正文">
@@ -667,7 +668,7 @@
             <div class="reader-bottom-bar">
               <span class="chapter-nav">
                 <button type="button" id="prevChapterBtn">← 上一章</button>
-                <span id="chapterLabel">1 / 3</span>
+                <button type="button" id="chapterLabel" data-action="toc"><svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16"><path d="M4 6h16M4 12h10M4 18h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
                 <button type="button" id="nextChapterBtn">下一章 →</button>
               </span>
             </div>
