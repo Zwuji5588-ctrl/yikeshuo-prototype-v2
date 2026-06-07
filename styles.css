@@ -5924,12 +5924,16 @@ svg {
 }
 
 .coach-summary {
-  margin-top: 16px;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
   padding: 20px;
-  border: 1px solid rgba(var(--border-rgb), 0.72);
-  border-radius: 24px;
-  background: rgba(var(--paper-rgb), 0.86);
-  box-shadow: var(--shadow-sm);
+  border-top: 1px solid rgba(var(--border-rgb), 0.72);
+  border-radius: 24px 24px 0 0;
+  background: var(--paper);
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
 }
 
 .coach-summary p {
@@ -14008,4 +14012,210 @@ svg {
 
 .lp-finish-btn:active {
   transform: scale(0.98);
+}/* 
+   AIѧ��ҳ (ai-buddy)
+    */
+
+.page-ai-buddy {
+  bottom: 34px;
+  border-radius: 0 0 28px 28px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ��Ͽ�Ƭ */
+.ab-diagnosis {
+  background: var(--paper);
+  border: 1px solid rgba(var(--border-rgb), 0.52);
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.ab-diagnosis-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ab-diagnosis-head svg {
+  width: 18px;
+  height: 18px;
+  stroke: var(--moss-600);
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.ab-diagnosis-head span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--moss-600);
+}
+
+.ab-diagnosis-text {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* �Ƽ�ѵ�� */
+.ab-section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--clay);
+  margin-bottom: 8px;
+}
+
+.ab-recommend-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ab-recommend-card {
+  background: var(--paper);
+  border: 1px solid rgba(var(--border-rgb), 0.52);
+  border-radius: 16px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.ab-recommend-card:active {
+  transform: scale(0.97);
+}
+
+.ab-recommend-card.highlight {
+  border-color: var(--moss-600);
+  background: rgba(40, 199, 183, 0.06);
+}
+
+.ab-recommend-card strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ab-recommend-card span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--clay);
+}
+
+.ab-recommend-card .ab-card-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--moss-600);
+  margin-top: 4px;
+}
+
+/* �Ի��� */
+.ab-chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  padding-bottom: 8px;
+  min-height: 80px;
+}
+
+.ab-chat-tip {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--clay);
+  text-align: center;
+  padding: 16px 0;
+}
+
+.ab-bubble-ai {
+  background: var(--paper);
+  border: 1px solid rgba(var(--border-rgb), 0.52);
+  border-radius: 16px 16px 16px 4px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.6;
+  align-self: flex-start;
+  max-width: 88%;
+}
+
+.ab-bubble-user {
+  background: rgba(40, 199, 183, 0.1);
+  border-radius: 16px 16px 4px 16px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.6;
+  align-self: flex-end;
+  max-width: 88%;
+}
+
+/* �ײ������� */
+.ab-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0 0;
+  border-top: 1px solid rgba(var(--border-rgb), 0.3);
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+
+.ab-input {
+  flex: 1;
+  height: 40px;
+  border-radius: 20px;
+  border: 1px solid rgba(var(--border-rgb), 0.52);
+  background: var(--paper);
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink);
+  outline: none;
+  font-family: inherit;
+}
+
+.ab-input:focus {
+  border-color: var(--moss-600);
+}
+
+.ab-send-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--moss-600);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+
+.ab-send-btn:active {
+  transform: scale(0.94);
+}
+
+.ab-send-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: #fff;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

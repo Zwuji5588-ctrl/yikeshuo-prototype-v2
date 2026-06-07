@@ -145,7 +145,7 @@
               </div>
             </header>
 
-            <section class="speaking-card" aria-label="口语陪练">
+            <section class="speaking-card ai-buddy-card" aria-label="AI学伴">
               <div class="speaking-ambient" aria-hidden="true">
                 <span class="mic-ring"></span>
                 <span class="sound-wave wave-a"></span>
@@ -153,49 +153,17 @@
               </div>
               <div class="speaking-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
-                  <path d="M12 15a4 4 0 0 0 4-4V7a4 4 0 0 0-8 0v4a4 4 0 0 0 4 4Z" />
-                  <path d="M6 11a6 6 0 0 0 12 0" />
-                  <path d="M12 17v4" />
+                  <path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z" />
+                  <path d="M3 12h1a8 8 0 0 0 16 0h1" />
+                  <path d="M8 21h8" />
+                  <path d="M12 18v3" />
                 </svg>
               </div>
               <div class="speaking-copy">
-                <h2>口语陪练</h2>
-                <p>今日推荐：咖啡店点单 · 3 分钟轻对话</p>
+                <h2>AI 学伴</h2>
+                <p id="aiBuddyHint">分析你的学习数据，给出今日强化建议</p>
               </div>
-              <button class="light-action" type="button" data-target="coach">开始</button>
-            </section>
-
-            <section class="practice-recommend" aria-label="个性化推荐">
-              <div class="recommend-main">
-                <span class="recommend-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24">
-                    <path d="M5 19V9" />
-                    <path d="M12 19V5" />
-                    <path d="M19 19v-7" />
-                  </svg>
-                </span>
-                <div>
-                  <p>个性化推荐</p>
-                  <h3 id="practiceRecommend">先练 /m/ 和 /n/，你的自我介绍会更稳。</h3>
-                </div>
-              </div>
-              <button type="button" id="practice-recommend-btn">去练</button>
-            </section>
-
-            <section class="scene-chips" aria-label="场景快选">
-              <button class="chip active" type="button">今日推荐</button>
-              <button class="chip" type="button">咖啡店</button>
-              <button class="chip" type="button">机场</button>
-              <button class="chip" type="button">购物</button>
-            </section>
-
-            <section class="scenario-list extended-section" aria-label="更多场景">
-              <div class="section-title">
-                <span>场景训练</span>
-              </div>
-              <article data-scene="今日推荐"><div><strong>咖啡店</strong><span>A1 · 免费</span></div><em>今日推荐</em></article>
-              <article data-scene="机场问路"><div><strong>机场值机</strong><span>A1 · 免费</span></div><em>3 分钟</em></article>
-              <article data-scene="酒店入住" data-locked data-level="A2"><div><strong>酒店入住</strong><span>A2 · 会员</span></div><em>🔒 锁定</em></article>
+              <button class="light-action" type="button" data-target="ai-buddy">开始</button>
             </section>
 
             <section class="training-section" aria-label="核心训练">
@@ -1305,7 +1273,7 @@
                 </svg>
               </button>
               <h1>咖啡店点单</h1>
-              <button class="ghost-text" type="button">结束</button>
+              <button class="ghost-text" type="button" id="coachSwitchScene">场景</button>
             </header>
 
             <div class="coach-scroll-area">
@@ -2134,6 +2102,55 @@
               </div>
               <button class="lp-finish-btn" type="button" data-target="listening-daily">
                 返回每日一听
+              </button>
+            </div>
+
+          </section>
+
+          <!-- ═══ AI学伴 sub-page ═══ -->
+          <section class="page page-ai-buddy" data-page="ai-buddy" aria-label="AI学伴">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>AI 学伴</h1>
+            </header>
+
+            <!-- 诊断卡片 -->
+            <div class="ab-diagnosis">
+              <div class="ab-diagnosis-head">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z"/>
+                  <path d="M3 12h1a8 8 0 0 0 16 0h1"/>
+                  <path d="M8 21h8"/>
+                  <path d="M12 18v3"/>
+                </svg>
+                <span>基于你的学习数据</span>
+              </div>
+              <p class="ab-diagnosis-text" id="abDiagnosisText">正在分析你的学习情况...</p>
+            </div>
+
+            <!-- 推荐训练 -->
+            <div class="ab-section-title">今日强化建议</div>
+            <div class="ab-recommend-grid" id="abRecommendGrid">
+              <!-- 由 JS 动态生成 -->
+            </div>
+
+            <!-- 对话区 -->
+            <div class="ab-chat-area" id="abChatArea">
+              <div class="ab-chat-tip">你可以问我任何关于学习的问题</div>
+            </div>
+
+            <!-- 底部输入区 -->
+            <div class="ab-input-bar">
+              <input class="ab-input" type="text" placeholder="问问 AI 学伴..." autocomplete="off" id="abInput" />
+              <button class="ab-send-btn" type="button" id="abSendBtn">
+                <svg viewBox="0 0 24 24">
+                  <path d="M22 2 11 13"/>
+                  <path d="M22 2 15 22 11 13 2 9l20-7z"/>
+                </svg>
               </button>
             </div>
 

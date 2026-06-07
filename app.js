@@ -698,6 +698,124 @@ function lpShowDone() {
   });
 }
 
+/* ══════════════════════════════════════════
+   AI学伴页 (ai-buddy)
+   ══════════════════════════════════════════ */
+
+pageHooks["ai-buddy"] = {
+  onEnter() {
+    const diagnosisText = document.getElementById("abDiagnosisText");
+    const recommendGrid = document.getElementById("abRecommendGrid");
+    const chatArea = document.getElementById("abChatArea");
+    const input = document.getElementById("abInput");
+    const sendBtn = document.getElementById("abSendBtn");
+
+    /* ── 读取学习数据 ── */
+    let masteredCount = 0;
+    let reviewCount = 0;
+    let errorCount = 0;
+    let streakDays = 0;
+
+    try {
+      const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
+      masteredCount = wpProgress.mastered || 0;
+      reviewCount = wpProgress.review || 0;
+      const eb = STORE.getJSON("eb_items") || [];
+      errorCount = eb.length;
+      const streakData = STORE.getJSON(STORE.KEYS.STREAK) || {};
+      streakDays = streakData.days || 0;
+    } catch {}
+
+    /* ── 生成诊断文案 ── */
+    let diagnosis = "";
+    let highlights = [];
+
+    if (errorCount > 5) {
+      diagnosis = `你的错题本里积累了 ${errorCount} 道错题，建议优先复习这些薄弱点，错误率高说明这些知识点还没有完全掌握。`;
+      highlights.push("errorbook");
+    } else if (reviewCount > masteredCount) {
+      diagnosis = `你有 ${reviewCount} 个单词待复习，掌握的单词只有 ${masteredCount} 个，建议今天重点练习单词，把待复习的词巩固一遍。`;
+      highlights.push("vocab");
+    } else if (streakDays === 0) {
+      diagnosis = "你已经有一段时间没有练习了，建议从听力训练开始，慢慢找回学习节奏。";
+      highlights.push("listening-daily");
+    } else {
+      diagnosis = "你的学习状态不错！今天可以挑战一下音标专项，把发音再打磨得精准一些。";
+      highlights.push("phonetics");
+    }
+
+    if (diagnosisText) diagnosisText.textContent = diagnosis;
+
+    /* ── 生成推荐卡片 ── */
+    const allCards = [
+      { label: "单词训练", desc: `${reviewCount} 个待复习`, target: "vocab" },
+      { label: "音标专项", desc: "发音精准度提升", target: "phonetics" },
+      { label: "听力训练", desc: "慢速跟听练习", target: "listening-daily" },
+      { label: "错题本", desc: `${errorCount} 道待练`, target: "errorbook" },
+    ];
+
+    if (recommendGrid) {
+      recommendGrid.innerHTML = allCards.map(card => `
+        <div class="ab-recommend-card ${highlights.includes(card.target) ? "highlight" : ""}"
+             data-target="${card.target}">
+          <strong>${card.label}</strong>
+          <span>${card.desc}</span>
+          ${highlights.includes(card.target) ? '<span class="ab-card-tag">重点推荐</span>' : ""}
+        </div>
+      `).join("");
+
+      recommendGrid.querySelectorAll(".ab-recommend-card").forEach(card => {
+        card.addEventListener("click", () => {
+          switchPage(card.dataset.target);
+        });
+      });
+    }
+
+    /* ── 重置对话区 ── */
+    if (chatArea) {
+      chatArea.innerHTML = `<div class="ab-chat-tip">你可以问我任何关于学习的问题</div>`;
+    }
+
+    /* ── 发送消息 ── */
+    const sendMessage = () => {
+      const text = input?.value?.trim();
+      if (!text) return;
+
+      /* 显示用户消息 */
+      const userBubble = document.createElement("div");
+      userBubble.className = "ab-bubble-user";
+      userBubble.textContent = text;
+      chatArea?.querySelector(".ab-chat-tip")?.remove();
+      chatArea?.appendChild(userBubble);
+      input.value = "";
+
+      /* 模拟AI回复 */
+      setTimeout(() => {
+        const replies = [
+          "根据你的学习记录，建议先把错题本里的薄弱点复习一遍，再做新的练习效果会更好。",
+          "你可以先从单词训练开始，把待复习的词巩固好，再进入听力练习。",
+          "音标是发音的基础，建议每天花5分钟练习音标，长期坚持效果明显。",
+          "保持每天练习的习惯很重要，哪怕只有10分钟也有效果。",
+          "听力和口语是相辅相成的，建议交替练习，效果比单独练一项要好。"
+        ];
+        const reply = replies[Math.floor(Math.random() * replies.length)];
+        const aiBubble = document.createElement("div");
+        aiBubble.className = "ab-bubble-ai";
+        aiBubble.textContent = reply;
+        chatArea?.appendChild(aiBubble);
+        chatArea?.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+      }, 600);
+
+      chatArea?.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+    };
+
+    sendBtn?.addEventListener("click", sendMessage);
+    input?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendMessage();
+    });
+  }
+};
+
 pageHooks["listening-practice"] = {
   onEnter() {
     lpShowStep(1);
@@ -5750,28 +5868,127 @@ const getSceneData = () => {
   return coachScenes[currentCoachScene] || coachScenes["今日推荐"];
 };
 
-/* scene switching — now handled by navigateToCoachScene / applyCoachScene */
+/* 换场景按钮 */
+document.querySelector("#coachSwitchScene")?.addEventListener("click", () => {
+  const scenes = [
+    { name: "咖啡店点单", desc: "今日推荐", opening: "Hi, what would you like today?" },
+    { name: "机场问路", desc: "A1 · 免费", opening: "Excuse me, can I help you?" },
+    { name: "购物结账", desc: "A1 · 免费", opening: "Hi, are you ready to pay?" },
+  ];
 
-/* end button */
-document.querySelector(".page-coach .ghost-text")?.addEventListener("click", () => {
-  /* show summary, hide chat and controls */
-  document.querySelector(".coach-summary")?.removeAttribute("hidden");
-  document.querySelector(".coach-controls")?.setAttribute("hidden", "");
-  /* also dismiss keyboard if open */
-  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
-  coachTypeInput?.setAttribute("hidden", "");
-  screen?.classList.remove("coach-type-open");
+  /* 生成场景选择浮层 */
+  let sceneOverlay = document.getElementById("coachSceneOverlay");
+  if (!sceneOverlay) {
+    sceneOverlay = document.createElement("div");
+    sceneOverlay.id = "coachSceneOverlay";
+    sceneOverlay.style.cssText = `
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 9999;
+      display: flex;
+      align-items: flex-end;
+    `;
+    sceneOverlay.innerHTML = `
+      <div style="
+        width: 100%;
+        background: var(--paper);
+        border-radius: 20px 20px 0 0;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      ">
+        <div style="font-size:13px;font-weight:600;color:var(--clay);margin-bottom:4px;">选择场景</div>
+        ${scenes.map((s, i) => `
+          <button data-scene-index="${i}" style="
+            text-align:left;
+            padding: 12px 16px;
+            border-radius: 16px;
+            border: 1px solid rgba(var(--border-rgb),0.52);
+            background: var(--paper);
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+          ">
+            <strong style="font-size:14px;font-weight:600;color:var(--ink)">${s.name}</strong>
+            <span style="font-size:12px;color:var(--clay)">${s.desc}</span>
+          </button>
+        `).join("")}
+      </div>
+    `;
+    document.querySelector(".screen").appendChild(sceneOverlay);
 
-  /* hide loading bubble in chat */
-  const loading = document.querySelector(".chat-panel .bubble.loading");
-  if (loading) loading.remove();
+    sceneOverlay.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-scene-index]");
+      if (!btn && e.target === sceneOverlay) {
+        sceneOverlay.style.display = "none";
+        return;
+      }
+      if (!btn) return;
+      const scene = scenes[parseInt(btn.dataset.sceneIndex)];
 
-  /* after short delay show end section */
-  setTimeout(() => {
-    document.querySelector(".coach-summary")?.setAttribute("hidden", "");
-    document.querySelector(".chat-panel")?.setAttribute("hidden", "");
-    document.querySelector(".coach-end")?.removeAttribute("hidden");
-  }, 1800);
+      /* 切换场景内容 */
+      const title = document.querySelector(".page-coach .sub-nav h1");
+      if (title) title.textContent = scene.name;
+
+      const chatPanel = document.querySelector(".chat-panel");
+      if (chatPanel) {
+        chatPanel.innerHTML = `
+          <div class="bubble ai">${scene.opening}</div>
+          <div class="bubble ai loading" aria-label="等待回复"><span></span><span></span><span></span></div>
+        `;
+      }
+
+      const summary = document.querySelector(".coach-summary");
+      if (summary) summary.setAttribute("hidden", "");
+
+      const coachEnd = document.querySelector(".coach-end");
+      if (coachEnd) coachEnd.setAttribute("hidden", "");
+
+      const controls = document.querySelector(".coach-controls");
+      if (controls) controls.removeAttribute("hidden");
+
+      sceneOverlay.style.display = "none";
+    });
+  }
+
+  sceneOverlay.style.display = "flex";
+});
+
+/* 返回按钮触发结束逻辑 */
+document.querySelector("#coachBackBtn")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  const summary = document.querySelector(".coach-summary");
+  const controls = document.querySelector(".coach-controls");
+  const coachEnd = document.querySelector(".coach-end");
+  const typeInput = document.querySelector(".coach-type-input");
+
+  /* 隐藏输入区 */
+  if (controls) controls.setAttribute("hidden", "");
+  if (typeInput) typeInput.setAttribute("hidden", "");
+
+  /* 显示总结 */
+  if (summary) summary.removeAttribute("hidden");
+
+  /* 填充总结数据 */
+  const stats = document.querySelectorAll(".coach-summary .summary-stats article strong");
+  if (stats.length >= 3) {
+    stats[0].textContent = Math.floor(Math.random() * 3) + 2;
+    stats[1].textContent = Math.floor(Math.random() * 20) + 70;
+    stats[2].textContent = Math.floor(Math.random() * 2) + 1;
+  }
+
+  /* 显示结束栏，返回按钮改为跳回练习页 */
+  if (coachEnd) {
+    coachEnd.removeAttribute("hidden");
+    const backToPractice = coachEnd.querySelector(".switch-scene");
+    if (backToPractice) {
+      backToPractice.textContent = "返回练习页";
+      backToPractice.dataset.target = "practice";
+    }
+  }
 });
 
 /* coach controls: hint + type */
