@@ -95,12 +95,7 @@ const pageHooks = {
   },
   reader: {
     onEnter() { applyGlobalFontSize(getSettingsFontSize()); },
-    onLeave() {
-      if (listenActive) stopListenRead();
-      screen?.classList.remove("search-open", "sheet-open");
-      document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
-      document.querySelector(".reading-filter-overlay")?.setAttribute("hidden", "");
-    },
+    onLeave() { if (listenActive) stopListenRead(); },
   },
   coach: {
     onEnter() { coachControls?.removeAttribute("hidden"); },

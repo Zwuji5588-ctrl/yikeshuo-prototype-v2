@@ -3342,7 +3342,7 @@ svg {
 /* 椤堕儴鏍忥細鍦嗚鑳跺泭鍗＄墖 */
 .page-reader .reader-top-bar {
   position: sticky;
-  top: 38px;
+  top: 8px;
   z-index: 10;
   background: rgba(var(--paper-rgb), 0.92);
   backdrop-filter: blur(12px);
@@ -8272,10 +8272,6 @@ svg {
 .page-daily-challenge {
   bottom: 34px;
   border-radius: 0 0 28px 28px;
-}
-
-.page-reader {
-  top: 16px;
 }
 
 .page-word-practice { overflow: hidden; }
