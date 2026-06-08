@@ -756,36 +756,86 @@
               <div class="month-grid" id="monthGrid" aria-hidden="true"></div>
             </section>
 
-            <!-- ═══ 成长回放 ═══ -->
-            <section class="growth-replay" aria-label="成长回放">
-              <div class="growth-replay-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8.5v7l6-3.5-6-3.5Z"/></svg>
+            <!-- ═══ 成长记录（统一大卡片）═══ -->
+            <section class="growth-record" aria-label="成长记录">
+              <div class="gr-header">
+                <span class="gr-title">成长记录</span>
+                <span class="gr-streak" id="grStreakBadge">已坚持 3 天</span>
               </div>
-              <div>
-                <p>成长回放</p>
-                <h2>Day 1 vs 今天，听听你的进步</h2>
-              </div>
-              <span class="lock-pill">会员</span>
-            </section>
 
-            <!-- ═══ 长期发音分析 ═══ -->
-            <section class="pronunciation-card" aria-label="长期发音分析">
-              <div class="section-title">
-                <span>长期发音分析</span>
-                <button type="button" data-target="member">解锁</button>
+              <!-- 时间维度切换 -->
+              <div class="gr-time-tabs" id="grTimeTabs">
+                <button class="gr-tab" data-range="week">本周</button>
+                <button class="gr-tab active" data-range="month">本月</button>
+                <button class="gr-tab" data-range="all">全部</button>
               </div>
-              <div class="trend-chart" aria-hidden="true">
-                <svg viewBox="0 0 300 92">
-                  <path class="grid-line" d="M0 74H300" />
-                  <path class="grid-line" d="M0 44H300" />
-                  <path class="trend-line" d="M4 70 C42 66 48 56 82 58 C118 60 120 38 154 42 C188 46 192 28 224 31 C254 34 260 20 296 22" />
+
+              <!-- 趋势图 -->
+              <div class="gr-chart-wrap" id="grChartWrap">
+                <svg class="gr-chart" id="grChart" viewBox="0 0 320 100" preserveAspectRatio="none">
+                  <defs>
+                    <linearGradient id="grLineGrad" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="var(--moss-500)" stop-opacity="0.4"/>
+                      <stop offset="100%" stop-color="var(--moss-600)" stop-opacity="1"/>
+                    </linearGradient>
+                    <linearGradient id="grAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="var(--moss-500)" stop-opacity="0.15"/>
+                      <stop offset="100%" stop-color="var(--moss-500)" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <path class="gr-area" id="grArea" d=""/>
+                  <path class="gr-line" id="grLine" d=""/>
+                  <g id="grDots"></g>
                 </svg>
+                <div class="gr-chart-labels" id="grChartLabels"></div>
               </div>
-              <div class="weak-phonemes">
-                <span>薄弱音标</span>
-                <em>m</em><em>n</em><em>θ</em>
+
+              <!-- 数据维度切换 -->
+              <div class="gr-data-tabs" id="grDataTabs">
+                <button class="gr-dtab active" data-metric="pronunciation">发音</button>
+                <button class="gr-dtab" data-metric="fluency">流利度</button>
+                <button class="gr-dtab" data-metric="duration">开口时长</button>
+                <button class="gr-dtab" data-metric="vocabulary">词汇量</button>
               </div>
-              <div class="chart-lock">完成 3 次课程后显示完整趋势</div>
+
+              <!-- 成长时间轴 -->
+              <div class="gr-timeline" id="grTimeline">
+                <div class="gr-tl-item" data-day="1">
+                  <div class="gr-tl-dot"></div>
+                  <div class="gr-tl-content">
+                    <span class="gr-tl-date">Day 1</span>
+                    <strong>第一次开口</strong>
+                    <span class="gr-tl-hint">听听当时的发音</span>
+                    <button class="gr-tl-play" type="button" aria-label="播放录音">
+                      <svg viewBox="0 0 24 24"><polygon points="8,5 19,12 8,19"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="gr-tl-item" data-day="7">
+                  <div class="gr-tl-dot"></div>
+                  <div class="gr-tl-content">
+                    <span class="gr-tl-date">第 7 天</span>
+                    <strong>连续学习一周</strong>
+                  </div>
+                </div>
+                <div class="gr-tl-item" data-day="today">
+                  <div class="gr-tl-dot active"></div>
+                  <div class="gr-tl-content">
+                    <span class="gr-tl-date">今天</span>
+                    <strong>发音稳定度提升 21%</strong>
+                    <button class="gr-tl-play" type="button" aria-label="播放对比">
+                      <svg viewBox="0 0 24 24"><polygon points="8,5 19,12 8,19"/></svg>
+                      播放对比
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 会员解锁提示（非会员） -->
+              <div class="gr-unlock" id="grUnlock">
+                <p>解锁全部趋势和任意日期回放</p>
+                <button type="button" data-target="member">了解会员</button>
+              </div>
             </section>
 
             <!-- ═══ 成就徽章 ═══ -->

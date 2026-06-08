@@ -12533,6 +12533,294 @@ svg {
 }
 .page-profile .settings-link em { color: var(--moss-600); }
 
+/* ═══ 成长记录统一大卡片 ═══ */
+.growth-record {
+  margin-top: 16px;
+  padding: 20px 18px 16px;
+  border: 1px solid rgba(var(--border-rgb), 0.58);
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(var(--moss-100-rgb), 0.08), rgba(var(--paper-rgb), 0.9)),
+    var(--paper);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04);
+}
+
+.gr-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.gr-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.gr-streak {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--moss-600);
+  background: rgba(var(--moss-100-rgb), 0.6);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+/* 时间维度切换 */
+.gr-time-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.gr-tab {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--border-rgb), 0.38);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--clay);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  font-family: inherit;
+}
+
+.gr-tab.active {
+  background: rgba(var(--moss-100-rgb), 0.6);
+  border-color: rgba(var(--primary-rgb), 0.3);
+  color: var(--moss-600);
+}
+
+/* 趋势图 */
+.gr-chart-wrap {
+  position: relative;
+  height: 120px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(var(--moss-100-rgb), 0.06), rgba(var(--paper-rgb), 0.4)),
+    var(--paper);
+}
+
+.gr-chart {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gr-area {
+  fill: url(#grAreaGrad);
+}
+
+.gr-line {
+  fill: none;
+  stroke: url(#grLineGrad);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gr-dot {
+  fill: var(--moss-600);
+  filter: drop-shadow(0 2px 3px rgba(var(--primary-rgb), 0.3));
+}
+
+.gr-chart-labels {
+  position: absolute;
+  bottom: 6px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--clay);
+  pointer-events: none;
+}
+
+/* 数据维度切换 */
+.gr-data-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(var(--border-rgb), 0.25);
+}
+
+.gr-dtab {
+  height: 30px;
+  padding: 0 13px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(var(--moss-100-rgb), 0.18);
+  color: var(--clay);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  font-family: inherit;
+}
+
+.gr-dtab.active {
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--moss-600);
+}
+
+/* 成长时间轴 */
+.gr-timeline {
+  position: relative;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.gr-timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: rgba(var(--border-rgb), 0.3);
+  border-radius: 1px;
+}
+
+.gr-tl-item {
+  position: relative;
+  padding: 10px 0 10px 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.gr-tl-dot {
+  position: absolute;
+  left: -17px;
+  top: 14px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(var(--border-rgb), 0.4);
+  border: 2px solid var(--paper);
+  z-index: 1;
+}
+
+.gr-tl-dot.active {
+  background: var(--moss-600);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.12);
+}
+
+.gr-tl-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.gr-tl-date {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--clay);
+  margin-bottom: 2px;
+}
+
+.gr-tl-content strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+
+.gr-tl-hint {
+  display: block;
+  font-size: 11px;
+  color: var(--clay);
+  margin-bottom: 6px;
+}
+
+.gr-tl-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(var(--primary-rgb), 0.25);
+  border-radius: 14px;
+  background: rgba(var(--moss-100-rgb), 0.25);
+  color: var(--moss-600);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: inherit;
+}
+
+.gr-tl-play svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.gr-tl-play:active {
+  background: rgba(var(--primary-rgb), 0.15);
+  transform: scale(0.96);
+}
+
+/* 会员解锁提示 */
+.gr-unlock {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(var(--wheat-rgb), 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gr-unlock p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--clay);
+}
+
+.gr-unlock button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--wheat-rgb), 0.3);
+  border-radius: 999px;
+  background: rgba(var(--wheat-rgb), 0.12);
+  color: var(--wheat-text, #b8803e);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.gr-tl-item.gr-blurred .gr-tl-content strong,
+.gr-tl-item.gr-blurred .gr-tl-hint {
+  filter: blur(4px);
+  opacity: 0.4;
+  user-select: none;
+}
+
+.gr-tl-item.gr-locked .gr-tl-play {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+@keyframes grToastIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
 /* 鈹€鈹€ 閫€鍑虹櫥褰?鈹€鈹€ */
 .page-settings .logout-button { background: rgba(var(--warm-coral-rgb), 0.08); }
 

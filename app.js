@@ -414,7 +414,6 @@ function syncHomeProgress() {
 pageHooks.home = {
   onEnter() {
     syncHomeProgress();
-    syncPronunciationCard();
   },
 };
 
@@ -501,37 +500,149 @@ function syncProfileStats() {
 /* ══════════════════════════════════════════
    长期发音分析卡片数据同步
    ══════════════════════════════════════════ */
-function syncPronunciationCard() {
-  /* 统计发音练习次数 */
-  let practiceCount = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      practiceCount += (w.practiceCount || 0);
+/* ══════════════════════════════════════════
+   成长记录统一模块
+   ══════════════════════════════════════════ */
+
+/* 模拟数据生成 */
+const growthData = {
+  pronunciation: { week: [62,68,71,65,74,78,76], month: [58,62,55,60,64,68,65,70,71,66,69,74,72,76,78,75,79,82,78,80,83,79,81,84,82,85,87,84,86,88], all: [52,55,50,58,54,60,56,62,59,65,63,68,64,70,67,72,69,74,71,76,73,78,75,79,77,81,79,82,80,83,82,85,84,87,86,88] },
+  fluency:    { week: [55,58,61,60,65,69,70], month: [50,53,49,55,58,60,59,63,65,62,66,68,65,70,72,69,73,75,72,76,78,74,77,79,76,80,82,78,81,83], all: [45,48,44,50,47,53,49,55,52,58,55,60,57,62,60,65,63,67,65,70,68,72,70,74,73,77,75,79,78,81,80,83,82,85,84,86] },
+  duration:   { week: [3,5,4,6,8,7,9], month: [2,3,2,4,3,5,4,5,6,5,7,6,7,8,7,8,9,8,9,10,9,10,11,10,11,12,11,12,13,12], all: [1,2,1,3,2,3,2,4,3,4,3,5,4,5,4,6,5,6,5,7,6,7,6,8,7,9,8,10,9,10,9,11,10,12,11,13] },
+  vocabulary: { week: [12,16,18,22,20,24,26], month: [10,13,11,15,14,18,16,20,22,19,21,23,20,24,26,23,25,27,24,28,30,26,29,31,28,32,34,30,33,35], all: [5,8,6,10,8,12,10,14,12,16,14,18,16,20,18,22,20,24,22,26,24,28,26,30,28,32,30,34,33,35,32,36,34,38,36,40] }
+};
+
+const growthLabels = {
+  week: ['一','二','三','四','五','六','日'],
+  month: [],
+  all: [],
+};
+
+/* 初始化 month 和 all 标签 */
+(() => {
+  for (let i = 1; i <= 30; i++) growthLabels.month.push(i);
+  for (let i = 1; i <= 36; i++) growthLabels.all.push(i);
+})();
+
+function renderGrowthChart(metric, range) {
+  const data = growthData[metric]?.[range] || [];
+  const labels = growthLabels[range] || [];
+  const W = 320, H = 100, padX = 16, padY = 14;
+  const maxV = Math.max(...data, 1);
+  const minV = Math.min(...data, maxV);
+  const rangeV = maxV - minV || 1;
+  
+  const points = data.map((v, i) => {
+    const x = padX + (i / (data.length - 1 || 1)) * (W - padX * 2);
+    const y = H - padY - ((v - minV) / rangeV) * (H - padY * 2);
+    return { x, y, v };
+  });
+  
+  const lineD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
+  const areaD = lineD + ' L' + points[points.length - 1].x.toFixed(1) + ' ' + (H - padY) + ' L' + points[0].x.toFixed(1) + ' ' + (H - padY) + ' Z';
+  
+  const lineEl = document.getElementById('grLine');
+  const areaEl = document.getElementById('grArea');
+  const dotsEl = document.getElementById('grDots');
+  const labelsEl = document.getElementById('grChartLabels');
+  
+  if (lineEl) lineEl.setAttribute('d', lineD);
+  if (areaEl) areaEl.setAttribute('d', areaD);
+  
+  /* Render dots */
+  if (dotsEl) {
+    dotsEl.innerHTML = '';
+    const step = Math.max(1, Math.floor(points.length / 7));
+    points.forEach((p, i) => {
+      if (i % step === 0 || i === points.length - 1) {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', p.x.toFixed(1));
+        circle.setAttribute('cy', p.y.toFixed(1));
+        circle.setAttribute('r', '3');
+        circle.classList.add('gr-dot');
+        dotsEl.appendChild(circle);
+      }
     });
-  } catch {}
-  
-  const chartLock = document.querySelector(".pronunciation-card .chart-lock");
-  const weakPhonemes = document.querySelector(".pronunciation-card .weak-phonemes");
-  
-  if (practiceCount >= 3) {
-    /* 练习3次以上：显示薄弱音标，隐藏锁提示 */
-    if (chartLock) chartLock.style.display = "none";
-    if (weakPhonemes) weakPhonemes.style.display = "";
-  } else {
-    /* 练习不足3次：显示锁提示，隐藏薄弱音标 */
-    if (chartLock) chartLock.style.display = "";
-    if (weakPhonemes) weakPhonemes.style.display = "none";
   }
+  
+  /* Render labels */
+  if (labelsEl) {
+    labelsEl.innerHTML = '';
+    const step = Math.max(1, Math.floor(labels.length / 6));
+    labels.forEach((l, i) => {
+      if (i % step === 0 || i === labels.length - 1) {
+        const span = document.createElement('span');
+        span.textContent = l;
+        labelsEl.appendChild(span);
+      }
+    });
+  }
+}
+
+function syncGrowthRecord() {
+  const metric = document.querySelector('#grDataTabs .gr-dtab.active')?.dataset.metric || 'pronunciation';
+  const range = document.querySelector('#grTimeTabs .gr-tab.active')?.dataset.range || 'month';
+  renderGrowthChart(metric, range);
+  
+  /* 更新 streak badge */
+  let streak = 3;
+  try {
+    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.lastDate === today) streak = data.days;
+    else {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      streak = data.lastDate === yesterday ? data.days + 1 : 1;
+    }
+  } catch {}
+  const badge = document.getElementById('grStreakBadge');
+  if (badge) badge.textContent = '已坚持 ' + streak + ' 天';
 }
 
 /* 进入我的页时刷新数据 */
 pageHooks.profile = {
   onEnter() {
     syncProfileStats();
-    syncPronunciationCard();
+    syncGrowthRecord();
   },
 };
+
+/* ── 成长记录交互事件 ── */
+document.addEventListener('click', (e) => {
+  /* 时间维度切换 */
+  const timeTab = e.target.closest('#grTimeTabs .gr-tab');
+  if (timeTab) {
+    document.querySelectorAll('#grTimeTabs .gr-tab').forEach(t => t.classList.remove('active'));
+    timeTab.classList.add('active');
+    syncGrowthRecord();
+    return;
+  }
+  /* 数据维度切换 */
+  const dataTab = e.target.closest('#grDataTabs .gr-dtab');
+  if (dataTab) {
+    document.querySelectorAll('#grDataTabs .gr-dtab').forEach(t => t.classList.remove('active'));
+    dataTab.classList.add('active');
+    syncGrowthRecord();
+    return;
+  }
+  /* 时间轴播放按钮 */
+  const playBtn = e.target.closest('.gr-tl-play');
+  if (playBtn) {
+    const item = playBtn.closest('.gr-tl-item');
+    const day = item?.dataset.day;
+    if (day) {
+      /* 简单 toast 提示 */
+      const existing = document.querySelector('.gr-play-toast');
+      if (existing) existing.remove();
+      const toast = document.createElement('div');
+      toast.className = 'gr-play-toast';
+      toast.textContent = day === 'today' ? '播放今日录音' : '播放 Day ' + day + ' 录音';
+      toast.style.cssText = 'position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:rgba(40,199,183,0.9);color:#fff;padding:8px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:999;pointer-events:none;animation:grToastIn 0.3s ease';
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 1800);
+    }
+  }
+});
 
 /* ══════════════════════════════════════════
    成长分享页数据同步
@@ -2645,8 +2756,8 @@ document.querySelector(".stats-grid")?.addEventListener("click", (e) => {
     /* 跟读次数 → 跳转到练习页 */
     switchPage("practice");
   } else if (stat === "pronunciation") {
-    /* 平均发音 → 滚动到发音分析卡 */
-    document.querySelector(".pronunciation-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    /* 平均发音 → 滚动到成长记录 */
+    document.querySelector(".growth-record")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 });
 
@@ -3330,11 +3441,9 @@ document.querySelectorAll(".pricing-option").forEach((opt) => {
   });
 });
 
-/* ── 发音趋势 chart-lock 可消除 ── */
-document.querySelectorAll(".chart-lock").forEach((lock) => {
-  lock.addEventListener("click", () => {
-    lock.classList.add("dismissed");
-  });
+/* ── 成长记录会员解锁按钮 ── */
+document.querySelector('.gr-unlock button')?.addEventListener('click', () => {
+  switchPage('member');
 });
 
 /* ════════════════════════════════════════════
