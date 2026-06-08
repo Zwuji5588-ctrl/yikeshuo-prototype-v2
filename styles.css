@@ -2091,13 +2091,13 @@ svg {
 
 .fun-scroll {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   flex-wrap: wrap;
 }
 
 .fun-card {
-  flex: 1;
+  flex: none;
   min-width: calc(50% - 5px);
   max-width: calc(50% - 5px);
   padding: 14px;
@@ -2112,10 +2112,6 @@ svg {
   background: rgba(var(--cream-50-rgb), 0.85);
 }
 
-/* 鏀惰捣鏃讹細鍙樉绀哄墠涓や釜锛屽眳涓?*/
-.fun-row:not(.expanded) .fun-card:nth-child(n+3) {
-  display: none;
-}
 
 .fun-row.expanded .fun-scroll {
   justify-content: flex-start;
@@ -12176,6 +12172,7 @@ svg {
 
 /* 鈹€鈹€ 鍙ｈ闄粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
+  min-height: 127px;
   background:
     radial-gradient(circle at 88% 16%, rgba(var(--wheat-rgb), 0.18), transparent 25%),
     linear-gradient(135deg, rgba(var(--paper-rgb), 0.98), rgba(var(--moss-100-rgb), 0.78)),
