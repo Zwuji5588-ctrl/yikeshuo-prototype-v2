@@ -524,7 +524,7 @@ const growthLabels = {
   for (let i = 1; i <= 36; i++) growthLabels.all.push(i);
 })();
 
-function renderGrowthChart(metric, range) {
+function renderGrowthChart(metric, range, prefix) {
   const data = growthData[metric]?.[range] || [];
   const labels = growthLabels[range] || [];
   const W = 320, H = 100, padX = 16, padY = 14;
@@ -541,15 +541,14 @@ function renderGrowthChart(metric, range) {
   const lineD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
   const areaD = lineD + ' L' + points[points.length - 1].x.toFixed(1) + ' ' + (H - padY) + ' L' + points[0].x.toFixed(1) + ' ' + (H - padY) + ' Z';
   
-  const lineEl = document.getElementById('grLine');
-  const areaEl = document.getElementById('grArea');
-  const dotsEl = document.getElementById('grDots');
-  const labelsEl = document.getElementById('grChartLabels');
+  const lineEl = document.getElementById(prefix + 'Line');
+  const areaEl = document.getElementById(prefix + 'Area');
+  const dotsEl = document.getElementById(prefix + 'Dots');
+  const labelsEl = document.getElementById(prefix === 'gr' ? 'grChartLabels' : 'grDetailLabels');
   
   if (lineEl) lineEl.setAttribute('d', lineD);
   if (areaEl) areaEl.setAttribute('d', areaD);
   
-  /* Render dots */
   if (dotsEl) {
     dotsEl.innerHTML = '';
     const step = Math.max(1, Math.floor(points.length / 7));
@@ -565,7 +564,6 @@ function renderGrowthChart(metric, range) {
     });
   }
   
-  /* Render labels */
   if (labelsEl) {
     labelsEl.innerHTML = '';
     const step = Math.max(1, Math.floor(labels.length / 6));
@@ -579,12 +577,15 @@ function renderGrowthChart(metric, range) {
   }
 }
 
-function syncGrowthRecord() {
-  const metric = document.querySelector('#grDataTabs .gr-dtab.active')?.dataset.metric || 'pronunciation';
-  const range = document.querySelector('#grTimeTabs .gr-tab.active')?.dataset.range || 'month';
-  renderGrowthChart(metric, range);
-  
-  /* 更新 streak badge */
+function getGrowthMetric() {
+  return document.querySelector('#grDetailDataTabs .gr-dtab.active')?.dataset.metric || 'pronunciation';
+}
+
+function getGrowthRange() {
+  return document.querySelector('#grDetailTimeTabs .gr-tab.active')?.dataset.range || 'month';
+}
+
+function getGrowthStreak() {
   let streak = 3;
   try {
     const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
@@ -595,8 +596,64 @@ function syncGrowthRecord() {
       streak = data.lastDate === yesterday ? data.days + 1 : 1;
     }
   } catch {}
+  return streak;
+}
+
+function syncGrowthRecord() {
+  const metric = getGrowthMetric();
+  const range = getGrowthRange();
+  /* 渲染折叠卡片图表 */
+  renderGrowthChart(metric, range, 'gr');
+  /* 渲染详情弹窗图表 */
+  renderGrowthChart(metric, range, 'grDetail');
+  
+  const streak = getGrowthStreak();
+  const text = '已坚持 ' + streak + ' 天';
   const badge = document.getElementById('grStreakBadge');
-  if (badge) badge.textContent = '已坚持 ' + streak + ' 天';
+  const detailBadge = document.getElementById('grDetailStreak');
+  if (badge) badge.textContent = text;
+  if (detailBadge) detailBadge.textContent = text;
+}
+
+/* ── 成长记录弹窗 ── */
+function openGrowthDetail() {
+  const metric = getGrowthMetric();
+  const range = getGrowthRange();
+  /* 同步 detail tabs 状态到当前选项 */
+  document.querySelectorAll('#grDetailTimeTabs .gr-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.range === range);
+  });
+  document.querySelectorAll('#grDetailDataTabs .gr-dtab').forEach(t => {
+    t.classList.toggle('active', t.dataset.metric === metric);
+  });
+  renderGrowthChart(metric, range, 'grDetail');
+  
+  const streak = getGrowthStreak();
+  const detailBadge = document.getElementById('grDetailStreak');
+  if (detailBadge) detailBadge.textContent = '已坚持 ' + streak + ' 天';
+  
+  const sheet = document.getElementById('grDetailSheet');
+  if (sheet) {
+    sheet.removeAttribute('hidden');
+    void sheet.offsetHeight;
+    sheet.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+function closeGrowthDetail() {
+  const sheet = document.getElementById('grDetailSheet');
+  if (!sheet) return;
+  sheet.classList.remove('open');
+  document.body.style.overflow = '';
+  setTimeout(() => {
+    sheet.setAttribute('hidden', '');
+  }, 350);
+  
+  /* 同步弹窗内的选择回折叠卡片 */
+  const metric = getGrowthMetric();
+  const range = getGrowthRange();
+  renderGrowthChart(metric, range, 'gr');
 }
 
 /* 进入我的页时刷新数据 */
@@ -609,20 +666,36 @@ pageHooks.profile = {
 
 /* ── 成长记录交互事件 ── */
 document.addEventListener('click', (e) => {
-  /* 时间维度切换 */
-  const timeTab = e.target.closest('#grTimeTabs .gr-tab');
-  if (timeTab) {
-    document.querySelectorAll('#grTimeTabs .gr-tab').forEach(t => t.classList.remove('active'));
-    timeTab.classList.add('active');
-    syncGrowthRecord();
+  /* 折叠卡片点击 → 打开弹窗 */
+  if (e.target.closest('#growthRecordCard')) {
+    openGrowthDetail();
     return;
   }
-  /* 数据维度切换 */
-  const dataTab = e.target.closest('#grDataTabs .gr-dtab');
+  /* 弹窗把手点击 → 关闭 */
+  if (e.target.closest('#grDetailSheet .sheet-handle')) {
+    closeGrowthDetail();
+    return;
+  }
+  /* 详情弹窗内：时间维度切换 */
+  const timeTab = e.target.closest('#grDetailTimeTabs .gr-tab');
+  if (timeTab) {
+    document.querySelectorAll('#grDetailTimeTabs .gr-tab').forEach(t => t.classList.remove('active'));
+    timeTab.classList.add('active');
+    const metric = getGrowthMetric();
+    const range = timeTab.dataset.range;
+    renderGrowthChart(metric, range, 'grDetail');
+    renderGrowthChart(metric, range, 'gr');
+    return;
+  }
+  /* 详情弹窗内：数据维度切换 */
+  const dataTab = e.target.closest('#grDetailDataTabs .gr-dtab');
   if (dataTab) {
-    document.querySelectorAll('#grDataTabs .gr-dtab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('#grDetailDataTabs .gr-dtab').forEach(t => t.classList.remove('active'));
     dataTab.classList.add('active');
-    syncGrowthRecord();
+    const metric = dataTab.dataset.metric;
+    const range = getGrowthRange();
+    renderGrowthChart(metric, range, 'grDetail');
+    renderGrowthChart(metric, range, 'gr');
     return;
   }
   /* 时间轴播放按钮 */
@@ -631,16 +704,20 @@ document.addEventListener('click', (e) => {
     const item = playBtn.closest('.gr-tl-item');
     const day = item?.dataset.day;
     if (day) {
-      /* 简单 toast 提示 */
       const existing = document.querySelector('.gr-play-toast');
       if (existing) existing.remove();
       const toast = document.createElement('div');
       toast.className = 'gr-play-toast';
       toast.textContent = day === 'today' ? '播放今日录音' : '播放 Day ' + day + ' 录音';
-      toast.style.cssText = 'position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:rgba(40,199,183,0.9);color:#fff;padding:8px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:999;pointer-events:none;animation:grToastIn 0.3s ease';
+      toast.style.cssText = 'position:fixed;bottom:120px;left:50%;transform:translateX(-50%);background:rgba(40,199,183,0.9);color:#fff;padding:8px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:9999;pointer-events:none;animation:grToastIn 0.3s ease';
       document.body.appendChild(toast);
       setTimeout(() => toast.remove(), 1800);
     }
+  }
+  /* 弹窗内会员按钮 */
+  const memberBtn = e.target.closest('#grDetailUnlock button');
+  if (memberBtn) {
+    closeGrowthDetail();
   }
 });
 
