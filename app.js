@@ -200,7 +200,11 @@ const doSwitchPage = (target, options = {}) => {
   currentPage = target;
 
   if (!options.silent) {
-    window.location.hash = target;
+    try {
+      window.location.hash = target;
+    } catch(e) {
+      // file:// protocol fallback, ignore hash error
+    }
   }
   } catch (err) {
     console.error("switchPage error:", err);
@@ -8479,7 +8483,8 @@ pageHooks.lesson = {
     currentRound.textContent = index + 1;
     progressFill.style.width = ((index + 1) / scenes.length * 100) + "%";
 
-    document.querySelectorAll(".ss-eval-btn").forEach(b => b.classList.remove("selected"));
+    const evalBtns = document.querySelectorAll(".ss-eval-btn");
+    evalBtns.forEach(b => b.classList.remove("selected"));
   }
 
   function startTimer() {
@@ -8503,6 +8508,23 @@ pageHooks.lesson = {
     clearInterval(timerInterval);
   }
 
+  function handleEvalClick() {
+    const evalBtns = document.querySelectorAll(".ss-eval-btn");
+    evalBtns.forEach(b => b.classList.remove("selected"));
+    this.classList.add("selected");
+    
+    setTimeout(() => {
+      if (currentIndex + 1 < scenes.length) {
+        loadScene(currentIndex + 1);
+      } else {
+        answerWrap.hidden = true;
+        timerWrap.style.display = "none";
+        speakBtn.style.display = "none";
+        resultWrap.hidden = false;
+      }
+    }, 600);
+  }
+
   speakBtn?.addEventListener("click", () => {
     if (!recording) {
       recording = true;
@@ -8513,20 +8535,7 @@ pageHooks.lesson = {
   });
 
   document.querySelectorAll(".ss-eval-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".ss-eval-btn").forEach(b => b.classList.remove("selected"));
-      btn.classList.add("selected");
-      setTimeout(() => {
-        if (currentIndex + 1 < scenes.length) {
-          loadScene(currentIndex + 1);
-        } else {
-          answerWrap.hidden = true;
-          timerWrap.style.display = "none";
-          speakBtn.style.display = "none";
-          resultWrap.hidden = false;
-        }
-      }, 600);
-    });
+    btn.addEventListener("click", handleEvalClick);
   });
 
   restartBtn?.addEventListener("click", () => {
@@ -8685,20 +8694,23 @@ pageHooks.lesson = {
     {
       icon: "<span class=\"emoji emoji1f60a\"></span>",
       word: "开心",
-      main: "\"I'm over the moon right now!\"",
-      more: ["I'm so happy!", "I'm thrilled!", "That made my day!"]
+      main: "I'm over the moon!",
+      scene: "朋友告诉你好消息时，这句比 \"I'm happy\" 自然100倍，语气更有感染力。",
+      more: ["That made my day!", "I'm so stoked!", "I'm thrilled!"]
     },
     {
       icon: "<span class=\"emoji emoji1f64d\"></span>",
       word: "失落",
-      main: "\"I'm feeling a bit down today.\"",
-      more: ["I'm bummed out.", "I feel low.", "I'm not in a great mood."]
+      main: "I'm feeling a bit down.",
+      scene: "想表达心情不好但不想显得太夸张时用，语气温和，对方更容易接话。",
+      more: ["I'm bummed out.", "I'm not really feeling it today.", "I've been better."]
     },
     {
       icon: "<span class=\"emoji emoji1f633\"></span>",
       word: "尴尬",
-      main: "\"This is so awkward.\"",
-      more: ["I want to disappear.", "How embarrassing!", "I could die right now."]
+      main: "This is so awkward.",
+      scene: "真实对话里老外遇到尴尬时脱口而出的就是这句，比 \"I feel embarrassed\" 自然得多。",
+      more: ["I could die right now.", "How embarrassing!", "That was so cringe."]
     }
   ];
 
@@ -8734,7 +8746,9 @@ pageHooks.lesson = {
 
   function showAnswer() {
     const round = rounds[currentIndex];
-    answerMain.textContent = round.main;
+    answerMain.textContent = `"${round.main}"`;
+    const sceneTip = document.getElementById("epSceneTip");
+    if (sceneTip) sceneTip.textContent = round.scene;
     moreList.innerHTML = round.more.map(t => `<li>${t}</li>`).join("");
     answerWrap.hidden = false;
     recording = false;
@@ -8772,6 +8786,23 @@ pageHooks.lesson = {
   restartBtn?.addEventListener("click", () => {
     speakBtn.style.display = "flex";
     loadRound(0);
+  });
+
+  document.getElementById("epListenBtn")?.addEventListener("click", function() {
+    const round = rounds[currentIndex];
+    if ("speechSynthesis" in window) {
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(round.main);
+      utter.lang = "en-US";
+      utter.rate = 0.85;
+      speechSynthesis.speak(utter);
+    }
+    this.classList.add("playing");
+    this.innerHTML = "<span class=\"emoji emoji25b6\"></span> 播放中...";
+    setTimeout(() => {
+      this.classList.remove("playing");
+      this.innerHTML = "<span class=\"emoji emoji25b6\"></span> 听一听";
+    }, 2500);
   });
 
   const origHook = pageHooks["expression-pass"] || {};
