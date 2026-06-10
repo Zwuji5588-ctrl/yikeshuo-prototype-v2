@@ -230,17 +230,25 @@
                   <strong>每日挑战</strong>
                   <span>完成 1 句机场问路</span>
                 </article>
+                <article class="fun-card" data-target="situation-speak" role="button" tabindex="0">
+                  <strong>情境急说</strong>
+                  <span>突发场景 10秒开口</span>
+                </article>
+                <article class="fun-card" data-target="sound-scene" role="button" tabindex="0">
+                  <strong>听音辨境</strong>
+                  <span>听声音 猜场景学表达</span>
+                </article>
+                <article class="fun-card" data-target="expression-pass" role="button" tabindex="0">
+                  <strong>表达闯关</strong>
+                  <span>用英语表达各种情绪</span>
+                </article>
+                <article class="fun-card" data-target="accent-challenge" role="button" tabindex="0">
+                  <strong>口音挑战</strong>
+                  <span>模仿英美澳三种口音</span>
+                </article>
                 <article class="fun-card" data-target="word-match" role="button" tabindex="0">
                   <strong>单词消消乐</strong>
                   <span>用今天的核心词</span>
-                </article>
-                <article class="fun-card" role="button" tabindex="0">
-                  <strong>占位卡片 1</strong>
-                  <span>暂无内容</span>
-                </article>
-                <article class="fun-card" role="button" tabindex="0">
-                  <strong>占位卡片 2</strong>
-                  <span>暂无内容</span>
                 </article>
               </div>
           </section>
@@ -2476,6 +2484,264 @@
                 <span class="active"></span><span></span><span></span><span></span>
               </div>
               <button class="primary-action" type="button" data-onboarding-action="next">下一步</button>
+            </div>
+          </section>
+
+          <!-- ═══ 情境急说 sub-page ═══ -->
+          <section class="page page-situation-speak" data-page="situation-speak" aria-label="情境急说">
+            <header class="sub-nav">
+              <button class="icon-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              </button>
+              <h1>情境急说</h1>
+              <span></span>
+            </header>
+
+            <div class="ss-body">
+              <div class="ss-progress-row">
+                <span class="ss-progress-label">第 <b id="ssCurrentRound">1</b> 关 / 共 5 关</span>
+                <div class="ss-progress-bar">
+                  <div class="ss-progress-fill" id="ssProgressFill"></div>
+                </div>
+              </div>
+
+              <div class="ss-scene-card">
+                <div class="ss-scene-icon"><span class="emoji emoji1f3ac"></span></div>
+                <p class="ss-scene-text" id="ssSceneText">你在咖啡店，不小心撞到了陌生人的咖啡</p>
+              </div>
+
+              <div class="ss-timer-wrap" id="ssTimerWrap">
+                <svg class="ss-timer-ring" viewBox="0 0 100 100">
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="var(--border)" stroke-width="8"/>
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="var(--primary)" stroke-width="8"
+                    stroke-dasharray="276.46" stroke-dashoffset="0"
+                    id="ssTimerCircle" stroke-linecap="round"
+                    transform="rotate(-90 50 50)"/>
+                </svg>
+                <span class="ss-timer-count" id="ssTimerCount">10</span>
+              </div>
+
+              <button class="ss-speak-btn" id="ssSpeakBtn" type="button">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
+                </svg>
+                开始说
+              </button>
+
+              <div class="ss-answer-wrap" id="ssAnswerWrap" hidden>
+                <div class="ss-answer-label">参考答案</div>
+                <p class="ss-answer-text" id="ssAnswerText">"Oh, I'm so sorry! Let me get that cleaned up."</p>
+                <div class="ss-self-eval">
+                  <span class="ss-eval-label">你说得怎么样？</span>
+                  <div class="ss-eval-btns">
+                    <button class="ss-eval-btn" data-eval="good" type="button"><span class="emoji emoji1f60a"></span> 流畅</button>
+                    <button class="ss-eval-btn" data-eval="ok" type="button">🙂 一般</button>
+                    <button class="ss-eval-btn" data-eval="bad" type="button"><span class="emoji emoji1f604"></span><span class="emoji emoji1f4a7"></span> 卡住了</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ss-result-wrap" id="ssResultWrap" hidden>
+                <div class="ss-result-icon"><span class="emoji emoji1f389"></span></div>
+                <h2 class="ss-result-title">全部完成！</h2>
+                <p class="ss-result-sub">你已经挑战了 5 个突发场景</p>
+                <button class="ss-restart-btn" id="ssRestartBtn" type="button">再来一轮</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ═══ 听音辨境 sub-page ═══ -->
+          <section class="page page-sound-scene" data-page="sound-scene" aria-label="听音辨境">
+            <header class="sub-nav">
+              <button class="icon-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              </button>
+              <h1>听音辨境</h1>
+              <span></span>
+            </header>
+
+            <div class="sc-body">
+              <div class="sc-progress-row">
+                <span class="sc-progress-label">第 <b id="scCurrentRound">1</b> 关 / 共 3 关</span>
+                <div class="sc-progress-bar">
+                  <div class="sc-progress-fill" id="scProgressFill"></div>
+                </div>
+              </div>
+
+              <div class="sc-play-card" id="scPlayCard">
+                <div class="sc-sound-icon" id="scSoundIcon"><span class="emoji emoji1f50a"></span></div>
+                <p class="sc-sound-hint" id="scSoundHint">点击播放，听声音猜场景</p>
+                <button class="sc-play-btn" id="scPlayBtn" type="button">播放声音</button>
+              </div>
+
+              <div class="sc-clue-wrap" id="scClueWrap" hidden>
+                <div class="sc-clue-label">你听到了...</div>
+                <p class="sc-clue-text" id="scClueText"></p>
+              </div>
+
+              <div class="sc-question">这是哪个场景？</div>
+
+              <div class="sc-options" id="scOptions">
+                <button class="sc-option-btn" data-scene="咖啡店" type="button"><span class="emoji emoji2615"></span> 咖啡店</button>
+                <button class="sc-option-btn" data-scene="机场" type="button"><span class="emoji emoji2708"></span>️ 机场</button>
+                <button class="sc-option-btn" data-scene="医院" type="button"><span class="emoji emoji1f3e5"></span> 医院</button>
+                <button class="sc-option-btn" data-scene="购物中心" type="button">🛍️ 购物中心</button>
+              </div>
+
+              <div class="sc-answer-wrap" id="scAnswerWrap" hidden>
+                <div class="sc-answer-result" id="scAnswerResult"></div>
+                <div class="sc-expression-label">这个场景的核心表达</div>
+                <p class="sc-expression-text" id="scExpressionText"></p>
+                <button class="sc-repeat-btn" id="scRepeatBtn" type="button">
+                  <span class="emoji emoji1f3a4"></span> 跟读一句
+                </button>
+                <button class="sc-next-btn" id="scNextBtn" type="button">下一关 →</button>
+              </div>
+
+              <div class="sc-result-wrap" id="scResultWrap" hidden>
+                <div class="sc-result-icon"><span class="emoji emoji1f3a7"></span></div>
+                <h2 class="sc-result-title">全部通关！</h2>
+                <p class="sc-result-sub">你已经识别了 3 个真实场景</p>
+                <button class="sc-restart-btn" id="scRestartBtn" type="button">再来一轮</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ═══ 表达闯关 sub-page ═══ -->
+          <section class="page page-expression-pass" data-page="expression-pass" aria-label="表达闯关">
+            <header class="sub-nav">
+              <button class="icon-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              </button>
+              <h1>表达闯关</h1>
+              <span></span>
+            </header>
+
+            <div class="ep-body">
+              <div class="ep-progress-row">
+                <span class="ep-progress-label">第 <b id="epCurrentRound">1</b> 关 / 共 3 关</span>
+                <div class="ep-progress-bar">
+                  <div class="ep-progress-fill" id="epProgressFill"></div>
+                </div>
+              </div>
+
+              <div class="ep-emotion-card">
+                <div class="ep-emotion-icon" id="epEmotionIcon"><span class="emoji emoji1f60a"></span></div>
+                <div class="ep-emotion-label">用英语表达：</div>
+                <div class="ep-emotion-word" id="epEmotionWord">开心</div>
+              </div>
+
+              <button class="ep-speak-btn" id="epSpeakBtn" type="button">
+                <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
+                </svg>
+                开始说
+              </button>
+
+              <div class="ep-answer-wrap" id="epAnswerWrap" hidden>
+                <div class="ep-answer-label">地道表达参考</div>
+                <p class="ep-answer-main" id="epAnswerMain"></p>
+                <div class="ep-more-label">更多说法</div>
+                <ul class="ep-more-list" id="epMoreList"></ul>
+                <div class="ep-self-eval">
+                  <span class="ep-eval-label">你说得怎么样？</span>
+                  <div class="ep-eval-btns">
+                    <button class="ep-eval-btn" data-eval="good" type="button"><span class="emoji emoji1f60a"></span> 流畅</button>
+                    <button class="ep-eval-btn" data-eval="ok" type="button">🙂 一般</button>
+                    <button class="ep-eval-btn" data-eval="bad" type="button"><span class="emoji emoji1f604"></span><span class="emoji emoji1f4a7"></span> 卡住了</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ep-result-wrap" id="epResultWrap" hidden>
+                <div class="ep-result-icon"><span class="emoji emoji1f3c6"></span></div>
+                <h2 class="ep-result-title">全部闯关成功！</h2>
+                <p class="ep-result-sub">你已经学会表达 3 种情绪</p>
+                <button class="ep-restart-btn" id="epRestartBtn" type="button">再来一轮</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ═══ 口音挑战 sub-page ═══ -->
+          <section class="page page-accent-challenge" data-page="accent-challenge" aria-label="口音挑战">
+            <header class="sub-nav">
+              <button class="icon-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              </button>
+              <h1>口音挑战</h1>
+              <span></span>
+            </header>
+
+            <div class="ac-body">
+              <div class="ac-top-label">今日一句</div>
+
+              <div class="ac-sentence-card">
+                <p class="ac-sentence-text" id="acSentenceText">"I'd like a cup of tea, please."</p>
+                <div class="ac-sentence-tip" id="acSentenceTip">选择一种口音开始挑战</div>
+              </div>
+
+              <div class="ac-accents">
+
+                <div class="ac-accent-row">
+                  <div class="ac-accent-info">
+                    <span class="ac-accent-flag"><span class="emoji emoji1f1ec1f1e7"></span></span>
+                    <div>
+                      <div class="ac-accent-name">英音</div>
+                      <div class="ac-accent-desc">British English</div>
+                    </div>
+                  </div>
+                  <div class="ac-accent-actions">
+                    <button class="ac-listen-btn" data-accent="en-GB" type="button"><span class="emoji emoji25b6"></span> 听示范</button>
+                    <button class="ac-speak-btn" data-accent="en-GB" type="button"><span class="emoji emoji1f3a4"></span> 跟读</button>
+                  </div>
+                  <div class="ac-accent-done" id="acDone-en-GB" hidden>✅</div>
+                </div>
+
+                <div class="ac-accent-row">
+                  <div class="ac-accent-info">
+                    <span class="ac-accent-flag"><span class="emoji emoji1f1fa1f1f8"></span></span>
+                    <div>
+                      <div class="ac-accent-name">美音</div>
+                      <div class="ac-accent-desc">American English</div>
+                    </div>
+                  </div>
+                  <div class="ac-accent-actions">
+                    <button class="ac-listen-btn" data-accent="en-US" type="button"><span class="emoji emoji25b6"></span> 听示范</button>
+                    <button class="ac-speak-btn" data-accent="en-US" type="button"><span class="emoji emoji1f3a4"></span> 跟读</button>
+                  </div>
+                  <div class="ac-accent-done" id="acDone-en-US" hidden>✅</div>
+                </div>
+
+                <div class="ac-accent-row">
+                  <div class="ac-accent-info">
+                    <span class="ac-accent-flag">🇦🇺</span>
+                    <div>
+                      <div class="ac-accent-name">澳音</div>
+                      <div class="ac-accent-desc">Australian English</div>
+                    </div>
+                  </div>
+                  <div class="ac-accent-actions">
+                    <button class="ac-listen-btn" data-accent="en-AU" type="button"><span class="emoji emoji25b6"></span> 听示范</button>
+                    <button class="ac-speak-btn" data-accent="en-AU" type="button"><span class="emoji emoji1f3a4"></span> 跟读</button>
+                  </div>
+                  <div class="ac-accent-done" id="acDone-en-AU" hidden>✅</div>
+                </div>
+
+              </div>
+
+              <div class="ac-next-wrap" id="acNextWrap" hidden>
+                <p class="ac-next-tip"><span class="emoji emoji1f389"></span> 三种口音全部挑战完成！</p>
+                <button class="ac-next-btn" id="acNextBtn" type="button">挑战下一句 →</button>
+              </div>
+
+              <div class="ac-result-wrap" id="acResultWrap" hidden>
+                <div class="ac-result-icon">🎙️</div>
+                <h2 class="ac-result-title">全部完成！</h2>
+                <p class="ac-result-sub">你已经挑战了 3 句话的三种口音</p>
+                <button class="ac-restart-btn" id="acRestartBtn" type="button">再来一轮</button>
+              </div>
             </div>
           </section>
 

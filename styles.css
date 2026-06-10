@@ -1,5 +1,5 @@
 :root {
-  /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?     Falou Teal Editorial 鈥?Design Tokens
+  /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?     Falou Teal Editorial �?Design Tokens
      鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
   --moss-700: #1BA89D;
   --moss-600: #28C7B7;
@@ -40,7 +40,7 @@
   --text-2: #475569;
   --text-3: #6B7A99; /* WCAG AA: 4.6:1 on white, up from 3.1:1 */
 
-  /* RGB 鍒嗛噺 鈥?鐢ㄤ簬 rgba() 鍔ㄦ€侀€忔槑搴?*/
+  /* RGB 鍒嗛�?�?鐢ㄤ�?rgba() 鍔ㄦ€侀€忔槑搴?*/
   --paper-rgb: 255, 255, 255;
   --border-rgb: 226, 235, 240;
   --moss-100-rgb: 230, 250, 248;
@@ -56,7 +56,7 @@
   --surface-2-rgb: 243, 247, 248;
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Dark Theme 鈥?Design Tokens
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Dark Theme �?Design Tokens
    鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 [data-theme="dark"] {
   --moss-700: #2DD4BE;
@@ -97,7 +97,7 @@
   --text-2: #94A3B8;
   --text-3: #8896B0; /* WCAG AA: improved contrast on dark bg */
 
-  /* RGB 鍒嗛噺 鈥?鏆楄壊妯″紡 */
+  /* RGB 鍒嗛�?�?鏆楄壊妯″紡 */
   --paper-rgb: 30, 41, 59;
   --border-rgb: 51, 65, 85;
   --moss-100-rgb: 13, 43, 40;
@@ -284,11 +284,11 @@ button {
     #1A2436;
 }
 
-/* 鈹€鈹€ 绯荤粺瀛椾綋澶у皬 鈥?鍏ㄥ眬 鈹€鈹€ */
+/* 鈹€鈹€ 绯荤粺瀛椾綋澶у�?�?鍏ㄥ�?鈹€鈹€ */
 .screen[data-font-size="small"] { zoom: 0.93; }
 .screen[data-font-size="large"] { zoom: 1.07; }
 
-/* 鏀惧ぇ鏃讹細鍥哄畾楂樺害瀹瑰櫒 鈫?min-height + visible锛岄伩鍏嶈鍓唴瀹?*/
+/* 鏀惧ぇ鏃讹細鍥哄畾楂樺害瀹瑰�?�?min-height + visible锛岄伩鍏嶈鍓唴�?*/
 .screen[data-font-size="large"] .hero-card { min-height: 298px; height: auto; overflow: visible; }
 .screen[data-font-size="large"] .llc-badge { height: auto; min-height: 24px; }
 .screen[data-font-size="large"] .lock-pill { height: auto; min-height: 34px; }
@@ -345,7 +345,7 @@ button {
   margin-bottom: 20px;
 }
 
-/* 鈹€鈹€ 棣栭〉 header (72px, 24px padding) 鈹€鈹€ */
+/* 鈹€鈹€ 棣栭�?header (72px, 24px padding) 鈹€鈹€ */
 .home-header {
   display: flex;
   align-items: center;
@@ -475,7 +475,7 @@ svg {
   stroke-linejoin: round;
 }
 
-/* 鈹€鈹€ 棣栭〉 Hero 缁х画瀛︿範鍗?(345脳248, radius 32) 鈹€鈹€ */
+/* 鈹€鈹€ 棣栭�?Hero 缁х画瀛︿範鍗?(345�?48, radius 32) 鈹€鈹€ */
 .hero-card {
   position: relative;
   height: 298px;
@@ -489,7 +489,7 @@ svg {
   border: 1px solid rgba(var(--border-rgb), 0.56);
 }
 
-/* 鈹€鈹€ 涓婇儴鍦烘櫙鍖?112px 鈹€鈹€ */
+/* 鈹€鈹€ 涓婇儴鍦烘櫙�?112px 鈹€鈹€ */
 .hero-scene {
   position: absolute;
   inset: 0;
@@ -563,7 +563,7 @@ svg {
   transform: rotate(-16deg);
 }
 
-/* 鈹€鈹€ 鍦烘櫙涓殑灏忛笩 72脳72 鈹€鈹€ */
+/* 鈹€鈹€ 鍦烘櫙涓殑灏忛�?72�?2 鈹€鈹€ */
 .bird-hero {
   right: 16px;
   bottom: 2px;
@@ -572,7 +572,7 @@ svg {
   filter: drop-shadow(0 6px 12px rgba(15, 23, 42, 0.12));
 }
 
-/* 鈹€鈹€ 涓嬮儴鍐呭鍖?padding 24 鈹€鈹€ */
+/* 鈹€鈹€ 涓嬮儴鍐呭�?padding 24 鈹€鈹€ */
 .hero-body {
   position: absolute;
   left: 0;
@@ -661,7 +661,7 @@ svg {
   white-space: nowrap;
 }
 
-/* 鈹€鈹€ 涓?CTA height 54, radius 18, dark green 鈹€鈹€ */
+/* 鈹€鈹€ �?CTA height 54, radius 18, dark green 鈹€鈹€ */
 .hero-cta {
   width: 100%;
   height: 54px;
@@ -931,7 +931,7 @@ svg {
   margin-top: 16px;
 }
 
-/* 鈹€鈹€ 3. 浠婃棩瀛︿範鐜?(345脳142, radius 28) 鈹€鈹€ */
+/* 鈹€鈹€ 3. 浠婃棩瀛︿範鐜?(345�?42, radius 28) 鈹€鈹€ */
 .learning-loop {
   min-height: 142px;
   padding: 20px;
@@ -1068,7 +1068,7 @@ svg {
   font-weight: 620;
 }
 
-/* 鈹€鈹€ 4. Micro Progress Card (345脳96, radius 24) 鈹€鈹€ */
+/* 鈹€鈹€ 4. Micro Progress Card (345�?6, radius 24) 鈹€鈹€ */
 .micro-progress {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1116,7 +1116,7 @@ svg {
   line-height: 16px;
 }
 
-/* 鈹€鈹€ 5. Bird Encouragement Card (345脳92, radius 24) 鈹€鈹€ */
+/* 鈹€鈹€ 5. Bird Encouragement Card (345�?2, radius 24) 鈹€鈹€ */
 .bird-note {
   min-height: 92px;
   display: grid;
@@ -1208,7 +1208,7 @@ svg {
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Learning Page (瀛︿範椤? 鈥?New Design
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Learning Page (瀛︿範椤? �?New Design
    鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 /* 鈹€鈹€ 1. Learn Header: 72px 鈹€鈹€ */
@@ -1263,7 +1263,7 @@ svg {
   fill: currentColor;
 }
 
-/* 鈹€鈹€ 2. Path Map: 345脳250, radius 28 鈹€鈹€ */
+/* 鈹€鈹€ 2. Path Map: 345�?50, radius 28 鈹€鈹€ */
 .path-map {
   position: relative;
   height: 250px;
@@ -1421,7 +1421,7 @@ svg {
   line-height: 20px;
 }
 
-/* 鈹€鈹€ 3. Current Lesson Card: 345脳180, radius 30 鈹€鈹€ */
+/* 鈹€鈹€ 3. Current Lesson Card: 345�?80, radius 30 鈹€鈹€ */
 .learn-lesson-card {
   min-height: 180px;
   margin-top: 16px;
@@ -1534,7 +1534,7 @@ svg {
   transform: scale(0.97);
 }
 
-/* 鈹€鈹€ 4. Four-Step Learning Flow: 345脳170, radius 28 鈹€鈹€ */
+/* 鈹€鈹€ 4. Four-Step Learning Flow: 345�?70, radius 28 鈹€鈹€ */
 .step-flow {
   min-height: 157px;
   margin-top: 16px;
@@ -1631,7 +1631,7 @@ svg {
   height: 14px;
 }
 
-/* 鈹€鈹€ 5. Reward Preview: 345脳110, radius 26 鈹€鈹€ */
+/* 鈹€鈹€ 5. Reward Preview: 345�?10, radius 26 鈹€鈹€ */
 .reward-preview {
   min-height: 110px;
   display: grid;
@@ -2091,13 +2091,13 @@ svg {
 
 .fun-scroll {
   display: flex;
-  justify-content: flex-start;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
 }
 
 .fun-card {
-  flex: none;
+  flex: 1;
   min-width: calc(50% - 5px);
   max-width: calc(50% - 5px);
   padding: 14px;
@@ -2110,15 +2110,6 @@ svg {
 .fun-card:active {
   transform: scale(0.97);
   background: rgba(var(--cream-50-rgb), 0.85);
-}
-
-
-.fun-row.expanded .fun-scroll {
-  justify-content: flex-start;
-}
-
-.fun-row.expanded .fun-card {
-  flex: none;
 }
 
 .fun-card strong {
@@ -2183,7 +2174,7 @@ svg {
   text-align: center;
 }
 
-/* 鍦烘櫙绛涢€夋爣绛?*/
+/* 鍦烘櫙绛涢€夋爣�?*/
 .scenario-filter-chips {
   display: flex;
   gap: 8px;
@@ -2212,7 +2203,7 @@ svg {
   color: var(--moss-700);
 }
 
-/* 宸茬瓫閫夐殣钘?*/
+/* 宸茬瓫閫夐殣�?*/
 .scenario-list.filtered-free article:not([data-scene]) {
   display: none;
 }
@@ -2321,7 +2312,7 @@ svg {
   opacity: 0.6;
 }
 
-/* 闃呰绛涢€夋诞灞?*/
+/* 闃呰绛涢€夋诞�?*/
 .reading-filter-overlay {
   position: absolute;
   inset: 0;
@@ -2438,7 +2429,7 @@ svg {
   color: var(--moss-700);
 }
 
-/* 鈹€鈹€ 闃呰瀵艰埅锛氫笅鎷?+ 浜岀骇鑳跺泭婊氬姩 鈹€鈹€ */
+/* 鈹€鈹€ 闃呰瀵艰埅锛氫笅�?+ 浜岀骇鑳跺泭婊氬�?鈹€鈹€ */
 .reading-nav-bar {
   display: flex;
   align-items: center;
@@ -2875,7 +2866,7 @@ svg {
   50% { box-shadow: 0 0 0 8px rgba(var(--moss-500-rgb), 0); }
 }
 
-/* 杈瑰惉杈硅楂樹寒 */
+/* 杈瑰惉杈硅楂樹�?*/
 .reader-content .reading-active {
   background: linear-gradient(90deg, rgba(var(--moss-100-rgb), 0.9), rgba(var(--moss-100-rgb), 0.3));
   border-radius: 6px;
@@ -2919,7 +2910,7 @@ svg {
 .reader-progress:hover span i { display: block; }
 .reader-progress { cursor: pointer; }
 
-/* 鈹€鈹€ 閫変腑鍒掔嚎鑿滃崟 鈹€鈹€ */
+/* 鈹€鈹€ 閫変腑鍒掔嚎鑿滃�?鈹€鈹€ */
 .highlight-menu {
   position: fixed;
   z-index: 100;
@@ -3026,7 +3017,7 @@ svg {
   pointer-events: auto;
 }
 
-/* hidden 灞炴€ц鐩?flex */
+/* hidden 灞炴€ц�?flex */
 .longpress-menu[hidden] {
   display: none;
 }
@@ -3225,7 +3216,7 @@ svg {
 
 #quizRetryBtn { height: 38px; padding: 0 20px; }
 
-/* 寮€鍙ｈ CTA */
+/* 寮€鍙ｈ�?CTA */
 .reader-speak {
   margin: 0 4px 16px;
   padding: 16px;
@@ -3249,7 +3240,7 @@ svg {
   width: 100%;
 }
 
-/* 搴曢儴杩斿洖鏍?*/
+/* 搴曢儴杩斿洖�?*/
 /* 鈹€鈹€ Aa 璁剧疆闈㈡澘 鈹€鈹€ */
 .reader-aa-panel { margin: 8px 4px 0; padding: 12px 16px; border: 1px solid rgba(var(--border-rgb), 0.72); border-radius: 16px; background: var(--paper); }
 .reader-aa-panel[hidden] { display: none; }
@@ -3263,13 +3254,13 @@ svg {
 .toggle-btn.active { background: var(--moss-600) !important; border-color: var(--moss-600) !important; }
 .action-btn { background: rgba(var(--moss-100-rgb), 0.6) !important; color: var(--moss-700) !important; border-color: rgba(var(--moss-500-rgb), 0.26) !important; font-weight: 600 !important; display: flex; align-items: center; justify-content: center; }
 
-/* 鈹€鈹€ 绔犺妭瀵艰埅 鈹€鈹€ */
+/* 鈹€鈹€ 绔犺妭瀵艰�?鈹€鈹€ */
 .reader-bottom-bar { margin: 0 4px 24px; display: flex; align-items: center; }
 .chapter-nav { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .chapter-nav button { flex: 1; height: 38px; border: 1px solid rgba(var(--moss-500-rgb), 0.26); border-radius: 999px; background: rgba(var(--moss-100-rgb), 0.6); color: var(--moss-700); font-size: 13px; font-weight: 600; }
 .chapter-nav span { font-size: 12px; font-weight: 600; color: var(--clay); white-space: nowrap; }
 
-/* ═══ 翻书效果动画 ═══ */
+/* ══�?翻书效果动画 ══�?*/
 .page-reader[data-page-effect="simulation"] {
   perspective: 1500px;
 }
@@ -3317,7 +3308,7 @@ svg {
 .toc-num { width: 24px; height: 24px; border-radius: 50%; background: rgba(var(--border-rgb), 0.2); color: var(--clay); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .toc-title { font-size: 14px; color: var(--ink); }
 
-/* 鈹€鈹€ Reader UI 鏄鹃殣鎺у埗 鈹€鈹€ */
+/* 鈹€鈹€ Reader UI 鏄鹃殣鎺у�?鈹€鈹€ */
 .page-reader .reader-top-bar,
 .page-reader .reader-bottom-bar,
 .page-reader .reader-progress {
@@ -3335,7 +3326,7 @@ svg {
   visibility: visible;
 }
 
-/* 椤堕儴鏍忥細鍦嗚鑳跺泭鍗＄墖 */
+/* 椤堕儴鏍忥細鍦嗚鑳跺泭鍗＄�?*/
 .page-reader .reader-top-bar {
   position: sticky;
   top: 8px;
@@ -3348,7 +3339,7 @@ svg {
   margin: 0 12px;
 }
 
-/* 搴曢儴鏍忥細鍦嗚鑳跺泭鍗＄墖 */
+/* 搴曢儴鏍忥細鍦嗚鑳跺泭鍗＄�?*/
 .page-reader .reader-bottom-bar {
   position: absolute;
   bottom: 8px;
@@ -3386,13 +3377,13 @@ svg {
   border-radius: 18px;
 }
 
-/* 鈹€鈹€ 闃呰鍣ㄤ富棰?鈹€鈹€ */
+/* 鈹€鈹€ 闃呰鍣ㄤ富�?鈹€鈹€ */
 .page-reader[data-reader-theme="dark"] { background: #1a1a2e; }
 .page-reader[data-reader-theme="dark"] .reader-content,.page-reader[data-reader-theme="dark"] .reader-content h1,.page-reader[data-reader-theme="dark"] .reader-content p { color: #d4d4e8; }
 .page-reader[data-reader-theme="sepia"] { background: #f4ecd8; }
 .page-reader[data-reader-theme="sepia"] .reader-content,.page-reader[data-reader-theme="sepia"] .reader-content h1,.page-reader[data-reader-theme="sepia"] .reader-content p { color: #5c4f3b; }
 
-/* 闃呰鍒楄〃绌虹姸鎬?*/
+/* 闃呰鍒楄〃绌虹姸�?*/
 .reading-empty {
   display: flex;
   flex-direction: column;
@@ -3867,7 +3858,7 @@ svg {
   box-shadow: 0 7px 20px rgba(15, 23, 42, 0.035);
 }
 
-/* 鈺愨晲鈺?鏈湀姒傝 鈺愨晲鈺?*/
+/* 鈺愨晲鈺?鏈湀姒傝�?鈺愨晲鈺?*/
 .month-card {
   margin-top: 16px;
   padding: 16px;
@@ -4069,7 +4060,7 @@ svg {
   display: none;
 }
 
-/* 钖勫急闊虫爣鏍囩 */
+/* 钖勫急闊虫爣鏍囩�?*/
 .weak-phonemes {
   display: flex;
   align-items: center;
@@ -4560,7 +4551,7 @@ svg {
   box-shadow: 0 8px 18px rgba(95, 131, 95, 0.16);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Lesson Page 鈥?image-style speaking lesson
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Lesson Page �?image-style speaking lesson
    鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 .page-lesson-detail {
@@ -5769,7 +5760,7 @@ svg {
   max-height: calc(100vh - 340px);
   overflow-y: auto;
   scroll-behavior: smooth;
-  /* 隐藏滚动条 */
+  /* 隐藏滚动�?*/
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE/Edge */
 }
@@ -6354,7 +6345,7 @@ svg {
   text-align: center;
 }
 
-/* 鈹€鈹€ CTA 鍖?鈹€鈹€ */
+/* 鈹€鈹€ CTA �?鈹€鈹€ */
 .onboard-cta {
   margin-top: 18px;
   text-align: center;
@@ -7089,7 +7080,7 @@ svg {
   pointer-events: auto;
 }
 
-/* 鈺愨晲鈺?鎴愰暱鍥炴斁娴眰 鈺愨晲鈺?*/
+/* 鈺愨晲鈺?鎴愰暱鍥炴斁娴�?鈺愨晲鈺?*/
 .replay-modal {
   position: absolute;
   z-index: 10;
@@ -7965,7 +7956,7 @@ svg {
   font-size: 14px;
 }
 
-/* 查词弹窗单词行样式 */
+/* 查词弹窗单词行样�?*/
 .dict-word-row {
   display: flex;
   flex-direction: column;
@@ -8020,13 +8011,13 @@ svg {
   transform: scale(1.05);
 }
 
-/* 例句播放按钮悬停不变大 */
+/* 例句播放按钮悬停不变�?*/
 .dict-example-play-btn:hover {
   transform: none;
   border-color: var(--moss-700);
 }
 
-/* 点击播放后变深青色 */
+/* 点击播放后变深青�?*/
 .dict-word-play-btn.playing,
 .dict-example-play-btn.playing {
   background: var(--moss-500);
@@ -8965,7 +8956,7 @@ svg {
   box-shadow: 0 8px 18px rgba(95, 131, 95, 0.16);
 }
 
-/* 鈹€鈹€ 鍗曡瘝缁冧範 5 妯″紡鍗＄墖 鈹€鈹€ */
+/* 鈹€鈹€ 鍗曡瘝缁冧範 5 妯″紡鍗＄�?鈹€鈹€ */
 
 .wp-panel[hidden] {
   display: none;
@@ -9136,7 +9127,7 @@ svg {
 }
 
 .wp-example::before {
-  content: "例句：";
+  content: "例句�?;
   position: absolute;
   top: 6px;
   left: 14px;
@@ -9201,7 +9192,7 @@ svg {
 }
 
 /* 鈹€鈹€ 鐪嬫ā寮忔搷浣滄爮 鈹€鈹€ */
-/* 看模式操作栏 — 固定在页面底部，不随卡片内容变化 */
+/* 看模式操作栏 �?固定在页面底部，不随卡片内容变化 */
 .page-word-practice .wp-actions[data-wp-actions="look"] {
   display: flex;
   align-items: center;
@@ -9246,7 +9237,7 @@ svg {
   color: var(--moss-600);
 }
 
-/* 鈹€鈹€ 鍚ā寮?鈹€鈹€ */
+/* 鈹€鈹€ 鍚ā�?鈹€鈹€ */
 .wp-listen-player {
   display: flex;
   flex-direction: column;
@@ -9326,7 +9317,7 @@ svg {
   line-height: 20px;
 }
 
-/* 鈹€鈹€ 鎷兼ā寮?鈹€鈹€ */
+/* 鈹€鈹€ 鎷兼ā�?鈹€鈹€ */
 .wp-spell-hint {
   color: var(--clay);
   font-size: 13px;
@@ -9440,7 +9431,7 @@ svg {
   font-size: 13px;
 }
 
-/* 鈹€鈹€ 鐢ㄦā寮?鈹€鈹€ */
+/* 鈹€鈹€ 鐢ㄦā�?鈹€鈹€ */
 .wp-use-context {
   padding: 18px 14px;
   margin-top: 6px;
@@ -9530,7 +9521,7 @@ svg {
   bottom: 216px;
 }
 
-/* 鈹€鈹€ 璇存ā寮忔寜浣忚窡璇绘爮 鈹€鈹€ */
+/* 鈹€鈹€ 璇存ā寮忔寜浣忚窡璇绘�?鈹€鈹€ */
 .wp-speak-bar {
   position: absolute;
   bottom: 68px;
@@ -9657,7 +9648,7 @@ svg {
   stroke: var(--moss-600);
 }
 
-/* 鈺愨晲鈺?鍗曡瘝娑堟秷涔?sub-page 鈺愨晲鈺?*/
+/* 鈺愨晲鈺?鍗曡瘝娑堟秷�?sub-page 鈺愨晲鈺?*/
 
 .wm-difficulty,
 .wm-theme {
@@ -9836,7 +9827,7 @@ svg {
   gap: 16px;
 }
 
-/* 閰嶅鏂瑰潡 */
+/* 閰嶅鏂瑰�?*/
 .wm-tile {
   display: flex;
   align-items: center;
@@ -10053,7 +10044,7 @@ svg {
   user-select: none;
 }
 
-/* 鍗曞厓闊?/ 娓呰緟闊?鈥?缁胯壊 */
+/* 鍗曞厓闊?/ 娓呰緟闊?�?缁胯�?*/
 .phonetics-sub-tabs span[data-filter-value="monophthong"],
 .phonetics-sub-tabs span[data-filter-value="voiceless"] {
   color: #5F8B5F;
@@ -10068,7 +10059,7 @@ svg {
   background: #5F8B5F;
 }
 
-/* 鍙屽厓闊?/ 娴婅緟闊?鈥?鏆栭粍 */
+/* 鍙屽厓闊?/ 娴婅緟闊?�?鏆栭�?*/
 .phonetics-sub-tabs span[data-filter-value="diphthong"],
 .phonetics-sub-tabs span[data-filter-value="voiced"] {
   color: #C49B3F;
@@ -10178,7 +10169,7 @@ svg {
   pointer-events: none;
 }
 
-/* 闊虫爣璇︽儏娴眰 */
+/* 闊虫爣璇︽儏娴�?*/
 .phonetics-detail {
   position: absolute;
   left: 0;
@@ -10203,7 +10194,7 @@ svg {
   transform: translateY(24px);
 }
 
-/* phonetics-detail 鍦ㄥ瓙椤甸潰涓樉绀烘椂 tab-bar 宸茬敱 subpage-open 闅愯棌锛屾棤闇€浣嶇Щ */
+/* phonetics-detail 鍦ㄥ瓙椤甸潰涓樉绀烘椂 tab-bar 宸茬�?subpage-open 闅愯棌锛屾棤闇€浣嶇Щ */
 
 .phonetics-detail-handle {
   width: 36px;
@@ -10275,7 +10266,7 @@ svg {
   height: 18px;
 }
 
-/* 搴曢儴鎿嶄綔鏍忥細鍚彂闊?+ 褰曢煶瀵规瘮 宸﹀彸鎺掑垪 */
+/* 搴曢儴鎿嶄綔鏍忥細鍚彂闊?+ 褰曢煶瀵规�?宸﹀彸鎺掑垪 */
 .phonetics-detail-actions {
   display: flex;
   gap: 8px;
@@ -10933,7 +10924,7 @@ svg {
   font-weight: 650;
 }
 
-/* 浠婃棩鎺ㄨ崘鍗＄墖 */
+/* 浠婃棩鎺ㄨ崘鍗＄�?*/
 .ld-today-card {
   display: flex;
   flex-direction: column;
@@ -11100,7 +11091,7 @@ svg {
   justify-content: center;
 }
 
-/* 对话场景 - 微信聊天框样式 */
+/* 对话场景 - 微信聊天框样�?*/
 .ld-transcript-lines[data-type="dialog"] {
   display: flex;
   flex-direction: column;
@@ -11621,9 +11612,8 @@ svg {
   }
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲
-   v3.5 杈呭姪 UI锛氳鍐呮彁绀?/ 閿佸畾 Toast / 闊宠妭鎷嗗垎
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲 */
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨�?   v3.5 杈呭�?UI锛氳鍐呮彁绀?/ 閿佸�?Toast / 闊宠妭鎷嗗垎
+   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨�?*/
 
 .inline-tip {
   position: absolute;
@@ -11694,8 +11684,7 @@ svg {
   border: 1px solid rgba(var(--moss-500-rgb), 0.2);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲
-   Lesson step cards 鈥?鍚?鎳?璇?鐢?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲 */
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨�?   Lesson step cards �?�?�?�?�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨�?*/
 
 /* Step 1: Listen (audio-only, no text) */
 .listen-visual {
@@ -11774,7 +11763,7 @@ svg {
   font-weight: 550;
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Step 3: 鍐?鈥?scene dialogue card & slots
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   Step 3: �?�?scene dialogue card & slots
    鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 /* 鈹€鈹€ 鍦烘櫙瀵硅瘽鍗＄墖 鈹€鈹€ */
@@ -11841,7 +11830,7 @@ svg {
   min-width: 120px;
 }
 
-/* 鎻愮ず鎸夐挳 鈫?鍦?浣?姘旀场宸﹁竟澶栭潰 */
+/* 鎻愮ず鎸夐挳 �?�?�?姘旀场宸﹁竟澶栭�?*/
 .ws-hint-btn {
   order: 0;
   flex-shrink: 0;
@@ -11862,7 +11851,7 @@ svg {
   transform: scale(0.94);
 }
 
-/* 鈹€鈹€ 杈撳叆妗?鈫?宓屽叆姘旀场鍐?鈹€鈹€ */
+/* 鈹€鈹€ 杈撳叆妗?�?宓屽叆姘旀场鍐?鈹€鈹€ */
 .ws-input-bubble {
   position: relative;
   min-height: 42px;
@@ -11903,7 +11892,7 @@ svg {
 .ws-input-bubble.has-value .wi-prompt {
   display: none;
 }
-/* 姝ｇ‘ / 閿欒 鈫?鍙嶆槧鍦ㄦ皵娉¤竟妗嗕笂 */
+/* 姝ｇ�?/ 閿欒�?�?鍙嶆槧鍦ㄦ皵娉¤竟妗嗕�?*/
 .ws-you .ws-content.correct-bubble {
   border-color: var(--moss-500);
   background: rgba(var(--primary-rgb),0.08);
@@ -12005,7 +11994,7 @@ svg {
   width: 100%;
 }
 
-/* 鈹€鈹€ 鑷畾涔夌‘璁ゅ脊绐?鈹€鈹€ */
+/* 鈹€鈹€ 鑷畾涔夌‘璁ゅ脊�?鈹€鈹€ */
 .confirm-overlay {
   position: absolute;
   inset: 0;
@@ -12073,9 +12062,7 @@ svg {
   color: #fff;
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   棣栭〉 Falou Teal Editorial 閰嶈壊
-   鍒犻櫎姝ゅ潡鍗冲彲鎭㈠鍘熻壊
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   棣栭�?Falou Teal Editorial 閰嶈�?   鍒犻櫎姝ゅ潡鍗冲彲鎭㈠鍘熻�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 /* 鈹€鈹€ 鍏ㄥ眬瀹瑰櫒锛堟墍鏈夐〉闈級 鈹€鈹€ */
 .page-home.active ~ .tab-bar,
@@ -12099,7 +12086,7 @@ svg {
   box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.05);
 }
 
-/* 鈹€鈹€ Hero 鍗?鈹€鈹€ */
+/* 鈹€鈹€ Hero �?鈹€鈹€ */
 .page-home .hero-card {
   background:
     linear-gradient(155deg, rgba(var(--paper-rgb),0.98), rgba(var(--surface-2-rgb), 0.94)),
@@ -12108,7 +12095,7 @@ svg {
   box-shadow: 0 8px 32px rgba(15, 23, 42, 0.06);
 }
 
-/* 鈹€鈹€ 鍦烘櫙鎻掑浘 鈥斺€?teal 鍖?鈹€鈹€ */
+/* 鈹€鈹€ 鍦烘櫙鎻掑浘 鈥斺�?teal �?鈹€鈹€ */
 .page-home .scene::before {
   background:
     radial-gradient(circle at 82% 8%, rgba(var(--primary-rgb), 0.16), transparent 22%),
@@ -12149,26 +12136,25 @@ svg {
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
 }
 
-/* 鈹€鈹€ 棣栭〉鍓爣棰?鈹€鈹€ */
+/* 鈹€鈹€ 棣栭〉鍓爣�?鈹€鈹€ */
 .page-home .home-sub {
   color: var(--muted);
 }
 
-/* 鈹€鈹€ 搴曢儴 Tab锛氫粎棣栭〉婵€娲绘€佸彉 teal 鈹€鈹€ */
+/* 鈹€鈹€ 搴曢�?Tab锛氫粎棣栭〉婵€娲绘€佸彉 teal 鈹€鈹€ */
 .page-home.active ~ .tab-bar .tab.active {
   color: var(--moss-600);
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   瀛︿範椤?Tab 婵€娲绘€?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   瀛︿範椤?Tab 婵€娲绘�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 .page-learn.active ~ .tab-bar .tab.active {
   color: var(--moss-600);
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   缁冧範椤?Falou Teal Editorial 閰嶈壊
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   缁冧範椤?Falou Teal Editorial 閰嶈�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 /* 鈹€鈹€ 鍙ｈ闄粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
@@ -12246,10 +12232,10 @@ svg {
   background: rgba(var(--warm-coral-rgb), 0.12); color: #FF8E72;
 }
 
-/* tile 瑙掓爣 */
+/* tile 瑙掓�?*/
 .page-practice .tile-badge { background: var(--moss-600); }
 
-/* 鈹€鈹€ 瓒ｅ懗璁粌鍗＄墖 鈹€鈹€ */
+/* 鈹€鈹€ 瓒ｅ懗璁粌鍗＄�?鈹€鈹€ */
 .page-practice .fun-card {
   border-color: rgba(var(--border-rgb), 0.66);
   background: rgba(var(--paper-rgb), 0.76);
@@ -12258,14 +12244,13 @@ svg {
 /* 鈹€鈹€ section 鏍囬鎸夐挳 鈹€鈹€ */
 .page-practice .section-title button { color: var(--moss-600); }
 
-/* 鈹€鈹€ 缁冧範椤?Tab 婵€娲绘€?鈹€鈹€ */
+/* 鈹€鈹€ 缁冧範椤?Tab 婵€娲绘�?鈹€鈹€ */
 .page-practice.active ~ .tab-bar .tab.active {
   color: var(--moss-600);
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   闃呰椤碉紙鍒楄〃锛塅alou Teal Editorial 閰嶈壊
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   闃呰椤碉紙鍒楄〃锛塅alou Teal Editorial 閰嶈�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
 /* 鈹€鈹€ 缁х画闃呰鍗?鈹€鈹€ */
 .page-reading .continue-reading {
@@ -12316,7 +12301,7 @@ svg {
   color: var(--purple);
 }
 
-/* 鈹€鈹€ 鍒嗙被 Tab 鈹€鈹€ */
+/* 鈹€鈹€ 鍒嗙�?Tab 鈹€鈹€ */
 .page-reading .level.active {
   border-color: rgba(var(--primary-rgb), 0.24);
   background: var(--moss-100);
@@ -12353,22 +12338,21 @@ svg {
 /* 鈹€鈹€ 绌虹姸鎬?鈹€鈹€ */
 .page-reading .reading-empty svg { color: rgba(var(--muted-rgb), 0.36); }
 
-/* 鈹€鈹€ 杈瑰惉杈硅妯箙 鈹€鈹€ */
+/* 鈹€鈹€ 杈瑰惉杈硅妯�?鈹€鈹€ */
 .page-reading .listen-read {
   border-color: rgba(var(--primary-rgb), 0.18);
   background: var(--moss-100);
 }
 
-/* 鈹€鈹€ 闃呰鍒楄〃 Tab 婵€娲绘€?鈹€鈹€ */
+/* 鈹€鈹€ 闃呰鍒楄�?Tab 婵€娲绘�?鈹€鈹€ */
 .page-reading.active ~ .tab-bar .tab.active {
   color: var(--moss-600);
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   闃呰鍣紙姝ｆ枃锛塅alou Teal Editorial 閰嶈壊
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   闃呰鍣紙姝ｆ枃锛塅alou Teal Editorial 閰嶈�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
-/* 鈹€鈹€ 鍗曡瘝涓嬪垝绾?鈹€鈹€ */
+/* 鈹€鈹€ 鍗曡瘝涓嬪垝�?鈹€鈹€ */
 .page-reader .reader-content .word {
   border-bottom-color: rgba(var(--primary-rgb), 0.32);
 }
@@ -12395,7 +12379,7 @@ svg {
   height: 15px;
 }
 
-/* 鈹€鈹€ 瀛椾綋/鍚鎸夐挳婵€娲?鈹€鈹€ */
+/* 鈹€鈹€ 瀛椾�?鍚鎸夐挳婵€�?鈹€鈹€ */
 .page-reader .font-btn.active,
 .page-reader .font-btn[data-listen="active"] {
   border-color: rgba(var(--primary-rgb), 0.24);
@@ -12403,7 +12387,7 @@ svg {
   color: var(--paper);
 }
 
-/* 鈹€鈹€ 闃呰鍣?Tab 婵€娲绘€?鈹€鈹€ */
+/* 鈹€鈹€ 闃呰鍣?Tab 婵€娲绘�?鈹€鈹€ */
 .page-reader.active ~ .tab-bar .tab.active {
   color: var(--moss-600);
   background: rgba(var(--moss-100-rgb), 0.9);
@@ -12432,10 +12416,9 @@ svg {
   height: 16px;
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鎴戠殑椤?Falou Teal Editorial 閰嶈壊
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鎴戠殑椤?Falou Teal Editorial 閰嶈�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
-/* 鈹€鈹€ 椤堕儴娓愬彉鍗?鈹€鈹€ */
+/* 鈹€鈹€ 椤堕儴娓愬彉�?鈹€鈹€ */
 .page-profile .profile-hero {
   background:
     radial-gradient(circle at 88% 20%, rgba(var(--wheat-rgb), 0.18), transparent 24%),
@@ -12461,7 +12444,7 @@ svg {
   background: rgba(var(--moss-100-rgb), 0.62);
 }
 
-/* 鈹€鈹€ 杩炵画鎵撳崱鍗?鈹€鈹€ */
+/* 鈹€鈹€ 杩炵画鎵撳崱�?鈹€鈹€ */
 .page-profile .streak-card {
   border-color: rgba(var(--wheat-rgb), 0.24);
   background:
@@ -12517,7 +12500,7 @@ svg {
   color: var(--ink);
 }
 
-/* 鈹€鈹€ 琛ョ/鍒嗕韩鍗?鈹€鈹€ */
+/* 鈹€鈹€ 琛ョ�?鍒嗕韩鍗?鈹€鈹€ */
 .page-profile .makeup-card p,
 .page-profile .share-card p { color: var(--moss-600); }
 .page-profile .makeup-card button,
@@ -12533,7 +12516,7 @@ svg {
 }
 .page-profile .settings-link em { color: var(--moss-600); }
 
-/* ═══ 成长记录统一大卡片 ═══ */
+/* ══�?成长记录统一大卡�?══�?*/
 .growth-record {
   margin-top: 16px;
   padding: 20px 18px 16px;
@@ -12601,7 +12584,7 @@ svg {
   color: var(--moss-600);
 }
 
-/* 趋势图 */
+/* 趋势�?*/
 .gr-chart-wrap {
   position: relative;
   height: 120px;
@@ -12677,7 +12660,7 @@ svg {
   color: var(--moss-600);
 }
 
-/* 成长时间轴 */
+/* 成长时间�?*/
 .gr-timeline {
   position: relative;
   padding-left: 20px;
@@ -12907,17 +12890,15 @@ svg {
 /* 鈹€鈹€ 閫€鍑虹櫥褰?鈹€鈹€ */
 .page-settings .logout-button { background: rgba(var(--warm-coral-rgb), 0.08); }
 
-/* 鈹€鈹€ 鎴戠殑椤?Tab 婵€娲绘€?鈹€鈹€ */
+/* 鈹€鈹€ 鎴戠殑椤?Tab 婵€娲绘�?鈹€鈹€ */
 .page-profile.active ~ .tab-bar .tab.active {
   color: var(--moss-600);
   background: rgba(var(--moss-100-rgb), 0.9);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鍏变韩缁勪欢 Falou Teal 瑕嗙洊
-   锛堣绋嬮〉/璇嶅簱/闄粌/闊虫爣绛夊叡鐢級
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鍏变韩缁勪欢 Falou Teal 瑕嗙�?   锛堣绋嬮�?璇嶅�?闄�?闊虫爣绛夊叡鐢�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
-/* 鈹€鈹€ 杩斿洖鎸夐挳 / 娆＄骇瀵艰埅 鈹€鈹€ */
+/* 鈹€鈹€ 杩斿洖鎸夐挳 / 娆＄骇瀵艰�?鈹€鈹€ */
 .page-lesson-detail .back-button,
 .page-coach .back-button,
 .page-vocab .back-button,
@@ -12930,7 +12911,7 @@ svg {
 .page-coach .round-ghost,
 .page-vocab .round-ghost { background: rgba(var(--paper-rgb),0.78); }
 
-/* 鈹€鈹€ 璇剧▼椤碉紙ls-* 绫讳负 Flutter 1:1 澶嶅埢锛屼娇鐢ㄥ浐瀹氳壊鍊硷紝鏃犻渶 var 瑕嗗啓锛?鈹€鈹€ */
+/* 鈹€鈹€ 璇剧▼椤碉紙ls-* 绫讳�?Flutter 1:1 澶嶅埢锛屼娇鐢ㄥ浐瀹氳壊鍊硷紝鏃犻�?var 瑕嗗啓锛?鈹€鈹€ */
 
 /* 鈹€鈹€ flash 鍗℃寜閽?鈹€鈹€ */
 .page-vocab .flash-card button {
@@ -12981,7 +12962,7 @@ svg {
   border-color: rgba(var(--muted-rgb),0.18);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鍙ｈ闄粌椤?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鍙ｈ闄粌�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 .page-coach .coach-scene p { color: var(--moss-600); }
 .page-coach .mini-bird { background: rgba(var(--paper-rgb),0.78); }
 .page-coach .bubble.ai { background: rgba(var(--paper-rgb),0.88); }
@@ -13020,7 +13001,7 @@ svg {
   color: var(--clay);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鍗曡瘝娑堟秷涔?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鍗曡瘝娑堟秷�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 .page-word-match .wm-difficulty button,
 .page-word-match .wm-theme button {
   background: rgba(var(--paper-rgb),0.74);
@@ -13102,31 +13083,31 @@ svg {
   border-color: rgba(var(--primary-rgb),0.22);
 }
 
-/* 鍗曞厓闊?鈥?缁胯壊鏂囧瓧 */
+/* 鍗曞厓闊?�?缁胯壊鏂囧瓧 */
 .page-phonetics .phonetics-phonemes button[data-vowel="monophthong"] {
   color: #5F8B5F;
   border-color: rgba(95, 139, 95, 0.3);
 }
 
-/* 鍙屽厓闊?鈥?妫曡壊鏂囧瓧 */
+/* 鍙屽厓闊?�?妫曡壊鏂囧瓧 */
 .page-phonetics .phonetics-phonemes button[data-vowel="diphthong"] {
   color: #C49B3F;
   border-color: rgba(196, 155, 63, 0.3);
 }
 
-/* 娓呰緟闊?鈥?缁胯壊鏂囧瓧 */
+/* 娓呰緟闊?�?缁胯壊鏂囧瓧 */
 .page-phonetics .phonetics-phonemes button[data-voice="voiceless"] {
   color: #5F8B5F;
   border-color: rgba(95, 139, 95, 0.3);
 }
 
-/* 娴婅緟闊?鈥?妫曡壊鏂囧瓧 */
+/* 娴婅緟闊?�?妫曡壊鏂囧瓧 */
 .page-phonetics .phonetics-phonemes button[data-voice="voiced"] {
   color: #C49B3F;
   border-color: rgba(196, 155, 63, 0.3);
 }
 
-/* 閫変腑鎬佽鐩栧垎绫婚鑹?*/
+/* 閫変腑鎬佽鐩栧垎绫婚�?*/
 .page-phonetics .phonetics-phonemes button.selected {
   background: var(--moss-100);
   border-color: rgba(var(--primary-rgb),0.3);
@@ -13149,8 +13130,7 @@ svg {
   color: var(--moss-600);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   璁剧疆椤?/ 鍏ㄥ眬璁剧疆缁勪欢
-   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   璁剧疆椤?/ 鍏ㄥ眬璁剧疆缁勪�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 .page-settings .settings-link,
 .page-settings .settings-row {
   border-color: rgba(var(--border-rgb),0.68);
@@ -13171,7 +13151,7 @@ svg {
   background: rgba(var(--moss-100-rgb),0.62);
 }
 
-/* 鈹€鈹€ 鍓╀綑椤甸潰 Tab 婵€娲绘€?鈹€鈹€ */
+/* 鈹€鈹€ 鍓╀綑椤甸潰 Tab 婵€娲绘�?鈹€鈹€ */
 .page-lesson-detail.active ~ .tab-bar .tab.active,
 .page-coach.active ~ .tab-bar .tab.active,
 .page-vocab.active ~ .tab-bar .tab.active,
@@ -13366,7 +13346,7 @@ svg {
   box-shadow: 0 6px 18px rgba(var(--primary-rgb), 0.26);
 }
 
-/* 鈹€鈹€ 浼氬憳璐拱椤?鈹€鈹€ */
+/* 鈹€鈹€ 浼氬憳璐拱�?鈹€鈹€ */
 .member-hero {
   margin: 0 20px 6px;
   padding: 4px 0 12px;
@@ -13631,7 +13611,7 @@ svg {
   color: rgba(var(--muted-rgb), 0.75);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鏀惰棌椤?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   鏀惰棌�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 .fav-tabs {
   display: flex;
   justify-content: center;
@@ -13715,7 +13695,7 @@ svg {
   color: var(--clay);
 }
 
-/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   姣忔棩鎸戞垬椤?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
+/* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   姣忔棩鎸戞垬�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 .dc-today {
   margin: 0 16px 20px;
   padding: 24px 20px;
@@ -14453,7 +14433,7 @@ svg {
   flex-direction: column;
 }
 
-/* ��Ͽ�Ƭ */
+/* ��Ͽ��?*/
 .ab-diagnosis {
   background: var(--paper);
   border: 1px solid rgba(var(--border-rgb), 0.52);
@@ -14648,4 +14628,902 @@ svg {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/*  �龳��˵  */
+.page-situation-speak .ss-body {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.ss-progress-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ss-progress-label {
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.ss-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(var(--border-rgb), 0.4);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.ss-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 99px;
+  transition: width 0.4s ease;
+  width: 20%;
+}
+
+.ss-scene-card {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.ss-scene-icon {
+  font-size: 32px;
+  margin-bottom: 12px;
+}
+
+.ss-scene-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.ss-timer-wrap {
+  position: relative;
+  width: 90px;
+  height: 90px;
+}
+
+.ss-timer-ring {
+  width: 90px;
+  height: 90px;
+}
+
+.ss-timer-count {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.ss-speak-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  padding: 14px 32px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.ss-speak-btn:active {
+  transform: scale(0.96);
+}
+
+.ss-speak-btn.recording {
+  background: #e53e3e;
+  animation: ss-pulse 1s infinite;
+}
+
+@keyframes ss-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.ss-answer-wrap {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ss-answer-label {
+  font-size: 12px;
+  color: var(--clay);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ss-answer-text {
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.6;
+  font-style: italic;
+}
+
+.ss-self-eval {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ss-eval-label {
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.ss-eval-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.ss-eval-btn {
+  flex: 1;
+  padding: 8px 4px;
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 12px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ss-eval-btn:active,
+.ss-eval-btn.selected {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.ss-result-wrap {
+  text-align: center;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ss-result-icon {
+  font-size: 48px;
+}
+
+.ss-result-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ss-result-sub {
+  font-size: 14px;
+  color: var(--clay);
+}
+
+.ss-restart-btn {
+  margin-top: 8px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  padding: 14px 36px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/*  �����澳  */
+.page-sound-scene .sc-body {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.sc-progress-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sc-progress-label {
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.sc-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(var(--border-rgb), 0.4);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.sc-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 99px;
+  transition: width 0.4s ease;
+  width: 33%;
+}
+
+.sc-play-card {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 28px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-sound-icon {
+  font-size: 40px;
+  transition: transform 0.3s ease;
+}
+
+.sc-sound-icon.playing {
+  animation: sc-bounce 0.6s infinite alternate;
+}
+
+@keyframes sc-bounce {
+  from { transform: scale(1); }
+  to { transform: scale(1.2); }
+}
+
+.sc-sound-hint {
+  font-size: 14px;
+  color: var(--clay);
+}
+
+.sc-play-btn {
+  background: var(--primary);
+  color: #fff;
+order: none;
+  border-radius: 99px;
+  padding: 10px 28px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.sc-play-btn:active {
+  transform: scale(0.96);
+}
+
+.sc-clue-wrap {
+  width: 100%;
+  background: rgba(var(--cream-50-rgb), 0.6);
+  border: 1px solid rgba(var(--border-rgb), 0.4);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.sc-clue-label {
+  font-size: 11px;
+  color: var(--clay);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+
+.sc-clue-text {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
+.sc-question {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  align-self: flex-start;
+}
+
+.sc-options {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.sc-option-btn {
+  padding: 16px 8px;
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 16px;
+  background: rgba(var(--paper-rgb), 0.7);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: var(--ink);
+}
+
+.sc-option-btn:active {
+  transform: scale(0.96);
+}
+
+.sc-option-btn.correct {
+  background: rgba(72, 187, 120, 0.2);
+  border-color: #48bb78;
+  color: #276749;
+}
+
+.sc-option-btn.wrong {
+  background: rgba(229, 62, 62, 0.15);
+  border-color: #e53e3e;
+  color: #c53030;
+}
+
+.sc-option-btn:disabled {
+  cursor: default;
+}
+
+.sc-answer-wrap {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.sc-answer-result {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sc-expression-label {
+  font-size: 11px;
+  color: var(--clay);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  align-self: flex-start;
+}
+
+.sc-expression-text {
+  font-size: 15px;
+  color: var(--ink);
+  line-height: 1.6;
+  font-style: italic;
+  align-self: flex-start;
+}
+
+.sc-repeat-btn {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--primary);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sc-repeat-btn:active {
+  background: var(--primary);
+  color: #fff;
+}
+
+.sc-next-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.sc-next-btn:active {
+  transform: scale(0.96);
+}
+
+.sc-result-wrap {
+  text-align: center;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.sc-result-icon {
+  font-size: 48px;
+}
+
+.sc-result-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sc-result-sub {
+  font-size: 14px;
+  color: var(--clay);
+}
+
+.sc-restart-btn {
+  margin-top: 8px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  padding: 14px 36px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/*  ���ﴳ��  */
+.page-expression-pass .ep-body {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.ep-progress-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ep-progress-label {
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.ep-progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(var(--border-rgb), 0.4);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.ep-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 99px;
+  transition: width 0.4s ease;
+  width: 33%;
+}
+
+.ep-emotion-card {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 32px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.ep-emotion-icon {
+  font-size: 52px;
+  animation: ep-float 3s ease-in-out infinite;
+}
+
+@keyframes ep-float {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+  100% { transform: translateY(0); }
+}
+
+.ep-emotion-label {
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.ep-emotion-word {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ep-speak-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  padding: 14px 32px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.ep-speak-btn:active {
+  transform: scale(0.96);
+}
+
+.ep-speak-btn.recording {
+  background: #e53e3e;
+  animation: ep-pulse 1s infinite;
+}
+
+@keyframes ep-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.ep-answer-wrap {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ep-answer-label,
+.ep-more-label {
+  font-size: 11px;
+  color: var(--clay);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ep-answer-main {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary);
+  font-style: italic;
+}
+
+.ep-more-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ep-more-list li {
+  font-size: 14px;
+  color: var(--ink);
+  padding-left: 12px;
+  position: relative;
+}
+
+.ep-more-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  color: var(--primary);
+}
+
+.ep-self-eval {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.ep-eval-label {
+  font-size: 13px;
+  color: var(--clay);
+}
+
+.ep-eval-btns {
+  display: flex;
+  gap: 8px;
+}
+
+.ep-eval-btn {
+  flex: 1;
+  padding: 8px 4px;
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 12px;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: var(--ink);
+}
+
+.ep-eval-btn:active,
+.ep-eval-btn.selected {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.ep-result-wrap {
+  text-align: center;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ep-result-icon {
+  font-size: 48px;
+}
+
+.ep-result-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ep-result-sub {
+  font-size: 14px;
+  color: var(--clay);
+}
+
+.ep-restart-btn {
+  margin-top: 8px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  padding: 14px 36px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/*  ������ս  */
+.page-accent-challenge .ac-body {
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.ac-top-label {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--clay);
+  font-weight: 600;
+}
+
+.ac-sentence-card {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.8);
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 20px;
+  padding: 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ac-sentence-text {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.5;
+  font-style: italic;
+}
+
+.ac-sentence-tip {
+  font-size: 12px;
+  color: var(--clay);
+}
+
+.ac-accents {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ac-accent-row {
+  width: 100%;
+  background: rgba(var(--paper-rgb), 0.7);
+  border: 1px solid rgba(var(--border-rgb), 0.5);
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: border-color 0.3s ease;
+}
+
+.ac-accent-row.completed {
+  border-color: #48bb78;
+  background: rgba(72, 187, 120, 0.08);
+}
+
+.ac-accent-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.ac-accent-flag {
+  font-size: 24px;
+}
+
+.ac-accent-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ac-accent-desc {
+  font-size: 11px;
+  color: var(--clay);
+  margin-top: 2px;
+}
+
+.ac-accent-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ac-listen-btn {
+  padding: 7px 12px;
+  border: 1px solid rgba(var(--border-rgb), 0.6);
+  border-radius: 10px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ac-listen-btn:active,
+.ac-listen-btn.playing {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.ac-speak-btn {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ac-speak-btn:active {
+  transform: scale(0.96);
+}
+
+.ac-speak-btn.recording {
+  background: #e53e3e;
+  animation: ac-pulse 1s infinite;
+}
+
+@keyframes ac-pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.ac-accent-done {
+  font-size: 18px;
+}
+
+.ac-next-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ac-next-tip {
+  font-size: 14px;
+  color: var(--clay);
+  text-align: center;
+}
+
+.ac-next-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.ac-next-btn:active {
+  transform: scale(0.96);
+}
+
+.ac-result-wrap {
+  text-align: center;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ac-result-icon {
+  font-size: 48px;
+}
+
+.ac-result-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ac-result-sub {
+  font-size: 14px;
+  color: var(--clay);
+}
+
+.ac-restart-btn {
+  margin-top: 8px;
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 99px;
+  padding: 14px 36px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
 }

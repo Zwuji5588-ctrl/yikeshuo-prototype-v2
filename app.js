@@ -2838,13 +2838,18 @@ document.querySelector(".stats-grid")?.addEventListener("click", (e) => {
   }
 });
 
-/* 趣味训练 "更多" 展开/收起 */
-const funMoreBtn = document.querySelector("[data-fun-more]");
-const funRow = document.querySelector(".fun-row");
-
-funMoreBtn?.addEventListener("click", () => {
-  const expanded = funRow?.classList.toggle("expanded");
-  funMoreBtn.textContent = expanded ? "收起" : "更多";
+/* 趣味训练新卡片点击事件 */
+document.querySelector("[data-target='situation-speak']")?.addEventListener("click", () => {
+  doSwitchPage("situation-speak");
+});
+document.querySelector("[data-target='sound-scene']")?.addEventListener("click", () => {
+  doSwitchPage("sound-scene");
+});
+document.querySelector("[data-target='expression-pass']")?.addEventListener("click", () => {
+  doSwitchPage("expression-pass");
+});
+document.querySelector("[data-target='accent-challenge']")?.addEventListener("click", () => {
+  doSwitchPage("accent-challenge");
 });
 
 /* 场景训练 — 筛选 */
@@ -8425,3 +8430,480 @@ pageHooks.lesson = {
     setTheme(!isDark);
   });
 })();
+
+/* ═══ 情境急说 ═══ */
+(function () {
+  const scenes = [
+    { text: "你在咖啡店，不小心撞到了陌生人的咖啡", answer: "Oh, I'm so sorry! Let me get that cleaned up." },
+    { text: "电梯门要关了，有人正在跑来", answer: "Hold on! I'll hold the door for you." },
+    { text: "朋友突然问你这个周末有什么安排", answer: "I haven't made any plans yet. Want to hang out?" },
+    { text: "结账时发现钱包没带", answer: "I'm so embarrassed, I forgot my wallet." },
+    { text: "路人问你怎么去最近的地铁站", answer: "Sure! Go straight and turn left at the corner." }
+  ];
+
+  let currentIndex = 0;
+  let timerInterval = null;
+  let timeLeft = 10;
+  let recording = false;
+
+  const speakBtn = document.getElementById("ssSpeakBtn");
+  const timerCount = document.getElementById("ssTimerCount");
+  const timerCircle = document.getElementById("ssTimerCircle");
+  const answerWrap = document.getElementById("ssAnswerWrap");
+  const answerText = document.getElementById("ssAnswerText");
+  const resultWrap = document.getElementById("ssResultWrap");
+  const sceneText = document.getElementById("ssSceneText");
+  const progressFill = document.getElementById("ssProgressFill");
+  const currentRound = document.getElementById("ssCurrentRound");
+  const restartBtn = document.getElementById("ssRestartBtn");
+  const timerWrap = document.getElementById("ssTimerWrap");
+
+  const totalDash = 276.46;
+
+  function loadScene(index) {
+    currentIndex = index;
+    timeLeft = 10;
+    recording = false;
+    clearInterval(timerInterval);
+
+    sceneText.textContent = scenes[index].text;
+    answerText.textContent = `"${scenes[index].answer}"`;
+    answerWrap.hidden = true;
+    resultWrap.hidden = true;
+    timerWrap.style.display = "flex";
+    speakBtn.style.display = "flex";
+    speakBtn.classList.remove("recording");
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 开始说`;
+    timerCount.textContent = "10";
+    timerCircle.style.strokeDashoffset = "0";
+    currentRound.textContent = index + 1;
+    progressFill.style.width = ((index + 1) / scenes.length * 100) + "%";
+
+    document.querySelectorAll(".ss-eval-btn").forEach(b => b.classList.remove("selected"));
+  }
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      timeLeft--;
+      timerCount.textContent = timeLeft;
+      timerCircle.style.strokeDashoffset = totalDash * (1 - timeLeft / 10);
+      if (timeLeft <= 0) {
+        clearInterval(timerInterval);
+        showAnswer();
+      }
+    }, 1000);
+  }
+
+  function showAnswer() {
+    recording = false;
+    speakBtn.classList.remove("recording");
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 开始说`;
+    answerWrap.hidden = false;
+    clearInterval(timerInterval);
+  }
+
+  speakBtn?.addEventListener("click", () => {
+    if (!recording) {
+      recording = true;
+      speakBtn.classList.add("recording");
+      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 说话中...`;
+      startTimer();
+    }
+  });
+
+  document.querySelectorAll(".ss-eval-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".ss-eval-btn").forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      setTimeout(() => {
+        if (currentIndex + 1 < scenes.length) {
+          loadScene(currentIndex + 1);
+        } else {
+          answerWrap.hidden = true;
+          timerWrap.style.display = "none";
+          speakBtn.style.display = "none";
+          resultWrap.hidden = false;
+        }
+      }, 600);
+    });
+  });
+
+  restartBtn?.addEventListener("click", () => {
+    timerWrap.style.display = "flex";
+    speakBtn.style.display = "flex";
+    loadScene(0);
+  });
+
+  const origHook = pageHooks["situation-speak"] || {};
+  pageHooks["situation-speak"] = {
+    onEnter() {
+      loadScene(0);
+      if (origHook.onEnter) origHook.onEnter();
+    },
+    onLeave() {
+      clearInterval(timerInterval);
+      recording = false;
+      if (origHook.onLeave) origHook.onLeave();
+    }
+  };
+})();
+
+/* ═══ 听音辨境 ═══ */
+(function () {
+  const rounds = [
+    {
+      scene: "咖啡店",
+      clue: "咖啡机研磨声、轻音乐、有人在点单、杯子碰撞声...",
+      expression: '"Can I get a latte, please?"',
+      options: ["咖啡店", "机场", "医院", "购物中心"]
+    },
+    {
+      scene: "机场",
+      clue: "广播报站声、行李箱滚轮声、嘈杂人群、登机提示音...",
+      expression: '"Where is the boarding gate?"',
+      options: ["咖啡店", "机场", "医院", "购物中心"]
+    },
+    {
+      scene: "医院",
+      clue: "安静走廊、广播叫号声、消毒水气味描述、轻声说话...",
+      expression: '"I\'d like to make an appointment."',
+      options: ["咖啡店", "机场", "医院", "购物中心"]
+    }
+  ];
+
+  let currentIndex = 0;
+
+  const currentRound = document.getElementById("scCurrentRound");
+  const progressFill = document.getElementById("scProgressFill");
+  const playBtn = document.getElementById("scPlayBtn");
+  const soundIcon = document.getElementById("scSoundIcon");
+  const clueWrap = document.getElementById("scClueWrap");
+  const clueText = document.getElementById("scClueText");
+  const optionBtns = document.querySelectorAll(".sc-option-btn");
+  const answerWrap = document.getElementById("scAnswerWrap");
+  const answerResult = document.getElementById("scAnswerResult");
+  const expressionText = document.getElementById("scExpressionText");
+  const nextBtn = document.getElementById("scNextBtn");
+  const resultWrap = document.getElementById("scResultWrap");
+  const restartBtn = document.getElementById("scRestartBtn");
+  const repeatBtn = document.getElementById("scRepeatBtn");
+
+  function loadRound(index) {
+    currentIndex = index;
+    const round = rounds[index];
+    currentRound.textContent = index + 1;
+    progressFill.style.width = ((index + 1) / rounds.length * 100) + "%";
+    clueWrap.hidden = true;
+    clueText.textContent = round.clue;
+    answerWrap.hidden = true;
+    resultWrap.hidden = false;
+    resultWrap.hidden = true;
+    soundIcon.classList.remove("playing");
+    playBtn.textContent = "播放声音";
+    playBtn.disabled = false;
+    optionBtns.forEach(btn => {
+      btn.classList.remove("correct", "wrong");
+      btn.disabled = false;
+    });
+  }
+
+  playBtn?.addEventListener("click", () => {
+    soundIcon.classList.add("playing");
+    playBtn.textContent = "播放中...";
+    playBtn.disabled = true;
+    clueWrap.hidden = false;
+    clueText.textContent = rounds[currentIndex].clue;
+    setTimeout(() => {
+      soundIcon.classList.remove("playing");
+      playBtn.textContent = "再听一遍";
+      playBtn.disabled = false;
+    }, 2000);
+  });
+
+  optionBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const selected = btn.dataset.scene;
+      const correct = rounds[currentIndex].scene;
+      optionBtns.forEach(b => b.disabled = true);
+      if (selected === correct) {
+        btn.classList.add("correct");
+        answerResult.textContent = "✅ 答对了！";
+      } else {
+        btn.classList.add("wrong");
+        optionBtns.forEach(b => {
+          if (b.dataset.scene === correct) b.classList.add("correct");
+        });
+        answerResult.textContent = "<span class=\"emoji emoji2716\"></span> 答错了，正确答案是" + correct;
+      }
+      expressionText.textContent = rounds[currentIndex].expression;
+      answerWrap.hidden = false;
+    });
+  });
+
+  repeatBtn?.addEventListener("click", () => {
+    const text = rounds[currentIndex].expression.replace(/"/g, "");
+    if ("speechSynthesis" in window) {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-US";
+      speechSynthesis.speak(utter);
+    }
+    repeatBtn.textContent = "<span class=\"emoji emoji1f50a\"></span> 播放中...";
+    setTimeout(() => {
+      repeatBtn.textContent = "<span class=\"emoji emoji1f3a4\"></span> 跟读一句";
+    }, 2000);
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    if (currentIndex + 1 < rounds.length) {
+      loadRound(currentIndex + 1);
+    } else {
+      answerWrap.hidden = true;
+      resultWrap.hidden = false;
+    }
+  });
+
+  restartBtn?.addEventListener("click", () => {
+    loadRound(0);
+  });
+
+  const origHook = pageHooks["sound-scene"] || {};
+  pageHooks["sound-scene"] = {
+    onEnter() {
+      loadRound(0);
+      if (origHook.onEnter) origHook.onEnter();
+    },
+    onLeave() {
+      if (origHook.onLeave) origHook.onLeave();
+    }
+  };
+})();
+
+/* ═══ 表达闯关 ═══ */
+(function () {
+  const rounds = [
+    {
+      icon: "<span class=\"emoji emoji1f60a\"></span>",
+      word: "开心",
+      main: "\"I'm over the moon right now!\"",
+      more: ["I'm so happy!", "I'm thrilled!", "That made my day!"]
+    },
+    {
+      icon: "<span class=\"emoji emoji1f64d\"></span>",
+      word: "失落",
+      main: "\"I'm feeling a bit down today.\"",
+      more: ["I'm bummed out.", "I feel low.", "I'm not in a great mood."]
+    },
+    {
+      icon: "<span class=\"emoji emoji1f633\"></span>",
+      word: "尴尬",
+      main: "\"This is so awkward.\"",
+      more: ["I want to disappear.", "How embarrassing!", "I could die right now."]
+    }
+  ];
+
+  let currentIndex = 0;
+  let recording = false;
+
+  const currentRound = document.getElementById("epCurrentRound");
+  const progressFill = document.getElementById("epProgressFill");
+  const emotionIcon = document.getElementById("epEmotionIcon");
+  const emotionWord = document.getElementById("epEmotionWord");
+  const speakBtn = document.getElementById("epSpeakBtn");
+  const answerWrap = document.getElementById("epAnswerWrap");
+  const answerMain = document.getElementById("epAnswerMain");
+  const moreList = document.getElementById("epMoreList");
+  const resultWrap = document.getElementById("epResultWrap");
+  const restartBtn = document.getElementById("epRestartBtn");
+  const evalBtns = document.querySelectorAll(".ep-eval-btn");
+
+  function loadRound(index) {
+    currentIndex = index;
+    recording = false;
+    const round = rounds[index];
+    currentRound.textContent = index + 1;
+    progressFill.style.width = ((index + 1) / rounds.length * 100) + "%";
+    emotionIcon.innerHTML = round.icon;
+    emotionWord.textContent = round.word;
+    answerWrap.hidden = true;
+    resultWrap.hidden = true;
+    speakBtn.classList.remove("recording");
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 开始说`;
+    evalBtns.forEach(b => b.classList.remove("selected"));
+  }
+
+  function showAnswer() {
+    const round = rounds[currentIndex];
+    answerMain.textContent = round.main;
+    moreList.innerHTML = round.more.map(t => `<li>${t}</li>`).join("");
+    answerWrap.hidden = false;
+    recording = false;
+    speakBtn.classList.remove("recording");
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 再说一次`;
+  }
+
+  speakBtn?.addEventListener("click", () => {
+    if (!recording) {
+      recording = true;
+      speakBtn.classList.add("recording");
+      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 说话中...`;
+      setTimeout(() => {
+        showAnswer();
+      }, 2500);
+    }
+  });
+
+  evalBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      evalBtns.forEach(b => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      setTimeout(() => {
+        if (currentIndex + 1 < rounds.length) {
+          loadRound(currentIndex + 1);
+        } else {
+          answerWrap.hidden = true;
+          speakBtn.style.display = "none";
+          resultWrap.hidden = false;
+        }
+      }, 600);
+    });
+  });
+
+  restartBtn?.addEventListener("click", () => {
+    speakBtn.style.display = "flex";
+    loadRound(0);
+  });
+
+  const origHook = pageHooks["expression-pass"] || {};
+  pageHooks["expression-pass"] = {
+    onEnter() {
+      speakBtn.style.display = "flex";
+      loadRound(0);
+      if (origHook.onEnter) origHook.onEnter();
+    },
+    onLeave() {
+      if (origHook.onLeave) origHook.onLeave();
+    }
+  };
+})();
+
+/* ═══ 口音挑战 ═══ */
+(function () {
+  const sentences = [
+    "I'd like a cup of tea, please.",
+    "Can't you just leave it alone?",
+    "It's a beautiful day outside."
+  ];
+
+  const accents = ["en-GB", "en-US", "en-AU"];
+  let currentSentence = 0;
+  let completedAccents = new Set();
+
+  const sentenceText = document.getElementById("acSentenceText");
+  const sentenceTip = document.getElementById("acSentenceTip");
+  const nextWrap = document.getElementById("acNextWrap");
+  const nextBtn = document.getElementById("acNextBtn");
+  const resultWrap = document.getElementById("acResultWrap");
+  const restartBtn = document.getElementById("acRestartBtn");
+  const listenBtns = document.querySelectorAll(".ac-listen-btn");
+  const speakBtns = document.querySelectorAll(".ac-speak-btn");
+
+  function loadSentence(index) {
+    currentSentence = index;
+    completedAccents = new Set();
+    sentenceText.textContent = `"${sentences[index]}"`;
+    sentenceTip.textContent = "选择一种口音开始挑战";
+    nextWrap.hidden = true;
+    resultWrap.hidden = true;
+    accents.forEach(a => {
+      const done = document.getElementById(`acDone-${a}`);
+      if (done) done.hidden = true;
+      const row = done?.closest(".ac-accent-row");
+      if (row) row.classList.remove("completed");
+    });
+    listenBtns.forEach(b => b.classList.remove("playing"));
+    speakBtns.forEach(b => {
+      b.classList.remove("recording");
+      b.innerHTML = "<span class=\"emoji emoji1f3a4\"></span> 跟读";
+    });
+  }
+
+  function checkAllDone() {
+    if (completedAccents.size === accents.length) {
+      sentenceTip.innerHTML = "<span class=\"emoji emoji1f389\"></span> 三种口音全部完成！";
+      nextWrap.hidden = false;
+    }
+  }
+
+  listenBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const accent = btn.dataset.accent;
+      const text = sentences[currentSentence];
+      if ("speechSynthesis" in window) {
+        speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = accent;
+        utter.rate = 0.9;
+        speechSynthesis.speak(utter);
+      }
+      btn.classList.add("playing");
+      btn.innerHTML = "<span class=\"emoji emoji25b6\"></span> 播放中...";
+      setTimeout(() => {
+        btn.classList.remove("playing");
+        btn.innerHTML = "<span class=\"emoji emoji25b6\"></span> 听示范";
+      }, 2500);
+    });
+  });
+
+  speakBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const accent = btn.dataset.accent;
+      btn.classList.add("recording");
+      btn.innerHTML = "<span class=\"emoji emoji1f3a4\"></span> 说话中...";
+      setTimeout(() => {
+        btn.classList.remove("recording");
+        btn.innerHTML = "<span class=\"emoji emoji1f3a4\"></span> 再试";
+        completedAccents.add(accent);
+        const done = document.getElementById(`acDone-${accent}`);
+        if (done) done.hidden = false;
+        const row = done?.closest(".ac-accent-row");
+        if (row) row.classList.add("completed");
+        checkAllDone();
+      }, 2000);
+    });
+  });
+
+  nextBtn?.addEventListener("click", () => {
+    if (currentSentence + 1 < sentences.length) {
+      loadSentence(currentSentence + 1);
+    } else {
+      nextWrap.hidden = true;
+      resultWrap.hidden = false;
+    }
+  });
+
+  restartBtn?.addEventListener("click", () => {
+    loadSentence(0);
+  });
+
+  const origHook = pageHooks["accent-challenge"] || {};
+  pageHooks["accent-challenge"] = {
+    onEnter() {
+      loadSentence(0);
+      if (origHook.onEnter) origHook.onEnter();
+    },
+    onLeave() {
+      speechSynthesis.cancel();
+      if (origHook.onLeave) origHook.onLeave();
+    }
+  };
+})();
+
+/* 修复四个新页面返回按钮 */
+["situation-speak", "sound-scene", "expression-pass", "accent-challenge"].forEach(pageName => {
+  const page = document.querySelector(`[data-page="${pageName}"]`);
+  const backBtn = page?.querySelector("[data-back]");
+  backBtn?.addEventListener("click", () => {
+    doSwitchPage("practice");
+  });
+});
