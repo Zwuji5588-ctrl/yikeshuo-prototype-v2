@@ -1,3 +1,6 @@
+/* ── localStorage 数据迁移 ── */
+try { STORE.migrate(); } catch(e) {}
+
 const tabs = document.querySelectorAll(".tab");
 const pages = document.querySelectorAll(".page");
 const screen = document.querySelector(".screen");
@@ -547,6 +550,11 @@ pageHooks.profile = {
 
 /* ── 成长记录交互事件 ── */
 document.addEventListener('click', (e) => {
+  /* 成就徽章全部按钮 */
+  if (e.target.closest('[data-action="open-badge"]')) {
+    openBadgeModal();
+    return;
+  }
   /* 折叠卡片点击 → 打开弹窗 */
   if (e.target.closest('#growthRecordCard')) {
     openGrowthDetail();

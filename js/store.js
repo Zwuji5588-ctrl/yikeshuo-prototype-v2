@@ -1,6 +1,8 @@
 /* ── 统一 localStorage 封装 & key 常量 ── */
 const STORE = {
-  /* key 常量（唯一来源，消除字面量散布） */
+  /* key 常量（唯一来源，消除字面量散布）
+   * 统一使用 yks_ 前缀，旧 key 用于数据迁移
+   */
   KEYS: Object.freeze({
     STREAK:                 "yks_streak",
     WORDS:                  "yks_words",
@@ -14,14 +16,40 @@ const STORE = {
     DAILY_CHALLENGE:        "yks_daily_challenge",
     WORD_MATCH:             "yks_word_match",
     NOTIFICATIONS:          "yks_notifications",
-    ONBOARDING_COMPLETE:    "yikeshouOnboardingComplete",
-    USER_LEVEL:             "yikeshouUserLevel",
-    FONT_SIZE:              "yikeshouFontSize",
-    REPLAY_UNLOCKED:        "yikeshouReplayUnlocked",
-    DARK_THEME:             "yikeshuo-theme",
     READER_PROGRESS:        "yks_reader_progress",
     WP_PROGRESS:            "yks_wp_progress",
+    /* 统一前缀的新 key */
+    ONBOARDING_COMPLETE:    "yks_onboarding_complete",
+    USER_LEVEL:             "yks_user_level",
+    FONT_SIZE:              "yks_font_size",
+    REPLAY_UNLOCKED:       "yks_replay_unlocked",
+    DARK_THEME:            "yks_dark_theme",
   }),
+
+  /* 旧 key 映射到新 key（用于数据迁移） */
+  LEGACY_KEYS: Object.freeze({
+    "yikeshouOnboardingComplete": "yks_onboarding_complete",
+    "yikeshouUserLevel":          "yks_user_level",
+    "yikeshouFontSize":           "yks_font_size",
+    "yikeshouReplayUnlocked":     "yks_replay_unlocked",
+    "yikeshuo-theme":             "yks_dark_theme",
+  }),
+
+  /** 初始化时迁移旧数据 */
+  migrate() {
+    for (const [legacyKey, newKey] of Object.entries(this.LEGACY_KEYS)) {
+      const oldValue = localStorage.getItem(legacyKey);
+      if (oldValue !== null) {
+        const newValue = localStorage.getItem(newKey);
+        if (newValue === null) {
+          // 新 key 不存在，迁移旧数据
+          localStorage.setItem(newKey, oldValue);
+        }
+        // 可选：删除旧 key
+        // localStorage.removeItem(legacyKey);
+      }
+    }
+  },
 
   /** 读 JSON，失败返回 fallback */
   getJSON(key, fallback = {}) {
