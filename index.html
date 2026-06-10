@@ -714,26 +714,6 @@
               </div>
             </section>
 
-            <!-- ═══ 数据统计 ═══ -->
-            <section class="stats-grid" aria-label="学习数据">
-              <article role="button" tabindex="0" data-stat="streak">
-                <strong>3</strong>
-                <span>累计天数</span>
-              </article>
-              <article role="button" tabindex="0" data-stat="words">
-                <strong>18</strong>
-                <span>掌握词汇</span>
-              </article>
-              <article role="button" tabindex="0" data-stat="speaking">
-                <strong>42</strong>
-                <span>跟读次数</span>
-              </article>
-              <article role="button" tabindex="0" data-stat="pronunciation">
-                <strong>76</strong>
-                <span>平均发音</span>
-              </article>
-            </section>
-
             <!-- ═══ 连续打卡 Milestone ═══ -->
             <section class="streak-card" aria-label="连续打卡">
               <div class="streak-flame" aria-hidden="true">
@@ -753,15 +733,6 @@
                 <span>昨天漏签了</span>
                 <button type="button" class="streak-makeup-btn" id="streakMakeupBtn">补签</button>
               </div>
-            </section>
-
-            <!-- ═══ 本月概览 ═══ -->
-            <section class="month-card" aria-label="本月学习概览">
-              <div class="section-title">
-                <span id="monthTitle">5 月概览</span>
-                <span class="month-summary" id="monthSummary">已学 18 天</span>
-              </div>
-              <div class="month-grid" id="monthGrid" aria-hidden="true"></div>
             </section>
 
             <!-- ═══ 成长记录（折叠卡片）═══ -->
@@ -798,7 +769,7 @@
             <section class="badge-section extended-section" aria-label="成就徽章">
               <div class="section-title">
                 <span>成就徽章</span>
-                <button type="button">全部</button>
+                <button type="button" id="badgeAllBtn" onclick="openBadgeModal()">全部</button>
               </div>
               <div class="badge-grid">
                 <article class="unlocked"><strong>7</strong><span>连续开口</span></article>

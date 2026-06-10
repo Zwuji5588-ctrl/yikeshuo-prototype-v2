@@ -239,70 +239,6 @@ const updateGreeting = () => {
   if (el2) el2.textContent = g;
 };
 
-const buildMonthGrid = (studiedDates) => {
-  const grid = document.getElementById("monthGrid");
-  if (!grid) return;
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const today = now.getDate();
-  const daysInMonth = new Date(y, m + 1, 0).getDate();
-  const firstDow = new Date(y, m, 1).getDay();
-
-  /* update title */
-  const title = document.getElementById("monthTitle");
-  if (title) title.textContent = `${m + 1} 月概览`;
-
-  /* derive studied dates from streak if not provided */
-  if (!studiedDates || !studiedDates.size) {
-    studiedDates = new Set();
-    try {
-      const data = JSON.parse(STORE.get(STORE.KEYS.STREAK));
-      if (data && data.days > 0 && data.lastDate) {
-        const lastDate = new Date(data.lastDate + "T00:00:00");
-        for (let i = 0; i < data.days; i++) {
-          const d = new Date(lastDate);
-          d.setDate(d.getDate() - i);
-          studiedDates.add(d.toISOString().slice(0, 10));
-        }
-      }
-    } catch {}
-  }
-
-  const labels = ["一", "二", "三", "四", "五", "六", "日"];
-  let html = labels.map((l) => `<span class="mo-label">${l}</span>`).join("");
-
-  const lead = firstDow === 0 ? 6 : firstDow - 1;
-  for (let i = 0; i < lead; i++) {
-    html += `<span class="mo-empty"></span>`;
-  }
-
-  let doneCount = 0;
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateStr = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    let cls = "mo-day";
-    if (studiedDates.has(dateStr)) {
-      cls += d === today ? " mo-today" : " mo-done";
-      doneCount++;
-    } else if (d < today) {
-      cls += " mo-missed";
-    } else if (d === today) {
-      cls += " mo-today";
-    } else {
-      cls += " mo-future";
-    }
-    html += `<span class="${cls}">${d}</span>`;
-  }
-
-  grid.innerHTML = html;
-
-  /* update summary */
-  const summary = document.getElementById("monthSummary");
-  if (summary) {
-    summary.textContent = `已学 ${doneCount} 天`;
-  }
-};
-
 const updateStatusBarTime = () => {
   const d = new Date();
   const hh = String(d.getHours()).padStart(2, "0");
@@ -313,7 +249,6 @@ const updateStatusBarTime = () => {
 
 updateGreeting();
 updateStatusBarTime();
-buildMonthGrid();
 setInterval(() => {
   updateGreeting();
   updateStatusBarTime();
@@ -435,70 +370,12 @@ function syncProfileStats() {
       streak = data.lastDate === yesterday ? data.days + 1 : 1;
     }
   } catch {}
-  const statsGrid = document.querySelector(".stats-grid");
-  if (statsGrid) {
-    const streakStrong = statsGrid.querySelector('[data-stat="streak"] strong');
-    if (streakStrong) streakStrong.textContent = streak;
-  }
-
-  /* ── 掌握词汇 ── */
-  let totalWords = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    totalWords = Object.keys(store).length;
-  } catch {}
-  if (statsGrid) {
-    const wordsStrong = statsGrid.querySelector('[data-stat="words"] strong');
-    if (wordsStrong) wordsStrong.textContent = totalWords;
-  }
-
-  /* ── 跟读次数（基于词汇练习次数估算） ── */
-  let speakCount = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      speakCount += (w.practiceCount || 0);
-    });
-    /* minimum: each word in vocab was practiced at least once, plus some */
-    speakCount = Math.max(speakCount, totalWords * 2);
-  } catch {}
-  if (statsGrid) {
-    const speakStrong = statsGrid.querySelector('[data-stat="speaking"] strong');
-    if (speakStrong) speakStrong.textContent = speakCount;
-  }
-
-  /* ── 平均发音（基于练习次数和分数估算） ── */
-  let avgPron = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    let totalScore = 0;
-    let scoredWords = 0;
-    Object.values(store).forEach(w => {
-      if (w.pronScore) {
-        totalScore += w.pronScore;
-        scoredWords++;
-      }
-    });
-    if (scoredWords > 0) {
-      avgPron = Math.round(totalScore / scoredWords);
-    } else {
-      /* fallback: base 68 + streak bonus */
-      avgPron = Math.min(95, 68 + streak * 3);
-    }
-  } catch {}
-  if (statsGrid) {
-    const pronStrong = statsGrid.querySelector('[data-stat="pronunciation"] strong');
-    if (pronStrong) pronStrong.textContent = avgPron;
-  }
 
   /* ── 连续打卡里程碑 ── */
   const streakBodyStrong = document.querySelector(".streak-body strong");
   if (streakBodyStrong) {
     streakBodyStrong.textContent = `已连续开口 ${streak} 天`;
   }
-
-  /* ── 重建月度日历格子（基于真实学习记录） ── */
-  buildMonthGrid();
 }
 
 /* ══════════════════════════════════════════
@@ -641,7 +518,7 @@ function openGrowthDetail() {
     sheet.removeAttribute('hidden');
     void sheet.offsetHeight;
     sheet.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    document.querySelector('.screen')?.classList.add('sheet-open');
   }
 }
 
@@ -649,7 +526,7 @@ function closeGrowthDetail() {
   const sheet = document.getElementById('grDetailSheet');
   if (!sheet) return;
   sheet.classList.remove('open');
-  document.body.style.overflow = '';
+  document.querySelector('.screen')?.classList.remove('sheet-open');
   setTimeout(() => {
     sheet.setAttribute('hidden', '');
   }, 350);
@@ -1551,6 +1428,8 @@ document.querySelectorAll("[data-close-sheet]").forEach((trigger) => {
     /* also clear search input */
     const input = document.querySelector(".search-input");
     if (input) { input.value = ""; input.dispatchEvent(new Event("input")); }
+    /* 关闭成长记录弹窗 */
+    closeGrowthDetail();
   });
 });
 
@@ -2815,31 +2694,6 @@ document.querySelectorAll(".settings-link[data-link] em").forEach((em) => {
     if (!key || key === "version") return;
     showSettingsSheet(key);
   });
-});
-
-/* 我的页 — 数据卡片点击 */
-document.querySelector(".stats-grid")?.addEventListener("click", (e) => {
-  const card = e.target.closest("article[data-stat]");
-  if (!card) return;
-  const stat = card.dataset.stat;
-  /* visual feedback */
-  card.style.transform = "scale(0.95)";
-  setTimeout(() => { card.style.transform = ""; }, 150);
-
-  if (stat === "streak") {
-    /* 累计天数 → 滚动到打卡区域 */
-    document.querySelector(".streak-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  } else if (stat === "words") {
-    /* 掌握词汇 → 滚动到今日复习区 */
-    document.querySelector(".learn-review, [aria-label='今日复习']")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    switchPage("home");
-  } else if (stat === "speaking") {
-    /* 跟读次数 → 跳转到练习页 */
-    switchPage("practice");
-  } else if (stat === "pronunciation") {
-    /* 平均发音 → 滚动到成长记录 */
-    document.querySelector(".growth-record")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }
 });
 
 /* 趣味训练新卡片点击事件 */
@@ -7332,6 +7186,7 @@ const openBadgeModal = () => {
   badgeModal.removeAttribute("hidden");
   screen.classList.add("badge-open");
 };
+window.openBadgeModal = openBadgeModal;
 
 const closeBadgeModal = () => {
   screen?.classList.remove("badge-open", "badge-detail-open");
@@ -7342,7 +7197,7 @@ const closeBadgeModal = () => {
 };
 
 /* "全部" 按钮 */
-document.querySelector(".badge-section .section-title button")?.addEventListener("click", openBadgeModal);
+document.getElementById("badgeAllBtn")?.addEventListener("click", openBadgeModal);
 
 /* 已解锁徽章点击 → 打开总览弹窗 */
 document.querySelector(".badge-grid")?.addEventListener("click", (e) => {
