@@ -2082,45 +2082,37 @@
           <section class="page page-ai-buddy" data-page="ai-buddy" aria-label="AI学伴">
             <header class="sub-nav">
               <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M15 18 9 12l6-6" />
-                </svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
               </button>
               <h1>AI 学伴</h1>
             </header>
 
-            <!-- 诊断卡片 -->
-            <div class="ab-diagnosis">
-              <div class="ab-diagnosis-head">
-                <svg viewBox="0 0 24 24">
-                  <path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z"/>
-                  <path d="M3 12h1a8 8 0 0 0 16 0h1"/>
-                  <path d="M8 21h8"/>
-                  <path d="M12 18v3"/>
-                </svg>
-                <span>基于你的学习数据</span>
-              </div>
-              <p class="ab-diagnosis-text" id="abDiagnosisText">正在分析你的学习情况...</p>
-            </div>
-
-            <!-- 推荐训练 -->
-            <div class="ab-section-title">今日强化建议</div>
-            <div class="ab-recommend-grid" id="abRecommendGrid">
-              <!-- 由 JS 动态生成 -->
+            <!-- 简洁状态栏 -->
+            <div class="ab-status-bar" id="abStatusBar">
+              <span class="ab-status-item" id="abStatusStreak">连续 0 天</span>
+              <span class="ab-status-dot"></span>
+              <span class="ab-status-item" id="abStatusLevel">新手</span>
+              <span class="ab-status-dot"></span>
+              <span class="ab-status-item" id="abStatusWords">已掌握 0 词</span>
             </div>
 
             <!-- 对话区 -->
-            <div class="ab-chat-area" id="abChatArea">
-              <div class="ab-chat-tip">你可以问我任何关于学习的问题</div>
-            </div>
+            <div class="ab-chat-area" id="abChatArea"></div>
 
             <!-- 底部输入区 -->
             <div class="ab-input-bar">
-              <input class="ab-input" type="text" placeholder="问问 AI 学伴..." autocomplete="off" id="abInput" />
-              <button class="ab-send-btn" type="button" id="abSendBtn">
-                <svg viewBox="0 0 24 24">
-                  <path d="M22 2 11 13"/>
-                  <path d="M22 2 15 22 11 13 2 9l20-7z"/>
+              <button class="ab-voice-btn" type="button" id="abVoiceBtn" aria-label="语音输入">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z"/>
+                  <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
+                  <line x1="12" y1="19" x2="12" y2="23"/>
+                  <line x1="8" y1="23" x2="16" y2="23"/>
+                </svg>
+              </button>
+              <input class="ab-input" type="text" placeholder="问问 AI 学伴..." autocomplete="off" id="abInput" enterkeyhint="send" />
+              <button class="ab-send-btn" type="button" id="abSendBtn" aria-label="发送">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9l20-7z"/>
                 </svg>
               </button>
             </div>

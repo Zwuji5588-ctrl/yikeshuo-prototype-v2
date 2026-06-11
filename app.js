@@ -799,114 +799,165 @@ function lpShowDone() {
 
 pageHooks["ai-buddy"] = {
   onEnter() {
-    const diagnosisText = document.getElementById("abDiagnosisText");
-    const recommendGrid = document.getElementById("abRecommendGrid");
     const chatArea = document.getElementById("abChatArea");
     const input = document.getElementById("abInput");
     const sendBtn = document.getElementById("abSendBtn");
+    const voiceBtn = document.getElementById("abVoiceBtn");
 
-    /* ── 读取学习数据 ── */
-    let masteredCount = 0;
-    let reviewCount = 0;
-    let errorCount = 0;
-    let streakDays = 0;
-
+    /* ── 状态栏数据 ── */
     try {
-      const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
-      masteredCount = wpProgress.mastered || 0;
-      reviewCount = wpProgress.review || 0;
-      const eb = STORE.getJSON("eb_items") || [];
-      errorCount = eb.length;
       const streakData = STORE.getJSON(STORE.KEYS.STREAK) || {};
-      streakDays = streakData.days || 0;
-    } catch {}
+      const streakDays = streakData.days || 0;
+      const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
+      const mastered = wpProgress.mastered || 0;
+      const level = STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+      const levelMap = { "Pre-A1":"新手","A1":"学徒","A2":"口语者","B1":"交流者","B2":"精通者" };
+      document.getElementById("abStatusStreak").textContent = `连续 ${streakDays} 天`;
+      document.getElementById("abStatusLevel").textContent = levelMap[level] || level;
+      document.getElementById("abStatusWords").textContent = `已掌握 ${mastered} 词`;
+    } catch(e) {}
 
-    /* ── 生成诊断文案 ── */
-    let diagnosis = "";
-    let highlights = [];
+    /* ── 重置对话 ── */
+    chatArea.innerHTML = "";
+
+    /* ── AI 主动开场（含诊断 + 快捷建议） ── */
+    let masteredCount = 0, reviewCount = 0, errorCount = 0, streakDays = 0;
+    try {
+      const wp = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
+      masteredCount = wp.mastered || 0;
+      reviewCount = wp.review || 0;
+      errorCount = (STORE.getJSON("eb_items") || []).length;
+      streakDays = (STORE.getJSON(STORE.KEYS.STREAK) || {}).days || 0;
+    } catch(e) {}
+
+    let openingText = "";
+    let quickBtns = [];
 
     if (errorCount > 5) {
-      diagnosis = `你的错题本里积累了 ${errorCount} 道错题，建议优先复习这些薄弱点，错误率高说明这些知识点还没有完全掌握。`;
-      highlights.push("errorbook");
+      openingText = `你好！我看到你的错题本里有 ${errorCount} 道题还没复习，这些是你的薄弱点，今天建议先从这里突破。有什么想问我的吗？`;
+      quickBtns = ["去复习错题", "怎么高效复习?", "帮我制定计划"];
     } else if (reviewCount > masteredCount) {
-      diagnosis = `你有 ${reviewCount} 个单词待复习，掌握的单词只有 ${masteredCount} 个，建议今天重点练习单词，把待复习的词巩固一遍。`;
-      highlights.push("vocab");
+      openingText = `你好！你有 ${reviewCount} 个单词待复习，已掌握 ${masteredCount} 个。建议今天重点巩固词汇，效果会很好。`;
+      quickBtns = ["去练单词", "怎么记单词?", "帮我制定计划"];
     } else if (streakDays === 0) {
-      diagnosis = "你已经有一段时间没有练习了，建议从听力训练开始，慢慢找回学习节奏。";
-      highlights.push("listening-daily");
+      openingText = "你好！有段时间没练习了，不用担心，从轻松的听力开始，很快就能找回状态。";
+      quickBtns = ["去听力训练", "怎么重新开始?", "帮我制定计划"];
     } else {
-      diagnosis = "你的学习状态不错！今天可以挑战一下音标专项，把发音再打磨得精准一些。";
-      highlights.push("phonetics");
+      openingText = `你好！已经连续练习 ${streakDays} 天了，很棒！今天可以试试音标专项，把发音再打磨一下。`;
+      quickBtns = ["去音标练习", "今天练什么好?", "帮我制定计划"];
     }
 
-    if (diagnosisText) diagnosisText.textContent = diagnosis;
+    /* 打字机效果显示开场白 */
+    const addAiBubble = (text, withBtns) => {
+      const bubble = document.createElement("div");
+      bubble.className = "ab-bubble-ai ab-bubble-typing";
+      chatArea.appendChild(bubble);
+      chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
 
-    /* ── 生成推荐卡片 ── */
-    const allCards = [
-      { label: "单词训练", desc: `${reviewCount} 个待复习`, target: "vocab" },
-      { label: "音标专项", desc: "发音精准度提升", target: "phonetics" },
-      { label: "听力训练", desc: "慢速跟听练习", target: "listening-daily" },
-      { label: "错题本", desc: `${errorCount} 道待练`, target: "errorbook" },
-    ];
+      setTimeout(() => {
+        bubble.classList.remove("ab-bubble-typing");
+        bubble.textContent = text;
+        if (withBtns && withBtns.length) {
+          const btnRow = document.createElement("div");
+          btnRow.className = "ab-quick-btns";
+          withBtns.forEach(label => {
+            const btn = document.createElement("button");
+            btn.className = "ab-quick-btn";
+            btn.type = "button";
+            btn.textContent = label;
+            btn.addEventListener("click", () => {
+              input.value = label;
+              sendMessage();
+            });
+            btnRow.appendChild(btn);
+          });
+          bubble.appendChild(btnRow);
+        }
+        chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+      }, 900);
+    };
 
-    if (recommendGrid) {
-      recommendGrid.innerHTML = allCards.map(card => `
-        <div class="ab-recommend-card ${highlights.includes(card.target) ? "highlight" : ""}"
-             data-target="${card.target}">
-          <strong>${card.label}</strong>
-          <span>${card.desc}</span>
-          ${highlights.includes(card.target) ? '<span class="ab-card-tag">重点推荐</span>' : ""}
-        </div>
-      `).join("");
+    addAiBubble(openingText, quickBtns);
 
-      recommendGrid.querySelectorAll(".ab-recommend-card").forEach(card => {
-        card.addEventListener("click", () => {
-          switchPage(card.dataset.target);
-        });
-      });
-    }
+    /* ── 快捷回复逻辑 ── */
+    const quickReplyMap = {
+      "去复习错题": () => switchPage("errorbook"),
+      "去练单词": () => switchPage("vocab"),
+      "去听力训练": () => switchPage("listening-daily"),
+      "去音标练习": () => switchPage("phonetics"),
+    };
 
-    /* ── 重置对话区 ── */
-    if (chatArea) {
-      chatArea.innerHTML = `<div class="ab-chat-tip">你可以问我任何关于学习的问题</div>`;
-    }
+    const aiReplies = {
+      "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
+      "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
+      "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
+      "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
+      "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
+    };
 
     /* ── 发送消息 ── */
     const sendMessage = () => {
       const text = input?.value?.trim();
       if (!text) return;
 
-      /* 显示用户消息 */
       const userBubble = document.createElement("div");
       userBubble.className = "ab-bubble-user";
       userBubble.textContent = text;
-      chatArea?.querySelector(".ab-chat-tip")?.remove();
-      chatArea?.appendChild(userBubble);
+      chatArea.appendChild(userBubble);
       input.value = "";
+      chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
 
-      /* 模拟AI回复 */
-      setTimeout(() => {
-        const replies = [
-          "根据你的学习记录，建议先把错题本里的薄弱点复习一遍，再做新的练习效果会更好。",
-          "你可以先从单词训练开始，把待复习的词巩固好，再进入听力练习。",
-          "音标是发音的基础，建议每天花5分钟练习音标，长期坚持效果明显。",
-          "保持每天练习的习惯很重要，哪怕只有10分钟也有效果。",
-          "听力和口语是相辅相成的，建议交替练习，效果比单独练一项要好。"
-        ];
-        const reply = replies[Math.floor(Math.random() * replies.length)];
-        const aiBubble = document.createElement("div");
-        aiBubble.className = "ab-bubble-ai";
-        aiBubble.textContent = reply;
-        chatArea?.appendChild(aiBubble);
-        chatArea?.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
-      }, 600);
+      /* 快捷跳转 */
+      if (quickReplyMap[text]) {
+        quickReplyMap[text]();
+        return;
+      }
 
-      chatArea?.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+      /* 预设回复 */
+      const reply = aiReplies[text] || [
+        "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
+        "坚持每天练习最重要，哪怕10分钟也有效果。",
+        "口语和听力要同步练，光练一个会有瓶颈。",
+        "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
+        "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
+      ][Math.floor(Math.random() * 5)];
+
+      addAiBubble(reply, null);
     };
 
-    sendBtn?.addEventListener("click", sendMessage);
-    input?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") sendMessage();
+    /* ── 绑定事件（防重复） ── */
+    const newSendBtn = sendBtn.cloneNode(true);
+    sendBtn.parentNode.replaceChild(newSendBtn, sendBtn);
+    newSendBtn.addEventListener("click", sendMessage);
+
+    const newInput = input.cloneNode(true);
+    input.parentNode.replaceChild(newInput, input);
+    newInput.addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
+
+    /* ── 语音按钮（模拟录音） ── */
+    let recording = false;
+    let recordTimer = null;
+    const sampleVoiceInputs = ["今天练什么好?", "怎么记单词?", "帮我制定计划"];
+
+    voiceBtn?.addEventListener("click", () => {
+      if (recording) {
+        clearTimeout(recordTimer);
+        recording = false;
+        voiceBtn.classList.remove("recording");
+        const fakeText = sampleVoiceInputs[Math.floor(Math.random() * sampleVoiceInputs.length)];
+        newInput.value = fakeText;
+        setTimeout(sendMessage, 200);
+      } else {
+        recording = true;
+        voiceBtn.classList.add("recording");
+        recordTimer = setTimeout(() => {
+          recording = false;
+          voiceBtn.classList.remove("recording");
+          const fakeText = sampleVoiceInputs[Math.floor(Math.random() * sampleVoiceInputs.length)];
+          newInput.value = fakeText;
+          setTimeout(sendMessage, 200);
+        }, 2500);
+      }
     });
   }
 };
@@ -2893,7 +2944,25 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
     lastReadArticle.title = h2.textContent;
     lastReadArticle.progress = Math.floor(Math.random() * 61) + 20;
     const chIdx = readerChapters.findIndex(c => c.title === h2.textContent);
-    if (chIdx >= 0) { currentChapter = chIdx; updateChapterNav(); updateReaderHeaderTitle(); }
+    if (chIdx >= 0) {
+      currentChapter = chIdx;
+
+      /* ── 加载文章内容 ──────────────────────────────
+         TODO（接入真实数据时替换这里）：
+         const article = await fetchArticle(readerChapters[chIdx].id);
+         readerContent.innerHTML = renderArticleHTML(article);
+
+         目前 prototype 阶段：从 readerChapters[].html 取静态内容
+      ── */
+      loadArticleContent(readerChapters[chIdx].id).then(html => {
+        if (readerContent) {
+          readerContent.innerHTML = html;
+          readerContent.scrollTop = 0;
+        }
+        updateChapterNav();
+        updateReaderHeaderTitle();
+      });
+    }
   }
 });
 
@@ -3110,8 +3179,25 @@ function hideReaderTOC() {
   document.getElementById("readerTocOverlay")?.setAttribute("hidden", "");
 }
 
+/* ── Mock 文章数据（prototype 占位，接入 API 后删除） ── */
+const MOCK_ARTICLES = {
+  article_001: `<h1>A cup of coffee, please</h1><p class="reader-byline">A1 · 日常对话</p><p>It's a busy Monday morning. <span class="word">Anna</span> walks into a small coffee shop. The shop is warm and smells of fresh coffee.</p><p>"Good morning! Can I have a cup of coffee, please?" says Anna.</p><p>"Of course! Would you like it black or with milk?" asks the server.</p><p>"With milk, please. And a small cake too," replies Anna.</p><p>"That will be four dollars, please," says the server.</p><p>Anna pays and sits down by the window. The coffee is hot and the cake is sweet. She feels happy.</p>`,
+  article_002: `<h1>Good morning, neighbor!</h1><p class="reader-byline">A1 · 邻里问候</p><p>It is eight o'clock in the morning. Tom opens his front door. His neighbor, Mrs. Green, is watering her flowers.</p><p>"Good morning, Mrs. Green!" says Tom.</p><p>"Oh, good morning, Tom! Beautiful day, isn't it?" says Mrs. Green.</p><p>"Yes, it is! Are you going to the market today?" asks Tom.</p><p>"Yes, I am. Do you need anything?" replies Mrs. Green.</p><p>"That would be great! Can you get me some apples?" says Tom.</p><p>"Sure! See you later, Tom!" waves Mrs. Green.</p>`,
+  article_003: `<h1>Where is the station?</h1><p class="reader-byline">A2 · 问路对话</p><p>Tom is standing on the street. He looks confused. He needs to go to the train station. He sees a police officer.</p><p>"Excuse me, sir. Where is the train station?" asks Tom.</p><p>"Go straight ahead. Turn left at the traffic light. Then walk for five minutes. It's on your right," says the officer.</p><p>"Thank you very much!" says Tom.</p><p>"You're welcome. Have a nice day!" replies the officer.</p><p>Tom walks straight ahead. He turns left at the traffic light. After five minutes, he sees the train station. He is happy.</p>`,
+};
+
+/* ── 文章加载函数（接入真实 API 时替换函数体） ── */
+function loadArticleContent(articleId) {
+  /* TODO: return await fetch(`/api/articles/${articleId}`).then(r => r.json()) */
+  return Promise.resolve(MOCK_ARTICLES[articleId] || "<p>文章加载失败</p>");
+}
+
 /* ── 章节导航 ── */
-const readerChapters = [{ title: "A cup of coffee, please" }, { title: "Good morning, neighbor!" }, { title: "Where is the station?" }];
+const readerChapters = [
+  { id: "article_001", title: "A cup of coffee, please",   level: "A1", tag: "日常对话" },
+  { id: "article_002", title: "Good morning, neighbor!",   level: "A1", tag: "邻里问候" },
+  { id: "article_003", title: "Where is the station?",     level: "A2", tag: "问路对话" },
+];
 let currentChapter = 0;
 
 function updateChapterNav() {
