@@ -685,32 +685,15 @@
                   <span id="profileBadge">新手</span>
                   <span>连续 3 天</span>
                 </div>
-                <div class="xp-line" id="profileXpLine" aria-label="经验值 680/1000">
-                  <span id="profileXpBar" style="width: 68%"></span>
-                </div>
-                <p id="profileNextLevel">还差 320 经验值升到口语学徒</p>
-              </div>
-            </section>
-
-            <!-- ═══ 等级路径 ═══ -->
-            <section class="level-path" aria-label="等级成长路径">
-              <div class="section-title">
-                <span>CEFR 等级</span>
-                <span class="level-current-label">当前：新手</span>
-              </div>
-              <div class="level-ladder" id="levelLadder" aria-hidden="true">
-                <span class="level-rung done"></span>
-                <span class="level-rung current"></span>
-                <span class="level-rung"></span>
-                <span class="level-rung"></span>
-                <span class="level-rung"></span>
-              </div>
-              <div class="level-labels" id="levelLabels">
-                <span data-cefr="Pre-A1" class="active">新手</span>
-                <span data-cefr="A1">学徒</span>
-                <span data-cefr="A2">口语者</span>
-                <span data-cefr="B1">交流者</span>
-                <span data-cefr="B2">精通者</span>
+                <button class="xp-line-btn" id="profileXpLine" aria-label="点击查看等级详情" type="button">
+                  <div class="xp-line-labels">
+                    <span class="level-current-label" id="xpLevelLeft">当前：新手</span>
+                  </div>
+                  <div class="xp-line">
+                    <span id="profileXpBar" style="width: 68%"></span>
+                  </div>
+                  <p id="profileNextLevel">还差 320 经验值升到学徒</p>
+                </button>
               </div>
             </section>
 
@@ -3172,6 +3155,63 @@
               <div class="gr-unlock" id="grDetailUnlock">
                 <p>解锁全部趋势和任意日期回放</p>
                 <button type="button" data-target="member">了解会员</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ═══ CEFR 浮层 ═══ -->
+          <section class="cefr-sheet" id="cefrSheet" hidden aria-modal="true" role="dialog">
+            <span class="sheet-handle" id="cefrSheetHandle" aria-hidden="true"></span>
+            <div class="cefr-sheet-inner">
+              <div class="cefr-sheet-head">
+                <span class="cefr-sheet-title">CEFR 等级路径</span>
+                <span class="level-current-label" id="cefrCurrentLabel">当前：新手</span>
+              </div>
+              <div class="level-ladder" id="levelLadder">
+                <span class="level-rung done"></span>
+                <span class="level-rung current"></span>
+                <span class="level-rung"></span>
+                <span class="level-rung"></span>
+                <span class="level-rung"></span>
+              </div>
+              <div class="level-labels" id="levelLabels">
+                <span data-cefr="Pre-A1" class="active">新手</span>
+                <span data-cefr="A1">学徒</span>
+                <span data-cefr="A2">口语者</span>
+                <span data-cefr="B1">交流者</span>
+                <span data-cefr="B2">精通者</span>
+              </div>
+              <div class="cefr-desc-grid">
+                <div class="cefr-desc-item current-level" data-cefr-desc="Pre-A1">
+                  <div class="cefr-desc-header">
+                    <strong>A1 · 新手</strong><span>开口第一步，从自我介绍开始</span>
+                  </div>
+                  <p class="cefr-desc-standard">能理解少量基础词汇和短语，依赖简单回应和手势交流</p>
+                </div>
+                <div class="cefr-desc-item" data-cefr-desc="A1">
+                  <div class="cefr-desc-header">
+                    <strong>A1 · 学徒</strong><span>日常问候、简单问路</span>
+                  </div>
+                  <p class="cefr-desc-standard">能自我介绍、询问基本个人信息，在对方协助下进行简单互动</p>
+                </div>
+                <div class="cefr-desc-item" data-cefr-desc="A2">
+                  <div class="cefr-desc-header">
+                    <strong>A2 · 口语者</strong><span>咖啡店点单、酒店入住</span>
+                  </div>
+                  <p class="cefr-desc-standard">能理解生活相关表达，完成购物、问路等简单日常任务</p>
+                </div>
+                <div class="cefr-desc-item" data-cefr-desc="B1">
+                  <div class="cefr-desc-header">
+                    <strong>B1 · 交流者</strong><span>职场沟通、表达观点</span>
+                  </div>
+                  <p class="cefr-desc-standard">能理解工作学习场景内容，应对旅行需求，表达个人观点</p>
+                </div>
+                <div class="cefr-desc-item" data-cefr-desc="B2">
+                  <div class="cefr-desc-header">
+                    <strong>B2 · 精通者</strong><span>深度讨论、流畅交流</span>
+                  </div>
+                  <p class="cefr-desc-standard">能理解复杂文本和专业内容，与母语者无障碍流畅交流</p>
+                </div>
               </div>
             </div>
           </section>

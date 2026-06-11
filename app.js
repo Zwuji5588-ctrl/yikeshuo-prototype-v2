@@ -565,6 +565,12 @@ document.addEventListener('click', (e) => {
     closeGrowthDetail();
     return;
   }
+  /* 点击背景关闭成长记录弹窗 */
+  if (e.target.closest('.sheet-backdrop')) {
+    closeGrowthDetail();
+    closeCefr();
+    return;
+  }
   /* 详情弹窗内：时间维度切换 */
   const timeTab = e.target.closest('#grDetailTimeTabs .gr-tab');
   if (timeTab) {
@@ -8791,6 +8797,44 @@ pageHooks.lesson = {
       if (origHook.onLeave) origHook.onLeave();
     }
   };
+})();
+
+/* ── CEFR 浮层 ── */
+(function () {
+  const sheet = document.getElementById('cefrSheet');
+  const handle = document.getElementById('cefrSheetHandle');
+  const trigger = document.getElementById('profileXpLine');
+
+  function openCefr() {
+    if (!sheet) return;
+    sheet.removeAttribute('hidden');
+    void sheet.offsetHeight;
+    sheet.classList.add('open');
+    document.querySelector('.screen')?.classList.add('sheet-open');
+    
+    const level = getUserLevel();
+    sheet.querySelectorAll('.cefr-desc-item').forEach(el => {
+      el.classList.toggle('current-level', el.dataset.cefrDesc === level);
+    });
+    const label = document.getElementById('cefrCurrentLabel');
+    if (label) {
+      const map = { 'Pre-A1':'新手','A1':'学徒','A2':'口语者','B1':'交流者','B2':'精通者' };
+      label.textContent = '当前：' + (map[level] || level);
+    }
+  }
+
+  function closeCefr() {
+    if (!sheet) return;
+    sheet.classList.remove('open');
+    document.querySelector('.screen')?.classList.remove('sheet-open');
+    setTimeout(() => sheet.setAttribute('hidden', ''), 350);
+  }
+
+  // 暴露到全局以便其他地方调用
+  window.closeCefr = closeCefr;
+
+  trigger?.addEventListener('click', openCefr);
+  handle?.addEventListener('click', closeCefr);
 })();
 
 /* 修复四个新页面返回按钮 */
