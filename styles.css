@@ -210,12 +210,6 @@ button {
   opacity: 0.86;
 }
 
-.signal,
-.wifi,
-.battery {
-  display: block;
-}
-
 .signal {
   width: 18px;
   height: 12px;
