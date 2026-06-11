@@ -109,10 +109,13 @@
       }, 50);
     });
 
-    /* 点击其他地方收起 */
-    document.addEventListener("pointerdown", function(e) {
-      if (!e.target.closest(".highlight-menu")) removeHighlightMenu();
-    });
+    /* 点击其他地方收起 —— 只注册一次 */
+    if (!document._hlMenuListenerAdded) {
+      document._hlMenuListenerAdded = true;
+      document.addEventListener("pointerdown", function(e) {
+        if (!e.target.closest(".highlight-menu")) removeHighlightMenu();
+      });
+    }
   }
 
   function showHighlightMenu(x, y, text) {
@@ -276,14 +279,12 @@
       if (pageHooks && pageHooks.reader) {
         pageHooks.reader.onEnter = function() {
           if (orig) orig();
-          /* re-initialize after page switch */
           readerPage = document.querySelector(".page-reader");
           readerContent = document.getElementById("reader-text");
           if (readerPage && readerContent) {
             loadStoredProgress();
-            initSwipeChapter();
-            initDraggableProgress();
             updateETA();
+            /* initSwipeChapter 和 initDraggableProgress 只在首次 init() 里跑一次，不重复注册 */
           }
         };
       }
