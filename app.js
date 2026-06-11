@@ -98,7 +98,19 @@ const pageHooks = {
   },
   reader: {
     onEnter() { applyGlobalFontSize(getSettingsFontSize()); },
-    onLeave() { if (listenActive) stopListenRead(); },
+    onLeave() {
+      // 停止朗读
+      if (listenActive) stopListenRead();
+      // 强制清除所有 reader 残留状态
+      readerPage?.classList.remove("reader-ui-visible");
+      document.getElementById("readerAaPanel")?.setAttribute("hidden", "");
+      document.getElementById("readerTocOverlay")?.setAttribute("hidden", "");
+      document.getElementById("longpress-menu")?.setAttribute("hidden", "");
+      document.getElementById("word-popover")?.setAttribute("hidden", "");
+      document.querySelectorAll(".highlight-menu").forEach(m => m.remove());
+      // 确保 screen 上没有残留的浮层 class
+      screen?.classList.remove("sheet-open", "search-open", "spell-open");
+    },
   },
   coach: {
     onEnter() { coachControls?.removeAttribute("hidden"); },
@@ -8845,3 +8857,21 @@ pageHooks.lesson = {
     doSwitchPage("practice");
   });
 });
+
+/* ── 修复：reader-enhance 重复注册保护 ── */
+(function() {
+  var _poll = setInterval(function() {
+    if (typeof pageHooks !== "undefined" && pageHooks.reader) {
+      clearInterval(_poll);
+      var orig = pageHooks.reader.onLeave;
+      var guarded = false;
+      pageHooks.reader.onLeave = function() {
+        if (!guarded) {
+          guarded = true;
+          setTimeout(function() { guarded = false; }, 100);
+          if (orig) orig();
+        }
+      };
+    }
+  }, 50);
+})();

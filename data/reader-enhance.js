@@ -265,7 +265,7 @@
     /* 章节切换时存旧进度 */
     chapterNav.prev?.addEventListener("click", scheduleSave);
     chapterNav.next?.addEventListener("click", scheduleSave);
-    document.querySelector(".back-button")?.addEventListener("click", scheduleSave);
+    document.querySelector(".page-reader .back-button")?.addEventListener("click", scheduleSave);
   }
 
   /* 等待 app.js 加载完毕 */
@@ -284,7 +284,9 @@
           if (readerPage && readerContent) {
             loadStoredProgress();
             updateETA();
-            /* initSwipeChapter 和 initDraggableProgress 只在首次 init() 里跑一次，不重复注册 */
+            /* ⚠️ 不重复调用 initSwipeChapter / initDraggableProgress / initTextHighlight
+               这三个函数会给 document/readerContent 重复注册监听器，
+               多次累积后会干扰其他页面的 click 事件，已在 init() 里注册过一次 */
           }
         };
       }
