@@ -8961,3 +8961,316 @@ pageHooks.lesson = {
     }
   }, 50);
 })();
+
+/* ══════════════════════════════════════════
+   词根速记
+   ══════════════════════════════════════════ */
+
+/* ── Mock 词根数据（接入 API 时替换） ── */
+const ROOT_DATA = [
+  {
+    id: "vis-vid",
+    root: "vis / vid",
+    mean: "看",
+    emoji: "👁️",
+    preview: "video · visa · vision · evident",
+    blocks: [
+      {
+        img: "https://images.unsplash.com/photo-1555636222-cae831e670b3?w=800&q=80",
+        title: "为什么出国要办「签证」？",
+        text: "很多人以为「visa」只是个音译，其实不是。这个词来自拉丁文，词根就是「<hl word='vis' mean='看'>vis</hl>」，意思是「看」。签证存在的意义，就是让海关的人<hl word='visa' mean='签证'>看一眼</hl>，确认你这个人可以进来。所以这个证件叫 visa，字面意思就是「已被看过」。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=800&q=80",
+        title: "你每天刷的东西叫什么？",
+        text: "「<hl word='video' mean='视频'>video</hl>」也是这个词根。vid = 看，video = 看的东西，就这么简单。你每天刷的短视频，本质上就是「供人看的东西」。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&q=80",
+        title: "「显而易见」为什么叫 evident？",
+        text: "「<hl word='evident' mean='显而易见的'>evident</hl>」拆开来看：e = 向外，vid = 看，ent = 形容词后缀。合起来就是「向外可以被看到的」，所以是「显而易见的」。下次遇到这个词，脑子里直接浮现：摆在外面谁都看得见。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&q=80",
+        title: "上司为什么叫 supervisor？",
+        text: "「<hl word='supervise' mean='监督'>supervise</hl>」：super = 在上面，vis = 看。从上往下看，就是「监督、监管」。你的上司「<hl word='supervisor' mean='上司、主管'>supervisor</hl>」，就是「从上面看你的人」。想想看，这不就是老板天天干的事吗。"
+      }
+    ],
+    words: [
+      { w: "vision",    m: "视力、视野" },
+      { w: "visible",   m: "可见的" },
+      { w: "visual",    m: "视觉的" },
+      { w: "visit",     m: "拜访" },
+      { w: "video",     m: "视频" },
+      { w: "visa",      m: "签证" },
+      { w: "evident",   m: "显而易见的" },
+      { w: "supervise", m: "监督" },
+      { w: "provide",   m: "提供" },
+      { w: "envy",      m: "嫉妒" },
+    ]
+  },
+  {
+    id: "port",
+    root: "port",
+    mean: "携带 / 运输",
+    emoji: "🚢",
+    preview: "airport · portable · export",
+    blocks: [
+      {
+        img: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=800&q=80",
+        title: "机场为什么叫 airport？",
+        text: "很多人以为 airport 就是「空中的港口」，但词根 「<hl word='port' mean='携带/运输'>port</hl>」的意思是「携带、运输」。airport 的本意是「通过空中运输的地方」。古时候港口是运输的核心，所以 port 也引申出「港口」的意思，但核心始终是「运输」。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&q=80",
+        title: "portable 为什么是「便携的」？",
+        text: "「<hl word='portable' mean='便携的'>portable</hl>」：port = 携带，able = 可以……的。合起来就是「可以被携带的」，也就是「便携的」。手机、笔记本电脑都是 portable device，因为你可以把它们带着走。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=800&q=80",
+        title: "进出口贸易的词根都是它",
+        text: "「<hl word='export' mean='出口'>export</hl>」：ex = 向外，port = 运输，合起来是「向外运输」，就是出口。「<hl word='import' mean='进口'>import</hl>」：im = 向内，port = 运输，就是「向内运输」，也就是进口。记住 port，进出口两个词一起拿下。"
+      }
+    ],
+    words: [
+      { w: "airport",    m: "机场" },
+      { w: "portable",   m: "便携的" },
+      { w: "export",     m: "出口" },
+      { w: "import",     m: "进口" },
+      { w: "transport",  m: "运输" },
+      { w: "report",     m: "报告" },
+      { w: "support",    m: "支持" },
+      { w: "passport",   m: "护照" },
+      { w: "portfolio",  m: "作品集" },
+      { w: "deport",     m: "驱逐出境" },
+    ]
+  },
+  {
+    id: "rupt",
+    root: "rupt",
+    mean: "断裂 / 爆发",
+    emoji: "💥",
+    preview: "erupt · interrupt · bankrupt",
+    blocks: [
+      {
+        img: "https://images.unsplash.com/photo-1554244933-d876deb6b2ff?w=800&q=80",
+        title: "火山爆发为什么叫 erupt？",
+        text: "「<hl word='rupt' mean='断裂/爆发'>rupt</hl>」这个词根的意思是「断裂、爆发」。「<hl word='erupt' mean='喷发'>erupt</hl>」：e = 向外，rupt = 爆发。火山把内部的东西向外爆发出来，这就是 erupt。记住这个画面，这个词永远忘不掉。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=80",
+        title: "打断别人说话为什么叫 interrupt？",
+        text: "「<hl word='interrupt' mean='打断、中断'>interrupt</hl>」：inter = 在……之间，rupt = 断裂。在两件事之间插进来「断裂」一下，就是「打断」。开会时有人突然插话，工作时被消息打断，都是 interrupt。"
+      },
+      {
+        img: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&q=80",
+        title: "破产为什么叫 bankrupt？",
+        text: "「<hl word='bankrupt' mean='破产的'>bankrupt</hl>」：bank = 银行，rupt = 断裂。银行账户断了，钱没了，就是破产。这个词的来历非常直白，记住了就忘不掉。"
+      }
+    ],
+    words: [
+      { w: "erupt",      m: "喷发" },
+      { w: "interrupt",  m: "打断" },
+      { w: "bankrupt",   m: "破产的" },
+      { w: "corrupt",    m: "腐败的" },
+      { w: "disrupt",    m: "扰乱" },
+      { w: "abrupt",     m: "突然的" },
+      { w: "rupture",    m: "破裂" },
+      { w: "eruption",   m: "爆发" },
+    ]
+  }
+];
+
+/* ── 当前学习状态 ── */
+let currentRootId = null;
+let learnedRoots = [];
+try { learnedRoots = JSON.parse(localStorage.getItem("learned_roots") || "[]"); } catch(e) {}
+
+/* ── 渲染词根列表 ── */
+function renderRootList() {
+  const list = document.getElementById("rootList");
+  if (!list) return;
+  list.innerHTML = ROOT_DATA.map(r => `
+    <div class="root-card" data-root-id="${r.id}" role="button" tabindex="0">
+      <div class="root-card-icon">${r.emoji}</div>
+      <div class="root-card-info">
+        <strong>${r.root}</strong>
+        <span>${r.mean}</span>
+        <em>${r.preview}</em>
+      </div>
+      <span class="root-card-badge${learnedRoots.includes(r.id) ? ' done' : ''}">
+        ${learnedRoots.includes(r.id) ? '已学' : '未学'}
+      </span>
+    </div>
+  `).join("");
+
+  list.querySelectorAll(".root-card").forEach(card => {
+    card.addEventListener("click", () => {
+      openRootDetail(card.dataset.rootId);
+    });
+  });
+}
+
+/* ── 解析文本中的高亮标记 ── */
+function parseRootText(text) {
+  return text.replace(/<hl word='([^']+)' mean='([^']+)'>([^<]+)<\/hl>/g,
+    (_, word, mean, label) =>
+      `<span class="root-hl" data-word="${word}" data-mean="${mean}">${label}</span>`
+  );
+}
+
+/* ── 打开词根教学页 ── */
+function openRootDetail(rootId) {
+  const data = ROOT_DATA.find(r => r.id === rootId);
+  if (!data) return;
+  currentRootId = rootId;
+
+  /* 标题 */
+  const titleEl = document.getElementById("rootDetailTitle");
+  if (titleEl) titleEl.textContent = data.root;
+
+  /* 进度条 */
+  const fill = document.getElementById("rootProgressFill");
+  if (fill) fill.style.width = learnedRoots.includes(rootId) ? "100%" : "0%";
+
+  /* 正文 */
+  const body = document.getElementById("rootDetailBody");
+  if (!body) return;
+
+  const heroHTML = `
+    <div class="root-hero">
+      <div class="root-hero-root">${data.root}</div>
+      <div class="root-hero-mean">核心意思：${data.mean}</div>
+      <div class="root-hero-desc">掌握这个词根，以下单词全部秒懂</div>
+    </div>
+  `;
+
+  const blocksHTML = data.blocks.map(b => `
+    <div class="root-block">
+      <img class="root-block-img" src="${b.img}" alt="${b.title}" loading="lazy" />
+      <div class="root-block-title">${b.title}</div>
+      <div class="root-block-text">${parseRootText(b.text)}</div>
+    </div>
+  `).join("");
+
+  const wordsHTML = `
+    <div class="root-words-section">
+      <div class="root-words-title">📚 系列词汇</div>
+      <div class="root-words-scroll">
+        ${data.words.map(w => `
+          <div class="root-word-chip" data-word="${w.w}" data-mean="${w.m}">
+            <strong>${w.w}</strong>
+            <span>${w.m}</span>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+
+  body.innerHTML = heroHTML + blocksHTML + wordsHTML;
+  body.scrollTop = 0;
+
+  /* 高亮词点击 → 气泡 */
+  body.querySelectorAll(".root-hl, .root-word-chip").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      showRootPopup(el.dataset.word, el.dataset.mean, el);
+    });
+  });
+
+  /* 进度滚动更新 */
+  body.addEventListener("scroll", () => {
+    const pct = body.scrollTop / (body.scrollHeight - body.clientHeight);
+    if (fill) fill.style.width = Math.min(100, Math.round(pct * 100)) + "%";
+  }, { passive: true });
+
+  switchPage("root-detail");
+}
+
+/* ── 气泡弹窗 ── */
+let rootPopupEl = null;
+function ensureRootPopup() {
+  if (!rootPopupEl) {
+    rootPopupEl = document.createElement("div");
+    rootPopupEl.className = "root-popup";
+    rootPopupEl.hidden = true;
+    rootPopupEl.innerHTML = `
+      <div class="root-popup-word" id="rpWord"></div>
+      <div class="root-popup-mean" id="rpMean"></div>
+      <div class="root-popup-actions">
+        <button class="root-popup-btn listen" id="rpListen">🔊 发音</button>
+        <button class="root-popup-btn add" id="rpAdd">＋ 生词本</button>
+      </div>
+    `;
+    document.body.appendChild(rootPopupEl);
+    document.addEventListener("pointerdown", (e) => {
+      if (rootPopupEl && !rootPopupEl.hidden && !rootPopupEl.contains(e.target)) {
+        rootPopupEl.hidden = true;
+      }
+    });
+    rootPopupEl.querySelector("#rpListen").addEventListener("click", () => {
+      const word = rootPopupEl.querySelector("#rpWord").textContent;
+      if (typeof speechSynthesis !== "undefined") {
+        const u = new SpeechSynthesisUtterance(word);
+        u.lang = "en-US";
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      }
+    });
+    rootPopupEl.querySelector("#rpAdd").addEventListener("click", () => {
+      const word = rootPopupEl.querySelector("#rpWord").textContent;
+      showToast(`「${word}」已加入生词本`);
+      rootPopupEl.hidden = true;
+    });
+  }
+  return rootPopupEl;
+}
+
+function showRootPopup(word, mean, anchorEl) {
+  const popup = ensureRootPopup();
+  popup.querySelector("#rpWord").textContent = word;
+  popup.querySelector("#rpMean").textContent = mean;
+  popup.hidden = false;
+
+  const rect = anchorEl.getBoundingClientRect();
+  const pw = 220, ph = 100;
+  let top = rect.bottom + 8;
+  let left = rect.left;
+  if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12;
+  if (top + ph > window.innerHeight - 12) top = rect.top - ph - 8;
+  popup.style.top = top + "px";
+  popup.style.left = left + "px";
+}
+
+/* ── 底部按钮 ── */
+document.getElementById("rootAddAllBtn")?.addEventListener("click", () => {
+  const data = ROOT_DATA.find(r => r.id === currentRootId);
+  if (!data) return;
+  showToast(`已将 ${data.words.length} 个单词加入生词本`);
+  if (!learnedRoots.includes(currentRootId)) {
+    learnedRoots.push(currentRootId);
+    localStorage.setItem("learned_roots", JSON.stringify(learnedRoots));
+  }
+  const fill = document.getElementById("rootProgressFill");
+  if (fill) fill.style.width = "100%";
+});
+
+document.getElementById("rootNextBtn")?.addEventListener("click", () => {
+  if (!learnedRoots.includes(currentRootId)) {
+    learnedRoots.push(currentRootId);
+    localStorage.setItem("learned_roots", JSON.stringify(learnedRoots));
+  }
+  const idx = ROOT_DATA.findIndex(r => r.id === currentRootId);
+  const next = ROOT_DATA[idx + 1];
+  if (next) {
+    openRootDetail(next.id);
+  } else {
+    showToast("本批词根已全部学完 🎉");
+    switchPage("root-learn");
+  }
+});
+
+/* ── 页面钩子 ── */
+pageHooks["root-learn"] = {
+  onEnter() { renderRootList(); }
+};

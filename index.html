@@ -250,6 +250,10 @@
                   <strong>单词消消乐</strong>
                   <span>用今天的核心词</span>
                 </article>
+                <article class="fun-card fun-card-root" data-target="root-learn" role="button" tabindex="0">
+                  <strong>词根速记</strong>
+                  <span>看一眼就忘不掉</span>
+                </article>
               </div>
           </section>
           </section>
@@ -3312,6 +3316,42 @@
         </div>
 
       </section>
+
+          <!-- ═══ 词根速记 列表页 ═══ -->
+          <section class="page page-root-learn" data-page="root-learn" aria-label="词根速记">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+              </button>
+              <h1>词根速记</h1>
+            </header>
+
+            <p class="root-intro">看一眼就忘不掉 · 掌握词根等于掌握一串单词</p>
+
+            <div class="root-list" id="rootList"></div>
+          </section>
+
+          <!-- ═══ 词根速记 教学页 ═══ -->
+          <section class="page page-root-detail" data-page="root-detail" aria-label="词根教学">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="root-learn" aria-label="返回词根列表">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+              </button>
+              <h1 id="rootDetailTitle">vis / vid</h1>
+            </header>
+
+            <!-- 进度条 -->
+            <div class="root-progress-bar"><div class="root-progress-fill" id="rootProgressFill"></div></div>
+
+            <!-- 正文内容区（JS动态渲染） -->
+            <div class="root-detail-body" id="rootDetailBody"></div>
+
+            <!-- 底部操作 -->
+            <div class="root-detail-footer">
+              <button class="root-add-btn" type="button" id="rootAddAllBtn">＋ 全部加入生词本</button>
+              <button class="root-next-btn" type="button" id="rootNextBtn">下一个词根 →</button>
+            </div>
+          </section>
     </main>
 
     <div class="confirm-overlay" id="appConfirm" hidden>

@@ -15950,3 +15950,338 @@ order: none;
   stroke-width: 2;
   stroke-linecap: round;
 }
+
+/* ══ 词根速记 ══ */
+
+.root-intro {
+  font-size: 12px;
+  color: var(--clay);
+  margin: 4px 0 16px;
+  line-height: 1.6;
+}
+
+/* ── 列表页 ── */
+.root-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.root-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(var(--border-rgb), 0.55);
+  background: rgba(var(--paper-rgb), 0.7);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.root-card:active {
+  transform: scale(0.97);
+  background: rgba(var(--cream-50-rgb), 0.9);
+}
+
+.root-card-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(var(--moss-100-rgb), 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.root-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.root-card-info strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.3px;
+}
+
+.root-card-info span {
+  display: block;
+  font-size: 12px;
+  color: var(--clay);
+  margin-top: 2px;
+}
+
+.root-card-info em {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  font-style: normal;
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.root-card-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: rgba(var(--moss-100-rgb), 0.7);
+  color: var(--moss-700);
+  flex-shrink: 0;
+}
+
+.root-card-badge.done {
+  background: rgba(var(--moss-500-rgb), 0.15);
+  color: var(--moss-600);
+}
+
+/* ── 教学页 ── */
+.root-progress-bar {
+  height: 3px;
+  background: rgba(var(--border-rgb), 0.3);
+  border-radius: 999px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.root-progress-fill {
+  height: 100%;
+  background: var(--moss-600);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+  width: 0%;
+}
+
+.root-detail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+
+/* 图文块 */
+.root-block {
+  margin-bottom: 22px;
+}
+
+.root-block-img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 16px;
+  display: block;
+  background: rgba(var(--border-rgb), 0.15);
+}
+
+.root-block-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 12px 0 6px;
+}
+
+.root-block-text {
+  font-size: 14px;
+  color: var(--clay);
+  line-height: 1.75;
+}
+
+/* 行内高亮词 */
+.root-hl {
+  color: var(--moss-700);
+  font-weight: 700;
+  background: rgba(var(--moss-100-rgb), 0.6);
+  padding: 1px 5px;
+  border-radius: 5px;
+  cursor: pointer;
+  position: relative;
+}
+
+/* 气泡弹窗 */
+.root-popup {
+  position: fixed;
+  z-index: 500;
+  background: var(--paper);
+  border: 1px solid rgba(var(--border-rgb), 0.7);
+  border-radius: 14px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 24px rgba(15,23,42,0.12);
+  min-width: 160px;
+  max-width: 220px;
+  pointer-events: auto;
+}
+
+.root-popup[hidden] { display: none; }
+
+.root-popup-word {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.root-popup-mean {
+  font-size: 12px;
+  color: var(--clay);
+  margin-top: 2px;
+}
+
+.root-popup-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.root-popup-btn {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 0;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+}
+
+.root-popup-btn.listen {
+  background: rgba(var(--moss-100-rgb), 0.8);
+  color: var(--moss-700);
+}
+
+.root-popup-btn.add {
+  background: var(--moss-600);
+  color: #fff;
+}
+
+/* 词根 hero */
+.root-hero {
+  text-align: center;
+  padding: 18px 0 22px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(var(--border-rgb), 0.3);
+}
+
+.root-hero-root {
+  font-size: 32px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: 1px;
+}
+
+.root-hero-mean {
+  font-size: 16px;
+  color: var(--moss-600);
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.root-hero-desc {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+/* 系列词汇横向滑动 */
+.root-words-section {
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(var(--border-rgb), 0.3);
+}
+
+.root-words-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+
+.root-words-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: none;
+}
+
+.root-words-scroll::-webkit-scrollbar { display: none; }
+
+.root-word-chip {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: rgba(var(--paper-rgb), 0.9);
+  border: 1px solid rgba(var(--border-rgb), 0.55);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.root-word-chip:active {
+  background: rgba(var(--moss-100-rgb), 0.8);
+}
+
+.root-word-chip strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.root-word-chip span {
+  display: block;
+  font-size: 11px;
+  color: var(--clay);
+  margin-top: 2px;
+}
+
+/* 底部操作 */
+.root-detail-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0 4px;
+  flex-shrink: 0;
+}
+
+.root-add-btn {
+  width: 100%;
+  padding: 13px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(var(--moss-500-rgb), 0.4);
+  background: rgba(var(--moss-100-rgb), 0.5);
+  color: var(--moss-700);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.root-add-btn:active {
+  background: rgba(var(--moss-500-rgb), 0.2);
+}
+
+.root-next-btn {
+  width: 100%;
+  padding: 13px;
+  border-radius: 14px;
+  border: none;
+  background: var(--moss-600);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+
+.root-next-btn:active { opacity: 0.85; }
+
+.page-root-detail {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
