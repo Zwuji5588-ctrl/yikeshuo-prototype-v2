@@ -16290,9 +16290,14 @@ order: none;
 
 .page-root-detail .root-detail-body {
   flex: 1;
-  overflow-y: auto;
   min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
   padding-bottom: 8px;
+}
+
+.page-root-detail .root-detail-body::-webkit-scrollbar {
+  display: none;
 }
 
 .page-root-detail .root-progress-bar {
@@ -16306,4 +16311,9 @@ order: none;
 .page-root-learn {
   overflow-y: auto;
   box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+.page-root-learn::-webkit-scrollbar {
+  display: none;
 }
