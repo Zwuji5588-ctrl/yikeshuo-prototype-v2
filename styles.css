@@ -14917,6 +14917,10 @@ svg {
 }
 
 .ep-speak-btn {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -14924,15 +14928,16 @@ svg {
   color: #fff;
   border: none;
   border-radius: 99px;
-  padding: 14px 32px;
+  padding: 16px 48px;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.2s ease;
+  z-index: 100;
 }
 
 .ep-speak-btn:active {
-  transform: scale(0.96);
+  transform: translateX(-50%) scale(0.96);
 }
 
 .ep-speak-btn.recording {
@@ -14941,9 +14946,9 @@ svg {
 }
 
 @keyframes ep-pulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.04); }
-  100% { transform: scale(1); }
+  0% { transform: translateX(-50%) scale(1); }
+  50% { transform: translateX(-50%) scale(1.04); }
+  100% { transform: translateX(-50%) scale(1); }
 }
 
 .ep-answer-wrap {

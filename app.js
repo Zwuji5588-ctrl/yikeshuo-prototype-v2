@@ -15,6 +15,9 @@ let onboardingIndex = 0;
 let quizResultLevel = "Pre-A1";
 /* ── BUG-02 fix: declare before pageHooks.lesson.onEnter uses it ── */
 let step2Complete = false;
+/* ── fix: declare before doSwitchPage uses them ── */
+let wmComplete = null;
+let wmRoundEnd = null;
 
 const wpBar = document.querySelector(".wp-fixed-bar");
 const speakBar = document.querySelector(".wp-speak-bar");
@@ -87,6 +90,39 @@ let speakIndex = 0;
 
 
 /* ══════════════════════════════════════════
+   更新训练徽章数字（动态计算）
+   ══════════════════════════════════════════ */
+function updateTrainingBadges() {
+  // 1. 音标专项徽章：统计需要加强练习的音标数量
+  const phoneticsBadge = document.querySelector('[data-target="phonetics"] .tile-badge');
+  if (phoneticsBadge) {
+    const todayIdx = Math.floor(Date.now() / 86400000) % 5;
+    const texts = [
+      { phonemes: ["m", "n"] },
+      { phonemes: ["iː", "ɪ"] },
+      { phonemes: ["θ", "ð"] },
+      { phonemes: ["æ"] },
+      { phonemes: ["ʃ", "ʒ"] },
+    ];
+    const phoneticsCount = texts[todayIdx].phonemes.length;
+    phoneticsBadge.textContent = phoneticsCount.toString();
+  }
+
+  // 2. 听力训练徽章：统计今日未完成的听力任务数量
+  const listeningBadge = document.querySelector('[data-target="listening-daily"] .tile-badge');
+  if (listeningBadge) {
+    let listeningData = { tasks: [false, false, false] };
+    try {
+      const saved = STORE.getJSON(STORE.KEYS.LISTENING_DAILY, {});
+      const todayKey = new Date().toISOString().slice(0, 10);
+      listeningData = saved[todayKey] || { tasks: [false, false, false] };
+    } catch {}
+    const uncompletedCount = listeningData.tasks.filter(t => !t).length;
+    listeningBadge.textContent = uncompletedCount.toString();
+  }
+}
+
+/* ══════════════════════════════════════════
    页面注册：每页可选 onEnter / onLeave
    ══════════════════════════════════════════ */
 let currentPage = "home";
@@ -134,6 +170,9 @@ const pageHooks = {
       const rec = texts[todayIdx];
       el.textContent = rec.text;
       recommendedPhonemes = rec.phonemes;
+
+      // 更新训练徽章数字
+      updateTrainingBadges();
     },
   },
   lesson: {
@@ -368,6 +407,11 @@ function syncHomeProgress() {
 pageHooks.home = {
   onEnter() {
     syncHomeProgress();
+  },
+  onLeave() {
+    // 清理首页的状态
+    document.querySelectorAll(".home-search-btn").forEach(btn => btn.classList.remove("active"));
+    document.getElementById("searchInput")?.setAttribute("hidden", "");
   },
 };
 
@@ -2969,6 +3013,11 @@ pageHooks.reading = {
     updateContinueReading();
     if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
   },
+  onLeave() {
+    // 清理阅读列表页的状态
+    document.querySelectorAll(".reading-filter-chips .chip").forEach(c => c.classList.remove("active"));
+    document.querySelectorAll(".reading-filter-chips .chip")[0]?.classList.add("active");
+  },
 };
 
 /* 阅读进度条 + 点击显隐顶部/底部栏 */
@@ -4524,8 +4573,8 @@ const wmColRight = wmPage?.querySelector(".wm-col-right");
 const wmTimerEl = wmPage?.querySelector(".wm-timer span");
 const wmMatchedEl = wmPage?.querySelector(".wm-matched");
 const wmTotalEl = wmPage?.querySelector(".wm-total-pairs");
-const wmComplete = wmPage?.querySelector(".wm-complete");
-const wmRoundEnd = wmPage?.querySelector(".wm-round-end");
+wmComplete = wmPage?.querySelector(".wm-complete");
+wmRoundEnd = wmPage?.querySelector(".wm-round-end");
 const wmRoundInfo = wmPage?.querySelector(".wm-round-info strong");
 
 const shuffleArr = (arr) => arr.sort(() => Math.random() - 0.5);
