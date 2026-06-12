@@ -230,29 +230,25 @@
                   <strong>每日挑战</strong>
                   <span>完成 1 句机场问路</span>
                 </article>
-                <article class="fun-card" data-target="situation-speak" role="button" tabindex="0">
-                  <strong>情境急说</strong>
-                  <span>突发场景 10秒开口</span>
-                </article>
-                <article class="fun-card" data-target="sound-scene" role="button" tabindex="0">
-                  <strong>听音辨境</strong>
-                  <span>听声音 猜场景学表达</span>
+                <article class="fun-card" data-target="word-match" role="button" tabindex="0">
+                  <strong>单词消消乐</strong>
+                  <span>用今天的核心词</span>
                 </article>
                 <article class="fun-card" data-target="expression-pass" role="button" tabindex="0">
                   <strong>表达闯关</strong>
                   <span>用英语表达各种情绪</span>
                 </article>
-                <article class="fun-card" data-target="accent-challenge" role="button" tabindex="0">
-                  <strong>口音挑战</strong>
-                  <span>模仿英美澳三种口音</span>
-                </article>
-                <article class="fun-card" data-target="word-match" role="button" tabindex="0">
-                  <strong>单词消消乐</strong>
-                  <span>用今天的核心词</span>
-                </article>
                 <article class="fun-card fun-card-root" data-target="root-learn" role="button" tabindex="0">
                   <strong>词根速记</strong>
                   <span>看一眼就忘不掉</span>
+                </article>
+                <article class="fun-card" data-target="situation-speak" role="button" tabindex="0">
+                  <strong>情境急说</strong>
+                  <span>突发场景 10秒开口</span>
+                </article>
+                <article class="fun-card" data-target="accent-challenge" role="button" tabindex="0">
+                  <strong>口音挑战</strong>
+                  <span>模仿英美澳三种口音</span>
                 </article>
               </div>
           </section>
@@ -2091,15 +2087,6 @@
               <h1>AI 学伴</h1>
             </header>
 
-            <!-- 简洁状态栏 -->
-            <div class="ab-status-bar" id="abStatusBar">
-              <span class="ab-status-item" id="abStatusStreak">连续 0 天</span>
-              <span class="ab-status-dot"></span>
-              <span class="ab-status-item" id="abStatusLevel">新手</span>
-              <span class="ab-status-dot"></span>
-              <span class="ab-status-item" id="abStatusWords">已掌握 0 词</span>
-            </div>
-
             <!-- 对话区 -->
             <div class="ab-chat-area" id="abChatArea"></div>
 
@@ -2501,63 +2488,6 @@
             </div>
           </section>
 
-          <!-- ═══ 听音辨境 sub-page ═══ -->
-          <section class="page page-sound-scene" data-page="sound-scene" aria-label="听音辨境">
-            <header class="sub-nav">
-              <button class="icon-button" type="button" data-back aria-label="返回">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
-              </button>
-              <h1>听音辨境</h1>
-              <span></span>
-            </header>
-
-            <div class="sc-body">
-              <div class="sc-progress-row">
-                <span class="sc-progress-label">第 <b id="scCurrentRound">1</b> 关 / 共 3 关</span>
-                <div class="sc-progress-bar">
-                  <div class="sc-progress-fill" id="scProgressFill"></div>
-                </div>
-              </div>
-
-              <div class="sc-play-card" id="scPlayCard">
-                <div class="sc-sound-icon" id="scSoundIcon"><span class="emoji emoji1f50a"></span></div>
-                <p class="sc-sound-hint" id="scSoundHint">点击播放，听声音猜场景</p>
-                <button class="sc-play-btn" id="scPlayBtn" type="button">播放声音</button>
-              </div>
-
-              <div class="sc-clue-wrap" id="scClueWrap" hidden>
-                <div class="sc-clue-label">你听到了...</div>
-                <p class="sc-clue-text" id="scClueText"></p>
-              </div>
-
-              <div class="sc-question">这是哪个场景？</div>
-
-              <div class="sc-options" id="scOptions">
-                <button class="sc-option-btn" data-scene="咖啡店" type="button"><span class="emoji emoji2615"></span> 咖啡店</button>
-                <button class="sc-option-btn" data-scene="机场" type="button"><span class="emoji emoji2708"></span>️ 机场</button>
-                <button class="sc-option-btn" data-scene="医院" type="button"><span class="emoji emoji1f3e5"></span> 医院</button>
-                <button class="sc-option-btn" data-scene="购物中心" type="button">🛍️ 购物中心</button>
-              </div>
-
-              <div class="sc-answer-wrap" id="scAnswerWrap" hidden>
-                <div class="sc-answer-result" id="scAnswerResult"></div>
-                <div class="sc-expression-label">这个场景的核心表达</div>
-                <p class="sc-expression-text" id="scExpressionText"></p>
-                <button class="sc-repeat-btn" id="scRepeatBtn" type="button">
-                  <span class="emoji emoji1f3a4"></span> 跟读一句
-                </button>
-                <button class="sc-next-btn" id="scNextBtn" type="button">下一关 →</button>
-              </div>
-
-              <div class="sc-result-wrap" id="scResultWrap" hidden>
-                <div class="sc-result-icon"><span class="emoji emoji1f3a7"></span></div>
-                <h2 class="sc-result-title">全部通关！</h2>
-                <p class="sc-result-sub">你已经识别了 3 个真实场景</p>
-                <button class="sc-restart-btn" id="scRestartBtn" type="button">再来一轮</button>
-              </div>
-            </div>
-          </section>
-
           <!-- ═══ 表达闯关 sub-page ═══ -->
           <section class="page page-expression-pass" data-page="expression-pass" aria-label="表达闯关">
             <header class="sub-nav">
@@ -2894,6 +2824,236 @@
                 <span class="fav-cat-tag">文章</span>
               </article>
             </section>
+          </section>
+
+          <!-- ═══ 词根列表页 ═══ -->
+          <section class="page page-root-learn" data-page="root-learn" aria-label="词根速记">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>词根速记</h1>
+            </header>
+
+            <section class="root-hero">
+              <p>看一眼就忘不掉 · 掌握词根等于掌握一串单词</p>
+            </section>
+
+            <section class="root-list" aria-label="词根列表">
+              <article class="root-item" data-root-id="vis-vid" role="button" tabindex="0">
+                <span class="root-emoji">👁️</span>
+                <div class="root-info">
+                  <strong class="root-text">vis / vid</strong>
+                  <span class="root-meaning">看</span>
+                  <span class="root-preview">video · visa · vision · evident</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+              <article class="root-item" data-root-id="dict-dic" role="button" tabindex="0">
+                <span class="root-emoji">📖</span>
+                <div class="root-info">
+                  <strong class="root-text">dict / dic</strong>
+                  <span class="root-meaning">说、言</span>
+                  <span class="root-preview">dictionary · predict · dictate</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+              <article class="root-item" data-root-id="port" role="button" tabindex="0">
+                <span class="root-emoji">🚢</span>
+                <div class="root-info">
+                  <strong class="root-text">port</strong>
+                  <span class="root-meaning">携带、港口</span>
+                  <span class="root-preview">transport · import · export</span>
+                </div>
+                <span class="root-status learned">已学</span>
+              </article>
+              <article class="root-item" data-root-id="spect" role="button" tabindex="0">
+                <span class="root-emoji">🔍</span>
+                <div class="root-info">
+                  <strong class="root-text">spect</strong>
+                  <span class="root-meaning">看、观察</span>
+                  <span class="root-preview">inspect · respect · aspect</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+              <article class="root-item" data-root-id="duct" role="button" tabindex="0">
+                <span class="root-emoji">⚙️</span>
+                <div class="root-info">
+                  <strong class="root-text">duct</strong>
+                  <span class="root-meaning">引导、带领</span>
+                  <span class="root-preview">conduct · produce · reduce</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+              <article class="root-item" data-root-id="struct" role="button" tabindex="0">
+                <span class="root-emoji">🏗️</span>
+                <div class="root-info">
+                  <strong class="root-text">struct</strong>
+                  <span class="root-meaning">建造</span>
+                  <span class="root-preview">structure · construct · instruct</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+              <article class="root-item" data-root-id="ject" role="button" tabindex="0">
+                <span class="root-emoji">🎯</span>
+                <div class="root-info">
+                  <strong class="root-text">ject</strong>
+                  <span class="root-meaning">投掷</span>
+                  <span class="root-preview">project · reject · inject</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+              <article class="root-item" data-root-id="mit-miss" role="button" tabindex="0">
+                <span class="root-emoji">📤</span>
+                <div class="root-info">
+                  <strong class="root-text">mit / miss</strong>
+                  <span class="root-meaning">发送、放</span>
+                  <span class="root-preview">transmit · mission · dismiss</span>
+                </div>
+                <span class="root-status">未学</span>
+              </article>
+            </section>
+          </section>
+
+          <!-- ═══ 词根教学页 ═══ -->
+          <section class="page page-root-detail" data-page="root-detail" aria-label="词根详情">
+            <header class="sub-nav">
+              <button class="icon-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              </button>
+              <h1 id="rootDetailTitle">vis / vid</h1>
+              <span></span>
+            </header>
+
+
+            <section class="root-detail-content" id="rootDetailContent">
+              <article class="root-hero-block">
+                <span class="root-hero-emoji">👁️</span>
+                <div class="root-hero-main">
+                  <strong class="root-hero-text">vis / vid</strong>
+                  <span class="root-hero-meaning">看</span>
+                </div>
+              </article>
+
+              <article class="root-block">
+                <div class="root-block-img" aria-hidden="true">
+                  <svg viewBox="0 0 120 80" fill="none">
+                    <rect width="120" height="80" rx="12" fill="#F0FDF4"/>
+                    <circle cx="60" cy="40" r="20" fill="#86EFAC"/>
+                    <circle cx="60" cy="40" r="8" fill="#166534"/>
+                  </svg>
+                </div>
+                <h2 class="root-block-title">为什么出国要办「签证」？</h2>
+                <p class="root-block-text">签证的英文是 <mark class="word-highlight" data-word="visa">visa</mark>，来自拉丁语词根 <mark class="word-highlight" data-word="vis">vis</mark>，意思就是「看」。古代的签证就是一张「允许查看」的通行证，让守卫看到后放行。</p>
+              </article>
+
+              <article class="root-block">
+                <div class="root-block-img" aria-hidden="true">
+                  <svg viewBox="0 0 120 80" fill="none">
+                    <rect width="120" height="80" rx="12" fill="#F0FDF4"/>
+                    <rect x="10" y="20" width="100" height="40" rx="4" fill="#DCFCE7"/>
+                    <circle cx="30" cy="40" r="8" fill="#22C55E"/>
+                    <rect x="50" y="30" width="40" height="6" rx="3" fill="#86EFAC"/>
+                    <rect x="50" y="40" width="30" height="6" rx="3" fill="#86EFAC"/>
+                    <rect x="50" y="50" width="35" height="6" rx="3" fill="#86EFAC"/>
+                  </svg>
+                </div>
+                <h2 class="root-block-title">电视为什么叫 Television？</h2>
+                <p class="root-block-text">Tele- 是「远」的意思，<mark class="word-highlight" data-word="vision">vision</mark> 是「看」，合起来就是「远距离看」，这就是电视的原理——把画面从远处传到你的眼前。</p>
+              </article>
+
+              <article class="root-block">
+                <div class="root-block-img" aria-hidden="true">
+                  <svg viewBox="0 0 120 80" fill="none">
+                    <rect width="120" height="80" rx="12" fill="#F0FDF4"/>
+                    <path d="M20 60 Q60 20 100 60" stroke="#22C55E" stroke-width="4" fill="none"/>
+                    <circle cx="20" cy="60" r="6" fill="#22C55E"/>
+                    <circle cx="100" cy="60" r="6" fill="#22C55E"/>
+                  </svg>
+                </div>
+                <h2 class="root-block-title">证据就是「能看见的东西」</h2>
+                <p class="root-block-text"><mark class="word-highlight" data-word="evident">evident</mark> 意思是「明显的」，<mark class="word-highlight" data-word="visible">visible</mark> 是「可见的」，它们都来自同一个词根。证据 (<mark class="word-highlight" data-word="evidence">evidence</mark>) 就是那些「能被看见」的事实。</p>
+              </article>
+
+              <section class="root-words-section">
+                <h3 class="root-words-title">系列词汇</h3>
+                <div class="root-words-scroll" id="rootWordsScroll">
+                  <article class="root-word-card" data-word="vision" data-meaning="视力、视野">
+                    <strong>vision</strong>
+                    <span>视力、视野</span>
+                  </article>
+                  <article class="root-word-card" data-word="video" data-meaning="视频">
+                    <strong>video</strong>
+                    <span>视频</span>
+                  </article>
+                  <article class="root-word-card" data-word="visa" data-meaning="签证">
+                    <strong>visa</strong>
+                    <span>签证</span>
+                  </article>
+                  <article class="root-word-card" data-word="visible" data-meaning="可见的">
+                    <strong>visible</strong>
+                    <span>可见的</span>
+                  </article>
+                  <article class="root-word-card" data-word="invisible" data-meaning="看不见的">
+                    <strong>invisible</strong>
+                    <span>看不见的</span>
+                  </article>
+                  <article class="root-word-card" data-word="evident" data-meaning="明显的">
+                    <strong>evident</strong>
+                    <span>明显的</span>
+                  </article>
+                  <article class="root-word-card" data-word="evidence" data-meaning="证据">
+                    <strong>evidence</strong>
+                    <span>证据</span>
+                  </article>
+                </div>
+              </section>
+
+              <footer class="root-detail-footer">
+                <button class="root-action-btn secondary" type="button" id="addToWordbookBtn">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M5 4h14v16H5z" />
+                    <path d="M8 8h8" />
+                    <path d="M8 12h5" />
+                  </svg>
+                  全部加入生词本
+                </button>
+                <button class="root-action-btn primary" type="button" id="nextRootBtn">
+                  下一个词根
+                </button>
+              </footer>
+            </section>
+          </section>
+
+          <!-- ═══ 单词气泡弹窗 ═══ -->
+          <div class="word-bubble-backdrop" id="wordBubbleBackdrop" hidden></div>
+          <section class="word-bubble" id="wordBubble" hidden aria-label="单词详情">
+            <div class="word-bubble-header">
+              <strong class="word-bubble-word" id="bubbleWord">vision</strong>
+              <button class="word-bubble-close" type="button" id="closeBubbleBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+            <p class="word-bubble-meaning" id="bubbleMeaning">视力、视野</p>
+            <div class="word-bubble-actions">
+              <button class="word-bubble-action" type="button" id="speakBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z" />
+                  <path d="M3 12h1a8 8 0 0 0 16 0h1" />
+                </svg>
+              </button>
+              <button class="word-bubble-action" type="button" id="addToFavBtn">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m21 12-4.35-4.35a4 4 0 0 0-5.3 0L3 12a4 4 0 0 0 0 5.3L6.65 21a4 4 0 0 0 5.3 0L21 17.3a4 4 0 0 0 0-5.3Z" />
+                </svg>
+                <span>加入生词本</span>
+              </button>
+            </div>
           </section>
 
           <div class="sheet-backdrop" data-close-sheet></div>
@@ -3316,42 +3476,6 @@
         </div>
 
       </section>
-
-          <!-- ═══ 词根速记 列表页 ═══ -->
-          <section class="page page-root-learn" data-page="root-learn" aria-label="词根速记">
-            <header class="sub-nav">
-              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
-              </button>
-              <h1>词根速记</h1>
-            </header>
-
-            <p class="root-intro">看一眼就忘不掉 · 掌握词根等于掌握一串单词</p>
-
-            <div class="root-list" id="rootList"></div>
-          </section>
-
-          <!-- ═══ 词根速记 教学页 ═══ -->
-          <section class="page page-root-detail" data-page="root-detail" aria-label="词根教学">
-            <header class="sub-nav">
-              <button class="back-button" type="button" data-target="root-learn" aria-label="返回词根列表">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
-              </button>
-              <h1 id="rootDetailTitle">vis / vid</h1>
-            </header>
-
-            <!-- 进度条 -->
-            <div class="root-progress-bar"><div class="root-progress-fill" id="rootProgressFill"></div></div>
-
-            <!-- 正文内容区（JS动态渲染） -->
-            <div class="root-detail-body" id="rootDetailBody"></div>
-
-            <!-- 底部操作 -->
-            <div class="root-detail-footer">
-              <button class="root-add-btn" type="button" id="rootAddAllBtn">＋ 全部加入生词本</button>
-              <button class="root-next-btn" type="button" id="rootNextBtn">下一个词根 →</button>
-            </div>
-          </section>
     </main>
 
     <div class="confirm-overlay" id="appConfirm" hidden>
@@ -3376,6 +3500,7 @@
     <script src="./data/speak-rhythm.js?v=3"></script>
     <script src="./data/reader-enhance.js?v=5"></script>
     <script src="./data/timeout-guard.js?v=2"></script>
+    <script src="./js/root-data.js"></script>
     <script src="./app.js?v=288"></script>
   </body>
 </html>

@@ -2777,9 +2777,6 @@ document.querySelectorAll(".settings-link[data-link] em").forEach((em) => {
 document.querySelector("[data-target='situation-speak']")?.addEventListener("click", () => {
   doSwitchPage("situation-speak");
 });
-document.querySelector("[data-target='sound-scene']")?.addEventListener("click", () => {
-  doSwitchPage("sound-scene");
-});
 document.querySelector("[data-target='expression-pass']")?.addEventListener("click", () => {
   doSwitchPage("expression-pass");
 });
@@ -8525,136 +8522,6 @@ pageHooks.lesson = {
   };
 })();
 
-/* ═══ 听音辨境 ═══ */
-(function () {
-  const rounds = [
-    {
-      scene: "咖啡店",
-      clue: "咖啡机研磨声、轻音乐、有人在点单、杯子碰撞声...",
-      expression: '"Can I get a latte, please?"',
-      options: ["咖啡店", "机场", "医院", "购物中心"]
-    },
-    {
-      scene: "机场",
-      clue: "广播报站声、行李箱滚轮声、嘈杂人群、登机提示音...",
-      expression: '"Where is the boarding gate?"',
-      options: ["咖啡店", "机场", "医院", "购物中心"]
-    },
-    {
-      scene: "医院",
-      clue: "安静走廊、广播叫号声、消毒水气味描述、轻声说话...",
-      expression: '"I\'d like to make an appointment."',
-      options: ["咖啡店", "机场", "医院", "购物中心"]
-    }
-  ];
-
-  let currentIndex = 0;
-
-  const currentRound = document.getElementById("scCurrentRound");
-  const progressFill = document.getElementById("scProgressFill");
-  const playBtn = document.getElementById("scPlayBtn");
-  const soundIcon = document.getElementById("scSoundIcon");
-  const clueWrap = document.getElementById("scClueWrap");
-  const clueText = document.getElementById("scClueText");
-  const optionBtns = document.querySelectorAll(".sc-option-btn");
-  const answerWrap = document.getElementById("scAnswerWrap");
-  const answerResult = document.getElementById("scAnswerResult");
-  const expressionText = document.getElementById("scExpressionText");
-  const nextBtn = document.getElementById("scNextBtn");
-  const resultWrap = document.getElementById("scResultWrap");
-  const restartBtn = document.getElementById("scRestartBtn");
-  const repeatBtn = document.getElementById("scRepeatBtn");
-
-  function loadRound(index) {
-    currentIndex = index;
-    const round = rounds[index];
-    currentRound.textContent = index + 1;
-    progressFill.style.width = ((index + 1) / rounds.length * 100) + "%";
-    clueWrap.hidden = true;
-    clueText.textContent = round.clue;
-    answerWrap.hidden = true;
-    resultWrap.hidden = false;
-    resultWrap.hidden = true;
-    soundIcon.classList.remove("playing");
-    playBtn.textContent = "播放声音";
-    playBtn.disabled = false;
-    optionBtns.forEach(btn => {
-      btn.classList.remove("correct", "wrong");
-      btn.disabled = false;
-    });
-  }
-
-  playBtn?.addEventListener("click", () => {
-    soundIcon.classList.add("playing");
-    playBtn.textContent = "播放中...";
-    playBtn.disabled = true;
-    clueWrap.hidden = false;
-    clueText.textContent = rounds[currentIndex].clue;
-    setTimeout(() => {
-      soundIcon.classList.remove("playing");
-      playBtn.textContent = "再听一遍";
-      playBtn.disabled = false;
-    }, 2000);
-  });
-
-  optionBtns.forEach(btn => {
-    btn.addEventListener("click", () => {
-      const selected = btn.dataset.scene;
-      const correct = rounds[currentIndex].scene;
-      optionBtns.forEach(b => b.disabled = true);
-      if (selected === correct) {
-        btn.classList.add("correct");
-        answerResult.textContent = "✅ 答对了！";
-      } else {
-        btn.classList.add("wrong");
-        optionBtns.forEach(b => {
-          if (b.dataset.scene === correct) b.classList.add("correct");
-        });
-        answerResult.textContent = "<span class=\"emoji emoji2716\"></span> 答错了，正确答案是" + correct;
-      }
-      expressionText.textContent = rounds[currentIndex].expression;
-      answerWrap.hidden = false;
-    });
-  });
-
-  repeatBtn?.addEventListener("click", () => {
-    const text = rounds[currentIndex].expression.replace(/"/g, "");
-    if ("speechSynthesis" in window) {
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "en-US";
-      speechSynthesis.speak(utter);
-    }
-    repeatBtn.textContent = "<span class=\"emoji emoji1f50a\"></span> 播放中...";
-    setTimeout(() => {
-      repeatBtn.textContent = "<span class=\"emoji emoji1f3a4\"></span> 跟读一句";
-    }, 2000);
-  });
-
-  nextBtn?.addEventListener("click", () => {
-    if (currentIndex + 1 < rounds.length) {
-      loadRound(currentIndex + 1);
-    } else {
-      answerWrap.hidden = true;
-      resultWrap.hidden = false;
-    }
-  });
-
-  restartBtn?.addEventListener("click", () => {
-    loadRound(0);
-  });
-
-  const origHook = pageHooks["sound-scene"] || {};
-  pageHooks["sound-scene"] = {
-    onEnter() {
-      loadRound(0);
-      if (origHook.onEnter) origHook.onEnter();
-    },
-    onLeave() {
-      if (origHook.onLeave) origHook.onLeave();
-    }
-  };
-})();
-
 /* ═══ 表达闯关 ═══ */
 (function () {
   const rounds = [
@@ -8935,13 +8802,20 @@ pageHooks.lesson = {
   handle?.addEventListener('click', closeCefr);
 })();
 
-/* 修复四个新页面返回按钮 */
-["situation-speak", "sound-scene", "expression-pass", "accent-challenge"].forEach(pageName => {
+/* 修复三个新页面返回按钮 */
+["situation-speak", "expression-pass", "accent-challenge"].forEach(pageName => {
   const page = document.querySelector(`[data-page="${pageName}"]`);
   const backBtn = page?.querySelector("[data-back]");
   backBtn?.addEventListener("click", () => {
     doSwitchPage("practice");
   });
+});
+
+// 词根教学页返回词根列表
+const rootDetailPage = document.querySelector('[data-page="root-detail"]');
+const rootDetailBackBtn = rootDetailPage?.querySelector("[data-back]");
+rootDetailBackBtn?.addEventListener("click", () => {
+  doSwitchPage("root-learn");
 });
 
 /* ── 修复：reader-enhance 重复注册保护 ── */
@@ -8962,315 +8836,234 @@ pageHooks.lesson = {
   }, 50);
 })();
 
-/* ══════════════════════════════════════════
-   词根速记
-   ══════════════════════════════════════════ */
+/* ═══ 词根速记交互逻辑 ═══ */
+(function() {
+  let currentRootId = null;
 
-/* ── Mock 词根数据（接入 API 时替换） ── */
-const ROOT_DATA = [
-  {
-    id: "vis-vid",
-    root: "vis / vid",
-    mean: "看",
-    emoji: "👁️",
-    preview: "video · visa · vision · evident",
-    blocks: [
-      {
-        img: "https://images.unsplash.com/photo-1555636222-cae831e670b3?w=800&q=80",
-        title: "为什么出国要办「签证」？",
-        text: "很多人以为「visa」只是个音译，其实不是。这个词来自拉丁文，词根就是「<hl word='vis' mean='看'>vis</hl>」，意思是「看」。签证存在的意义，就是让海关的人<hl word='visa' mean='签证'>看一眼</hl>，确认你这个人可以进来。所以这个证件叫 visa，字面意思就是「已被看过」。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=800&q=80",
-        title: "你每天刷的东西叫什么？",
-        text: "「<hl word='video' mean='视频'>video</hl>」也是这个词根。vid = 看，video = 看的东西，就这么简单。你每天刷的短视频，本质上就是「供人看的东西」。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&q=80",
-        title: "「显而易见」为什么叫 evident？",
-        text: "「<hl word='evident' mean='显而易见的'>evident</hl>」拆开来看：e = 向外，vid = 看，ent = 形容词后缀。合起来就是「向外可以被看到的」，所以是「显而易见的」。下次遇到这个词，脑子里直接浮现：摆在外面谁都看得见。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&q=80",
-        title: "上司为什么叫 supervisor？",
-        text: "「<hl word='supervise' mean='监督'>supervise</hl>」：super = 在上面，vis = 看。从上往下看，就是「监督、监管」。你的上司「<hl word='supervisor' mean='上司、主管'>supervisor</hl>」，就是「从上面看你的人」。想想看，这不就是老板天天干的事吗。"
+  // 词根列表页点击事件
+  document.querySelectorAll(".root-item").forEach(item => {
+    item.addEventListener("click", () => {
+      const rootId = item.dataset.rootId;
+      if (rootId) {
+        currentRootId = rootId;
+        loadRootDetail(rootId);
+        switchPage("root-detail");
       }
-    ],
-    words: [
-      { w: "vision",    m: "视力、视野" },
-      { w: "visible",   m: "可见的" },
-      { w: "visual",    m: "视觉的" },
-      { w: "visit",     m: "拜访" },
-      { w: "video",     m: "视频" },
-      { w: "visa",      m: "签证" },
-      { w: "evident",   m: "显而易见的" },
-      { w: "supervise", m: "监督" },
-      { w: "provide",   m: "提供" },
-      { w: "envy",      m: "嫉妒" },
-    ]
-  },
-  {
-    id: "port",
-    root: "port",
-    mean: "携带 / 运输",
-    emoji: "🚢",
-    preview: "airport · portable · export",
-    blocks: [
-      {
-        img: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=800&q=80",
-        title: "机场为什么叫 airport？",
-        text: "很多人以为 airport 就是「空中的港口」，但词根 「<hl word='port' mean='携带/运输'>port</hl>」的意思是「携带、运输」。airport 的本意是「通过空中运输的地方」。古时候港口是运输的核心，所以 port 也引申出「港口」的意思，但核心始终是「运输」。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=800&q=80",
-        title: "portable 为什么是「便携的」？",
-        text: "「<hl word='portable' mean='便携的'>portable</hl>」：port = 携带，able = 可以……的。合起来就是「可以被携带的」，也就是「便携的」。手机、笔记本电脑都是 portable device，因为你可以把它们带着走。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=800&q=80",
-        title: "进出口贸易的词根都是它",
-        text: "「<hl word='export' mean='出口'>export</hl>」：ex = 向外，port = 运输，合起来是「向外运输」，就是出口。「<hl word='import' mean='进口'>import</hl>」：im = 向内，port = 运输，就是「向内运输」，也就是进口。记住 port，进出口两个词一起拿下。"
-      }
-    ],
-    words: [
-      { w: "airport",    m: "机场" },
-      { w: "portable",   m: "便携的" },
-      { w: "export",     m: "出口" },
-      { w: "import",     m: "进口" },
-      { w: "transport",  m: "运输" },
-      { w: "report",     m: "报告" },
-      { w: "support",    m: "支持" },
-      { w: "passport",   m: "护照" },
-      { w: "portfolio",  m: "作品集" },
-      { w: "deport",     m: "驱逐出境" },
-    ]
-  },
-  {
-    id: "rupt",
-    root: "rupt",
-    mean: "断裂 / 爆发",
-    emoji: "💥",
-    preview: "erupt · interrupt · bankrupt",
-    blocks: [
-      {
-        img: "https://images.unsplash.com/photo-1554244933-d876deb6b2ff?w=800&q=80",
-        title: "火山爆发为什么叫 erupt？",
-        text: "「<hl word='rupt' mean='断裂/爆发'>rupt</hl>」这个词根的意思是「断裂、爆发」。「<hl word='erupt' mean='喷发'>erupt</hl>」：e = 向外，rupt = 爆发。火山把内部的东西向外爆发出来，这就是 erupt。记住这个画面，这个词永远忘不掉。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&q=80",
-        title: "打断别人说话为什么叫 interrupt？",
-        text: "「<hl word='interrupt' mean='打断、中断'>interrupt</hl>」：inter = 在……之间，rupt = 断裂。在两件事之间插进来「断裂」一下，就是「打断」。开会时有人突然插话，工作时被消息打断，都是 interrupt。"
-      },
-      {
-        img: "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=800&q=80",
-        title: "破产为什么叫 bankrupt？",
-        text: "「<hl word='bankrupt' mean='破产的'>bankrupt</hl>」：bank = 银行，rupt = 断裂。银行账户断了，钱没了，就是破产。这个词的来历非常直白，记住了就忘不掉。"
-      }
-    ],
-    words: [
-      { w: "erupt",      m: "喷发" },
-      { w: "interrupt",  m: "打断" },
-      { w: "bankrupt",   m: "破产的" },
-      { w: "corrupt",    m: "腐败的" },
-      { w: "disrupt",    m: "扰乱" },
-      { w: "abrupt",     m: "突然的" },
-      { w: "rupture",    m: "破裂" },
-      { w: "eruption",   m: "爆发" },
-    ]
-  }
-];
-
-/* ── 当前学习状态 ── */
-let currentRootId = null;
-let learnedRoots = [];
-try { learnedRoots = JSON.parse(localStorage.getItem("learned_roots") || "[]"); } catch(e) {}
-
-/* ── 渲染词根列表 ── */
-function renderRootList() {
-  const list = document.getElementById("rootList");
-  if (!list) return;
-  list.innerHTML = ROOT_DATA.map(r => `
-    <div class="root-card" data-root-id="${r.id}" role="button" tabindex="0">
-      <div class="root-card-icon">${r.emoji}</div>
-      <div class="root-card-info">
-        <strong>${r.root}</strong>
-        <span>${r.mean}</span>
-        <em>${r.preview}</em>
-      </div>
-      <span class="root-card-badge${learnedRoots.includes(r.id) ? ' done' : ''}">
-        ${learnedRoots.includes(r.id) ? '已学' : '未学'}
-      </span>
-    </div>
-  `).join("");
-
-  list.querySelectorAll(".root-card").forEach(card => {
-    card.addEventListener("click", () => {
-      openRootDetail(card.dataset.rootId);
     });
   });
-}
 
-/* ── 解析文本中的高亮标记 ── */
-function parseRootText(text) {
-  return text.replace(/<hl word='([^']+)' mean='([^']+)'>([^<]+)<\/hl>/g,
-    (_, word, mean, label) =>
-      `<span class="root-hl" data-word="${word}" data-mean="${mean}">${label}</span>`
-  );
-}
+  // 加载词根详情
+  function loadRootDetail(rootId) {
+    const root = getRootById(rootId);
+    if (!root) return;
 
-/* ── 打开词根教学页 ── */
-function openRootDetail(rootId) {
-  const data = ROOT_DATA.find(r => r.id === rootId);
-  if (!data) return;
-  currentRootId = rootId;
+    // 更新标题
+    const titleEl = document.getElementById("rootDetailTitle");
+    if (titleEl) titleEl.textContent = root.root;
 
-  /* 标题 */
-  const titleEl = document.getElementById("rootDetailTitle");
-  if (titleEl) titleEl.textContent = data.root;
-
-  /* 进度条 */
-  const fill = document.getElementById("rootProgressFill");
-  if (fill) fill.style.width = learnedRoots.includes(rootId) ? "100%" : "0%";
-
-  /* 正文 */
-  const body = document.getElementById("rootDetailBody");
-  if (!body) return;
-
-  const heroHTML = `
-    <div class="root-hero">
-      <div class="root-hero-root">${data.root}</div>
-      <div class="root-hero-mean">核心意思：${data.mean}</div>
-      <div class="root-hero-desc">掌握这个词根，以下单词全部秒懂</div>
-    </div>
-  `;
-
-  const blocksHTML = data.blocks.map(b => `
-    <div class="root-block">
-      <img class="root-block-img" src="${b.img}" alt="${b.title}" loading="lazy" />
-      <div class="root-block-title">${b.title}</div>
-      <div class="root-block-text">${parseRootText(b.text)}</div>
-    </div>
-  `).join("");
-
-  const wordsHTML = `
-    <div class="root-words-section">
-      <div class="root-words-title">📚 系列词汇</div>
-      <div class="root-words-scroll">
-        ${data.words.map(w => `
-          <div class="root-word-chip" data-word="${w.w}" data-mean="${w.m}">
-            <strong>${w.w}</strong>
-            <span>${w.m}</span>
+    // 更新内容区
+    const contentEl = document.getElementById("rootDetailContent");
+    if (contentEl) {
+      contentEl.innerHTML = `
+        <article class="root-hero-block">
+          <span class="root-hero-emoji">${root.emoji}</span>
+          <div class="root-hero-main">
+            <strong class="root-hero-text">${root.root}</strong>
+            <span class="root-hero-meaning">${root.mean}</span>
           </div>
-        `).join("")}
-      </div>
-    </div>
-  `;
+        </article>
+        ${root.blocks.map(block => `
+          <article class="root-block">
+            <h2 class="root-block-title">${block.title}</h2>
+            <p class="root-block-text">${block.text}</p>
+          </article>
+        `).join('')}
+        <section class="root-words-section">
+          <h3 class="root-words-title">系列词汇</h3>
+          <div class="root-words-scroll" id="rootWordsScroll">
+            ${root.words.map(word => `
+              <article class="root-word-card" data-word="${word.w}" data-meaning="${word.m}">
+                <strong>${word.w}</strong>
+                <span>${word.m}</span>
+              </article>
+            `).join('')}
+          </div>
+        </section>
+      `;
 
-  body.innerHTML = heroHTML + blocksHTML + wordsHTML;
-  body.scrollTop = 0;
+      // 绑定关键词点击事件
+      bindWordHighlightEvents();
+    }
 
-  /* 高亮词点击 → 气泡 */
-  body.querySelectorAll(".root-hl, .root-word-chip").forEach(el => {
-    el.addEventListener("click", (e) => {
-      e.stopPropagation();
-      showRootPopup(el.dataset.word, el.dataset.mean, el);
+    // 重置进度条
+    const progressFill = document.getElementById("rootProgressFill");
+    if (progressFill) progressFill.style.width = "0%";
+  }
+
+  // 绑定关键词高亮点击事件
+  function bindWordHighlightEvents() {
+    document.querySelectorAll(".word-highlight").forEach(el => {
+      el.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const word = el.dataset.word;
+        const root = getRootById(currentRootId);
+        if (root) {
+          const wordData = root.words.find(w => w.w === word);
+          if (wordData) {
+            showWordBubble(wordData.w, wordData.m);
+          }
+        }
+      });
     });
+
+    // 绑定系列词汇点击事件
+    document.querySelectorAll(".root-word-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const word = card.dataset.word;
+        const meaning = card.dataset.meaning;
+        if (word && meaning) {
+          showWordBubble(word, meaning);
+        }
+      });
+    });
+  }
+
+  // 显示单词气泡
+  function showWordBubble(word, meaning) {
+    const backdrop = document.getElementById("wordBubbleBackdrop");
+    const bubble = document.getElementById("wordBubble");
+    const wordEl = document.getElementById("bubbleWord");
+    const meaningEl = document.getElementById("bubbleMeaning");
+
+    if (!backdrop || !bubble || !wordEl || !meaningEl) return;
+
+    wordEl.textContent = word;
+    meaningEl.textContent = meaning;
+
+    backdrop.removeAttribute("hidden");
+    bubble.removeAttribute("hidden");
+  }
+
+  // 关闭单词气泡
+  function closeWordBubble() {
+    const backdrop = document.getElementById("wordBubbleBackdrop");
+    const bubble = document.getElementById("wordBubble");
+
+    if (backdrop) backdrop.setAttribute("hidden", "");
+    if (bubble) bubble.setAttribute("hidden", "");
+  }
+
+  // 绑定关闭气泡事件
+  document.getElementById("closeBubbleBtn")?.addEventListener("click", closeWordBubble);
+  document.getElementById("wordBubbleBackdrop")?.addEventListener("click", closeWordBubble);
+
+  // 发音按钮
+  document.getElementById("speakBtn")?.addEventListener("click", () => {
+    const word = document.getElementById("bubbleWord")?.textContent;
+    if (word && speechSynthesis) {
+      speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(word);
+      utterance.lang = "en-US";
+      speechSynthesis.speak(utterance);
+    }
   });
 
-  /* 进度滚动更新 */
-  body.addEventListener("scroll", () => {
-    const pct = body.scrollTop / (body.scrollHeight - body.clientHeight);
-    if (fill) fill.style.width = Math.min(100, Math.round(pct * 100)) + "%";
-  }, { passive: true });
+  // 加入生词本按钮
+  document.getElementById("addToFavBtn")?.addEventListener("click", () => {
+    const word = document.getElementById("bubbleWord")?.textContent;
+    const meaning = document.getElementById("bubbleMeaning")?.textContent;
+    if (word && meaning) {
+      // 添加到生词本逻辑
+      const favorites = JSON.parse(localStorage.getItem("yks_favorites") || "[]");
+      if (!favorites.find(f => f.term === word)) {
+        favorites.push({ term: word, meaning: meaning, category: "word" });
+        localStorage.setItem("yks_favorites", JSON.stringify(favorites));
+      }
+      closeWordBubble();
+    }
+  });
 
-  switchPage("root-detail");
-}
+  // 词根教学页滚动进度条
+  const rootDetailContent = document.getElementById("rootDetailContent");
+  rootDetailContent?.addEventListener("scroll", () => {
+    const scrollTop = rootDetailContent.scrollTop;
+    const scrollHeight = rootDetailContent.scrollHeight - rootDetailContent.clientHeight;
+    const progress = scrollHeight > 0 ? (scrollTop / scrollHeight) * 100 : 0;
+    const progressFill = document.getElementById("rootProgressFill");
+    if (progressFill) {
+      progressFill.style.width = `${Math.min(100, progress)}%`;
+    }
+  });
 
-/* ── 气泡弹窗 ── */
-let rootPopupEl = null;
-function ensureRootPopup() {
-  if (!rootPopupEl) {
-    rootPopupEl = document.createElement("div");
-    rootPopupEl.className = "root-popup";
-    rootPopupEl.hidden = true;
-    rootPopupEl.innerHTML = `
-      <div class="root-popup-word" id="rpWord"></div>
-      <div class="root-popup-mean" id="rpMean"></div>
-      <div class="root-popup-actions">
-        <button class="root-popup-btn listen" id="rpListen">🔊 发音</button>
-        <button class="root-popup-btn add" id="rpAdd">＋ 生词本</button>
-      </div>
-    `;
-    document.body.appendChild(rootPopupEl);
-    document.addEventListener("pointerdown", (e) => {
-      if (rootPopupEl && !rootPopupEl.hidden && !rootPopupEl.contains(e.target)) {
-        rootPopupEl.hidden = true;
+  // "全部加入生词本"按钮
+  document.getElementById("addToWordbookBtn")?.addEventListener("click", () => {
+    const root = getRootById(currentRootId);
+    if (!root) return;
+
+    const favorites = JSON.parse(localStorage.getItem("yks_favorites") || "[]");
+    root.words.forEach(word => {
+      if (!favorites.find(f => f.term === word.w)) {
+        favorites.push({ term: word.w, meaning: word.m, category: "word" });
       }
     });
-    rootPopupEl.querySelector("#rpListen").addEventListener("click", () => {
-      const word = rootPopupEl.querySelector("#rpWord").textContent;
-      if (typeof speechSynthesis !== "undefined") {
-        const u = new SpeechSynthesisUtterance(word);
-        u.lang = "en-US";
-        speechSynthesis.cancel();
-        speechSynthesis.speak(u);
+    localStorage.setItem("yks_favorites", JSON.stringify(favorites));
+  });
+
+  // "下一个词根"按钮
+  document.getElementById("nextRootBtn")?.addEventListener("click", () => {
+    // 标记当前词根为已学
+    if (currentRootId) {
+      markRootAsLearned(currentRootId);
+      // 更新列表页的已学状态
+      updateRootListStatus();
+    }
+
+    const nextRootId = getNextRootId(currentRootId);
+    if (nextRootId) {
+      currentRootId = nextRootId;
+      loadRootDetail(nextRootId);
+      // 滚动到顶部
+      rootDetailContent?.scrollTo(0, 0);
+    } else {
+      // 已经是最后一个词根，返回列表页
+      switchPage("root-learn");
+    }
+  });
+
+  // 更新词根列表状态
+  function updateRootListStatus() {
+    document.querySelectorAll(".root-item").forEach(item => {
+      const rootId = item.dataset.rootId;
+      const statusEl = item.querySelector(".root-status");
+      if (rootId && statusEl) {
+        statusEl.classList.toggle("learned", isRootLearned(rootId));
+        statusEl.textContent = isRootLearned(rootId) ? "已学" : "未学";
       }
     });
-    rootPopupEl.querySelector("#rpAdd").addEventListener("click", () => {
-      const word = rootPopupEl.querySelector("#rpWord").textContent;
-      showToast(`「${word}」已加入生词本`);
-      rootPopupEl.hidden = true;
-    });
   }
-  return rootPopupEl;
-}
 
-function showRootPopup(word, mean, anchorEl) {
-  const popup = ensureRootPopup();
-  popup.querySelector("#rpWord").textContent = word;
-  popup.querySelector("#rpMean").textContent = mean;
-  popup.hidden = false;
+  // 页面进入时更新状态
+  const origRootLearnHook = pageHooks["root-learn"] || {};
+  pageHooks["root-learn"] = {
+    onEnter() {
+      updateRootListStatus();
+      if (origRootLearnHook.onEnter) origRootLearnHook.onEnter();
+    },
+    onLeave() {
+      if (origRootLearnHook.onLeave) origRootLearnHook.onLeave();
+    }
+  };
 
-  const rect = anchorEl.getBoundingClientRect();
-  const pw = 220, ph = 100;
-  let top = rect.bottom + 8;
-  let left = rect.left;
-  if (left + pw > window.innerWidth - 12) left = window.innerWidth - pw - 12;
-  if (top + ph > window.innerHeight - 12) top = rect.top - ph - 8;
-  popup.style.top = top + "px";
-  popup.style.left = left + "px";
-}
-
-/* ── 底部按钮 ── */
-document.getElementById("rootAddAllBtn")?.addEventListener("click", () => {
-  const data = ROOT_DATA.find(r => r.id === currentRootId);
-  if (!data) return;
-  showToast(`已将 ${data.words.length} 个单词加入生词本`);
-  if (!learnedRoots.includes(currentRootId)) {
-    learnedRoots.push(currentRootId);
-    localStorage.setItem("learned_roots", JSON.stringify(learnedRoots));
-  }
-  const fill = document.getElementById("rootProgressFill");
-  if (fill) fill.style.width = "100%";
-});
-
-document.getElementById("rootNextBtn")?.addEventListener("click", () => {
-  if (!learnedRoots.includes(currentRootId)) {
-    learnedRoots.push(currentRootId);
-    localStorage.setItem("learned_roots", JSON.stringify(learnedRoots));
-  }
-  const idx = ROOT_DATA.findIndex(r => r.id === currentRootId);
-  const next = ROOT_DATA[idx + 1];
-  if (next) {
-    openRootDetail(next.id);
-  } else {
-    showToast("本批词根已全部学完 🎉");
-    switchPage("root-learn");
-  }
-});
-
-/* ── 页面钩子 ── */
-pageHooks["root-learn"] = {
-  onEnter() { renderRootList(); }
-};
+  // 页面进入时重置滚动位置
+  const origRootDetailHook = pageHooks["root-detail"] || {};
+  pageHooks["root-detail"] = {
+    onEnter() {
+      rootDetailContent?.scrollTo(0, 0);
+      if (origRootDetailHook.onEnter) origRootDetailHook.onEnter();
+    },
+    onLeave() {
+      closeWordBubble();
+      if (origRootDetailHook.onLeave) origRootDetailHook.onLeave();
+    }
+  };
+})();
