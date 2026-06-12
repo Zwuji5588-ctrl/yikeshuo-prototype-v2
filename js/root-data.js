@@ -257,6 +257,14 @@ function getNextRootId(currentId) {
   return null;
 }
 
+function getPrevRootId(currentId) {
+  const currentIndex = getRootIndexById(currentId);
+  if (currentIndex > 0) {
+    return ROOT_DATA[currentIndex - 1].id;
+  }
+  return null;
+}
+
 function getLearnedRoots() {
   const stored = localStorage.getItem('yks_learned_roots');
   return stored ? JSON.parse(stored) : [];

@@ -8995,18 +8995,13 @@ rootDetailBackBtn?.addEventListener("click", () => {
     }
   });
 
-  // "全部加入生词本"按钮
-  document.getElementById("addToWordbookBtn")?.addEventListener("click", () => {
-    const root = getRootById(currentRootId);
-    if (!root) return;
-
-    const favorites = JSON.parse(localStorage.getItem("yks_favorites") || "[]");
-    root.words.forEach(word => {
-      if (!favorites.find(f => f.term === word.w)) {
-        favorites.push({ term: word.w, meaning: word.m, category: "word" });
-      }
-    });
-    localStorage.setItem("yks_favorites", JSON.stringify(favorites));
+  // "上一个词根"按钮
+  document.getElementById("prevRootBtn")?.addEventListener("click", () => {
+    const prevRootId = getPrevRootId(currentRootId);
+    if (prevRootId) {
+      loadRootDetail(prevRootId);
+      rootDetailContent?.scrollTo(0, 0);
+    }
   });
 
   // "下一个词根"按钮

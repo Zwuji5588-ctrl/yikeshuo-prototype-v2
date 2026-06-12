@@ -2427,8 +2427,10 @@
           <!-- ═══ 情境急说 sub-page ═══ -->
           <section class="page page-situation-speak" data-page="situation-speak" aria-label="情境急说">
             <header class="sub-nav">
-              <button class="icon-button" type="button" data-back aria-label="返回">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              <button class="back-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
               </button>
               <h1>情境急说</h1>
               <span></span>
@@ -2491,8 +2493,10 @@
           <!-- ═══ 表达闯关 sub-page ═══ -->
           <section class="page page-expression-pass" data-page="expression-pass" aria-label="表达闯关">
             <header class="sub-nav">
-              <button class="icon-button" type="button" data-back aria-label="返回">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              <button class="back-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
               </button>
               <h1>表达闯关</h1>
               <span></span>
@@ -2552,8 +2556,10 @@
           <!-- ═══ 口音挑战 sub-page ═══ -->
           <section class="page page-accent-challenge" data-page="accent-challenge" aria-label="口音挑战">
             <header class="sub-nav">
-              <button class="icon-button" type="button" data-back aria-label="返回">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              <button class="back-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
               </button>
               <h1>口音挑战</h1>
               <span></span>
@@ -2601,7 +2607,7 @@
 
                 <div class="ac-accent-row">
                   <div class="ac-accent-info">
-                    <span class="ac-accent-flag">🇦🇺</span>
+                    <span class="ac-accent-flag"><span class="emoji emoji1f1e61f1fa"></span></span>
                     <div>
                       <div class="ac-accent-name">澳音</div>
                       <div class="ac-accent-desc">Australian English</div>
@@ -2920,8 +2926,10 @@
           <!-- ═══ 词根教学页 ═══ -->
           <section class="page page-root-detail" data-page="root-detail" aria-label="词根详情">
             <header class="sub-nav">
-              <button class="icon-button" type="button" data-back aria-label="返回">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+              <button class="back-button" type="button" data-back aria-label="返回">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
               </button>
               <h1 id="rootDetailTitle">vis / vid</h1>
               <span></span>
@@ -3010,21 +3018,16 @@
                   </article>
                 </div>
               </section>
-
-              <footer class="root-detail-footer">
-                <button class="root-action-btn secondary" type="button" id="addToWordbookBtn">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M5 4h14v16H5z" />
-                    <path d="M8 8h8" />
-                    <path d="M8 12h5" />
-                  </svg>
-                  全部加入生词本
-                </button>
-                <button class="root-action-btn primary" type="button" id="nextRootBtn">
-                  下一个词根
-                </button>
-              </footer>
             </section>
+
+            <footer class="root-detail-footer">
+              <button class="root-action-btn secondary" type="button" id="prevRootBtn">
+                上一个词根
+              </button>
+              <button class="root-action-btn primary" type="button" id="nextRootBtn">
+                下一个词根
+              </button>
+            </footer>
           </section>
 
           <!-- ═══ 单词气泡弹窗 ═══ -->

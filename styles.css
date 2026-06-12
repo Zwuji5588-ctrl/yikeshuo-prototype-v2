@@ -15144,6 +15144,11 @@ svg {
   font-size: 24px;
 }
 
+.ac-accent-flag::before,
+.ac-accent-flag::after {
+  content: none !important;
+}
+
 .ac-accent-name {
   font-size: 15px;
   font-weight: 600;
@@ -15763,19 +15768,18 @@ svg {
 .page-root-detail {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  inset: 59px 24px 32px;
+  inset: 59px 24px 4px;
+  height: auto;
+  overflow: hidden;
 }
 
-
-
-
-
 .root-detail-content {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 20px 16px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 20px 16px 24px;
 }
 
 .root-detail-content::-webkit-scrollbar {
@@ -15916,12 +15920,12 @@ svg {
 }
 
 .root-detail-footer {
+  flex: 0 0 auto;
   display: flex;
   gap: 12px;
-  padding: 16px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
-  background: var(--paper);
-  border-top: 1px solid rgba(var(--border-rgb), 0.5);
+  padding: 4px;
+  padding-bottom: calc(4px + env(safe-area-inset-bottom));
+  background: transparent;
 }
 
 .root-action-btn {
@@ -15945,17 +15949,20 @@ svg {
 }
 
 .root-action-btn.secondary {
-  background: rgba(var(--border-rgb), 0.4);
-  color: var(--clay);
+  background: var(--moss-600);
+  color: white;
+  box-shadow: 0 12px 22px rgba(var(--moss-500-rgb), 0.2);
 }
 
 .root-action-btn.secondary:active {
-  background: rgba(var(--border-rgb), 0.6);
+  background: var(--moss-700);
+  transform: scale(0.98);
 }
 
 .root-action-btn.primary {
   background: var(--moss-600);
   color: white;
+  box-shadow: 0 12px 22px rgba(var(--moss-500-rgb), 0.2);
 }
 
 .root-action-btn.primary:active {
