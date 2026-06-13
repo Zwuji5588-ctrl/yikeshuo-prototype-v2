@@ -9007,6 +9007,21 @@ svg {
   line-height: 44px;
 }
 
+.wp-word-part {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: all 0.2s;
+  cursor: default;
+}
+
+.wp-word-part.highlight {
+  background: rgba(var(--sky-500-rgb), 0.3);
+  color: var(--sky-600);
+  transform: scale(1.1);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
 .wp-pronounce-btn {
   width: 40px;
   height: 40px;
@@ -9096,6 +9111,14 @@ svg {
   border-style: solid;
 }
 
+.phonics-letter.highlight {
+  background: rgba(var(--moss-500-rgb), 0.25);
+  border-style: solid;
+  border-color: var(--moss-500);
+  transform: scale(1.08);
+  box-shadow: 0 4px 12px rgba(var(--moss-500-rgb), 0.2);
+}
+
 .phonics-letter strong {
   display: block;
   font-size: 20px;
@@ -9116,6 +9139,53 @@ svg {
   font-size: 18px;
   color: var(--border);
   font-weight: 400;
+}
+
+.wp-syllables {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.syllables-part {
+  padding: 8px 16px;
+  border: 1px dashed rgba(var(--moss-500-rgb), 0.28);
+  border-radius: 14px;
+  background: rgba(var(--sky-500-rgb), 0.05);
+  min-width: 56px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s;
+}
+
+.syllables-part:hover {
+  background: rgba(var(--sky-500-rgb), 0.12);
+  border-style: solid;
+}
+
+.syllables-part.highlight {
+  background: rgba(var(--sky-500-rgb), 0.25);
+  border-style: solid;
+  border-color: var(--sky-500);
+  transform: scale(1.08);
+  box-shadow: 0 4px 12px rgba(var(--sky-500-rgb), 0.2);
+}
+
+.syllables-part strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 26px;
+}
+
+.syllables-dot {
+  font-size: 20px;
+  color: var(--border);
+  font-weight: 300;
 }
 
 .wp-example {

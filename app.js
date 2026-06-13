@@ -1313,7 +1313,7 @@ function syncWordPractice() {
   /* 恢复上次进度 */
   try {
     const progress = STORE.getJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
-    wpIndex = progress.index;
+    wpIndex = Math.max(0, Math.min(progress.index || 0, wpTotal - 1));
   } catch {}
   
   /* 更新所有面板的计数器 */
@@ -3704,6 +3704,12 @@ const renderWPPanel = (mode) => {
         ).join("");
       }
 
+      /* syllables - 平时显示整体单词，点击音节拼读时再分块高亮 */
+      const wordEl = panel.querySelector(".wp-word");
+      if (wordEl) {
+        wordEl.innerHTML = w.word;
+      }
+
       panel.querySelector(".wp-example strong").textContent = w.example;
       panel.querySelector(".wp-example span").textContent = w.exampleCn;
     }
@@ -3775,32 +3781,113 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   const w = wpDeck[wpIndex];
 
   if (action === "phonics") {
-    /* 自然拼读：展示字母→发音对应关系并朗读 */
+    /* 自然拼读：逐个朗读发音部分并高亮，最后读整个单词 */
     if (!w) return;
-    const parts = w.phonics.map(p => `${p.letter} ${getDisplayPhonetic(p.sound)}`).join("  +  ");
-    showToast("拼读: " + parts, 3000);
     if (typeof speechSynthesis !== "undefined") {
       speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(w.word);
-      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-      utter.rate = 0.85;
-      speechSynthesis.speak(utter);
+      
+      /* 音标到可读文字的映射（用于语音合成） */
+      const phonemeToWord = {
+        "/s/": "ess", "/z/": "zee", "/ʃ/": "sh", "/ʒ/": "zh",
+        "/t/": "tee", "/d/": "dee", "/k/": "kay", "/g/": "gee",
+        "/p/": "pee", "/b/": "bee", "/f/": "eff", "/v/": "vee",
+        "/θ/": "th", "/ð/": "th", "/h/": "h", "/m/": "em",
+        "/n/": "en", "/ŋ/": "ng", "/l/": "el", "/r/": "ar",
+        "/w/": "w", "/j/": "y", "/tʃ/": "ch", "/dʒ/": "j",
+        "/tr/": "tr", "/dr/": "dr", "/ts/": "ts", "/dz/": "dz",
+        "/iː/": "ee", "/ɪ/": "i", "/e/": "eh", "/æ/": "ae",
+        "/ɜː/": "ur", "/ə/": "uh", "/ʌ/": "u", "/uː/": "oo",
+        "/ʊ/": "oo", "/ɔː/": "aw", "/ɒ/": "o", "/ɑː/": "ah",
+        "/eɪ/": "ay", "/aɪ/": "eye", "/ɔɪ/": "oy", "/əʊ/": "oh",
+        "/aʊ/": "ow", "/ɪə/": "ear", "/eə/": "air", "/ʊə/": "oor"
+      };
+      
+      const phonicsEls = document.querySelectorAll(".wp-phonics .phonics-letter");
+      const delay = 1000; /* 每个部分间隔1秒 */
+      
+      /* 逐个朗读发音部分并高亮 */
+      w.phonics.forEach((p, i) => {
+        setTimeout(() => {
+          /* 移除所有高亮 */
+          phonicsEls.forEach(el => el.classList.remove("highlight"));
+          /* 高亮当前部分 */
+          if (phonicsEls[i]) {
+            phonicsEls[i].classList.add("highlight");
+          }
+          /* 朗读当前发音 - 使用映射后的文字 */
+          const speakText = phonemeToWord[p.sound] || p.sound.replace(/\//g, "");
+          const utter = new SpeechSynthesisUtterance(speakText);
+          utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+          utter.rate = 0.5; /* 更慢的发音速度 */
+          speechSynthesis.speak(utter);
+        }, i * delay);
+      });
+      
+      /* 所有部分读完后，朗读整个单词 */
+      setTimeout(() => {
+        /* 移除所有高亮 */
+        phonicsEls.forEach(el => el.classList.remove("highlight"));
+        /* 朗读整个单词 */
+        const utter = new SpeechSynthesisUtterance(w.word);
+        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+        utter.rate = 0.7;
+        speechSynthesis.speak(utter);
+      }, w.phonics.length * delay + 500);
     }
   } else if (action === "syllable") {
-    /* 音节拼读：按音节拆分并朗读 */
+    /* 音节拼读：点击后按音节分块高亮并朗读，最后恢复整体显示 */
     if (!w) return;
-    const parts = w.syllables.join(" · ");
-    showToast("音节: " + parts, 3000);
     if (typeof speechSynthesis !== "undefined") {
       speechSynthesis.cancel();
+      
+      const wordEl = document.querySelector(".wp-word");
+      const delay = 1000; /* 每个音节间隔1秒 */
+      
+      /* 单音节单词：直接朗读整个单词 */
+      if (w.syllables.length === 1) {
+        const utter = new SpeechSynthesisUtterance(w.word);
+        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+        utter.rate = 0.7;
+        speechSynthesis.speak(utter);
+        return;
+      }
+      
+      /* 多音节单词：先按音节分块显示 */
+      wordEl.innerHTML = w.syllables.map((syl, i) =>
+        `<span class="wp-word-part">${syl}</span>`
+      ).join("");
+      
+      const wordParts = document.querySelectorAll(".wp-word-part");
+      
+      /* 逐个朗读音节并高亮 */
       w.syllables.forEach((syl, i) => {
         setTimeout(() => {
+          /* 移除所有高亮 */
+          wordParts.forEach(el => el.classList.remove("highlight"));
+          /* 高亮当前音节 */
+          if (wordParts[i]) {
+            wordParts[i].classList.add("highlight");
+          }
+          /* 朗读当前音节 */
           const utter = new SpeechSynthesisUtterance(syl);
           utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-          utter.rate = 0.7;
+          utter.rate = 0.5; /* 更慢的发音速度 */
           speechSynthesis.speak(utter);
-        }, i * 500);
+        }, i * delay);
       });
+      
+      /* 所有音节读完后，朗读整个单词并恢复整体显示 */
+      setTimeout(() => {
+        /* 移除所有高亮 */
+        wordParts.forEach(el => el.classList.remove("highlight"));
+        /* 恢复整体显示 */
+        wordEl.innerHTML = w.word;
+        /* 朗读整个单词 */
+        const utter = new SpeechSynthesisUtterance(w.word);
+        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+        utter.rate = 0.7;
+        speechSynthesis.speak(utter);
+      }, w.syllables.length * delay + 500);
     }
   } else if (action === "star") {
     /* 收藏：切换收藏状态 */
@@ -4927,8 +5014,11 @@ function renderErrorbookCards(ebData, filterCat) {
 
   const catLabels = { grammar: "语法", pronounce: "发音", spell: "拼写", colloc: "搭配" };
 
-  list.innerHTML = visible.map(e => `
-    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}">
+  list.innerHTML = visible.map(e => {
+    const phonemeMatch = e.cat === 'pronounce' ? e.mistake.match(/^([θðfvszʃʒhptkbdɡtʃdʒtrdrtstdzmnŋlrwj]|iː|ɪ|e|æ|ɜː|ə|ʌ|uː|ʊ|ɔː|ɒ|ɑː|eɪ|aɪ|ɔɪ|əʊ|aʊ|ɪə|eə|ʊə)/) : null;
+    const phoneme = phonemeMatch ? phonemeMatch[1] : '';
+    return `
+    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}" ${phoneme ? `data-eb-phoneme="${phoneme}"` : ''}>
       <div class="eb-card-head">
         <span class="eb-type-tag">${catLabels[e.cat] || e.cat}</span>
         <span class="eb-date">${e.date}</span>
@@ -4947,7 +5037,8 @@ function renderErrorbookCards(ebData, filterCat) {
         <button class="mode-button" type="button">重新练习</button>
       </div>
     </article>
-  `).join("");
+    `;
+  }).join("");
 
   /* update category active state */
   document.querySelectorAll("[data-eb-cat]").forEach(b => {
@@ -5031,7 +5122,20 @@ document.querySelector(".eb-list")?.addEventListener("click", (e) => {
       syncErrorbook();
     }, 350);
   } else if (text === "重新练习") {
-    switchPage("word-practice");
+    const ebCat = card?.dataset?.ebCat;
+    const phoneme = card?.dataset?.ebPhoneme;
+    
+    if (ebCat === 'pronounce' && phoneme) {
+      switchPage("phonetics");
+      setTimeout(() => {
+        const phonemeBtn = document.querySelector(`.phonetics-phonemes button[data-phoneme="${phoneme}"]`);
+        if (phonemeBtn) {
+          phonemeBtn.click();
+        }
+      }, 300);
+    } else {
+      switchPage("word-practice");
+    }
   }
 });
 
