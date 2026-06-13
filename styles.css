@@ -10864,19 +10864,12 @@ svg {
   margin-top: 12px;
 }
 
-.eb-card-actions .mode-button {
+.eb-card-actions button {
   border: 1px solid rgba(var(--moss-500-rgb), 0.24);
   background: rgba(var(--paper-rgb), 0.84);
   color: var(--moss-700);
   font-size: 13px;
-}
-
-.eb-card-actions button:last-child {
-  border: none;
-  background: transparent;
-  color: var(--clay);
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 99px;
 }
 
 .eb-empty {
@@ -14641,12 +14634,22 @@ svg {
 }
 
 /*  �龳��˵  */
+.page-situation-speak {
+  bottom: 15px;
+  border-radius: 0 0 28px 28px;
+  overflow: hidden;
+}
+
 .page-situation-speak .ss-body {
-  padding: 20px 16px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20px;
+}
+
+.page-situation-speak .ss-result-wrap {
+  width: 100%;
 }
 
 .ss-progress-row {
@@ -14720,6 +14723,10 @@ svg {
 }
 
 .ss-speak-btn {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%) scale(1.2);
+  bottom: max(15px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -14732,10 +14739,11 @@ svg {
   font-weight: 600;
   cursor: pointer;
   transition: transform 0.2s ease;
+  z-index: 100;
 }
 
 .ss-speak-btn:active {
-  transform: scale(0.96);
+  transform: translateX(-50%) scale(1.15);
 }
 
 .ss-speak-btn.recording {
@@ -14744,9 +14752,9 @@ svg {
 }
 
 @keyframes ss-pulse {
-  0% { transform: scale(1); }
-  50% { transform: scale(1.04); }
-  100% { transform: scale(1); }
+  0% { transform: translateX(-50%) scale(1.2); }
+  50% { transform: translateX(-50%) scale(1.25); }
+  100% { transform: translateX(-50%) scale(1.2); }
 }
 
 .ss-answer-wrap {
@@ -14845,12 +14853,22 @@ svg {
   cursor: pointer;
 }
 /*  ���ﴳ��  */
+.page-expression-pass {
+  bottom: 15px;
+  border-radius: 0 0 28px 28px;
+  overflow: hidden;
+}
+
 .page-expression-pass .ep-body {
-  padding: 20px 16px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20px;
+}
+
+.page-expression-pass .ep-result-wrap {
+  width: 100%;
 }
 
 .ep-progress-row {
@@ -14918,9 +14936,9 @@ svg {
 
 .ep-speak-btn {
   position: fixed;
-  bottom: max(10px, env(safe-area-inset-bottom));
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(1.2);
+  bottom: max(15px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -14928,7 +14946,7 @@ svg {
   color: #fff;
   border: none;
   border-radius: 99px;
-  padding: 16px 48px;
+  padding: 14px 32px;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
@@ -14937,7 +14955,7 @@ svg {
 }
 
 .ep-speak-btn:active {
-  transform: translateX(-50%) scale(0.96);
+  transform: translateX(-50%) scale(1.15);
 }
 
 .ep-speak-btn.recording {
@@ -14946,9 +14964,9 @@ svg {
 }
 
 @keyframes ep-pulse {
-  0% { transform: translateX(-50%) scale(1); }
-  50% { transform: translateX(-50%) scale(1.04); }
-  100% { transform: translateX(-50%) scale(1); }
+  0% { transform: translateX(-50%) scale(1.2); }
+  50% { transform: translateX(-50%) scale(1.25); }
+  100% { transform: translateX(-50%) scale(1.2); }
 }
 
 .ep-answer-wrap {
@@ -15074,12 +15092,23 @@ svg {
 }
 
 /*  ������ս  */
+.page-accent-challenge {
+  bottom: 15px;
+  border-radius: 0 0 28px 28px;
+  overflow: hidden;
+}
+
 .page-accent-challenge .ac-body {
-  padding: 20px 16px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 20px;
+}
+
+.page-accent-challenge .ac-next-wrap,
+.page-accent-challenge .ac-result-wrap {
+  width: 100%;
 }
 
 .ac-top-label {
@@ -15227,6 +15256,7 @@ svg {
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  margin-top: 50px;
 }
 
 .ac-next-tip {

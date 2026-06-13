@@ -3802,6 +3802,30 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
         }, i * 500);
       });
     }
+  } else if (action === "star") {
+    /* 收藏：切换收藏状态 */
+    if (!w) return;
+    btn.classList.toggle("starred");
+    /* 同步更新 look 模式中的收藏按钮状态 */
+    const lookStarBtn = document.querySelector('[data-wp-actions="look"] .wp-action-btn[data-wp-action="star"]');
+    if (lookStarBtn) lookStarBtn.classList.toggle("starred", btn.classList.contains("starred"));
+  } else if (action === "mastered") {
+    /* 掌握：标记为已掌握，进入下一词 */
+    if (!w) return;
+    btn.classList.add("mastered");
+    wpDone.add(wpIndex);
+    wpReview.delete(wpIndex);
+
+    setTimeout(() => {
+      btn.classList.remove("mastered");
+      advanceWP();
+
+      /* reset starred state for next word */
+      const starBtn = document.querySelector('.wp-fixed-bar button[data-wp-action="star"]');
+      if (starBtn) starBtn.classList.remove("starred");
+      const lookStarBtn = document.querySelector('[data-wp-actions="look"] .wp-action-btn[data-wp-action="star"]');
+      if (lookStarBtn) lookStarBtn.classList.remove("starred");
+    }, 320);
   }
 });
 
@@ -4919,8 +4943,8 @@ function renderErrorbookCards(ebData, filterCat) {
       </div>
       <p class="eb-note">💡 ${e.note}</p>
       <div class="eb-card-actions">
-        <button class="mode-button" type="button">重新练习</button>
         <button type="button">已掌握</button>
+        <button class="mode-button" type="button">重新练习</button>
       </div>
     </article>
   `).join("");
@@ -8490,7 +8514,7 @@ pageHooks.lesson = {
     timerWrap.style.display = "flex";
     speakBtn.style.display = "flex";
     speakBtn.classList.remove("recording");
-    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 开始说`;
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
     timerCount.textContent = "10";
     timerCircle.style.strokeDashoffset = "0";
     currentRound.textContent = index + 1;
@@ -8516,7 +8540,7 @@ pageHooks.lesson = {
   function showAnswer() {
     recording = false;
     speakBtn.classList.remove("recording");
-    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 开始说`;
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
     answerWrap.hidden = false;
     clearInterval(timerInterval);
   }
@@ -8542,8 +8566,14 @@ pageHooks.lesson = {
     if (!recording) {
       recording = true;
       speakBtn.classList.add("recording");
-      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 说话中...`;
+      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
       startTimer();
+    } else {
+      recording = false;
+      clearInterval(timerInterval);
+      speakBtn.classList.remove("recording");
+      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
+      showAnswer();
     }
   });
 
@@ -8623,7 +8653,7 @@ pageHooks.lesson = {
     answerWrap.hidden = true;
     resultWrap.hidden = true;
     speakBtn.classList.remove("recording");
-    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 开始说`;
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
     evalBtns.forEach(b => b.classList.remove("selected"));
   }
 
@@ -8636,17 +8666,25 @@ pageHooks.lesson = {
     answerWrap.hidden = false;
     recording = false;
     speakBtn.classList.remove("recording");
-    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 再说一次`;
+    speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
   }
 
+  let recordTimeout;
+  
   speakBtn?.addEventListener("click", () => {
     if (!recording) {
       recording = true;
       speakBtn.classList.add("recording");
-      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg> 说话中...`;
-      setTimeout(() => {
+      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
+      recordTimeout = setTimeout(() => {
         showAnswer();
       }, 2500);
+    } else {
+      recording = false;
+      clearTimeout(recordTimeout);
+      speakBtn.classList.remove("recording");
+      speakBtn.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/></svg>`;
+      showAnswer();
     }
   });
 
