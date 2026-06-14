@@ -1347,7 +1347,7 @@
             <section class="wp-mode-strip" aria-label="训练模式">
               <button class="active" type="button" data-wp-mode="look">看</button>
               <button type="button" data-wp-mode="speak">说</button>
-              <button type="button" data-wp-mode="listen">听</button>
+              <button type="button" data-wp-mode="listen">辨</button>
               <button type="button" data-wp-mode="spell">拼</button>
             </section>
 
@@ -1358,9 +1358,6 @@
               </div>
               <div class="wp-word-row">
                 <h1 class="wp-word">suit</h1>
-                <button class="wp-pronounce-btn" type="button" aria-label="听发音">
-                  <svg viewBox="0 0 24 24"><path d="M4 12h4l4-6v12l-4-6H4z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
-                </button>
               </div>
               <p class="wp-phonetic" role="button" tabindex="0">/suːt/ <em>美</em></p>
               <p class="wp-meaning">n. 套装；西装；诉讼<br>v. 适合；相配</p>
@@ -1393,22 +1390,33 @@
               </div>
               <h1 class="wp-word">suit</h1>
               <p class="wp-phonetic" role="button" tabindex="0">/suːt/ <em>美</em></p>
+              
+              <!-- 评分卡片 -->
+              <div class="wp-score-card" hidden>
+                <div class="wp-score-ring">
+                  <svg viewBox="0 0 64 64">
+                    <circle cx="32" cy="32" r="28" fill="none" stroke="#e5e7eb" stroke-width="4"/>
+                    <circle cx="32" cy="32" r="28" fill="none" stroke-width="4" class="wp-score-arc"/>
+                  </svg>
+                  <span class="wp-score-value">0</span>
+                </div>
+                <p class="wp-score-label">发音优秀！</p>
+                <button class="wp-score-confirm" type="button">继续</button>
+              </div>
             </section>
 
-            <!-- 听 · 辨音 -->
-            <section class="wp-panel" data-wp-panel="listen" aria-label="辨音" hidden>
+            <!-- 辨 · 辨义 -->
+            <section class="wp-panel" data-wp-panel="listen" aria-label="辨义" hidden>
               <div class="wp-card-header">
                 <span class="wp-card-counter">1 / 6</span>
               </div>
-              <div class="wp-listen-player">
-                <button class="wp-listen-play" type="button" aria-label="播放发音">
-                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                </button>
-              </div>
+              <h1 class="wp-word">suit</h1>
+              <p class="wp-listen-hint">选择正确的中文释义</p>
               <div class="wp-listen-opts">
-                <button type="button">suit</button>
-                <button type="button">sweet</button>
-                <button type="button">seat</button>
+                <button type="button">套装</button>
+                <button type="button">鞋子</button>
+                <button type="button">衬衫</button>
+                <button type="button">适合</button>
               </div>
             </section>
 
@@ -1417,10 +1425,7 @@
               <div class="wp-card-header">
                 <span class="wp-card-counter">1 / 6</span>
               </div>
-              <div class="wp-spell-player">
-                <button class="wp-spell-play" type="button" aria-label="播放发音">
-                  <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                </button>
+              <div class="wp-spell-phonetic-container">
                 <span class="wp-spell-phonetic">suːt</span>
               </div>
               <div class="wp-spell-slots" data-spell-slots>

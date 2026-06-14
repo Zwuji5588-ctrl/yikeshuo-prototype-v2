@@ -133,7 +133,13 @@ const pageHooks = {
     onLeave() { wpBar?.setAttribute("hidden", ""); speakBar?.setAttribute("hidden", ""); },
   },
   reader: {
-    onEnter() { applyGlobalFontSize(getSettingsFontSize()); },
+    onEnter() { 
+      applyGlobalFontSize(getSettingsFontSize());
+      // 确保内容加载完成后初始化进度条
+      setTimeout(() => {
+        initReaderProgress();
+      }, 150);
+    },
     onLeave() {
       // 停止朗读
       if (listenActive) stopListenRead();
@@ -1680,9 +1686,11 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       if (allCorrect) {
         wpDone.add(wpIndex);
         wpReview.delete(wpIndex);
-        /* 拼写正确：切换到"看"模式并进入下一个单词 */
-        switchWPMode("look");
-        setTimeout(() => advanceWP(), 600);
+        /* 拼写正确：进入下一个单词并切换到"看"模式 */
+        advanceWP();
+        setTimeout(() => {
+          switchWPMode("look");
+        }, 300);
       } else {
         wpReview.add(wpIndex);
         /* 有错误：清空所有槽位重新输入 */
@@ -3002,6 +3010,9 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
         }
         updateChapterNav();
         updateReaderHeaderTitle();
+        setTimeout(() => {
+          initReaderProgress();
+        }, 100);
       });
     }
   }
@@ -3026,6 +3037,15 @@ const readerProgressSpan = document.querySelector(".reader-progress span");
 const aaBtn = document.getElementById("readerAaBtn");
 const aaPanel = document.getElementById("readerAaPanel");
 let readerUiHideTimer = null;
+
+/* 初始化阅读进度条 */
+const initReaderProgress = () => {
+  if (!readerPage || !readerProgressSpan) return;
+  const h = readerPage.scrollHeight - readerPage.clientHeight;
+  if (h > 0) {
+    readerProgressSpan.style.width = Math.min(100, (readerPage.scrollTop / h) * 100) + "%";
+  }
+};
 
 const showReaderUI = () => {
   readerPage?.classList.add("reader-ui-visible");
@@ -3729,23 +3749,35 @@ const renderWPPanel = (mode) => {
   if (mode === "listen") {
     const panel = document.querySelector('[data-wp-panel="listen"]');
     if (panel) {
+      /* 显示单词 */
+      const wordEl = panel.querySelector(".wp-word");
+      if (wordEl) wordEl.textContent = w.word;
+      
+      /* 使用中文释义选项 */
       const opts = panel.querySelectorAll(".wp-listen-opts button");
-      /* shuffle and populate */
-      const shuffled = [...w.listenOpts].sort(() => Math.random() - 0.5);
+      const shuffled = [...w.useOpts].sort(() => Math.random() - 0.5);
       opts.forEach((btn, i) => {
         btn.textContent = shuffled[i] || "";
         btn.classList.remove("correct", "wrong");
         btn.disabled = false;
       });
-      /* reset play button */
-      const play = panel.querySelector(".wp-listen-play");
-      if (play) play.classList.remove("playing");
+      
+      /* 重置确认按钮 */
+      const confirmBtn = panel.querySelector(".wp-listen-confirm");
+      if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "确认";
+      }
     }
   }
 
   if (mode === "spell") {
     const panel = document.querySelector('[data-wp-panel="spell"]');
     if (panel) {
+      /* 显示单词 */
+      const wordEl = panel.querySelector(".wp-word");
+      if (wordEl) wordEl.textContent = w.word;
+      
       panel.querySelector(".wp-spell-phonetic").textContent = getDisplayPhonetic(w.phonetic);
       panel.querySelector(".wp-spell-meaning").textContent = w.meaning.replace(/<br>/g, "; ");
       /* show exactly wordLen slots */
@@ -3986,10 +4018,8 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
   if (!w) return;
 
   if (action === "star") {
-    /* 收藏：切换收藏状态 */
     btn.classList.toggle("starred");
   } else if (action === "mastered") {
-    /* 掌握：标记为已掌握，进入下一词 */
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -3997,43 +4027,77 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
     setTimeout(() => {
       btn.classList.remove("mastered");
       advanceWP();
-
-      /* reset starred state for next word */
       const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
       if (starBtn) starBtn.classList.remove("starred");
     }, 320);
   }
 });
 
-/* ── 听模式：play + choose ── */
+/* 直接绑定按钮点击事件（备用） */
+document.addEventListener("click", (e) => {
+  const starBtn = e.target.closest('.wp-action-btn[data-wp-action="star"]');
+  if (starBtn) {
+    e.stopPropagation();
+    starBtn.classList.toggle("starred");
+    return;
+  }
+  
+  const masteredBtn = e.target.closest('.wp-action-btn[data-wp-action="mastered"]');
+  if (masteredBtn) {
+    e.stopPropagation();
+    masteredBtn.classList.add("mastered");
+    wpDone.add(wpIndex);
+    wpReview.delete(wpIndex);
+
+    setTimeout(() => {
+      masteredBtn.classList.remove("mastered");
+      advanceWP();
+      const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
+      if (starBtn) starBtn.classList.remove("starred");
+    }, 320);
+    return;
+  }
+});
+
+/* ── 辨模式：选择中文释义 ── */
 document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   const panel = document.querySelector('[data-wp-panel="listen"]');
-
-  if (btn.classList.contains("wp-listen-play")) {
-    btn.classList.add("playing");
-    setTimeout(() => btn.classList.remove("playing"), 1600);
-    return;
-  }
-
-  /* option click */
+  const w = wpDeck[wpIndex];
+  
+  /* 选项点击 */
   if (btn.parentElement?.classList.contains("wp-listen-opts")) {
     if (btn.disabled) return;
-    const w = wpDeck[wpIndex];
+    
     const opts = panel.querySelectorAll(".wp-listen-opts button");
-    const isCorrect = btn.textContent === w.word;
-
-    opts.forEach((o) => (o.disabled = true));
+    const correctOpt = w.useOpts[w.useCorrect]; /* 正确答案 */
+    const isCorrect = btn.textContent === correctOpt;
+    
+    /* 取消其他选中状态 */
+    opts.forEach(o => o.classList.remove("selected", "wrong"));
+    
     if (isCorrect) {
+      /* 正确：绿色高亮，1秒后跳转到"拼" */
+      btn.classList.add("selected");
       btn.classList.add("correct");
       wpDone.add(wpIndex);
+      /* 禁用所有选项 */
+      opts.forEach(o => o.disabled = true);
+      /* 1秒后跳转到"拼" */
+      setTimeout(() => {
+        switchWPMode("spell");
+      }, 1000);
     } else {
+      /* 错误：红色高亮显示1秒后恢复原样 */
+      btn.classList.add("selected");
       btn.classList.add("wrong");
-      opts.forEach((o) => { if (o.textContent === w.word) o.classList.add("correct"); });
       wpReview.add(wpIndex);
+      /* 1秒后恢复原样 */
+      setTimeout(() => {
+        btn.classList.remove("selected", "wrong");
+      }, 1000);
     }
-    setTimeout(() => advanceWP(), 900);
   }
 });
 
@@ -4053,8 +4117,9 @@ speakBar?.addEventListener("pointerdown", (e) => {
     btn.querySelector("span").textContent = "按住跟读";
     wpSpeakTimer = null;
     wpSpeakActive = null;
-    wpDone.add(wpIndex);
-    advanceWP();
+    
+    /* 显示评分卡片 */
+    showWPScoreCard();
   }, 1800);
 });
 
@@ -4100,6 +4165,37 @@ document.querySelector('[data-wp-panel="spell"]')?.addEventListener("click", (e)
   allSlots.forEach((s) => s.classList.remove("active"));
   slot.classList.add("active");
   slot.focus();
+});
+
+/* ── 显示评分卡片 ── */
+const showWPScoreCard = () => {
+  const scoreCard = document.querySelector(".wp-score-card");
+  const scoreValue = scoreCard?.querySelector(".wp-score-value");
+  const scoreArc = scoreCard?.querySelector(".wp-score-arc");
+  const scoreLabel = scoreCard?.querySelector(".wp-score-label");
+  
+  if (!scoreCard || !scoreValue || !scoreArc || !scoreLabel) return;
+  
+  /* 生成随机评分 (75-96) */
+  const score = Math.floor(75 + Math.random() * 21);
+  const circumference = 2 * Math.PI * 28;
+  const dash = (score / 100) * circumference;
+  
+  scoreValue.textContent = score;
+  scoreArc.setAttribute("stroke-dasharray", `${dash} ${circumference}`);
+  scoreArc.style.color = score >= 90 ? "#5F8B5F" : score >= 80 ? "#C49B3F" : "#c0392b";
+  scoreLabel.textContent = score >= 90 ? "发音优秀！" : score >= 80 ? "发音良好" : "继续加油";
+  
+  scoreCard.removeAttribute("hidden");
+};
+
+/* ── 评分卡片继续按钮 ── */
+document.querySelector(".wp-score-confirm")?.addEventListener("click", () => {
+  const scoreCard = document.querySelector(".wp-score-card");
+  scoreCard?.setAttribute("hidden", "");
+  wpDone.add(wpIndex);
+  /* 跳转到下一步"听"模式 */
+  switchWPMode("listen");
 });
 
 /* ── 推进到下一个词 ── */
