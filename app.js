@@ -233,7 +233,7 @@ const doSwitchPage = (target, options = {}) => {
     page.classList.toggle("active", page.dataset.page === target);
   });
 
-  screen?.classList.remove("sheet-open", "search-open", "spell-open", "replay-open", "badge-open", "badge-detail-open", "coach-type-open");
+  screen?.classList.remove("sheet-open", "search-open", "spell-open", "replay-open", "badge-open", "badge-detail-open", "coach-type-open", "edit-open");
   document.querySelector(".badge-modal")?.setAttribute("hidden", "");
   document.getElementById("badgeDetailSheet")?.setAttribute("hidden", "");
   document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
@@ -607,15 +607,361 @@ pageHooks.profile = {
   onEnter() {
     syncProfileStats();
     syncGrowthRecord();
+    loadUserAvatar();
   },
 };
 
-/* ── 成长记录交互事件 ── */
+/* 点击昵称跳转到个人主页 */
+document.addEventListener('click', (e) => {
+  const usernameEl = e.target.closest('.profile-username');
+  if (usernameEl) {
+    switchPage('profile-detail');
+    return;
+  }
+});
+
+/* ══════════════════════════════════════════
+   头像上传与管理
+   ══════════════════════════════════════════ */
+const AVATAR_KEY = 'yks_user_avatar';
+
+/* 加载并显示用户头像 */
+function loadUserAvatar() {
+  try {
+    const avatarData = localStorage.getItem(AVATAR_KEY);
+    const detailUserAvatar = document.getElementById('detailUserAvatar');
+    const detailDefaultAvatar = document.getElementById('detailDefaultAvatar');
+    const profileUserAvatar = document.getElementById('profileUserAvatar');
+    const profileDefaultAvatar = document.getElementById('profileDefaultAvatar');
+
+    if (avatarData) {
+      /* 个人主页显示用户头像 */
+      if (detailUserAvatar) {
+        detailUserAvatar.src = avatarData;
+        detailUserAvatar.hidden = false;
+      }
+      if (detailDefaultAvatar) {
+        detailDefaultAvatar.hidden = true;
+      }
+
+      /* 我的页面显示用户头像 */
+      if (profileUserAvatar) {
+        profileUserAvatar.src = avatarData;
+        profileUserAvatar.hidden = false;
+      }
+      if (profileDefaultAvatar) {
+        profileDefaultAvatar.hidden = true;
+      }
+    } else {
+      /* 没有头像，显示默认小鸟 */
+      if (detailUserAvatar) detailUserAvatar.hidden = true;
+      if (detailDefaultAvatar) detailDefaultAvatar.hidden = false;
+      if (profileUserAvatar) profileUserAvatar.hidden = true;
+      if (profileDefaultAvatar) profileDefaultAvatar.hidden = false;
+    }
+  } catch (e) {
+    console.error('加载头像失败:', e);
+  }
+}
+
+/* 保存头像到本地存储 */
+function saveUserAvatar(base64Data) {
+  try {
+    localStorage.setItem(AVATAR_KEY, base64Data);
+    loadUserAvatar();
+  } catch (e) {
+    console.error('保存头像失败:', e);
+    alert('图片太大，请尝试选择更小的图片');
+  }
+}
+
+/* 处理头像文件选择 */
+function handleAvatarSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  /* 检查文件类型 */
+  if (!file.type.startsWith('image/')) {
+    alert('请选择图片文件');
+    return;
+  }
+
+  /* 检查文件大小（最大5MB） */
+  if (file.size > 5 * 1024 * 1024) {
+    alert('图片大小不能超过5MB');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const base64Data = e.target.result;
+    saveUserAvatar(base64Data);
+  };
+  reader.onerror = function() {
+    alert('读取图片失败，请重试');
+  };
+  reader.readAsDataURL(file);
+}
+
+/* 初始化头像上传功能 */
+function initAvatarUpload() {
+  const avatarInput = document.getElementById('avatarInput');
+  const changeAvatarBtn = document.getElementById('changeAvatarBtn');
+
+  if (changeAvatarBtn && avatarInput) {
+    changeAvatarBtn.addEventListener('click', () => {
+      avatarInput.click();
+    });
+  }
+
+  if (avatarInput) {
+    avatarInput.addEventListener('change', handleAvatarSelect);
+  }
+
+  /* 页面加载时显示头像 */
+  loadUserAvatar();
+}
+
+/* 页面加载完成后初始化 */
+document.addEventListener('DOMContentLoaded', initAvatarUpload);
+
+/* 进入个人主页时刷新头像 */
+const originalProfileDetailOnEnter = pageHooks['profile-detail']?.onEnter;
+pageHooks['profile-detail'] = {
+  onEnter() {
+    loadUserAvatar();
+    originalProfileDetailOnEnter?.();
+  }
+};
+
+/* ══════════════════════════════════════════
+   编辑弹窗功能
+   ══════════════════════════════════════════ */
+const EDIT_KEY = 'yks_user_profile';
+let currentEditField = null;
+
+const editFieldConfig = {
+  nickname: { label: '修改昵称', placeholder: '请输入昵称', type: 'text' },
+  email: { label: '修改邮箱', placeholder: '请输入邮箱', type: 'email' },
+  password: { label: '修改密码', placeholder: '请输入新密码', type: 'password' },
+  phone: { label: '修改手机号', placeholder: '请输入手机号', type: 'tel' }
+};
+
+function openEditModal(field) {
+  const config = editFieldConfig[field];
+  if (!config) return;
+
+  currentEditField = field;
+  const overlay = document.getElementById('editModalOverlay');
+  const title = document.getElementById('editModalTitle');
+  const input = document.getElementById('editModalInput');
+  const errorEl = document.getElementById('editModalError');
+
+  if (title) title.textContent = config.label;
+  if (input) {
+    input.type = config.type;
+    input.placeholder = config.placeholder;
+    input.value = getFieldValue(field);
+    input.removeAttribute('disabled');
+    input.removeAttribute('readonly');
+    input.autofocus = true;
+    input.classList.remove('error');
+  }
+  if (errorEl) errorEl.hidden = true;
+  if (overlay) overlay.hidden = false;
+  
+  /* 显示虚拟键盘 */
+  document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+  screen?.classList.add("edit-open");
+  
+  requestAnimationFrame(() => {
+    if (input) {
+      input.focus({ preventScroll: false });
+      input.select();
+    }
+  });
+}
+
+function closeEditModal() {
+  const overlay = document.getElementById('editModalOverlay');
+  if (overlay) overlay.hidden = true;
+  currentEditField = null;
+  
+  /* 隐藏虚拟键盘 */
+  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+  screen?.classList.remove("edit-open");
+}
+
+function getFieldValue(field) {
+  const map = {
+    nickname: 'detailNickname',
+    email: 'detailEmail',
+    phone: 'detailPhone'
+  };
+  const el = document.getElementById(map[field]);
+  return el ? el.textContent.trim() : '';
+}
+
+function saveEditField(value) {
+  if (!currentEditField) return;
+
+  try {
+    const data = JSON.parse(localStorage.getItem(EDIT_KEY) || '{}');
+    data[currentEditField] = value;
+    localStorage.setItem(EDIT_KEY, JSON.stringify(data));
+
+    /* 更新页面显示 */
+    const map = {
+      nickname: ['detailNickname', 'profileUsername'],
+      email: ['detailEmail'],
+      phone: ['detailPhone']
+    };
+    const ids = map[currentEditField] || [];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    });
+  } catch (e) {
+    console.error('保存失败:', e);
+  }
+}
+
+function initEditModal() {
+  const overlay = document.getElementById('editModalOverlay');
+  const cancel = document.getElementById('editModalCancel');
+  const confirm = document.getElementById('editModalConfirm');
+  const input = document.getElementById('editModalInput');
+
+  /* 点击遮罩关闭 */
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeEditModal();
+    });
+  }
+
+  /* 点击弹窗内部自动聚焦输入框 */
+  const modal = document.querySelector('.edit-modal');
+  if (modal && input) {
+    modal.addEventListener('click', (e) => {
+      if (e.target !== input) {
+        input.focus({ preventScroll: false });
+        input.select();
+      }
+    });
+  }
+
+  /* 取消按钮 */
+  if (cancel) {
+    cancel.addEventListener('click', closeEditModal);
+  }
+
+function validateField(field, value) {
+  const errorEl = document.getElementById('editModalError');
+  const inputEl = document.getElementById('editModalInput');
+  
+  if (errorEl) errorEl.hidden = true;
+  if (inputEl) inputEl.classList.remove('error');
+  
+  if (!value) {
+    if (errorEl) {
+      errorEl.textContent = '请输入内容';
+      errorEl.hidden = false;
+    }
+    if (inputEl) inputEl.classList.add('error');
+    return false;
+  }
+  
+  if (field === 'email') {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(value)) {
+      if (errorEl) {
+        errorEl.textContent = '请输入有效的邮箱地址';
+        errorEl.hidden = false;
+      }
+      if (inputEl) inputEl.classList.add('error');
+      return false;
+    }
+  }
+  
+  if (field === 'phone') {
+    const phoneRegex = /^1[3-9]\d{9}$/;
+    if (!phoneRegex.test(value)) {
+      if (errorEl) {
+        errorEl.textContent = '请输入有效的11位手机号';
+        errorEl.hidden = false;
+      }
+      if (inputEl) inputEl.classList.add('error');
+      return false;
+    }
+  }
+  
+  if (field === 'password') {
+    if (value.length < 6) {
+      if (errorEl) {
+        errorEl.textContent = '密码长度不能少于6位';
+        errorEl.hidden = false;
+      }
+      if (inputEl) inputEl.classList.add('error');
+      return false;
+    }
+  }
+  
+  return true;
+}
+
+  /* 确认按钮 */
+  if (confirm) {
+    confirm.addEventListener('click', () => {
+      const value = input?.value.trim() || '';
+      if (validateField(currentEditField, value)) {
+        saveEditField(value);
+        closeEditModal();
+      }
+    });
+  }
+
+  /* 输入时清除错误提示 */
+  if (input) {
+    input.addEventListener('input', () => {
+      const errorEl = document.getElementById('editModalError');
+      if (errorEl) errorEl.hidden = true;
+      input.classList.remove('error');
+    });
+  }
+
+  /* 回车确认 */
+  if (input) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const value = input.value.trim();
+        if (validateField(currentEditField, value)) {
+          saveEditField(value);
+          closeEditModal();
+        }
+      }
+      if (e.key === 'Escape') {
+        closeEditModal();
+      }
+    });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', initEditModal);
+
 document.addEventListener('click', (e) => {
   /* 成就徽章全部按钮 */
   if (e.target.closest('[data-action="open-badge"]')) {
     openBadgeModal();
     return;
+  }
+  /* 编辑按钮点击 → 打开编辑弹窗 */
+  const editBtn = e.target.closest('.edit-btn');
+  if (editBtn) {
+    const field = editBtn.dataset.field;
+    if (field) {
+      openEditModal(field);
+      return;
+    }
   }
   /* 折叠卡片点击 → 打开弹窗 */
   if (e.target.closest('#growthRecordCard')) {
@@ -1582,6 +1928,33 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
     }
     /* trigger input event for UI updates */
     input.dispatchEvent(new Event("input"));
+    return;
+  }
+
+  /* edit-open mode — type into edit modal input */
+  if (screen?.classList.contains("edit-open")) {
+    const editInput = document.getElementById('editModalInput');
+    if (!editInput) return;
+
+    if (char === "⌫") {
+      editInput.value = editInput.value.slice(0, -1);
+      /* 清除之前的错误状态 */
+      const errorEl = document.getElementById('editModalError');
+      if (errorEl) errorEl.hidden = true;
+      editInput.classList.remove('error');
+    } else if (char === "⇧" || char === "123" || char === "space") {
+      /* ignore modifier keys */
+    } else if (char === "↵") {
+      /* 回车键确认 */
+      const value = editInput.value.trim();
+      if (validateField(currentEditField, value)) {
+        saveEditField(value);
+        closeEditModal();
+      }
+    } else {
+      editInput.value += char.toLowerCase();
+    }
+    editInput.dispatchEvent(new Event("input"));
     return;
   }
 
