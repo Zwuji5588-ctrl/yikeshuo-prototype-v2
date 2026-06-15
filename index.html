@@ -3583,6 +3583,13 @@
           <div class="edit-modal">
             <h3 id="editModalTitle">修改昵称</h3>
             <input type="text" id="editModalInput" placeholder="请输入" autofocus tabindex="1">
+            <div class="edit-modal-verify" id="editModalVerify" hidden>
+              <div class="edit-modal-verify-row">
+                <input type="text" id="editModalVerifyInput" placeholder="请输入验证码" maxlength="6">
+                <button type="button" class="edit-modal-verify-btn" id="editModalVerifyBtn">发送验证码</button>
+              </div>
+              <p class="edit-modal-verify-error" id="editModalVerifyError" hidden></p>
+            </div>
             <p class="edit-modal-error" id="editModalError" hidden></p>
             <div class="edit-modal-actions">
               <button class="edit-modal-cancel" type="button" id="editModalCancel">取消</button>

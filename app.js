@@ -738,7 +738,9 @@ pageHooks['profile-detail'] = {
    编辑弹窗功能
    ══════════════════════════════════════════ */
 const EDIT_KEY = 'yks_user_profile';
-let currentEditField = null;
+let currentEditField = '';
+let currentVerifyCode = ''; // 存储验证码（邮箱/手机号共用）
+let verifyCodeExpireTime = 0; // 验证码过期时间
 
 const editFieldConfig = {
   nickname: { label: '修改昵称', placeholder: '请输入昵称', type: 'text' },
@@ -752,10 +754,17 @@ function openEditModal(field) {
   if (!config) return;
 
   currentEditField = field;
+  currentVerifyCode = '';
+  verifyCodeExpireTime = 0;
+
   const overlay = document.getElementById('editModalOverlay');
   const title = document.getElementById('editModalTitle');
   const input = document.getElementById('editModalInput');
   const errorEl = document.getElementById('editModalError');
+  const verifyEl = document.getElementById('editModalVerify');
+  const verifyInput = document.getElementById('editModalVerifyInput');
+  const verifyError = document.getElementById('editModalVerifyError');
+  const verifyBtn = document.getElementById('editModalVerifyBtn');
 
   if (title) title.textContent = config.label;
   if (input) {
@@ -768,6 +777,19 @@ function openEditModal(field) {
     input.classList.remove('error');
   }
   if (errorEl) errorEl.hidden = true;
+  
+  /* 邮箱和手机号都需要验证码 */
+  if (verifyEl) verifyEl.hidden = (field !== 'email' && field !== 'phone');
+  if (verifyInput) {
+    verifyInput.value = '';
+    verifyInput.classList.remove('error');
+  }
+  if (verifyError) verifyError.hidden = true;
+  if (verifyBtn) {
+    verifyBtn.textContent = '发送验证码';
+    verifyBtn.classList.remove('disabled');
+  }
+  
   if (overlay) overlay.hidden = false;
   
   /* 显示虚拟键盘 */
@@ -791,69 +813,6 @@ function closeEditModal() {
   document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
   screen?.classList.remove("edit-open");
 }
-
-function getFieldValue(field) {
-  const map = {
-    nickname: 'detailNickname',
-    email: 'detailEmail',
-    phone: 'detailPhone'
-  };
-  const el = document.getElementById(map[field]);
-  return el ? el.textContent.trim() : '';
-}
-
-function saveEditField(value) {
-  if (!currentEditField) return;
-
-  try {
-    const data = JSON.parse(localStorage.getItem(EDIT_KEY) || '{}');
-    data[currentEditField] = value;
-    localStorage.setItem(EDIT_KEY, JSON.stringify(data));
-
-    /* 更新页面显示 */
-    const map = {
-      nickname: ['detailNickname', 'profileUsername'],
-      email: ['detailEmail'],
-      phone: ['detailPhone']
-    };
-    const ids = map[currentEditField] || [];
-    ids.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = value;
-    });
-  } catch (e) {
-    console.error('保存失败:', e);
-  }
-}
-
-function initEditModal() {
-  const overlay = document.getElementById('editModalOverlay');
-  const cancel = document.getElementById('editModalCancel');
-  const confirm = document.getElementById('editModalConfirm');
-  const input = document.getElementById('editModalInput');
-
-  /* 点击遮罩关闭 */
-  if (overlay) {
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeEditModal();
-    });
-  }
-
-  /* 点击弹窗内部自动聚焦输入框 */
-  const modal = document.querySelector('.edit-modal');
-  if (modal && input) {
-    modal.addEventListener('click', (e) => {
-      if (e.target !== input) {
-        input.focus({ preventScroll: false });
-        input.select();
-      }
-    });
-  }
-
-  /* 取消按钮 */
-  if (cancel) {
-    cancel.addEventListener('click', closeEditModal);
-  }
 
 function validateField(field, value) {
   const errorEl = document.getElementById('editModalError');
@@ -909,14 +868,196 @@ function validateField(field, value) {
   return true;
 }
 
+function getFieldValue(field) {
+  const map = {
+    nickname: 'detailNickname',
+    email: 'detailEmail',
+    phone: 'detailPhone'
+  };
+  const el = document.getElementById(map[field]);
+  return el ? el.textContent.trim() : '';
+}
+
+function saveEditField(value) {
+  if (!currentEditField) return;
+
+  try {
+    const data = JSON.parse(localStorage.getItem(EDIT_KEY) || '{}');
+    data[currentEditField] = value;
+    localStorage.setItem(EDIT_KEY, JSON.stringify(data));
+
+    /* 更新页面显示 */
+    const map = {
+      nickname: ['detailNickname', 'profileUsername'],
+      email: ['detailEmail'],
+      phone: ['detailPhone']
+    };
+    const ids = map[currentEditField] || [];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    });
+  } catch (e) {
+    console.error('保存失败:', e);
+  }
+}
+
+function initEditModal() {
+  const overlay = document.getElementById('editModalOverlay');
+  const cancel = document.getElementById('editModalCancel');
+  const confirm = document.getElementById('editModalConfirm');
+  const input = document.getElementById('editModalInput');
+  const verifyInput = document.getElementById('editModalVerifyInput');
+  const verifyBtn = document.getElementById('editModalVerifyBtn');
+
+  /* 点击遮罩关闭 */
+  if (overlay) {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeEditModal();
+    });
+  }
+
+  /* 点击弹窗内部自动聚焦输入框 */
+  const modal = document.querySelector('.edit-modal');
+  if (modal && input) {
+    modal.addEventListener('click', (e) => {
+      /* 排除验证码输入框、发送按钮及其内部元素 */
+      const target = e.target;
+      if (target === input) return;
+      if (verifyInput && verifyInput.contains(target)) return;
+      if (verifyBtn && verifyBtn.contains(target)) return;
+      input.focus({ preventScroll: false });
+      input.select();
+    });
+  }
+
+  /* 取消按钮 */
+  if (cancel) {
+    cancel.addEventListener('click', closeEditModal);
+  }
+
+  /* 发送验证码按钮 */
+  if (verifyBtn) {
+    verifyBtn.addEventListener('click', () => {
+      const emailInput = document.getElementById('editModalInput');
+      const verifyError = document.getElementById('editModalVerifyError');
+      const inputError = document.getElementById('editModalError');
+      const value = emailInput?.value.trim() || '';
+      
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      const phoneRegex = /^1[3-9]\d{9}$/;
+      
+      /* 根据当前编辑字段进行验证 */
+      let isValid = false;
+      let errorMsg = '';
+      
+      if (currentEditField === 'email') {
+        if (!value) {
+          errorMsg = '请先输入邮箱地址';
+        } else if (!emailRegex.test(value)) {
+          errorMsg = '请输入正确的邮箱格式';
+        } else {
+          isValid = true;
+        }
+      } else if (currentEditField === 'phone') {
+        if (!value) {
+          errorMsg = '请先输入手机号';
+        } else if (!phoneRegex.test(value)) {
+          errorMsg = '请输入有效的11位手机号';
+        } else {
+          isValid = true;
+        }
+      } else {
+        isValid = true;
+      }
+      
+      if (!isValid) {
+        if (inputError) {
+          inputError.textContent = errorMsg || '请输入正确的内容';
+          inputError.hidden = false;
+          emailInput?.classList.add('error');
+        }
+        if (verifyError) verifyError.hidden = true;
+        return;
+      }
+      
+      /* 清除输入框的错误状态 */
+      if (inputError) inputError.hidden = true;
+      emailInput?.classList.remove('error');
+      
+      /* 模拟发送验证码 */
+      currentVerifyCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      verifyCodeExpireTime = Date.now() + 5 * 60 * 1000; // 5分钟过期
+      
+      console.log(`验证码已发送到 ${value}: ${currentVerifyCode}`);
+      
+      if (verifyError) verifyError.hidden = true;
+      
+      /* 倒计时 */
+      let count = 60;
+      verifyBtn.classList.add('disabled');
+      verifyBtn.textContent = `${count}秒后重发`;
+      
+      const timer = setInterval(() => {
+        count--;
+        if (count <= 0) {
+          clearInterval(timer);
+          verifyBtn.classList.remove('disabled');
+          verifyBtn.textContent = '发送验证码';
+        } else {
+          verifyBtn.textContent = `${count}秒后重发`;
+        }
+      }, 1000);
+    });
+  }
+
   /* 确认按钮 */
   if (confirm) {
     confirm.addEventListener('click', () => {
       const value = input?.value.trim() || '';
-      if (validateField(currentEditField, value)) {
-        saveEditField(value);
-        closeEditModal();
+      if (!validateField(currentEditField, value)) {
+        return;
       }
+      
+      /* 邮箱和手机号都需要验证验证码 */
+      if (currentEditField === 'email' || currentEditField === 'phone') {
+        const verifyInput = document.getElementById('editModalVerifyInput');
+        const verifyError = document.getElementById('editModalVerifyError');
+        const code = verifyInput?.value.trim() || '';
+        
+        if (!code) {
+          if (verifyError) {
+            verifyError.textContent = '请输入验证码';
+            verifyError.hidden = false;
+          }
+          if (verifyInput) verifyInput.classList.add('error');
+          return;
+        }
+        
+        if (code !== currentVerifyCode) {
+          if (verifyError) {
+            verifyError.textContent = '验证码错误';
+            verifyError.hidden = false;
+          }
+          if (verifyInput) verifyInput.classList.add('error');
+          return;
+        }
+        
+        if (Date.now() > verifyCodeExpireTime) {
+          if (verifyError) {
+            verifyError.textContent = '验证码已过期，请重新发送';
+            verifyError.hidden = false;
+          }
+          if (verifyInput) verifyInput.classList.add('error');
+          return;
+        }
+        
+        if (verifyError) verifyError.hidden = true;
+        if (verifyInput) verifyInput.classList.remove('error');
+      }
+      
+      saveEditField(value);
+      closeEditModal();
     });
   }
 
@@ -926,6 +1067,23 @@ function validateField(field, value) {
       const errorEl = document.getElementById('editModalError');
       if (errorEl) errorEl.hidden = true;
       input.classList.remove('error');
+    });
+  }
+  
+  /* 验证码输入时清除错误提示 */
+  if (verifyInput) {
+    verifyInput.addEventListener('input', () => {
+      const verifyError = document.getElementById('editModalVerifyError');
+      if (verifyError) verifyError.hidden = true;
+      verifyInput.classList.remove('error');
+    });
+    
+    /* 点击验证码输入框时显示提示 */
+    verifyInput.addEventListener('focus', () => {
+      const verifyError = document.getElementById('editModalVerifyError');
+      if (verifyError && verifyError.textContent && !verifyInput.value) {
+        verifyError.hidden = false;
+      }
     });
   }
 
@@ -1934,14 +2092,22 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
   /* edit-open mode — type into edit modal input */
   if (screen?.classList.contains("edit-open")) {
     const editInput = document.getElementById('editModalInput');
+    const verifyInput = document.getElementById('editModalVerifyInput');
     if (!editInput) return;
 
+    /* 判断当前应该输入到哪个输入框 */
+    const verifyEl = document.getElementById('editModalVerify');
+    const isVerifyVisible = verifyEl && !verifyEl.hidden;
+    const verifyHasFocus = verifyInput && document.activeElement === verifyInput;
+    const targetInput = (isVerifyVisible && verifyHasFocus) ? verifyInput : editInput;
+
     if (char === "⌫") {
-      editInput.value = editInput.value.slice(0, -1);
+      targetInput.value = targetInput.value.slice(0, -1);
       /* 清除之前的错误状态 */
-      const errorEl = document.getElementById('editModalError');
+      const errorId = targetInput === verifyInput ? 'editModalVerifyError' : 'editModalError';
+      const errorEl = document.getElementById(errorId);
       if (errorEl) errorEl.hidden = true;
-      editInput.classList.remove('error');
+      targetInput.classList.remove('error');
     } else if (char === "⇧" || char === "123" || char === "space") {
       /* ignore modifier keys */
     } else if (char === "↵") {
@@ -1952,9 +2118,18 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
         closeEditModal();
       }
     } else {
-      editInput.value += char.toLowerCase();
+      /* 验证码输入框只接受数字 */
+      if (targetInput === verifyInput && !/^\d$/.test(char)) {
+        return;
+      }
+      targetInput.value += char.toLowerCase();
+      /* 输入时清除错误提示 */
+      const errorId = targetInput === verifyInput ? 'editModalVerifyError' : 'editModalError';
+      const errorEl = document.getElementById(errorId);
+      if (errorEl) errorEl.hidden = true;
+      targetInput.classList.remove('error');
     }
-    editInput.dispatchEvent(new Event("input"));
+    targetInput.dispatchEvent(new Event("input"));
     return;
   }
 
@@ -2351,21 +2526,33 @@ document
 /* ── 水平测试多题轮换 ── */
 const quizQuestions = [
   {
-    title: '"Hello" 是什么意思？',
-    level: "A1",
-    options: ["你好", "再见", "谢谢", "对不起"],
+    title: '"cat" 是什么意思？',
+    level: "Pre-A1",
+    options: ["猫", "狗", "鸟", "鱼"],
     correct: 0,
   },
   {
-    title: '"I am a student." 最接近的中文是？',
+    title: 'I have ___ apple.',
     level: "A1",
-    options: ["我是一名老师", "我是一名学生", "我有一个书包", "我喜欢英语"],
+    options: ["a", "an", "the", "（不填）"],
     correct: 1,
+  },
+  {
+    title: '<span class="emoji emoji1f50a"></span> 你将听到一段对话：\nA: "Would you like some coffee?"\nB: "___"\n（请选择最合适的回答）',
+    level: "A2",
+    options: ["Yes, please.", "I'm fine, thanks.", "See you later.", "Nice to meet you."],
+    correct: 0,
   },
   {
     title: "She ___ to school every day.",
     level: "A2",
     options: ["go", "goes", "going", "went"],
+    correct: 1,
+  },
+  {
+    title: "<span class=\"emoji emoji1f50a\"></span> 你将听到一段对话：两人讨论周末计划。\n问题：What will they do on Saturday?",
+    level: "B1",
+    options: ["看电影", "爬山", "在家休息", "购物"],
     correct: 1,
   },
   {
@@ -2375,16 +2562,34 @@ const quizQuestions = [
     correct: 2,
   },
   {
+    title: "He's really ___ about his new job — he talks about it all the time.",
+    level: "B1",
+    options: ["boring", "bored", "excited", "tired"],
+    correct: 2,
+  },
+  {
     title: "By the time we arrived, they ___ dinner.",
     level: "B2",
     options: ["have already had", "had already had", "already have had", "already had"],
+    correct: 1,
+  },
+  {
+    title: "Despite ___ tired, she finished the report on time.",
+    level: "B2",
+    options: ["being", "be", "been", "to be"],
+    correct: 0,
+  },
+  {
+    title: "<span class=\"emoji emoji1f50a\"></span> 你将听到一段较长对话。\n问题：What does the speaker imply?",
+    level: "B2",
+    options: ["他对结果很满意", "他认为还需要改进", "他打算放弃这个项目", "他不在乎结果"],
     correct: 1,
   },
 ];
 
 const totalQuestions = quizQuestions.length;
 let quizIndex = 0;
-/* quizResultLevel declared at top of file (BUG-01 fix) */
+let quizCorrectCount = 0;
 
 const evalData = {
   "Pre-A1": { level: "A1（零基础）", suggest: "", current: "Pre-A1" },
@@ -2434,26 +2639,44 @@ const loadQuizQuestion = (index) => {
 
         if (isCorrect) {
           opt.classList.add("correct");
-          quizIndex++;
-          if (typeof AppState !== "undefined") AppState.set("quizIndex", quizIndex);
-          if (quizIndex >= quizQuestions.length) {
-            quizResultLevel = "B2";
-            if (typeof AppState !== "undefined") AppState.set("quizResultLevel", "B2");
-            delay.delay(600).then(() => { updateEvalPage(); setOnboardingStep(AppState.get("onboardingIndex") + 1); });
-          } else {
-            delay.delay(500).then(() => loadQuizQuestion(AppState.get("quizIndex")));
-          }
+          quizCorrectCount++;
         } else {
           opt.classList.add("wrong");
           allOpts.forEach((o) => {
             if (o.hasAttribute("data-correct")) o.classList.add("correct");
           });
-          const levelOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
-          const qIdx = levelOrder.indexOf(q.level);
-          quizResultLevel = levelOrder[Math.max(0, qIdx - 1)];
+        }
+
+        quizIndex++;
+        if (typeof AppState !== "undefined") {
+          AppState.set("quizIndex", quizIndex);
+          AppState.set("quizCorrectCount", quizCorrectCount);
+        }
+
+        /* 第3题结束后判断：前3题全错 → 提前结束，判定Pre-A1 */
+        if (quizIndex === 3 && quizCorrectCount === 0) {
+          quizResultLevel = "Pre-A1";
+          if (typeof AppState !== "undefined") AppState.set("quizResultLevel", "Pre-A1");
+          delay.delay(800).then(() => { updateEvalPage(); setOnboardingStep(AppState.get("onboardingIndex") + 1); });
+          return;
+        }
+
+        /* 全部题目完成 → 按正确率算等级 */
+        if (quizIndex >= quizQuestions.length) {
+          const rate = quizCorrectCount / quizQuestions.length;
+          if (rate <= 0.2) quizResultLevel = "Pre-A1";
+          else if (rate <= 0.4) quizResultLevel = "A1";
+          else if (rate <= 0.6) quizResultLevel = "A2";
+          else if (rate <= 0.8) quizResultLevel = "B1";
+          else quizResultLevel = "B2";
+
           if (typeof AppState !== "undefined") AppState.set("quizResultLevel", quizResultLevel);
           delay.delay(800).then(() => { updateEvalPage(); setOnboardingStep(AppState.get("onboardingIndex") + 1); });
+          return;
         }
+
+        /* 继续下一题 */
+        delay.delay(isCorrect ? 500 : 800).then(() => loadQuizQuestion(AppState.get("quizIndex")));
       });
     });
   }
@@ -2711,6 +2934,7 @@ if (quizStep) {
     const nowActive = quizStep.classList.contains("active");
     if (nowActive && !quizStepWasActive) {
       quizIndex = 0;
+      quizCorrectCount = 0;
       quizResultLevel = "Pre-A1";
       loadQuizQuestion(0);
     }
