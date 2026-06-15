@@ -11,6 +11,23 @@ const onboardingDots = document.querySelectorAll(".onboarding-actions .dots span
 const onboardingNext = document.querySelector("[data-onboarding-action='next']");
 let onboardingIndex = 0;
 
+/* ── AI学伴预设回复（全局常量，避免重复定义） ── */
+const AI_REPLIES = {
+  "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
+  "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
+  "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
+  "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
+  "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
+};
+
+const AI_DEFAULT_REPLIES = [
+  "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
+  "坚持每天练习最重要，哪怕10分钟也有效果。",
+  "口语和听力要同步练，光练一个会有瓶颈。",
+  "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
+  "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
+];
+
 /* ── BUG-01 fix: declare before finishOnboarding() uses it ── */
 let quizResultLevel = "Pre-A1";
 /* ── BUG-02 fix: declare before pageHooks.lesson.onEnter uses it ── */
@@ -1490,7 +1507,6 @@ pageHooks["ai-buddy"] = {
       const bubble = document.createElement("div");
       bubble.className = "ab-bubble-ai ab-bubble-typing";
       chatArea.appendChild(bubble);
-      chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
 
       setTimeout(() => {
         bubble.classList.remove("ab-bubble-typing");
@@ -1511,7 +1527,11 @@ pageHooks["ai-buddy"] = {
           });
           bubble.appendChild(btnRow);
         }
-        chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+        /* 自动滚动逻辑：当内容超过容器一半高度时，自动上移 */
+        const container = document.querySelector(".ab-chat-container");
+        if (container && chatArea.scrollHeight > container.clientHeight * 1.5) {
+          container.scrollTop = chatArea.scrollHeight - container.clientHeight * 0.7;
+        }
       }, 900);
     };
 
@@ -1525,14 +1545,6 @@ pageHooks["ai-buddy"] = {
       "去音标练习": () => switchPage("phonetics"),
     };
 
-    const aiReplies = {
-      "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
-      "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
-      "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
-      "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
-      "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
-    };
-
     /* ── 发送消息 ── */
     const sendMessage = () => {
       const text = input?.value?.trim();
@@ -1543,7 +1555,12 @@ pageHooks["ai-buddy"] = {
       userBubble.textContent = text;
       chatArea.appendChild(userBubble);
       input.value = "";
-      chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+
+      /* 自动滚动逻辑：当内容超过容器一半高度时，自动上移 */
+      const container = document.querySelector(".ab-chat-container");
+      if (container && chatArea.scrollHeight > container.clientHeight * 1.5) {
+        container.scrollTop = chatArea.scrollHeight - container.clientHeight * 0.7;
+      }
 
       /* 快捷跳转 */
       if (quickReplyMap[text]) {
@@ -1552,13 +1569,7 @@ pageHooks["ai-buddy"] = {
       }
 
       /* 预设回复 */
-      const reply = aiReplies[text] || [
-        "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
-        "坚持每天练习最重要，哪怕10分钟也有效果。",
-        "口语和听力要同步练，光练一个会有瓶颈。",
-        "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
-        "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
-      ][Math.floor(Math.random() * 5)];
+      const reply = AI_REPLIES[text] || AI_DEFAULT_REPLIES[Math.floor(Math.random() * AI_DEFAULT_REPLIES.length)];
 
       addAiBubble(reply, null);
     };
@@ -2191,33 +2202,17 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
             userBubble.textContent = text;
             chatArea.appendChild(userBubble);
             input.value = "";
-            chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
 
-            const aiReplies = {
-              "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
-              "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
-              "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
-              "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
-              "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
-            };
-            const reply = aiReplies[text] || [
-              "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
-              "坚持每天练习最重要，哪怕10分钟也有效果。",
-              "口语和听力要同步练，光练一个会有瓶颈。",
-              "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
-              "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
-            ][Math.floor(Math.random() * 5)];
+            const reply = AI_REPLIES[text] || AI_DEFAULT_REPLIES[Math.floor(Math.random() * AI_DEFAULT_REPLIES.length)];
 
             const aiBubble = document.createElement("div");
             aiBubble.className = "ab-bubble-ai ab-bubble-typing";
             aiBubble.textContent = "▊▊▊";
             chatArea.appendChild(aiBubble);
-            chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
 
             setTimeout(() => {
               aiBubble.classList.remove("ab-bubble-typing");
               aiBubble.textContent = reply;
-              chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
             }, 900);
           }
         }
@@ -2334,34 +2329,28 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
           userBubble.className = "ab-bubble-user";
           userBubble.textContent = msg;
           chatArea.appendChild(userBubble);
-          chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+
+          /* 自动滚动逻辑：当内容超过容器一半高度时，自动上移 */
+          const container = document.querySelector(".ab-chat-container");
+          if (container && chatArea.scrollHeight > container.clientHeight * 1.5) {
+            container.scrollTop = chatArea.scrollHeight - container.clientHeight * 0.7;
+          }
 
           /* 预设回复 */
-          const aiReplies = {
-            "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
-            "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
-            "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
-            "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
-            "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
-          };
-          const reply = aiReplies[msg] || [
-            "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
-            "坚持每天练习最重要，哪怕10分钟也有效果。",
-            "口语和听力要同步练，光练一个会有瓶颈。",
-            "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
-            "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
-          ][Math.floor(Math.random() * 5)];
+          const reply = AI_REPLIES[msg] || AI_DEFAULT_REPLIES[Math.floor(Math.random() * AI_DEFAULT_REPLIES.length)];
 
           const aiBubble = document.createElement("div");
           aiBubble.className = "ab-bubble-ai ab-bubble-typing";
           aiBubble.textContent = "▊▊▊";
           chatArea.appendChild(aiBubble);
-          chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
 
           setTimeout(() => {
             aiBubble.classList.remove("ab-bubble-typing");
             aiBubble.textContent = reply;
-            chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+            /* 自动滚动逻辑 */
+            if (container && chatArea.scrollHeight > container.clientHeight * 1.5) {
+              container.scrollTop = chatArea.scrollHeight - container.clientHeight * 0.7;
+            }
           }, 900);
         }
       } else {

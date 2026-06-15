@@ -16066,14 +16066,24 @@ svg {
   padding-bottom: 0;
 }
 
-.ab-chat-area {
+.ab-chat-container {
   flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.ab-chat-container::-webkit-scrollbar {
+  display: none;
+}
+
+.ab-chat-area {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  overflow-y: auto;
   padding-bottom: 12px;
-  min-height: 0;
+  width: 100%;
 }
 
 .ab-chat-tip {
