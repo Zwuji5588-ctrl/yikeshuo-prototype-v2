@@ -2206,6 +2206,7 @@
 
             <!-- 底部输入区 -->
             <div class="ab-input-bar">
+              <input class="ab-input" type="text" placeholder="问问 AI 学伴..." autocomplete="off" id="abInput" enterkeyhint="send" />
               <button class="ab-voice-btn" type="button" id="abVoiceBtn" aria-label="语音输入">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 2a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z"/>
@@ -2214,13 +2215,18 @@
                   <line x1="8" y1="23" x2="16" y2="23"/>
                 </svg>
               </button>
-              <input class="ab-input" type="text" placeholder="问问 AI 学伴..." autocomplete="off" id="abInput" enterkeyhint="send" />
-              <button class="ab-send-btn" type="button" id="abSendBtn" aria-label="发送">
+            </div>
+
+            <!-- AI学伴键入输入区域（复用coach-type-open样式） -->
+            <section class="ab-type-input coach-type-input" aria-label="键入输入" hidden>
+              <button type="button" class="type-close-btn" aria-label="关闭键盘">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9l20-7z"/>
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
                 </svg>
               </button>
-            </div>
+              <input type="text" class="type-text-input" placeholder="问问 AI 学伴..." autocomplete="off" />
+            </section>
 
           </section>
 

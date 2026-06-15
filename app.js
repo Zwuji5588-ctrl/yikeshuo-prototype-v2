@@ -239,6 +239,8 @@ const doSwitchPage = (target, options = {}) => {
   document.querySelector(".dictionary-sheet")?.setAttribute("hidden", "");
   document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
   coachTypeInput?.setAttribute("hidden", "");
+  document.querySelector(".ab-type-input")?.setAttribute("hidden", "");
+  document.querySelector(".ab-input-bar")?.removeAttribute("hidden");
   wmComplete?.setAttribute("hidden", "");
   wmRoundEnd?.setAttribute("hidden", "");
   screen?.classList.toggle("subpage-open", !mainPages.has(target));
@@ -1438,7 +1440,6 @@ pageHooks["ai-buddy"] = {
   onEnter() {
     const chatArea = document.getElementById("abChatArea");
     const input = document.getElementById("abInput");
-    const sendBtn = document.getElementById("abSendBtn");
     const voiceBtn = document.getElementById("abVoiceBtn");
 
     /* ── 状态栏数据 ── */
@@ -1563,13 +1564,24 @@ pageHooks["ai-buddy"] = {
     };
 
     /* ── 绑定事件（防重复） ── */
-    const newSendBtn = sendBtn.cloneNode(true);
-    sendBtn.parentNode.replaceChild(newSendBtn, sendBtn);
-    newSendBtn.addEventListener("click", sendMessage);
-
     const newInput = input.cloneNode(true);
     input.parentNode.replaceChild(newInput, input);
     newInput.addEventListener("keydown", e => { if (e.key === "Enter") sendMessage(); });
+    
+    /* ── 点击输入框弹出键盘（使用coach-type-open模式） ── */
+    newInput.addEventListener("click", () => {
+      /* 显示虚拟键盘 */
+      document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+      screen?.classList.add("coach-type-open");
+      /* 隐藏原始输入栏，显示coach-type-input */
+      document.querySelector(".ab-input-bar")?.setAttribute("hidden", "");
+      const typeInput = document.querySelector(".ab-type-input");
+      if (typeInput) {
+        typeInput.removeAttribute("hidden");
+        const textInput = typeInput.querySelector(".type-text-input");
+        if (textInput) textInput.focus();
+      }
+    });
 
     /* ── 语音按钮（模拟录音） ── */
     let recording = false;
@@ -2155,7 +2167,12 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
 
   /* search mode — type into search input */
   if (screen?.classList.contains("search-open")) {
-    const input = document.querySelector(".search-input");
+    /* 优先使用当前焦点的输入框，支持AI学伴页面 */
+    let input = document.activeElement;
+    if (!input || input.tagName !== "INPUT") {
+      /* 如果没有焦点或焦点不在输入框，使用默认的搜索输入框 */
+      input = document.querySelector(".search-input, #abInput") || document.querySelector(".search-input");
+    }
     if (!input) return;
 
     if (char === "⌫") {
@@ -2163,7 +2180,50 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
     } else if (char === "⇧" || char === "123" || char === "space") {
       /* ignore modifier keys */
     } else if (char === "搜索" || char === "↵") {
-      performDictionarySearch(input.value.trim());
+      /* 如果是AI学伴页面的原始输入框，执行发送消息 */
+      if (input.id === "abInput") {
+        const text = input.value.trim();
+        if (text) {
+          const chatArea = document.getElementById("abChatArea");
+          if (chatArea) {
+            const userBubble = document.createElement("div");
+            userBubble.className = "ab-bubble-user";
+            userBubble.textContent = text;
+            chatArea.appendChild(userBubble);
+            input.value = "";
+            chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+
+            const aiReplies = {
+              "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
+              "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
+              "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
+              "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
+              "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
+            };
+            const reply = aiReplies[text] || [
+              "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
+              "坚持每天练习最重要，哪怕10分钟也有效果。",
+              "口语和听力要同步练，光练一个会有瓶颈。",
+              "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
+              "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
+            ][Math.floor(Math.random() * 5)];
+
+            const aiBubble = document.createElement("div");
+            aiBubble.className = "ab-bubble-ai ab-bubble-typing";
+            aiBubble.textContent = "▊▊▊";
+            chatArea.appendChild(aiBubble);
+            chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+
+            setTimeout(() => {
+              aiBubble.classList.remove("ab-bubble-typing");
+              aiBubble.textContent = reply;
+              chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+            }, 900);
+          }
+        }
+      } else {
+        performDictionarySearch(input.value.trim());
+      }
     } else {
       input.value += char.toLowerCase();
     }
@@ -2237,7 +2297,16 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
 
   /* coach type-open mode — type into coach input */
   if (screen?.classList.contains("coach-type-open")) {
-    const typeInput = document.querySelector(".type-text-input");
+    /* 根据当前页面选择正确的输入框 */
+    let typeInput;
+    const abTypeInput = document.querySelector(".ab-type-input");
+    if (abTypeInput && !abTypeInput.hasAttribute("hidden")) {
+      /* AI学伴页面 */
+      typeInput = abTypeInput.querySelector(".type-text-input");
+    } else {
+      /* 口语陪练页面 */
+      typeInput = coachTypeInput?.querySelector(".type-text-input");
+    }
     if (!typeInput) return;
 
     if (char === "⌫") {
@@ -2250,26 +2319,73 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       if (!msg) return;
       typeInput.value = "";
       
-      /* 隐藏输入框 + 手机键盘，显示录音控制栏 */
-      coachTypeInput?.setAttribute("hidden", "");
-      document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
-      screen?.classList.remove("coach-type-open");
-      coachControls?.removeAttribute("hidden");
-      
-      /* 添加用户消息 */
-      if (chatPanel) {
-        const loading = chatPanel.querySelector(".bubble.loading");
-        if (loading) loading.remove();
-        chatPanel.appendChild(createBubble("bubble user", msg));
-        scrollChatToBottom();
+      /* 隐藏输入框 + 手机键盘 */
+      if (abTypeInput && !abTypeInput.hasAttribute("hidden")) {
+        /* AI学伴页面 */
+        abTypeInput.setAttribute("hidden", "");
+        document.querySelector(".ab-input-bar")?.removeAttribute("hidden");
+        document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+        screen?.classList.remove("coach-type-open");
         
-        /* 模拟AI回复 */
-        const data = getSceneData();
-        const aiReply = data.aiReplies[Math.floor(Math.random() * data.aiReplies.length)];
-        setTimeout(() => {
-          chatPanel.appendChild(createBubble("bubble ai", aiReply));
+        /* 直接执行发送消息逻辑 */
+        const chatArea = document.getElementById("abChatArea");
+        if (chatArea && msg) {
+          const userBubble = document.createElement("div");
+          userBubble.className = "ab-bubble-user";
+          userBubble.textContent = msg;
+          chatArea.appendChild(userBubble);
+          chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+
+          /* 预设回复 */
+          const aiReplies = {
+            "怎么高效复习?": "建议采用间隔重复法：第一天复习，第三天再复习，第七天再复习一次，记忆效果最好。",
+            "怎么记单词?": "把单词放进句子里记效果最好，比背单独的词强多了。可以用例句法，遇到一个词就造一个和自己生活相关的句子。",
+            "帮我制定计划": "建议这样安排：每天15分钟，前5分钟听力热身，中间8分钟单词/音标，最后2分钟口语跟读。坚持21天就能形成习惯。",
+            "怎么重新开始?": "不用给自己太大压力，从每天5分钟开始，哪怕只是听一段英语也算。关键是让开口说英语变成日常习惯。",
+            "今天练什么好?": "根据你的数据，今天建议：10分钟音标 + 5分钟单词复习。短时高效，比长时间低效练习强多了。",
+          };
+          const reply = aiReplies[msg] || [
+            "根据你的学习数据，建议先把基础巩固好，再挑战更难的内容。",
+            "坚持每天练习最重要，哪怕10分钟也有效果。",
+            "口语和听力要同步练，光练一个会有瓶颈。",
+            "遇到不懂的词不要跳过，当场查清楚记下来，效果比过后复习好。",
+            "放松地练，不要总想着「对不对」，流利比准确更先要培养。",
+          ][Math.floor(Math.random() * 5)];
+
+          const aiBubble = document.createElement("div");
+          aiBubble.className = "ab-bubble-ai ab-bubble-typing";
+          aiBubble.textContent = "▊▊▊";
+          chatArea.appendChild(aiBubble);
+          chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+
+          setTimeout(() => {
+            aiBubble.classList.remove("ab-bubble-typing");
+            aiBubble.textContent = reply;
+            chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: "smooth" });
+          }, 900);
+        }
+      } else {
+        /* 口语陪练页面 */
+        coachTypeInput?.setAttribute("hidden", "");
+        document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+        screen?.classList.remove("coach-type-open");
+        coachControls?.removeAttribute("hidden");
+        
+        /* 添加用户消息 */
+        if (chatPanel) {
+          const loading = chatPanel.querySelector(".bubble.loading");
+          if (loading) loading.remove();
+          chatPanel.appendChild(createBubble("bubble user", msg));
           scrollChatToBottom();
-        }, 1000 + Math.random() * 1000);
+          
+          /* 模拟AI回复 */
+          const data = getSceneData();
+          const aiReply = data.aiReplies[Math.floor(Math.random() * data.aiReplies.length)];
+          setTimeout(() => {
+            chatPanel.appendChild(createBubble("bubble ai", aiReply));
+            scrollChatToBottom();
+          }, 1000 + Math.random() * 1000);
+        }
       }
     } else {
       typeInput.value += char.toLowerCase();
@@ -7198,11 +7314,21 @@ document.querySelector(".coach-controls")?.addEventListener("click", (e) => {
 });
 
 /* 键入输入框的关闭按钮 — 回到录音模式 */
-document.querySelector(".coach-type-input .type-close-btn")?.addEventListener("click", () => {
-  coachTypeInput?.setAttribute("hidden", "");
-  document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
-  screen?.classList.remove("coach-type-open");
-  coachControls?.removeAttribute("hidden");
+document.querySelectorAll(".coach-type-input .type-close-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const abTypeInput = document.querySelector(".ab-type-input");
+    if (abTypeInput) {
+      /* AI学伴页面 */
+      abTypeInput.setAttribute("hidden", "");
+      document.querySelector(".ab-input-bar")?.removeAttribute("hidden");
+    } else {
+      /* 口语陪练页面 */
+      coachTypeInput?.setAttribute("hidden", "");
+      coachControls?.removeAttribute("hidden");
+    }
+    document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+    screen?.classList.remove("coach-type-open");
+  });
 });
 
 /* 键入输入框的发送按钮 */
