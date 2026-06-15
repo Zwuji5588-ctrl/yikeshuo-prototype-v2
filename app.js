@@ -6480,13 +6480,12 @@ function syncVocab() {
   const words = Object.values(store);
 
   /* stats */
-  const total = words.length;
-  const mastered = words.filter(w => (w.reviews || 0) >= 3 && (w.struggles || 0) === 0).length;
-  const toReview = words.filter(w => {
-    if ((w.struggles || 0) > 0) return true;
-    const days = (Date.now() - w.lastSeen) / 86400000;
-    return (w.reviews || 0) < 3 || days > 1.5;
-  }).length;
+  const allWords = Object.values(STORE.getJSON(STORE.KEYS.WORDS, {}));
+  const dueWords = srGetDueWords();
+
+  const total = allWords.length;
+  const mastered = allWords.filter(w => (w.box || 0) >= SR_MAX_BOX).length;
+  const toReview = dueWords.length;
 
   const statEls = document.querySelectorAll(".vocab-stats article");
   if (statEls.length >= 3) {
@@ -6504,13 +6503,13 @@ function syncVocab() {
   if (list) {
     const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
     list.innerHTML = words.length === 0 ? "" : words.map(w => {
-      const isMastered = (w.reviews || 0) >= 3 && (w.struggles || 0) === 0;
-      const needsReview = !isMastered && ((w.struggles || 0) > 0 || (Date.now() - w.lastSeen) / 86400000 > 1.5);
+      const isDue = srNextDue(w) <= Date.now();
       let tagClass = "";
-      let tagText = sourceLabels[w.type] || (w.type || "");
-      if (isMastered) { tagClass = ""; }
+      let tagText = "";
+      if (isDue) { tagClass = "review"; tagText = "待复习"; }
       else if ((w.struggles || 0) > 0) { tagClass = "warn"; tagText = "需加强"; }
-      else if (needsReview) { tagClass = "review"; tagText = "待复习"; }
+      else if ((w.box || 0) >= SR_MAX_BOX) { tagClass = ""; tagText = "已掌握"; }
+      else { tagClass = ""; tagText = sourceLabels[w.type] || (w.type || ""); }
       return `
         <article>
           <div><strong>${w.text}</strong><span>${w.trans || ""} · ${w.type || ""}</span></div>
@@ -6523,16 +6522,11 @@ function syncVocab() {
   }
 
   /* update review deck from real data */
-  const candidates = Object.values(store)
-    .filter(w => (w.struggles || 0) > 0 || (w.reviews || 0) < 3)
-    .sort((a, b) => (b.struggles || 0) - (a.struggles || 0) || a.lastSeen - b.lastSeen)
-    .slice(0, 5);
+  const candidates = srGetDueWords().slice(0, 20); // 本组目标20张
   if (candidates.length > 0) {
     vocabReviewDeck.length = 0;
-    const now = Date.now();
     candidates.forEach(w => {
-      const daysUntil = Math.max(0.5, Math.ceil(((w.lastSeen || now) + 86400000 * ((w.reviews || 0) + 1) - now) / 86400000 * 2) / 2);
-      const nextLabel = daysUntil <= 0.5 ? "今晚" : daysUntil <= 1 ? "明天" : Math.ceil(daysUntil) + "天后";
+      const nextLabel = srNextReviewLabel(w);
       vocabReviewDeck.push({
         word: w.text,
         phonetic: w.trans || "",
@@ -6554,6 +6548,54 @@ function syncVocab() {
     document.querySelector(".flash-card")?.setAttribute("hidden", "");
     document.querySelector(".vocab-review-summary")?.setAttribute("hidden", "");
   }
+}
+
+/* ═══ 间隔重复引擎（莱特纳盒子）═══ */
+const SR_INTERVALS = [0, 1, 2, 4, 7, 15, 30]; // 档位对应天数，档0=当天
+const SR_MAX_BOX = SR_INTERVALS.length - 1;
+
+/* 计算某个词的下次到期时间 */
+function srNextDue(word) {
+  const days = SR_INTERVALS[word.box || 0];
+  if (days === 0) return (word.lastSeen || Date.now()) + 4 * 3600000; // 4小时后
+  return (word.lastSeen || Date.now()) + days * 86400000;
+}
+
+/* 获取今天需要复习的单词列表 */
+function srGetDueWords() {
+  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const now = Date.now();
+  return Object.values(store)
+    .filter(w => srNextDue(w) <= now)
+    .sort((a, b) => srNextDue(a) - srNextDue(b));
+}
+
+/* 复习后更新单词状态：knew=true表示"认识" */
+function srReviewWord(text, knew) {
+  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const w = store[text];
+  if (!w) return;
+
+  w.lastSeen = Date.now();
+  w.reviews = (w.reviews || 0) + 1;
+
+  if (knew) {
+    w.box = Math.min((w.box || 0) + 1, SR_MAX_BOX);
+  } else {
+    w.box = Math.max((w.box || 0) - 1, 0);
+    w.struggles = (w.struggles || 0) + 1;
+  }
+
+  store[text] = w;
+  STORE.setJSON(STORE.KEYS.WORDS, store);
+}
+
+/* 生成"下次复习"的展示文字 */
+function srNextReviewLabel(word) {
+  const days = SR_INTERVALS[word.box || 0];
+  if (days === 0) return "今天";
+  if (days === 1) return "明天";
+  return days + "天后";
 }
 
 let vocabReviewDeck = [
@@ -6609,12 +6651,13 @@ document.querySelector(".flash-card")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   const text = btn.textContent.trim();
+  const w = vocabReviewDeck[vocabReviewIndex];
+  if (!w) return;
 
-  if (text === "认识") {
-    vocabKnown++;
-  } else {
-    vocabUnknown++;
-  }
+  const knew = (text === "认识");
+  srReviewWord(w.word, knew);
+
+  if (knew) vocabKnown++; else vocabUnknown++;
   vocabReviewIndex++;
   updateFlashCard();
 });
