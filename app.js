@@ -765,12 +765,15 @@ function openEditModal(field) {
   const verifyInput = document.getElementById('editModalVerifyInput');
   const verifyError = document.getElementById('editModalVerifyError');
   const verifyBtn = document.getElementById('editModalVerifyBtn');
+  const oldPasswordEl = document.getElementById('editModalOldPassword');
+  const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
+  const oldPasswordError = document.getElementById('editModalOldPasswordError');
 
   if (title) title.textContent = config.label;
   if (input) {
     input.type = config.type;
     input.placeholder = config.placeholder;
-    input.value = getFieldValue(field);
+    input.value = '';
     input.removeAttribute('disabled');
     input.removeAttribute('readonly');
     input.autofocus = true;
@@ -790,18 +793,33 @@ function openEditModal(field) {
     verifyBtn.classList.remove('disabled');
   }
   
+  /* 修改密码需要输入原密码 */
+  if (oldPasswordEl) oldPasswordEl.hidden = field !== 'password';
+  if (oldPasswordInput) {
+    oldPasswordInput.value = '';
+    oldPasswordInput.classList.remove('error');
+  }
+  if (oldPasswordError) oldPasswordError.hidden = true;
+  
   if (overlay) overlay.hidden = false;
   
   /* 显示虚拟键盘 */
   document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
   screen?.classList.add("edit-open");
   
-  requestAnimationFrame(() => {
-    if (input) {
-      input.focus({ preventScroll: false });
-      input.select();
-    }
-  });
+  /* 修改密码时，焦点在原密码输入框 */
+  if (field === 'password' && oldPasswordInput) {
+    requestAnimationFrame(() => {
+      oldPasswordInput.focus({ preventScroll: false });
+    });
+  } else {
+    requestAnimationFrame(() => {
+      if (input) {
+        input.focus({ preventScroll: false });
+        input.select();
+      }
+    });
+  }
 }
 
 function closeEditModal() {
@@ -869,6 +887,16 @@ function validateField(field, value) {
 }
 
 function getFieldValue(field) {
+  /* 密码字段从 localStorage 获取真实值 */
+  if (field === 'password') {
+    try {
+      const data = JSON.parse(localStorage.getItem(EDIT_KEY) || '{}');
+      return data.password || '';
+    } catch (e) {
+      return '';
+    }
+  }
+  
   const map = {
     nickname: 'detailNickname',
     email: 'detailEmail',
@@ -890,12 +918,20 @@ function saveEditField(value) {
     const map = {
       nickname: ['detailNickname', 'profileUsername'],
       email: ['detailEmail'],
-      phone: ['detailPhone']
+      phone: ['detailPhone'],
+      password: ['detailPassword']
     };
     const ids = map[currentEditField] || [];
     ids.forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.textContent = value;
+      if (el) {
+        if (currentEditField === 'password') {
+          /* 密码显示为**** */
+          el.textContent = '••••';
+        } else {
+          el.textContent = value;
+        }
+      }
     });
   } catch (e) {
     console.error('保存失败:', e);
@@ -919,13 +955,22 @@ function initEditModal() {
 
   /* 点击弹窗内部自动聚焦输入框 */
   const modal = document.querySelector('.edit-modal');
+  const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
   if (modal && input) {
     modal.addEventListener('click', (e) => {
-      /* 排除验证码输入框、发送按钮及其内部元素 */
+      /* 排除验证码输入框、发送按钮、原密码输入框及其内部元素 */
       const target = e.target;
       if (target === input) return;
       if (verifyInput && verifyInput.contains(target)) return;
       if (verifyBtn && verifyBtn.contains(target)) return;
+      if (oldPasswordInput && oldPasswordInput.contains(target)) return;
+      
+      /* 修改密码时点击弹窗自动聚焦原密码输入框 */
+      if (currentEditField === 'password' && oldPasswordInput) {
+        oldPasswordInput.focus({ preventScroll: false });
+        return;
+      }
+      
       input.focus({ preventScroll: false });
       input.select();
     });
@@ -1019,6 +1064,35 @@ function initEditModal() {
         return;
       }
       
+      /* 修改密码需要验证原密码 */
+      if (currentEditField === 'password') {
+        const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
+        const oldPasswordError = document.getElementById('editModalOldPasswordError');
+        const oldPassword = oldPasswordInput?.value.trim() || '';
+        const currentPassword = getFieldValue('password');
+        
+        if (!oldPassword) {
+          if (oldPasswordError) {
+            oldPasswordError.textContent = '请输入原密码';
+            oldPasswordError.hidden = false;
+          }
+          if (oldPasswordInput) oldPasswordInput.classList.add('error');
+          return;
+        }
+        
+        if (oldPassword !== currentPassword) {
+          if (oldPasswordError) {
+            oldPasswordError.textContent = '原密码错误';
+            oldPasswordError.hidden = false;
+          }
+          if (oldPasswordInput) oldPasswordInput.classList.add('error');
+          return;
+        }
+        
+        if (oldPasswordError) oldPasswordError.hidden = true;
+        if (oldPasswordInput) oldPasswordInput.classList.remove('error');
+      }
+      
       /* 邮箱和手机号都需要验证验证码 */
       if (currentEditField === 'email' || currentEditField === 'phone') {
         const verifyInput = document.getElementById('editModalVerifyInput');
@@ -1067,6 +1141,15 @@ function initEditModal() {
       const errorEl = document.getElementById('editModalError');
       if (errorEl) errorEl.hidden = true;
       input.classList.remove('error');
+    });
+  }
+  
+  /* 原密码输入时清除错误提示 */
+  if (oldPasswordInput) {
+    oldPasswordInput.addEventListener('input', () => {
+      const oldPasswordError = document.getElementById('editModalOldPasswordError');
+      if (oldPasswordError) oldPasswordError.hidden = true;
+      oldPasswordInput.classList.remove('error');
     });
   }
   
@@ -2093,30 +2176,44 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
   if (screen?.classList.contains("edit-open")) {
     const editInput = document.getElementById('editModalInput');
     const verifyInput = document.getElementById('editModalVerifyInput');
+    const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
     if (!editInput) return;
 
     /* 判断当前应该输入到哪个输入框 */
     const verifyEl = document.getElementById('editModalVerify');
+    const oldPasswordEl = document.getElementById('editModalOldPassword');
     const isVerifyVisible = verifyEl && !verifyEl.hidden;
+    const isOldPasswordVisible = oldPasswordEl && !oldPasswordEl.hidden;
     const verifyHasFocus = verifyInput && document.activeElement === verifyInput;
-    const targetInput = (isVerifyVisible && verifyHasFocus) ? verifyInput : editInput;
+    const oldPasswordHasFocus = oldPasswordInput && document.activeElement === oldPasswordInput;
+    
+    let targetInput = editInput;
+    if (isVerifyVisible && verifyHasFocus) {
+      targetInput = verifyInput;
+    } else if (isOldPasswordVisible && oldPasswordHasFocus) {
+      targetInput = oldPasswordInput;
+    } else if (isOldPasswordVisible && !oldPasswordInput?.value && !editInput.value) {
+      /* 修改密码时默认焦点在原密码输入框 */
+      targetInput = oldPasswordInput;
+    }
 
     if (char === "⌫") {
       targetInput.value = targetInput.value.slice(0, -1);
       /* 清除之前的错误状态 */
-      const errorId = targetInput === verifyInput ? 'editModalVerifyError' : 'editModalError';
+      let errorId = 'editModalError';
+      if (targetInput === verifyInput) {
+        errorId = 'editModalVerifyError';
+      } else if (targetInput === oldPasswordInput) {
+        errorId = 'editModalOldPasswordError';
+      }
       const errorEl = document.getElementById(errorId);
       if (errorEl) errorEl.hidden = true;
       targetInput.classList.remove('error');
     } else if (char === "⇧" || char === "123" || char === "space") {
       /* ignore modifier keys */
     } else if (char === "↵") {
-      /* 回车键确认 */
-      const value = editInput.value.trim();
-      if (validateField(currentEditField, value)) {
-        saveEditField(value);
-        closeEditModal();
-      }
+      /* 回车键确认 - 模拟点击确认按钮 */
+      document.getElementById('editModalConfirm')?.click();
     } else {
       /* 验证码输入框只接受数字 */
       if (targetInput === verifyInput && !/^\d$/.test(char)) {
@@ -2124,7 +2221,12 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
       }
       targetInput.value += char.toLowerCase();
       /* 输入时清除错误提示 */
-      const errorId = targetInput === verifyInput ? 'editModalVerifyError' : 'editModalError';
+      let errorId = 'editModalError';
+      if (targetInput === verifyInput) {
+        errorId = 'editModalVerifyError';
+      } else if (targetInput === oldPasswordInput) {
+        errorId = 'editModalOldPasswordError';
+      }
       const errorEl = document.getElementById(errorId);
       if (errorEl) errorEl.hidden = true;
       targetInput.classList.remove('error');

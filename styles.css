@@ -4330,6 +4330,38 @@ svg {
   min-height: 18px;
 }
 
+.edit-modal-old-password {
+  margin-bottom: 16px;
+}
+
+.edit-modal-old-password input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--cream-50);
+  font-size: 15px;
+  color: var(--ink);
+  box-sizing: border-box;
+}
+
+.edit-modal-old-password input:focus {
+  border-color: var(--primary);
+  outline: none;
+}
+
+.edit-modal-old-password input.error {
+  border-color: var(--red-500);
+}
+
+.edit-modal-old-password-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--red-500);
+  text-align: left;
+  min-height: 18px;
+}
+
 .edit-modal-verify {
   margin-top: 16px;
 }

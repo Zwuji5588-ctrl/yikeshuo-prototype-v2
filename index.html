@@ -987,7 +987,7 @@
               <article class="profile-detail-item">
                 <span class="item-label">密码</span>
                 <div class="item-content">
-                  <span>••••••••</span>
+                  <span id="detailPassword">••••</span>
                   <button class="edit-btn" type="button" data-field="password">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
@@ -3582,6 +3582,10 @@
         <div class="edit-modal-overlay" id="editModalOverlay" hidden>
           <div class="edit-modal">
             <h3 id="editModalTitle">修改昵称</h3>
+            <div class="edit-modal-old-password" id="editModalOldPassword" hidden>
+              <input type="password" id="editModalOldPasswordInput" placeholder="请输入原密码" tabindex="1">
+              <p class="edit-modal-old-password-error" id="editModalOldPasswordError" hidden></p>
+            </div>
             <input type="text" id="editModalInput" placeholder="请输入" autofocus tabindex="1">
             <div class="edit-modal-verify" id="editModalVerify" hidden>
               <div class="edit-modal-verify-row">
