@@ -152,10 +152,14 @@ const pageHooks = {
   reader: {
     onEnter() { 
       applyGlobalFontSize(getSettingsFontSize());
-      // 确保内容加载完成后初始化进度条
+      // 等CSS过渡动画完成（220ms）+ 内容渲染完成后再算进度
       setTimeout(() => {
         initReaderProgress();
-      }, 150);
+        // 内容可能是异步写入的，再补一次保险
+        setTimeout(() => {
+          initReaderProgress();
+        }, 300);
+      }, 230);
     },
     onLeave() {
       // 停止朗读
@@ -459,6 +463,30 @@ function syncProfileStats() {
   const streakBodyStrong = document.querySelector(".streak-body strong");
   if (streakBodyStrong) {
     streakBodyStrong.textContent = `已连续开口 ${streak} 天`;
+  }
+
+  /* ── 更新里程碑 dot 高亮状态 ── */
+  const milestones = [3, 7, 14, 30];
+  const streakDots = document.querySelectorAll(".streak-dots span");
+  streakDots.forEach((dot, index) => {
+    const milestone = milestones[index];
+    dot.classList.remove("done", "next");
+    if (streak >= milestone) {
+      dot.classList.add("done");
+    } else if (milestone === milestones.find(m => m > streak)) {
+      dot.classList.add("next");
+    }
+  });
+
+  /* ── 更新提示文字 ── */
+  const streakBodySpan = document.querySelector(".streak-body span");
+  if (streakBodySpan) {
+    const nextMilestone = milestones.find(m => m > streak);
+    if (nextMilestone) {
+      streakBodySpan.textContent = `保持下去，再坚持 ${nextMilestone - streak} 天解锁 ${nextMilestone} 天徽章`;
+    } else {
+      streakBodySpan.textContent = "太棒了！你已完成所有连续打卡里程碑";
+    }
   }
 }
 
@@ -1449,6 +1477,15 @@ function lpShowDone() {
   });
 }
 
+/* 今日强化卡片：直接跳转到对应练习 */
+document.getElementById("aiBuddyBtn")?.addEventListener("click", () => {
+  if (recommendedPhonemes.length > 0) {
+    switchPage("phonetics");
+  } else {
+    switchPage("phonetics");
+  }
+});
+
 /* ══════════════════════════════════════════
    AI学伴页 (ai-buddy)
    ══════════════════════════════════════════ */
@@ -2147,6 +2184,16 @@ document.querySelectorAll("[data-sheet='dictionary-search']").forEach((trigger) 
     screen?.classList.remove("sheet-open");
     document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
     screen?.classList.add("search-open");
+    /* 延迟聚焦搜索输入框，确保DOM已更新 */
+    setTimeout(() => {
+      const searchInputEl = document.querySelector(".search-input");
+      if (searchInputEl) {
+        searchInputEl.removeAttribute("readonly");
+        searchInputEl.removeAttribute("disabled");
+        searchInputEl.focus();
+        searchInputEl.select();
+      }
+    }, 100);
   });
 });
 
@@ -2178,51 +2225,23 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
 
   /* search mode — type into search input */
   if (screen?.classList.contains("search-open")) {
-    /* 优先使用当前焦点的输入框，支持AI学伴页面 */
-    let input = document.activeElement;
-    if (!input || input.tagName !== "INPUT") {
-      /* 如果没有焦点或焦点不在输入框，使用默认的搜索输入框 */
-      input = document.querySelector(".search-input, #abInput") || document.querySelector(".search-input");
-    }
+    /* 直接获取搜索输入框 */
+    const input = document.querySelector(".search-input");
     if (!input) return;
 
     if (char === "⌫") {
       input.value = input.value.slice(0, -1);
-    } else if (char === "⇧" || char === "123" || char === "space") {
+    } else if (char === "⇧" || char === "123") {
       /* ignore modifier keys */
+    } else if (char === "space") {
+      input.value += " ";
     } else if (char === "搜索" || char === "↵") {
-      /* 如果是AI学伴页面的原始输入框，执行发送消息 */
-      if (input.id === "abInput") {
-        const text = input.value.trim();
-        if (text) {
-          const chatArea = document.getElementById("abChatArea");
-          if (chatArea) {
-            const userBubble = document.createElement("div");
-            userBubble.className = "ab-bubble-user";
-            userBubble.textContent = text;
-            chatArea.appendChild(userBubble);
-            input.value = "";
-
-            const reply = AI_REPLIES[text] || AI_DEFAULT_REPLIES[Math.floor(Math.random() * AI_DEFAULT_REPLIES.length)];
-
-            const aiBubble = document.createElement("div");
-            aiBubble.className = "ab-bubble-ai ab-bubble-typing";
-            aiBubble.textContent = "▊▊▊";
-            chatArea.appendChild(aiBubble);
-
-            setTimeout(() => {
-              aiBubble.classList.remove("ab-bubble-typing");
-              aiBubble.textContent = reply;
-            }, 900);
-          }
-        }
-      } else {
-        performDictionarySearch(input.value.trim());
-      }
+      performDictionarySearch(input.value.trim());
     } else {
       input.value += char.toLowerCase();
     }
-    /* trigger input event for UI updates */
+    
+    /* 立即触发input事件更新UI */
     input.dispatchEvent(new Event("input"));
     return;
   }
@@ -2619,11 +2638,15 @@ document.querySelector("[data-search-suggestions]")?.addEventListener("click", (
 
 /* reset search when opening */
 if (searchInput) {
+  let wasSearchOpen = false;
   const searchObserver = new MutationObserver(() => {
-    if (screen?.classList.contains("search-open")) {
+    const isSearchOpen = screen?.classList.contains("search-open");
+    /* 只在搜索面板刚打开时重置输入框，而不是每次 class 变化都重置 */
+    if (isSearchOpen && !wasSearchOpen) {
       searchInput.value = "";
       searchInput.dispatchEvent(new Event("input"));
     }
+    wasSearchOpen = isSearchOpen;
   });
   searchObserver.observe(screen, { attributes: true, attributeFilter: ["class"] });
 }
@@ -3816,7 +3839,7 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
         updateReaderHeaderTitle();
         setTimeout(() => {
           initReaderProgress();
-        }, 100);
+        }, 500);
       });
     }
   }
@@ -4051,7 +4074,7 @@ function hideReaderTOC() {
 
 /* ── Mock 文章数据（prototype 占位，接入 API 后删除） ── */
 const MOCK_ARTICLES = {
-  article_001: `<h1>A cup of coffee, please</h1><p class="reader-byline">A1 · 日常对话</p><p>It's a busy Monday morning. <span class="word">Anna</span> walks into a small coffee shop. The shop is warm and smells of fresh coffee.</p><p>"Good morning! Can I have a cup of coffee, please?" says Anna.</p><p>"Of course! Would you like it black or with milk?" asks the server.</p><p>"With milk, please. And a small cake too," replies Anna.</p><p>"That will be four dollars, please," says the server.</p><p>Anna pays and sits down by the window. The coffee is hot and the cake is sweet. She feels happy.</p>`,
+  article_001: `<h1>A cup of coffee, please</h1><p class="reader-byline">A1 · 日常对话</p><p>It's a busy Monday morning. <span class="word">Anna</span> walks into a small coffee shop near her office. The shop is warm and smells of fresh coffee.</p><p>A <span class="word">barista</span> behind the counter smiles at her. <span class="word">Several</span> people are already waiting in line.</p><p>"Good morning! What can I get for you today?" the barista asks.</p><p>Anna looks at the menu above the counter. There are so many choices. She feels a little <span class="word">nervous</span> — she's still learning English and sometimes struggles to find the right words.</p><p>"I'd like a cup of coffee, please," she says slowly, trying to <span class="word">pronounce</span> each word clearly.</p><p>"Sure! What size — small, medium, or large?"</p><p>"Medium, please. With a little milk."</p><p>"Anything else? A <span class="word">croissant</span>, maybe? They're fresh out of the oven."</p><p>Anna smiles. "Yes, that sounds great. One croissant, please."</p><p>The barista writes her name on the cup and says, "That'll be $5.50. Your coffee will be ready in just a <span class="word">moment</span>."</p><p>Anna pays and steps aside to wait. She feels a small sense of <span class="word">achievement</span>. Ordering coffee in English wasn't as hard as she thought.</p><p>A few minutes later, the barista calls out, "<span class="word">Anna</span>, medium coffee with milk!" She takes her coffee and croissant, finds a quiet corner, and sits down.</p><p>She takes a sip. The coffee is perfect — not too strong, not too <span class="word">bitter</span>. She opens her notebook and writes down a few new words she learned today: barista, croissant, pronounce.</p><p>As she leaves, the barista waves. "Have a great day, Anna! See you tomorrow!" Anna waves back. She's already looking forward to her next visit — and her next English <span class="word">conversation</span>.</p>`,
   article_002: `<h1>Good morning, neighbor!</h1><p class="reader-byline">A1 · 邻里问候</p><p>It is eight o'clock in the morning. Tom opens his front door. His neighbor, Mrs. Green, is watering her flowers.</p><p>"Good morning, Mrs. Green!" says Tom.</p><p>"Oh, good morning, Tom! Beautiful day, isn't it?" says Mrs. Green.</p><p>"Yes, it is! Are you going to the market today?" asks Tom.</p><p>"Yes, I am. Do you need anything?" replies Mrs. Green.</p><p>"That would be great! Can you get me some apples?" says Tom.</p><p>"Sure! See you later, Tom!" waves Mrs. Green.</p>`,
   article_003: `<h1>Where is the station?</h1><p class="reader-byline">A2 · 问路对话</p><p>Tom is standing on the street. He looks confused. He needs to go to the train station. He sees a police officer.</p><p>"Excuse me, sir. Where is the train station?" asks Tom.</p><p>"Go straight ahead. Turn left at the traffic light. Then walk for five minutes. It's on your right," says the officer.</p><p>"Thank you very much!" says Tom.</p><p>"You're welcome. Have a nice day!" replies the officer.</p><p>Tom walks straight ahead. He turns left at the traffic light. After five minutes, he sees the train station. He is happy.</p>`,
 };
