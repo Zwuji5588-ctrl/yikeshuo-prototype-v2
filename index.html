@@ -197,6 +197,18 @@
                   <strong>听力训练</strong>
                   <small>提升听力理解</small>
                 </button>
+                <button class="training-tile accent-lavender" type="button" data-target="grammar-training">
+                  <span class="training-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 7h16" />
+                      <path d="M4 12h10" />
+                      <path d="M4 17h13" />
+                      <circle cx="19" cy="12" r="2" />
+                    </svg>
+                  </span>
+                  <strong>语法训练</strong>
+                  <small>系统性强化语法</small>
+                </button>
                 <button class="training-tile accent-coral" type="button" data-target="errorbook">
                   <span class="training-icon">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -1954,6 +1966,166 @@
               <p>还没有新的错题</p>
               <span>继续练习，错误会收集到这里。</span>
             </section>
+          </section>
+
+          <!-- ═══ 语法训练 sub-page ═══ -->
+          <section class="page page-grammar-training" data-page="grammar-training" aria-label="语法训练">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="practice" aria-label="返回练习页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>语法训练</h1>
+            </header>
+
+            <!-- 统计概览 -->
+            <section class="gt-stats" aria-label="训练统计">
+              <article class="gt-stat">
+                <strong class="gt-stat-value" id="gtTodayCount">0</strong>
+                <span class="gt-stat-label">今日完成</span>
+              </article>
+              <article class="gt-stat">
+                <strong class="gt-stat-value" id="gtAccuracy">--%</strong>
+                <span class="gt-stat-label">正确率</span>
+              </article>
+              <article class="gt-stat">
+                <strong class="gt-stat-value" id="gtWeakCount">0</strong>
+                <span class="gt-stat-label">薄弱语法点</span>
+              </article>
+            </section>
+
+            <!-- 语法分类选择 -->
+            <section class="gt-categories" aria-label="语法分类">
+              <button class="gt-cat-btn active" type="button" data-gt-cat="tense">时态</button>
+              <button class="gt-cat-btn" type="button" data-gt-cat="sentence">句型</button>
+              <button class="gt-cat-btn" type="button" data-gt-cat="agreement">主谓</button>
+              <button class="gt-cat-btn" type="button" data-gt-cat="voice">语态</button>
+            </section>
+
+            <!-- 训练方式Tab切换 -->
+            <section class="gt-mode-tabs" aria-label="训练方式">
+              <button class="gt-tab-btn active" type="button" data-gt-mode="fill">填空</button>
+              <button class="gt-tab-btn" type="button" data-gt-mode="order">语序</button>
+              <button class="gt-tab-btn" type="button" data-gt-mode="correct">修正</button>
+              <button class="gt-tab-btn" type="button" data-gt-mode="imitate">模仿</button>
+            </section>
+
+            <!-- 训练内容区 -->
+            <section class="gt-content" aria-label="训练内容">
+              <!-- 填空题卡片（融合选择题选项） -->
+              <article class="gt-question-card" id="gtFillCard">
+                <div class="gt-question-header">
+                  <span class="gt-question-tag" id="gtFillTag">时态</span>
+                  <span class="gt-question-progress" id="gtFillProgress">1/10</span>
+                </div>
+                <p class="gt-question-text" id="gtFillText">She ___ (go) to school every day.</p>
+                <div class="gt-fill-input-wrap">
+                  <input type="text" class="gt-fill-input" id="gtFillInput" placeholder="输入答案或选择下方选项" autocomplete="off" />
+                  <button class="gt-fill-submit" type="button" id="gtFillSubmit">确认</button>
+                </div>
+                <div class="gt-options" id="gtFillOptions">
+                  <button class="gt-option" type="button" data-gt-option="go">
+                    <span class="gt-option-label">A</span>
+                    <span class="gt-option-text">go</span>
+                  </button>
+                  <button class="gt-option" type="button" data-gt-option="goes">
+                    <span class="gt-option-label">B</span>
+                    <span class="gt-option-text">goes</span>
+                  </button>
+                  <button class="gt-option" type="button" data-gt-option="went">
+                    <span class="gt-option-label">C</span>
+                    <span class="gt-option-text">went</span>
+                  </button>
+                  <button class="gt-option" type="button" data-gt-option="going">
+                    <span class="gt-option-label">D</span>
+                    <span class="gt-option-text">going</span>
+                  </button>
+                </div>
+              </article>
+
+              <!-- 句子排序卡片 -->
+              <article class="gt-question-card" id="gtOrderCard" hidden>
+                <div class="gt-question-header">
+                  <span class="gt-question-tag" id="gtOrderTag">句型</span>
+                  <span class="gt-question-progress" id="gtOrderProgress">1/10</span>
+                </div>
+                <p class="gt-question-text">将下列单词按正确顺序排列：</p>
+                <div class="gt-order-hint" id="gtOrderHint">提示：主谓宾结构</div>
+                <div class="gt-words-bank" id="gtWordsBank">
+                  <button class="gt-word-btn" type="button" data-word-index="0">morning</button>
+                  <button class="gt-word-btn" type="button" data-word-index="1">I</button>
+                  <button class="gt-word-btn" type="button" data-word-index="2">drink</button>
+                  <button class="gt-word-btn" type="button" data-word-index="3">every</button>
+                  <button class="gt-word-btn" type="button" data-word-index="4">coffee</button>
+                </div>
+                <div class="gt-order-result" id="gtOrderResult">
+                  <span class="gt-order-label">排序结果</span>
+                  <div class="gt-order-slots" id="gtOrderSlots">
+                    <span class="gt-order-slot empty">___</span>
+                    <span class="gt-order-slot empty">___</span>
+                    <span class="gt-order-slot empty">___</span>
+                    <span class="gt-order-slot empty">___</span>
+                    <span class="gt-order-slot empty">___</span>
+                  </div>
+                </div>
+                <div class="gt-order-actions">
+                  <button class="gt-order-submit" type="button" id="gtOrderSubmit">确认排序</button>
+                  <button class="gt-order-reset" type="button" id="gtOrderReset">重新排序</button>
+                </div>
+              </article>
+
+              <!-- 改错题卡片 -->
+              <article class="gt-question-card" id="gtCorrectCard" hidden>
+                <div class="gt-question-header">
+                  <span class="gt-question-tag" id="gtCorrectTag">时态</span>
+                  <span class="gt-question-progress" id="gtCorrectProgress">1/10</span>
+                </div>
+                <p class="gt-question-text">找出并改正句子中的错误：</p>
+                <div class="gt-wrong-sentence" id="gtWrongSentence">He don't like coffee.</div>
+                <div class="gt-fill-input-wrap">
+                  <input type="text" class="gt-fill-input" id="gtCorrectInput" placeholder="输入正确的单词" autocomplete="off" />
+                  <button class="gt-fill-submit" type="button" id="gtCorrectSubmit">确认</button>
+                </div>
+              </article>
+
+              <!-- 仿写卡片 -->
+              <article class="gt-question-card" id="gtImitateCard" hidden>
+                <div class="gt-question-header">
+                  <span class="gt-question-tag" id="gtImitateTag">句型</span>
+                  <span class="gt-question-progress" id="gtImitateProgress">1/10</span>
+                </div>
+                <p class="gt-question-text">仿照例句写句子：</p>
+                <div class="gt-imitate-example" id="gtImitateExample">
+                  <span class="gt-example-label">例句</span>
+                  <p>I usually drink coffee in the morning.</p>
+                </div>
+                <p class="gt-imitate-hint" id="gtImitateHint">提示：仿照例句结构，用 "tea" 和 "evening" 写句子</p>
+                <textarea class="gt-imitate-textarea" id="gtImitateInput" placeholder="在此输入你的句子..." autocomplete="off"></textarea>
+                <button class="gt-fill-submit" type="button" id="gtImitateSubmit">确认</button>
+              </article>
+
+              <!-- 结果反馈 -->
+              <article class="gt-feedback-card" id="gtFeedbackCard" hidden>
+                <div class="gt-feedback-icon" id="gtFeedbackIcon">✓</div>
+                <p class="gt-feedback-title" id="gtFeedbackTitle">回答正确！</p>
+                <p class="gt-feedback-explain" id="gtFeedbackExplain">
+                  一般现在时表示习惯性动作，主语是 I，用动词原形 learn。
+                </p>
+                <div class="gt-feedback-example" id="gtFeedbackExample">
+                  <span class="gt-example-label">例句</span>
+                  <p>She learns English every morning.</p>
+                </div>
+                <button class="gt-next-btn" type="button" id="gtNextBtn">下一题</button>
+              </article>
+            </section>
+
+            <!-- 进度条 -->
+            <div class="gt-progress-bar" aria-label="训练进度">
+              <div class="gt-progress-track">
+                <span class="gt-progress-fill" id="gtProgressFill" style="width:10%"></span>
+              </div>
+            </div>
           </section>
 
           <!-- ═══ 每日一听 sub-page ═══ -->

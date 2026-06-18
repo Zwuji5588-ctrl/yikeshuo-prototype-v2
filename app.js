@@ -2107,6 +2107,373 @@ pageHooks["grammar-notes"] = {
 };
 
 /* ══════════════════════════════════════════
+   语法训练页数据同步
+   ══════════════════════════════════════════ */
+function syncGrammarTraining() {
+  /* 更新统计数据 */
+  const stats = getGrammarStats();
+  
+  const todayCountEl = document.getElementById("gtTodayCount");
+  const accuracyEl = document.getElementById("gtAccuracy");
+  const weakCountEl = document.getElementById("gtWeakCount");
+  
+  if (todayCountEl) todayCountEl.textContent = stats.todayCount;
+  if (accuracyEl) accuracyEl.textContent = stats.total > 0 ? Math.round(stats.correct / stats.total * 100) + "%" : "--%";
+  if (weakCountEl) weakCountEl.textContent = stats.weakCount;
+}
+
+function getGrammarStats() {
+  const today = new Date().toDateString();
+  let data = { history: [], todayDate: "", todayCount: 0, total: 0, correct: 0, weakPoints: [] };
+  try {
+    data = STORE.getJSON(STORE.KEYS.GRAMMAR_TRAINING, data);
+  } catch {}
+  
+  /* 重置今日计数 */
+  if (data.todayDate !== today) {
+    data.todayDate = today;
+    data.todayCount = 0;
+    STORE.setJSON(STORE.KEYS.GRAMMAR_TRAINING, data);
+  }
+  
+  return {
+    todayCount: data.todayCount,
+    total: data.total,
+    correct: data.correct,
+    weakCount: data.weakPoints ? data.weakPoints.length : 0
+  };
+}
+
+/* 进入语法训练页时刷新数据 */
+pageHooks["grammar-training"] = {
+  onEnter() {
+    syncGrammarTraining();
+    initGrammarTraining();
+  },
+};
+
+/* 语法训练模拟数据 */
+const grammarQuestions = {
+  fill: [
+    { tag: "时态", question: "She ___ (go) to school every day.", options: ["go", "goes", "went", "going"], answer: "goes", explain: "主语是第三人称单数she，一般现在时动词要加s/es。", example: "He goes to work by bus." },
+    { tag: "时态", question: "They ___ (play) football yesterday.", options: ["play", "plays", "played", "playing"], answer: "played", explain: "yesterday表示过去时间，用一般过去时。", example: "We played games last night." },
+    { tag: "主谓一致", question: "My mother ___ (cook) dinner now.", options: ["cook", "cooks", "is cooking", "cooked"], answer: "is cooking", explain: "now表示现在进行时，结构：be + doing。", example: "He is reading a book." },
+    { tag: "语态", question: "The work ___ (finish) yesterday.", options: ["finish", "finished", "was finished", "is finished"], answer: "was finished", explain: "被动语态的过去时：was/were + 过去分词。", example: "The letter was sent yesterday." },
+    { tag: "句型", question: "I ___ (not like) spicy food.", options: ["not like", "don't like", "doesn't like", "didn't like"], answer: "don't like", explain: "一般现在时否定句，主语是I，用don't + 动词原形。", example: "She doesn't like cold weather." }
+  ],
+  order: [
+    { tag: "句型", words: ["morning", "I", "drink", "every", "coffee"], correctOrder: [1, 2, 4, 3, 0], hint: "提示：主谓宾结构", explain: "正确顺序是 I drink coffee every morning。主语 + 谓语 + 宾语 + 时间状语。", example: "She drinks tea every afternoon." },
+    { tag: "句型", words: ["books", "He", "reads", "every", "evening"], correctOrder: [1, 2, 0, 3, 4], hint: "提示：主谓宾结构", explain: "正确顺序是 He reads books every evening。主语 + 谓语 + 宾语 + 时间状语。", example: "They watch TV every night." },
+    { tag: "时态", words: ["yesterday", "to", "She", "went", "park", "the"], correctOrder: [2, 3, 1, 5, 4, 0], hint: "提示：主谓宾结构 + 地点", explain: "正确顺序是 She went to the park yesterday。动词短语 go to + 地点。", example: "He went to school yesterday." },
+    { tag: "语态", words: ["by", "was", "letter", "written", "Tom", "the"], correctOrder: [5, 2, 1, 3, 0, 4], hint: "提示：被动语态", explain: "正确顺序是 The letter was written by Tom。被动语态结构：be + 过去分词 + by。", example: "The cake was made by my mom." },
+    { tag: "主谓一致", words: ["is", "cat", "The", "sleeping", "now"], correctOrder: [2, 1, 0, 3, 4], hint: "提示：现在进行时", explain: "正确顺序是 The cat is sleeping now。主语单数 + is + doing。", example: "The dogs are running now." }
+  ],
+  correct: [
+    { tag: "时态", question: "He don't like coffee.", wrongWord: "don't", answer: "doesn't", explain: "主语是第三人称单数he，否定形式用doesn't。", example: "He doesn't like tea either." },
+    { tag: "时态", question: "She go to school by bus.", wrongWord: "go", answer: "goes", explain: "主语是第三人称单数she，动词要加es。", example: "He goes to work every day." },
+    { tag: "主谓一致", question: "The books is on the desk.", wrongWord: "is", answer: "are", explain: "主语books是复数，谓语动词用are。", example: "The book is on the desk." },
+    { tag: "语态", question: "The cake made by my mom.", wrongWord: "made", answer: "was made", explain: "被动语态缺少be动词，应加上was。", example: "The cake was made by my mom." },
+    { tag: "句型", question: "Does you like music?", wrongWord: "Does", answer: "Do", explain: "主语是you，疑问句用助动词do。", example: "Do they like movies?" }
+  ],
+  imitate: [
+    { tag: "句型", example: "I usually drink coffee in the morning.", hint: "仿照例句结构，用 \"tea\" 和 \"evening\" 写句子", answer: "I usually drink tea in the evening.", explain: "保持句子结构不变，替换关键词。", example: "She usually drinks juice in the afternoon." },
+    { tag: "句型", example: "He reads books every night.", hint: "仿照例句结构，用 \"she\"、\"magazines\" 和 \"morning\" 写句子", answer: "She reads magazines every morning.", explain: "保持句子结构不变，替换主语、宾语和时间状语。", example: "They read newspapers every day." },
+    { tag: "时态", example: "She is cooking dinner now.", hint: "仿照例句结构，用 \"he\"、\"lunch\" 和 \"now\" 写句子", answer: "He is cooking lunch now.", explain: "现在进行时结构：主语 + be + doing + 宾语。", example: "They are eating breakfast now." },
+    { tag: "语态", example: "The letter was written by Tom.", hint: "仿照例句结构，用 \"cake\"、\"made\" 和 \"mom\" 写句子", answer: "The cake was made by mom.", explain: "被动语态结构：宾语 + be + 过去分词 + by + 主语。", example: "The homework was done by students." },
+    { tag: "时态", example: "They went to the park yesterday.", hint: "仿照例句结构，用 \"he\"、\"school\" 和 \"yesterday\" 写句子", answer: "He went to school yesterday.", explain: "一般过去时：主语 + 动词过去式 + 宾语。", example: "She went to the store yesterday." }
+  ]
+};
+
+/* 当前训练状态 */
+let currentGrammarMode = "fill";
+let currentGrammarIndex = 0;
+let currentOrderResult = [];
+
+/* 语法训练逻辑 */
+function initGrammarTraining() {
+  /* 分类切换 */
+  document.querySelectorAll(".gt-cat-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".gt-cat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      /* TODO: 根据分类加载题目 */
+    });
+  });
+  
+  /* Tab切换 */
+  document.querySelectorAll(".gt-tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".gt-tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      
+      const mode = btn.dataset.gtMode;
+      currentGrammarMode = mode;
+      currentGrammarIndex = 0;
+      currentOrderResult = [];
+      
+      /* 隐藏所有卡片，显示对应模式的卡片 */
+      document.getElementById("gtFillCard").hidden = mode !== "fill";
+      document.getElementById("gtOrderCard").hidden = mode !== "order";
+      document.getElementById("gtCorrectCard").hidden = mode !== "correct";
+      document.getElementById("gtImitateCard").hidden = mode !== "imitate";
+      document.getElementById("gtFeedbackCard").hidden = true;
+      
+      /* 重置进度 */
+      const progressFill = document.getElementById("gtProgressFill");
+      if (progressFill) progressFill.style.width = "10%";
+      
+      /* 加载当前模式的题目 */
+      loadGrammarQuestion();
+    });
+  });
+  
+  /* 填空题选项点击 */
+  document.querySelectorAll("#gtFillOptions .gt-option").forEach(option => {
+    option.addEventListener("click", () => {
+      const value = option.dataset.gtOption;
+      document.getElementById("gtFillInput").value = value;
+    });
+  });
+  
+  /* 填空题提交 */
+  document.getElementById("gtFillSubmit")?.addEventListener("click", () => {
+    const input = document.getElementById("gtFillInput");
+    const questions = grammarQuestions.fill;
+    const currentQ = questions[currentGrammarIndex % questions.length];
+    const answer = input.value.trim().toLowerCase();
+    const correctAnswer = currentQ.answer.toLowerCase();
+    
+    showGrammarFeedback(answer === correctAnswer, currentQ);
+  });
+  
+  /* 句子排序单词点击 */
+  document.addEventListener("click", (e) => {
+    if (e.target.classList.contains("gt-word-btn")) {
+      const wordBtn = e.target;
+      const wordIndex = parseInt(wordBtn.dataset.wordIndex);
+      const questions = grammarQuestions.order;
+      const currentQ = questions[currentGrammarIndex % questions.length];
+      const word = currentQ.words[wordIndex];
+      
+      /* 添加到排序结果 */
+      if (!wordBtn.classList.contains("selected")) {
+        wordBtn.classList.add("selected");
+        currentOrderResult.push(wordIndex);
+        updateOrderSlots();
+      }
+    } else if (e.target.classList.contains("gt-order-slot") && !e.target.classList.contains("empty")) {
+      /* 点击已排序的单词，从结果中移除 */
+      const slotIndex = Array.from(e.target.parentNode.children).indexOf(e.target);
+      const wordIndex = currentOrderResult[slotIndex];
+      
+      /* 恢复单词按钮 */
+      const wordBtn = document.querySelector(`.gt-word-btn[data-word-index="${wordIndex}"]`);
+      if (wordBtn) wordBtn.classList.remove("selected");
+      
+      /* 移除排序结果 */
+      currentOrderResult.splice(slotIndex, 1);
+      updateOrderSlots();
+    }
+  });
+  
+  /* 句子排序提交 */
+  document.getElementById("gtOrderSubmit")?.addEventListener("click", () => {
+    const questions = grammarQuestions.order;
+    const currentQ = questions[currentGrammarIndex % questions.length];
+    
+    /* 检查排序是否正确 */
+    const isCorrect = JSON.stringify(currentOrderResult) === JSON.stringify(currentQ.correctOrder);
+    showGrammarFeedback(isCorrect, currentQ);
+  });
+  
+  /* 句子排序重置 */
+  document.getElementById("gtOrderReset")?.addEventListener("click", () => {
+    /* 恢复所有单词按钮 */
+    document.querySelectorAll(".gt-word-btn").forEach(btn => btn.classList.remove("selected"));
+    currentOrderResult = [];
+    updateOrderSlots();
+  });
+  
+  /* 改错题提交 */
+  document.getElementById("gtCorrectSubmit")?.addEventListener("click", () => {
+    const input = document.getElementById("gtCorrectInput");
+    const questions = grammarQuestions.correct;
+    const currentQ = questions[currentGrammarIndex % questions.length];
+    const answer = input.value.trim().toLowerCase();
+    const correctAnswer = currentQ.answer.toLowerCase();
+    
+    showGrammarFeedback(answer === correctAnswer, currentQ);
+  });
+  
+  /* 仿写提交 */
+  document.getElementById("gtImitateSubmit")?.addEventListener("click", () => {
+    const input = document.getElementById("gtImitateInput");
+    const questions = grammarQuestions.imitate;
+    const currentQ = questions[currentGrammarIndex % questions.length];
+    const answer = input.value.trim().toLowerCase();
+    const correctAnswer = currentQ.answer.toLowerCase();
+    
+    showGrammarFeedback(answer === correctAnswer, currentQ);
+  });
+  
+  /* 下一题按钮 */
+  document.getElementById("gtNextBtn")?.addEventListener("click", () => {
+    const feedbackCard = document.getElementById("gtFeedbackCard");
+    if (feedbackCard) feedbackCard.hidden = true;
+    
+    currentGrammarIndex++;
+    currentOrderResult = [];
+    
+    /* 更新进度 */
+    const progressFill = document.getElementById("gtProgressFill");
+    if (progressFill) {
+      const questions = grammarQuestions[currentGrammarMode];
+      const progress = ((currentGrammarIndex % questions.length) + 1) * 20;
+      progressFill.style.width = Math.min(progress, 100) + "%";
+    }
+    
+    /* 加载下一题 */
+    loadGrammarQuestion();
+  });
+  
+  /* 初始化加载题目 */
+  loadGrammarQuestion();
+}
+
+/* 更新排序槽位显示 */
+function updateOrderSlots() {
+  const questions = grammarQuestions.order;
+  const currentQ = questions[currentGrammarIndex % questions.length];
+  const slots = document.querySelectorAll(".gt-order-slot");
+  
+  slots.forEach((slot, idx) => {
+    if (currentOrderResult[idx] !== undefined) {
+      slot.textContent = currentQ.words[currentOrderResult[idx]];
+      slot.classList.remove("empty");
+    } else {
+      slot.textContent = "___";
+      slot.classList.add("empty");
+    }
+  });
+}
+
+/* 加载题目 */
+function loadGrammarQuestion() {
+  const questions = grammarQuestions[currentGrammarMode];
+  const currentQ = questions[currentGrammarIndex % questions.length];
+  
+  if (currentGrammarMode === "fill") {
+    document.getElementById("gtFillTag").textContent = currentQ.tag;
+    document.getElementById("gtFillProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
+    document.getElementById("gtFillText").textContent = currentQ.question;
+    document.getElementById("gtFillInput").value = "";
+    
+    /* 更新选项按钮 */
+    const options = document.querySelectorAll("#gtFillOptions .gt-option");
+    options.forEach((opt, idx) => {
+      opt.querySelector(".gt-option-text").textContent = currentQ.options[idx];
+    });
+  } else if (currentGrammarMode === "order") {
+    document.getElementById("gtOrderTag").textContent = currentQ.tag;
+    document.getElementById("gtOrderProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
+    document.getElementById("gtOrderHint").textContent = currentQ.hint;
+    
+    /* 更新单词按钮 */
+    const wordBank = document.getElementById("gtWordsBank");
+    wordBank.innerHTML = "";
+    currentQ.words.forEach((word, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "gt-word-btn";
+      btn.type = "button";
+      btn.dataset.wordIndex = idx;
+      btn.textContent = word;
+      wordBank.appendChild(btn);
+    });
+    
+    /* 更新排序槽位 */
+    const slots = document.getElementById("gtOrderSlots");
+    slots.innerHTML = "";
+    currentQ.words.forEach(() => {
+      const slot = document.createElement("span");
+      slot.className = "gt-order-slot empty";
+      slot.textContent = "___";
+      slots.appendChild(slot);
+    });
+    
+    currentOrderResult = [];
+  } else if (currentGrammarMode === "correct") {
+    document.getElementById("gtCorrectTag").textContent = currentQ.tag;
+    document.getElementById("gtCorrectProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
+    document.getElementById("gtWrongSentence").textContent = currentQ.question;
+    document.getElementById("gtCorrectInput").value = "";
+  } else if (currentGrammarMode === "imitate") {
+    document.getElementById("gtImitateTag").textContent = currentQ.tag;
+    document.getElementById("gtImitateProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
+    document.getElementById("gtImitateExample").querySelector("p").textContent = currentQ.example;
+    document.getElementById("gtImitateHint").textContent = currentQ.hint;
+    document.getElementById("gtImitateInput").value = "";
+  }
+}
+
+/* 显示反馈 */
+function showGrammarFeedback(isCorrect, question) {
+  const feedbackCard = document.getElementById("gtFeedbackCard");
+  const feedbackIcon = document.getElementById("gtFeedbackIcon");
+  const feedbackTitle = document.getElementById("gtFeedbackTitle");
+  const feedbackExplain = document.getElementById("gtFeedbackExplain");
+  const feedbackExample = document.getElementById("gtFeedbackExample");
+  
+  if (!feedbackCard || !feedbackIcon || !feedbackTitle || !feedbackExplain) return;
+  
+  feedbackCard.hidden = false;
+  feedbackIcon.textContent = isCorrect ? "✓" : "✗";
+  feedbackIcon.className = "gt-feedback-icon " + (isCorrect ? "correct" : "wrong");
+  feedbackTitle.textContent = isCorrect ? "回答正确！" : "回答错误";
+  feedbackExplain.textContent = question.explain;
+  
+  if (feedbackExample && question.example) {
+    feedbackExample.querySelector("p").textContent = question.example;
+  }
+  
+  /* 保存结果 */
+  saveGrammarResult(isCorrect, question.tag);
+  
+  /* 更新统计 */
+  syncGrammarTraining();
+}
+
+function saveGrammarResult(isCorrect, category) {
+  const today = new Date().toDateString();
+  let data = { history: [], todayDate: "", todayCount: 0, total: 0, correct: 0, weakPoints: [] };
+  try {
+    data = STORE.getJSON(STORE.KEYS.GRAMMAR_TRAINING, data);
+  } catch {}
+  
+  /* 重置今日计数 */
+  if (data.todayDate !== today) {
+    data.todayDate = today;
+    data.todayCount = 0;
+  }
+  
+  data.total++;
+  if (isCorrect) {
+    data.correct++;
+  } else {
+    /* 添加薄弱点 */
+    if (!data.weakPoints) data.weakPoints = [];
+    if (!data.weakPoints.includes(category)) {
+      data.weakPoints.push(category);
+    }
+  }
+  data.todayCount++;
+  
+  STORE.setJSON(STORE.KEYS.GRAMMAR_TRAINING, data);
+}
+
+/* 语法训练存储键 */
+STORE.KEYS.GRAMMAR_TRAINING = "yks_grammar_training";
+
+/* ══════════════════════════════════════════
    单词消消乐页数据同步
    ══════════════════════════════════════════ */
 function syncWordMatch() {
