@@ -96,11 +96,14 @@ let coachBaseScore = 82;
 let lessonStep = LESSON_STEP.LISTEN;
 let lessonLowScoreCount = 0;
 
-/* ── 薄弱点持久化：lessonLowScoreCount 写入 localStorage ── */
+/* ── 薄弱点持久化：记录具体的薄弱音标、单词和语法 ── */
 function persistWeakPoints() {
   try {
     STORE.setJSON(STORE.KEYS.WEAK_POINTS, {
       lowScoreCount: lessonLowScoreCount,
+      weakPhonemes: weakPhonemes,
+      weakWords: weakWords,
+      weakGrammar: weakGrammar,
       lastUpdate: new Date().toISOString().slice(0, 10),
     });
   } catch {}
@@ -113,11 +116,183 @@ function loadWeakPoints() {
     /* 只恢复当天的薄弱点计数，跨天清零 */
     if (data.lastUpdate === today) {
       lessonLowScoreCount = data.lowScoreCount || 0;
+      weakPhonemes = data.weakPhonemes || [];
+      weakWords = data.weakWords || [];
+      weakGrammar = data.weakGrammar || [];
     } else {
       lessonLowScoreCount = 0;
+      weakPhonemes = [];
+      weakWords = [];
+      weakGrammar = [];
     }
   } catch {}
 }
+
+/* 薄弱音标列表：记录用户需要加强的音标 */
+let weakPhonemes = [];
+
+/* 薄弱单词列表：记录用户需要复习的单词 */
+let weakWords = [];
+
+/* 薄弱语法点列表：记录用户需要复习的语法点 */
+let weakGrammar = [];
+
+/* 记录薄弱音标 */
+function addWeakPhoneme(phoneme) {
+  if (!weakPhonemes.includes(phoneme)) {
+    weakPhonemes.push(phoneme);
+    persistWeakPoints();
+  }
+}
+
+/* 清除薄弱音标 */
+function clearWeakPhoneme(phoneme) {
+  weakPhonemes = weakPhonemes.filter(p => p !== phoneme);
+  persistWeakPoints();
+}
+
+/* 记录薄弱单词 */
+function addWeakWord(word) {
+  if (!weakWords.includes(word)) {
+    weakWords.push(word);
+    persistWeakPoints();
+  }
+}
+
+/* 清除薄弱单词 */
+function clearWeakWord(word) {
+  weakWords = weakWords.filter(w => w !== word);
+  persistWeakPoints();
+}
+
+/* 记录薄弱语法点 */
+function addWeakGrammar(grammar) {
+  if (!weakGrammar.includes(grammar)) {
+    weakGrammar.push(grammar);
+    persistWeakPoints();
+  }
+}
+
+/* 清除薄弱语法点 */
+function clearWeakGrammar(grammar) {
+  weakGrammar = weakGrammar.filter(g => g !== grammar);
+  persistWeakPoints();
+}
+
+/* 从文本内容中提取音标 */
+function extractPhonemes(text, hint) {
+  const phonemes = [];
+  
+  // 从 hint 中提取音标（格式：/音标/）
+  if (hint) {
+    const hintMatch = hint.match(/\/([^\/]+)\//g);
+    if (hintMatch) {
+      hintMatch.forEach(match => {
+        const phoneme = match.replace(/\//g, "");
+        if (phoneme && !phonemes.includes(phoneme)) {
+          phonemes.push(phoneme);
+        }
+      });
+    }
+  }
+  
+  // 如果没有从 hint 中提取到，根据常用单词的发音规则推断
+  if (phonemes.length === 0 && text) {
+    const wordPhonemes = {
+      "my": ["aɪ"],
+      "name": ["eɪ"],
+      "is": ["ɪ"],
+      "hello": ["e", "əʊ"],
+      "hi": ["aɪ"],
+      "good": ["ʊ"],
+      "morning": ["ɔː", "ɪ"],
+      "afternoon": ["ɑː", "f", "t", "ə", "n", "uː", "n"],
+      "evening": ["iː", "v", "n", "ɪ", "ŋ"],
+      "how": ["aʊ"],
+      "are": ["ɑː"],
+      "you": ["uː"],
+      "fine": ["aɪ"],
+      "thank": ["θ", "æ", "ŋ", "k"],
+      "thanks": ["θ", "æ", "ŋ", "k", "s"],
+      "nice": ["aɪ", "s"],
+      "meet": ["iː", "t"],
+      "too": ["uː"],
+    };
+    const words = text.toLowerCase().split(/\s+/);
+    words.forEach(word => {
+      if (wordPhonemes[word]) {
+        wordPhonemes[word].forEach(p => {
+          if (!phonemes.includes(p)) {
+            phonemes.push(p);
+          }
+        });
+      }
+    });
+  }
+  
+  return phonemes;
+}
+
+/* 从文本内容中提取语法点 */
+function extractGrammar(text, hint) {
+  const grammarPoints = [];
+  
+  // 常见语法点映射表
+  const grammarPatterns = {
+    "be动词": ["is", "are", "am", "was", "were"],
+    "所有格": ["my", "your", "his", "her", "its", "our", "their"],
+    "冠词": ["a", "an", "the"],
+    "介词": ["in", "on", "at", "for", "with", "to"],
+    "连词": ["and", "but", "or", "so"],
+    "代词": ["I", "you", "he", "she", "it", "we", "they"],
+    "动词时态": ["ing", "ed", "will", "have", "has"],
+    "比较级": ["er", "est", "more", "most"],
+  };
+  
+  const lowerText = text.toLowerCase();
+  
+  for (const [grammar, keywords] of Object.entries(grammarPatterns)) {
+    for (const keyword of keywords) {
+      if (lowerText.includes(keyword)) {
+        if (!grammarPoints.includes(grammar)) {
+          grammarPoints.push(grammar);
+        }
+        break;
+      }
+    }
+  }
+  
+  return grammarPoints;
+}
+
+/* 根据练习内容记录薄弱音标和语法点 */
+function recordWeakPhonemes(s) {
+  const phonemes = extractPhonemes(s.text, s.hint);
+  phonemes.forEach(phoneme => {
+    addWeakPhoneme(phoneme);
+  });
+  
+  // 同时记录语法点
+  const grammarPoints = extractGrammar(s.text, s.hint);
+  grammarPoints.forEach(grammar => {
+    addWeakGrammar(grammar);
+  });
+}
+
+/* 根据练习内容清除薄弱音标和语法点 */
+function clearWeakPhonemesForText(s) {
+  const phonemes = extractPhonemes(s.text, s.hint);
+  phonemes.forEach(phoneme => {
+    clearWeakPhoneme(phoneme);
+  });
+  
+  // 同时清除语法点
+  const grammarPoints = extractGrammar(s.text, s.hint);
+  grammarPoints.forEach(grammar => {
+    clearWeakGrammar(grammar);
+  });
+}
+
 /* Step 2 speak sequence: 5 words + 2 phrases + 1 sentence = 8 items */
 const speakSequence = [
   { type: "word",  text: "my",      label: "跟读这个词",   hint: "注意 /aɪ/ 双元音，嘴巴从大到小" },
@@ -136,32 +311,74 @@ let speakIndex = 0;
    更新训练徽章数字（动态计算）
    ══════════════════════════════════════════ */
 function updateTrainingBadges() {
-  // 1. 音标专项徽章：统计需要加强练习的音标数量
-  const phoneticsBadge = document.querySelector('[data-target="phonetics"] .tile-badge');
-  if (phoneticsBadge) {
-    const todayIdx = Math.floor(Date.now() / 86400000) % 5;
-    const texts = [
-      { phonemes: ["m", "n"] },
-      { phonemes: ["iː", "ɪ"] },
-      { phonemes: ["θ", "ð"] },
-      { phonemes: ["æ"] },
-      { phonemes: ["ʃ", "ʒ"] },
-    ];
-    const phoneticsCount = texts[todayIdx].phonemes.length;
-    phoneticsBadge.textContent = phoneticsCount.toString();
-  }
+  // 默认音标推荐（作为兜底）
+  const todayIdx = Math.floor(Date.now() / 86400000) % 5;
+  const defaultPhoneticTexts = [
+    { phonemes: ["m", "n"], desc: "/m/ /n/" },
+    { phonemes: ["iː", "ɪ"], desc: "/iː/ /ɪ/" },
+    { phonemes: ["θ", "ð"], desc: "/θ/ /ð/" },
+    { phonemes: ["æ"], desc: "/æ/" },
+    { phonemes: ["ʃ", "ʒ"], desc: "/ʃ/ /ʒ/" },
+  ];
+  
+  // 获取听力任务完成情况
+  let listeningData = { tasks: [false, false, false] };
+  try {
+    const saved = STORE.getJSON(STORE.KEYS.LISTENING_DAILY, {});
+    const todayKey = new Date().toISOString().slice(0, 10);
+    listeningData = saved[todayKey] || { tasks: [false, false, false] };
+  } catch {}
+  const uncompletedCount = listeningData.tasks.filter(t => !t).length;
 
-  // 2. 听力训练徽章：统计今日未完成的听力任务数量
-  const listeningBadge = document.querySelector('[data-target="listening-daily"] .tile-badge');
-  if (listeningBadge) {
-    let listeningData = { tasks: [false, false, false] };
-    try {
-      const saved = STORE.getJSON(STORE.KEYS.LISTENING_DAILY, {});
-      const todayKey = new Date().toISOString().slice(0, 10);
-      listeningData = saved[todayKey] || { tasks: [false, false, false] };
-    } catch {}
-    const uncompletedCount = listeningData.tasks.filter(t => !t).length;
-    listeningBadge.textContent = uncompletedCount.toString();
+  // 更新练习推荐卡片（基于用户训练表现的智能推荐）
+  const aiBuddyHint = document.getElementById("aiBuddyHint");
+  if (aiBuddyHint) {
+    let hintText;
+    const parts = [];
+    
+    // 如果有薄弱音标，添加音标强化提示
+    if (weakPhonemes.length > 0) {
+      const phonemeDesc = weakPhonemes.map(p => `/${p}/`).join(" ");
+      parts.push(`${phonemeDesc} 发音`);
+    }
+    
+    // 如果有薄弱单词，添加单词复习提示
+    if (weakWords.length > 0) {
+      parts.push(`${weakWords.length}个单词`);
+    }
+    
+    // 如果有薄弱语法点，添加语法复习提示
+    if (weakGrammar.length > 0) {
+      const grammarDesc = weakGrammar.slice(0, 2).join("、"); // 最多显示2个
+      parts.push(`${weakGrammar.length}个语法点`);
+    }
+    
+    // 如果有需要复习的内容
+    if (parts.length > 0) {
+      hintText = `今日需强化：${parts.join(" · ")}`;
+    } else {
+      // 没有薄弱点时显示鼓励话语
+      const encouragementTexts = [
+        "今日表现很棒！继续保持！",
+        "发音越来越标准了，加油！",
+        "太棒了！继续挑战更高难度吧！",
+        "今日任务完成，发音很标准！",
+        "表现出色，继续保持这份热情！",
+      ];
+      const randomIdx = Math.floor(Math.random() * encouragementTexts.length);
+      hintText = encouragementTexts[randomIdx];
+    }
+    
+    // 添加听力任务提示
+    if (uncompletedCount > 0) {
+      if (parts.length > 0) {
+        hintText += ` · ${uncompletedCount}个听力任务`;
+      } else {
+        hintText += ` · 还有${uncompletedCount}个听力任务待完成`;
+      }
+    }
+    
+    aiBuddyHint.textContent = hintText;
   }
 }
 
@@ -1974,11 +2191,18 @@ function syncWordPractice() {
     stats[2].textContent = Math.max(reviewCount, 2);
   }
   
-  /* 恢复上次进度 */
+  /* 恢复上次进度（确保在有效范围内） */
   try {
     const progress = STORE.getJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
-    wpIndex = Math.max(0, Math.min(progress.index || 0, wpTotal - 1));
-  } catch {}
+    const savedIndex = parseInt(progress.index, 10);
+    if (!isNaN(savedIndex) && savedIndex >= 0 && savedIndex < wpTotal) {
+      wpIndex = savedIndex;
+    } else {
+      wpIndex = 0;
+    }
+  } catch {
+    wpIndex = 0;
+  }
   
   /* 更新所有面板的计数器 */
   document.querySelectorAll(".wp-card-counter").forEach(counter => {
@@ -4641,6 +4865,12 @@ const renderWPPanel = (mode) => {
     }
   }
 
+  /* 同步收藏按钮状态 */
+  const isFav = STORE.getJSON(STORE.KEYS.FAVORITES, []).some(f => f.term === w.word);
+  const starBtns = document.querySelectorAll('button[data-wp-action="star"], .wp-action-btn[data-wp-action="star"]');
+  starBtns.forEach(btn => {
+    btn.classList.toggle("starred", isFav);
+  });
 };
 
 /* ── 固定底栏：收藏 + 掌握 ── */
@@ -4762,10 +4992,19 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   } else if (action === "star") {
     /* 收藏：切换收藏状态 */
     if (!w) return;
-    btn.classList.toggle("starred");
+    const isStarred = btn.classList.contains("starred");
+    if (isStarred) {
+      /* 取消收藏 */
+      removeFavorite(w.word);
+      btn.classList.remove("starred");
+    } else {
+      /* 添加收藏 */
+      addFavorite(w.word, "word", "word-practice");
+      btn.classList.add("starred");
+    }
     /* 同步更新 look 模式中的收藏按钮状态 */
     const lookStarBtn = document.querySelector('[data-wp-actions="look"] .wp-action-btn[data-wp-action="star"]');
-    if (lookStarBtn) lookStarBtn.classList.toggle("starred", btn.classList.contains("starred"));
+    if (lookStarBtn) lookStarBtn.classList.toggle("starred", !isStarred);
   } else if (action === "mastered") {
     /* 掌握：标记为已掌握，进入下一词 */
     if (!w) return;
@@ -4856,7 +5095,16 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
   if (!w) return;
 
   if (action === "star") {
-    btn.classList.toggle("starred");
+    const isStarred = btn.classList.contains("starred");
+    if (isStarred) {
+      /* 取消收藏 */
+      removeFavorite(w.word);
+      btn.classList.remove("starred");
+    } else {
+      /* 添加收藏 */
+      addFavorite(w.word, "word", "word-practice");
+      btn.classList.add("starred");
+    }
   } else if (action === "mastered") {
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
@@ -4868,32 +5116,6 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
       const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
       if (starBtn) starBtn.classList.remove("starred");
     }, 320);
-  }
-});
-
-/* 直接绑定按钮点击事件（备用） */
-document.addEventListener("click", (e) => {
-  const starBtn = e.target.closest('.wp-action-btn[data-wp-action="star"]');
-  if (starBtn) {
-    e.stopPropagation();
-    starBtn.classList.toggle("starred");
-    return;
-  }
-  
-  const masteredBtn = e.target.closest('.wp-action-btn[data-wp-action="mastered"]');
-  if (masteredBtn) {
-    e.stopPropagation();
-    masteredBtn.classList.add("mastered");
-    wpDone.add(wpIndex);
-    wpReview.delete(wpIndex);
-
-    setTimeout(() => {
-      masteredBtn.classList.remove("mastered");
-      advanceWP();
-      const starBtn = document.querySelector('.wp-action-btn[data-wp-action="star"]');
-      if (starBtn) starBtn.classList.remove("starred");
-    }, 320);
-    return;
   }
 });
 
@@ -6799,12 +7021,21 @@ const updateFlashCard = () => {
 document.querySelector(".flash-card")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
+
   const text = btn.textContent.trim();
   const w = vocabReviewDeck[vocabReviewIndex];
   if (!w) return;
 
   const knew = (text === "认识");
   srReviewWord(w.word, knew);
+
+  // 如果用户不认识这个单词，记录为薄弱单词
+  if (!knew) {
+    addWeakWord(w.word);
+  } else {
+    // 如果用户认识，清除该单词的薄弱标记
+    clearWeakWord(w.word);
+  }
 
   if (knew) vocabKnown++; else vocabUnknown++;
   vocabReviewIndex++;
@@ -9119,40 +9350,176 @@ function showToast(msg, duration) {
 
   /* Level-aware encouragement pool */
   const feedbackPool = {
-    core: ["核心表达很清楚", "已经开口了，很好", "先说顺这一句就够了"],
-    phrase: ["替换得不错", "结构开始稳定了", "这个表达很常用"],
-    sentence: ["句子自然多了", "节奏不错", "已经能说完整句了"],
-    guided: ["按提示回答得很好", "反应更快了", "继续保持这个节奏"],
-    dialogue: ["对话接得住", "很像真实场景", "已经能完成这个小任务了"],
-    complete: ["完成一课，很棒", "这就是开口能力", "今天这个微任务拿下了"],
-    example: ["例句读得很稳", "表达更完整了", "这句可以直接用"],
-    swap: ["替换表达很灵活", "开始会举一反三了", "这个变化很自然"],
-    prompted: ["提示表达完成得不错", "内容组织更清楚了", "已经能回答关键问题了"],
-    semi_free: ["半自由表达不错", "开始有自己的内容了", "表达更像真实聊天了"],
-    exchange: ["追问也接住了", "交流感出来了", "回答有原因了"],
-    topic: ["话题理解到位", "观点入口很清楚", "讨论感开始了"],
-    key_expression: ["关键表达抓住了", "这些短语很有用", "表达骨架搭起来了"],
-    understand: ["观点理解清楚", "听懂核心意思了", "可以开始选择立场了"],
-    choose_view: ["立场很明确", "观点开头不错", "先表态很重要"],
-    expand_view: ["观点扩展得更完整", "理由和转折都有了", "表达更成熟了"],
-    free: ["自由表达不错", "你的观点出来了", "继续说下去"],
-    discuss: ["讨论模拟完成", "追问处理得不错", "很有交流感"],
-    input: ["材料重点抓住了", "信息输入完成", "职场语境进入了"],
-    extract: ["提炼很清楚", "结构意识很好", "重点抓得准"],
-    structure: ["结构化表达不错", "层次清楚", "这很像会议表达"],
-    rebuttal: ["回应反对意见很稳", "先承认再推进，很好", "表达更有说服力了"],
-    long_answer: ["长回答开始成型", "逻辑保持住了", "表达有完整度"],
-    meeting: ["会议追问接住了", "职场沟通感很强", "回答很可执行"],
-    topic_input: ["抽象话题进入了", "命题理解不错", "可以展开深层表达了"],
-    multi_view: ["多观点抓得清楚", "思考更立体了", "讨论维度建立了"],
-    stance: ["立场有深度", "表达有判断力", "观点站稳了"],
-    impromptu: ["即兴表达不错", "继续把观点展开", "表达很有张力"],
-    deep_followup: ["深度追问接住了", "回答更细了", "抽象表达更稳"],
-    debate: ["辩论回应有力量", "反方观点处理得好", "高级表达感出来了"],
-    word: ["发音不错", "很好的开始", "这个词读顺了"],
-    scene: ["场景句很自然", "像真实生活里会说", "这句可以直接用"],
-    full: ["越来越自然了", "节奏很好", "这就是语感"],
-    natural: ["听起来很地道", "你已经可以自由表达了", "这句话记住了"],
+    core: {
+      high: ["核心表达很清楚", "已经开口了，很好", "先说顺这一句就够了"],
+      medium: ["核心表达不错", "继续保持这个节奏", "表达越来越稳了"],
+      low: ["这句可以再顺一点", "多练习几次会更好", "试着放慢语速"]
+    },
+    phrase: {
+      high: ["替换得不错", "结构开始稳定了", "这个表达很常用"],
+      medium: ["替换表达可以更自然", "继续尝试不同搭配", "结构还可以优化"],
+      low: ["再试试其他搭配", "多听几遍原音", "注意重音位置"]
+    },
+    sentence: {
+      high: ["句子自然多了", "节奏不错", "已经能说完整句了"],
+      medium: ["句子基本通顺", "继续练习会更好", "注意句尾语调"],
+      low: ["可以再流畅一点", "多跟读几遍", "试着分句练习"]
+    },
+    guided: {
+      high: ["按提示回答得很好", "反应更快了", "继续保持这个节奏"],
+      medium: ["提示回答完成", "反应还可以", "试着减少提示"],
+      low: ["可以再试一次", "看看提示再回答", "不要着急"]
+    },
+    dialogue: {
+      high: ["对话接得住", "很像真实场景", "已经能完成这个小任务了"],
+      medium: ["对话进行中", "继续保持", "试着更自然一点"],
+      low: ["对话可以更流畅", "多听几遍示范", "注意对话节奏"]
+    },
+    complete: {
+      high: ["完成一课，很棒", "这就是开口能力", "今天这个微任务拿下了"],
+      medium: ["完成本课", "继续加油", "下一课会更好"],
+      low: ["完成了基础要求", "还需要多加练习", "复习一下再继续"]
+    },
+    example: {
+      high: ["例句读得很稳", "表达更完整了", "这句可以直接用"],
+      medium: ["例句基本掌握", "继续练习", "注意发音细节"],
+      low: ["可以再跟读几遍", "注意语音语调", "慢慢来不着急"]
+    },
+    swap: {
+      high: ["替换表达很灵活", "开始会举一反三了", "这个变化很自然"],
+      medium: ["替换表达不错", "继续尝试更多变化", "可以更灵活一点"],
+      low: ["试试其他替换方式", "看看例子再试", "多练习就会了"]
+    },
+    prompted: {
+      high: ["提示表达完成得不错", "内容组织更清楚了", "已经能回答关键问题了"],
+      medium: ["提示回答完成", "组织还可以", "试着更简洁一点"],
+      low: ["可以再整理一下", "看看提示再组织", "不要遗漏要点"]
+    },
+    semi_free: {
+      high: ["半自由表达不错", "开始有自己的内容了", "表达更像真实聊天了"],
+      medium: ["半自由表达完成", "继续扩展内容", "试着更自然一点"],
+      low: ["可以再展开说说", "多想想其他角度", "不要紧张"]
+    },
+    exchange: {
+      high: ["追问也接住了", "交流感出来了", "回答有原因了"],
+      medium: ["追问回答完成", "继续保持交流", "可以更深入一点"],
+      low: ["试着回答更完整", "多想想再回答", "注意听清楚问题"]
+    },
+    topic: {
+      high: ["话题理解到位", "观点入口很清楚", "讨论感开始了"],
+      medium: ["话题理解不错", "继续展开", "可以更深入一点"],
+      low: ["再理解一下话题", "看看例子再表达", "不要着急"]
+    },
+    key_expression: {
+      high: ["关键表达抓住了", "这些短语很有用", "表达骨架搭起来了"],
+      medium: ["关键表达掌握", "继续巩固", "多使用这些短语"],
+      low: ["再找找关键表达", "看看提示", "多练习几次"]
+    },
+    understand: {
+      high: ["观点理解清楚", "听懂核心意思了", "可以开始选择立场了"],
+      medium: ["观点理解基本到位", "继续分析", "注意细节"],
+      low: ["再仔细听一遍", "看看解释再理解", "不要着急"]
+    },
+    choose_view: {
+      high: ["立场很明确", "观点开头不错", "先表态很重要"],
+      medium: ["立场清楚", "继续展开", "可以更明确一点"],
+      low: ["再想想你的立场", "看看选项再决定", "不要犹豫"]
+    },
+    expand_view: {
+      high: ["观点扩展得更完整", "理由和转折都有了", "表达更成熟了"],
+      medium: ["观点扩展完成", "继续丰富内容", "可以更有逻辑一点"],
+      low: ["试着多说一点", "想想其他理由", "组织一下语言"]
+    },
+    free: {
+      high: ["自由表达不错", "你的观点出来了", "继续说下去"],
+      medium: ["自由表达完成", "继续练习", "可以更流畅一点"],
+      low: ["试着多说一点", "不要紧张", "慢慢来"]
+    },
+    discuss: {
+      high: ["讨论模拟完成", "追问处理得不错", "很有交流感"],
+      medium: ["讨论进行中", "继续保持", "可以更主动一点"],
+      low: ["试着多参与讨论", "听听别人的观点", "不要害羞"]
+    },
+    input: {
+      high: ["材料重点抓住了", "信息输入完成", "职场语境进入了"],
+      medium: ["材料理解不错", "继续深入", "注意细节"],
+      low: ["再看看材料", "重点再梳理一下", "不要着急"]
+    },
+    extract: {
+      high: ["提炼很清楚", "结构意识很好", "重点抓得准"],
+      medium: ["提炼完成", "继续练习", "可以更精炼一点"],
+      low: ["再提炼一下", "看看要点", "不要遗漏关键信息"]
+    },
+    structure: {
+      high: ["结构化表达不错", "层次清楚", "这很像会议表达"],
+      medium: ["结构基本清晰", "继续优化", "层次可以更分明"],
+      low: ["再组织一下结构", "看看例子", "不要着急"]
+    },
+    rebuttal: {
+      high: ["回应反对意见很稳", "先承认再推进，很好", "表达更有说服力了"],
+      medium: ["回应完成", "继续练习", "可以更有力一点"],
+      low: ["试着更有力地回应", "想想再回答", "不要紧张"]
+    },
+    long_answer: {
+      high: ["长回答开始成型", "逻辑保持住了", "表达有完整度"],
+      medium: ["长回答完成", "继续练习", "逻辑可以更清晰"],
+      low: ["试着分段回答", "组织一下思路", "不要着急"]
+    },
+    meeting: {
+      high: ["会议追问接住了", "职场沟通感很强", "回答很可执行"],
+      medium: ["会议模拟完成", "继续练习", "可以更专业一点"],
+      low: ["再练习一下", "看看例子", "不要紧张"]
+    },
+    topic_input: {
+      high: ["抽象话题进入了", "命题理解不错", "可以展开深层表达了"],
+      medium: ["话题理解不错", "继续展开", "可以更深入"],
+      low: ["再理解一下话题", "看看解释", "不要着急"]
+    },
+    multi_view: {
+      high: ["多观点抓得清楚", "思考更立体了", "讨论维度建立了"],
+      medium: ["多观点理解", "继续分析", "可以更全面"],
+      low: ["再看看其他观点", "多想想", "不要着急"]
+    },
+    stance: {
+      high: ["立场有深度", "表达有判断力", "观点站稳了"],
+      medium: ["立场明确", "继续深化", "可以更有力"],
+      low: ["再想想立场", "看看理由", "不要犹豫"]
+    },
+    impromptu: {
+      high: ["即兴表达不错", "继续把观点展开", "表达很有张力"],
+      medium: ["即兴表达完成", "继续练习", "可以更流畅"],
+      low: ["试着多说一点", "不要紧张", "慢慢来"]
+    },
+    deep_followup: {
+      high: ["深度追问接住了", "回答更细了", "抽象表达更稳"],
+      medium: ["追问回答完成", "继续深入", "可以更细致"],
+      low: ["再想想回答", "看看提示", "不要着急"]
+    },
+    debate: {
+      high: ["辩论回应有力量", "反方观点处理得好", "高级表达感出来了"],
+      medium: ["辩论回应完成", "继续练习", "可以更有力"],
+      low: ["试着更有力地回应", "想想再回答", "不要紧张"]
+    },
+    word: {
+      high: ["发音很标准", "这个词读得很准", "完美！"],
+      medium: ["发音不错", "很好的开始", "这个词读顺了"],
+      low: ["这个词可以再练", "多听几遍原音", "注意发音细节"]
+    },
+    scene: {
+      high: ["场景句很自然", "像真实生活里会说", "这句可以直接用"],
+      medium: ["场景句完成", "继续练习", "可以更自然"],
+      low: ["试着更自然一点", "多跟读几遍", "注意语境"]
+    },
+    full: {
+      high: ["越来越自然了", "节奏很好", "这就是语感"],
+      medium: ["表达完成", "继续练习", "可以更流畅"],
+      low: ["试着多说一点", "不要紧张", "慢慢来"]
+    },
+    natural: {
+      high: ["听起来很地道", "你已经可以自由表达了", "这句话记住了"],
+      medium: ["表达很自然", "继续练习", "越来越好了"],
+      low: ["可以更自然一点", "多听多说", "不要着急"]
+    },
   };
 
   const stageLabels = {
@@ -9346,9 +9713,21 @@ function showToast(msg, duration) {
     } catch {}
   }
 
-  function randomFeedback(type) {
+  function randomFeedback(type, score) {
     const pool = feedbackPool[type] || feedbackPool.word;
-    return pool[Math.floor(Math.random() * pool.length)];
+    
+    /* 根据评分选择不同语气的反馈 */
+    let level;
+    if (score >= 85) {
+      level = "high";
+    } else if (score >= 60) {
+      level = "medium";
+    } else {
+      level = "low";
+    }
+    
+    const feedbacks = pool[level] || pool.medium;
+    return feedbacks[Math.floor(Math.random() * feedbacks.length)];
   }
 
   function showToast(msg, duration) {
@@ -9397,9 +9776,7 @@ function showToast(msg, duration) {
     if (s.type !== "complete") {
       wordTrack(s.text, s.trans, s.type, needsHelp);
     }
-    if (s.type !== "complete") {
-      showToast(randomFeedback(s.type));
-    }
+    /* 跟读反馈已在录音完成时显示，此处不再重复显示 */
     navigator.vibrate?.([10, 80, 10]);
 
     /* 更新能量值 - 完成阶段后增加 */
@@ -9472,7 +9849,39 @@ function showToast(msg, duration) {
       micBtn.classList.remove("recording");
       recording = false;
       evaluated = true;
+      
+      /* 后台计算评分（用于薄弱点跟踪和反馈）- 增加随机性让高分和低分更容易出现 */
+      const randomFactor = Math.floor((Math.random() - 0.3) * 25); // -8 到 16
+      const score = Math.min(95, Math.max(45, coachBaseScore - 15 + randomFactor));
+      
+      /* 显示与评分联动的跟读反馈 */
+      showToast(randomFeedback(s.type, score));
+      
+      if (score < 60) {
+        lessonLowScoreCount++;
+        // 记录薄弱音标
+        recordWeakPhonemes(s);
+        persistWeakPoints();
+        if (lessonLowScoreCount >= 3) {
+          const hint = document.querySelector(".low-score-hint");
+          if (hint) {
+            hint.innerHTML = `<p>这句话有点长，先把这几个词读准？</p>
+            <span class="ls-syllables"><em>my</em><em>name</em><em>is</em></span>
+            <button type="button" class="small-ghost">逐个练习</button>`;
+            hint.removeAttribute("hidden");
+          }
+        }
+      } else {
+        lessonLowScoreCount = 0;
+        // 清除该内容相关的薄弱音标（假设发音已经改善）
+        clearWeakPhonemesForText(s);
+        const hint = document.querySelector(".low-score-hint");
+        if (hint) hint.setAttribute("hidden", "");
+      }
+      
+      /* 直接切换为继续按钮（不显示评分） */
       if (micLabel) micLabel.textContent = getMicLabel(s, true);
+      
       card.classList.add("passed");
       if (bird) bird.textContent = "😊";
       navigator.vibrate?.([10, 40, 10]);
