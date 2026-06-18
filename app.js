@@ -1,6 +1,9 @@
 /* ── localStorage 数据迁移 ── */
 try { STORE.migrate(); } catch(e) {}
 
+/* ── 加载持久化的薄弱点数据 ── */
+loadWeakPoints();
+
 const tabs = document.querySelectorAll(".tab");
 const pages = document.querySelectorAll(".page");
 const screen = document.querySelector(".screen");
@@ -92,6 +95,29 @@ let coachBaseScore = 82;
 /* lesson state — must be declared before switchPage (hash-based init may call it) */
 let lessonStep = LESSON_STEP.LISTEN;
 let lessonLowScoreCount = 0;
+
+/* ── 薄弱点持久化：lessonLowScoreCount 写入 localStorage ── */
+function persistWeakPoints() {
+  try {
+    STORE.setJSON(STORE.KEYS.WEAK_POINTS, {
+      lowScoreCount: lessonLowScoreCount,
+      lastUpdate: new Date().toISOString().slice(0, 10),
+    });
+  } catch {}
+}
+
+function loadWeakPoints() {
+  try {
+    const data = STORE.getJSON(STORE.KEYS.WEAK_POINTS, {});
+    const today = new Date().toISOString().slice(0, 10);
+    /* 只恢复当天的薄弱点计数，跨天清零 */
+    if (data.lastUpdate === today) {
+      lessonLowScoreCount = data.lowScoreCount || 0;
+    } else {
+      lessonLowScoreCount = 0;
+    }
+  } catch {}
+}
 /* Step 2 speak sequence: 5 words + 2 phrases + 1 sentence = 8 items */
 const speakSequence = [
   { type: "word",  text: "my",      label: "跟读这个词",   hint: "注意 /aɪ/ 双元音，嘴巴从大到小" },
@@ -343,21 +369,28 @@ setInterval(() => {
 
 const STREAK_KEY = "yks_streak";
 
-function syncHomeProgress() {
-  /* ── 连续天数 ── */
+/* ── 统一的 Streak 计算（消除3处重复逻辑） ── */
+function getStreak(persist = false) {
   let streak = 0;
   try {
     const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
-    const today = new Date().toISOString().slice(0, 10); /* YYYY-MM-DD */
+    const today = new Date().toISOString().slice(0, 10);
     if (data.lastDate === today) {
       streak = data.days;
     } else {
-      /* 检查昨天是否练习过 */
       const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
       streak = data.lastDate === yesterday ? data.days + 1 : 1;
-      try { STORE.setJSON(STORE.KEYS.STREAK, {days:streak,lastDate:today}); } catch {}
+      if (persist) {
+        try { STORE.setJSON(STORE.KEYS.STREAK, {days:streak,lastDate:today}); } catch {}
+      }
     }
   } catch {}
+  return streak;
+}
+
+function syncHomeProgress() {
+  /* ── 连续天数 ── */
+  const streak = getStreak(true);
   const mpStreak = document.getElementById("mpStreak");
   if (mpStreak) mpStreak.textContent = streak;
 
@@ -446,18 +479,8 @@ pageHooks.home = {
 
 /* ── 我的页数据同步 — 与首页 localStorage 联动 ── */
 function syncProfileStats() {
-  /* ── 累计天数 ── */
-  let streak = 0;
-  try {
-    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
-    const today = new Date().toISOString().slice(0, 10);
-    if (data.lastDate === today) {
-      streak = data.days;
-    } else {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      streak = data.lastDate === yesterday ? data.days + 1 : 1;
-    }
-  } catch {}
+  /* ── 累计天数（复用统一函数） ── */
+  const streak = getStreak();
 
   /* ── 连续打卡里程碑 ── */
   const streakBodyStrong = document.querySelector(".streak-body strong");
@@ -579,17 +602,7 @@ function getGrowthRange() {
 }
 
 function getGrowthStreak() {
-  let streak = 3;
-  try {
-    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
-    const today = new Date().toISOString().slice(0, 10);
-    if (data.lastDate === today) streak = data.days;
-    else {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      streak = data.lastDate === yesterday ? data.days + 1 : 1;
-    }
-  } catch {}
-  return streak;
+  return getStreak();
 }
 
 function syncGrowthRecord() {
@@ -1080,8 +1093,6 @@ function initEditModal() {
       /* 模拟发送验证码 */
       currentVerifyCode = Math.random().toString(36).substring(2, 8).toUpperCase();
       verifyCodeExpireTime = Date.now() + 5 * 60 * 1000; // 5分钟过期
-      
-      console.log(`验证码已发送到 ${value}: ${currentVerifyCode}`);
       
       if (verifyError) verifyError.hidden = true;
       
@@ -6447,6 +6458,7 @@ function handlePushTalk(btn) {
         advanceSpeakItem();
       } else {
         lessonLowScoreCount++;
+        persistWeakPoints();
         if (lessonLowScoreCount >= 3) {
           const hint = document.querySelector(".low-score-hint");
           if (hint) {
@@ -6487,6 +6499,7 @@ lessonPage?.addEventListener("pointerdown", (e) => {
     if (lessonStep === LESSON_STEP.SPEAK) {
       if (score < 60) {
         lessonLowScoreCount++;
+        persistWeakPoints();
         if (lessonLowScoreCount >= 3) {
           const hint = document.querySelector(".low-score-hint");
           if (hint) {
@@ -6547,6 +6560,7 @@ document.querySelector(".lesson-summary")?.addEventListener("click", (e) => {
     /* reset lesson state for next visit */
     lessonStep = LESSON_STEP.LISTEN;
     lessonLowScoreCount = 0;
+    persistWeakPoints();
     speakIndex = 0;
     updateLessonStepStrip();
     /* restore normal layout */
@@ -6726,13 +6740,20 @@ function srNextReviewLabel(word) {
   return days + "天后";
 }
 
-let vocabReviewDeck = [
-  { word: "station", phonetic: "/ˈsteɪʃən/", meaning: "车站", source: "A1 阅读", nextReview: "今晚" },
-  { word: "nervous", phonetic: "/ˈnɜːrvəs/", meaning: "紧张的", source: "课程", nextReview: "明天" },
-  { word: "please", phonetic: "/pliːz/", meaning: "请", source: "课程", nextReview: "2天后" },
-  { word: "large", phonetic: "/lɑːrdʒ/", meaning: "大号的", source: "课程", nextReview: "3天后" },
-  { word: "sugar", phonetic: "/ˈʃʊɡər/", meaning: "糖", source: "阅读", nextReview: "5天后" },
-];
+/* ── 从实际数据动态生成复习卡片（替代硬编码） ── */
+function buildVocabReviewDeck() {
+  const dueWords = srGetDueWords().slice(0, 20);
+  const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
+  return dueWords.map(w => ({
+    word: w.text,
+    phonetic: w.trans ? w.trans.split(" · ")[0] : "",
+    meaning: w.trans ? w.trans.split(" · ")[1] || "" : "",
+    source: sourceLabels[w.type] || "课程",
+    nextReview: srNextReviewLabel(w),
+  }));
+}
+
+let vocabReviewDeck = buildVocabReviewDeck();
 let vocabReviewIndex = 0;
 let vocabKnown = 0;
 let vocabUnknown = 0;

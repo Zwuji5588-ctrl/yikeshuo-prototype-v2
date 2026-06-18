@@ -24,6 +24,7 @@ const STORE = {
     FONT_SIZE:              "yks_font_size",
     REPLAY_UNLOCKED:       "yks_replay_unlocked",
     DARK_THEME:            "yks_dark_theme",
+    WEAK_POINTS:           "yks_weak_points",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */
