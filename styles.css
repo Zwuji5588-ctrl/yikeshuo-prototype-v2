@@ -2007,19 +2007,20 @@ svg {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
-  gap: 2px;
-  aspect-ratio: 1;
+  gap: 12px;
   max-width: 340px;
   margin: 0 auto;
 }
 
 .concave-tile {
   position: relative;
-  min-height: 140px;
+  height: 100px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 16px;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  padding: 10px;
   border: none;
   background: rgba(var(--paper-rgb), 0.8);
   cursor: pointer;
@@ -2031,17 +2032,17 @@ svg {
 }
 
 .concave-tile .training-icon {
-  width: 36px;
-  height: 36px;
+  width: 22px;
+  height: 22px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
-  margin-bottom: 4px;
+  border-radius: 9px;
+  margin-bottom: 2px;
 }
 
 .concave-tile .training-icon svg {
-  width: 20px;
-  height: 20px;
+  width: 12px;
+  height: 12px;
 }
 
 .concave-tile strong {
@@ -2060,38 +2061,32 @@ svg {
 
 /* 左上：右下角内凹 */
 .concave-tl {
-  align-items: flex-start;
   justify-content: flex-start;
-  border-radius: 24px 2px 2px 2px;
+  border-radius: 25px 14px 14px 14px;
   -webkit-mask: radial-gradient(circle at 100% 100%, transparent 0, transparent 50px, black 51px);
   mask: radial-gradient(circle at 100% 100%, transparent 0, transparent 50px, black 51px);
 }
 
 /* 右上：左下角内凹 */
 .concave-tr {
-  align-items: flex-end;
   justify-content: flex-start;
-  text-align: right;
-  border-radius: 2px 24px 2px 2px;
+  border-radius: 14px 25px 14px 14px;
   -webkit-mask: radial-gradient(circle at 0 100%, transparent 0, transparent 50px, black 51px);
   mask: radial-gradient(circle at 0 100%, transparent 0, transparent 50px, black 51px);
 }
 
 /* 左下：右上角内凹 */
 .concave-bl {
-  align-items: flex-start;
   justify-content: flex-end;
-  border-radius: 2px 2px 2px 24px;
+  border-radius: 14px 14px 14px 25px;
   -webkit-mask: radial-gradient(circle at 100% 0, transparent 0, transparent 50px, black 51px);
   mask: radial-gradient(circle at 100% 0, transparent 0, transparent 50px, black 51px);
 }
 
 /* 右下：左上角内凹 */
 .concave-br {
-  align-items: flex-end;
   justify-content: flex-end;
-  text-align: right;
-  border-radius: 2px 2px 24px 2px;
+  border-radius: 14px 14px 25px 14px;
   -webkit-mask: radial-gradient(circle at 0 0, transparent 0, transparent 50px, black 51px);
   mask: radial-gradient(circle at 0 0, transparent 0, transparent 50px, black 51px);
 }
@@ -2102,8 +2097,8 @@ svg {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 100px;
-  height: 100px;
+  width: 102px;
+  height: 102px;
   border-radius: 50%;
   border: 1px solid rgba(var(--border-rgb), 0.3);
   background: rgba(var(--paper-rgb), 0.95);
@@ -2112,7 +2107,7 @@ svg {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
   cursor: pointer;
   transition: transform 0.2s ease;
   z-index: 2;
@@ -2127,7 +2122,7 @@ svg {
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 9px;
 }
 
 .concave-center .circle-icon svg {
@@ -2136,8 +2131,8 @@ svg {
 }
 
 .concave-center strong {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
   color: var(--ink);
 }
 
