@@ -31,26 +31,33 @@ function buildSpeakSequence(theme) {
 
 (function() {
   var _poll = setInterval(function() {
-    if (typeof resetSpeakFlow === "function" && typeof speakSequence !== "undefined") {
-      clearInterval(_poll);
-      var _orig = resetSpeakFlow;
-      resetSpeakFlow = function() {
-        try {
-          var saved = (typeof STORE !== "undefined")
-            ? STORE.getJSON(STORE.KEYS.CURRENT_THEME)
-            : JSON.parse(localStorage.getItem("yks_current_theme") || "{}");
-          var themes = window._lessonThemes || [];
-          if (saved && saved.theme && themes.length > 0) {
-            var theme = themes.find(function(t) { return t.theme === saved.theme; });
-            if (theme && theme.stages && theme.stages.length > 0) {
-              var seq = buildSpeakSequence(theme);
-              speakSequence.length = 0;
-              for (var i = 0; i < seq.length; i++) speakSequence.push(seq[i]);
+    try {
+      if (typeof resetSpeakFlow === "function" && typeof speakSequence !== "undefined" && speakSequence) {
+        clearInterval(_poll);
+        var _orig = resetSpeakFlow;
+        resetSpeakFlow = function() {
+          try {
+            var saved = (typeof STORE !== "undefined" && STORE)
+              ? STORE.getJSON(STORE.KEYS.CURRENT_THEME)
+              : JSON.parse(localStorage.getItem("yks_current_theme") || "{}");
+            var themes = window._lessonThemes || [];
+            if (saved && saved.theme && themes.length > 0) {
+              var theme = themes.find(function(t) { return t.theme === saved.theme; });
+              if (theme && theme.stages && theme.stages.length > 0) {
+                var seq = buildSpeakSequence(theme);
+                speakSequence.length = 0;
+                for (var i = 0; i < seq.length; i++) speakSequence.push(seq[i]);
+              }
             }
-          }
-        } catch(e) {}
-        return _orig();
-      };
+          } catch(e) {}
+          return _orig();
+        };
+      }
+    } catch(e) {
+      // 静默忽略，避免刷屏
     }
   }, 100);
+  
+  /* 最多轮询 30 秒，防止无限报错 */
+  setTimeout(function() { clearInterval(_poll); }, 30000);
 })();

@@ -2,7 +2,20 @@
 try { STORE.migrate(); } catch(e) {}
 
 /* ── 加载持久化的薄弱点数据 ── */
-loadWeakPoints();
+try { loadWeakPoints(); } catch(e) {}
+
+/* ── 跟读序列（必须在其他脚本使用前初始化） ── */
+const speakSequence = [
+  { type: "word",  text: "my",      label: "跟读这个词",   hint: "注意 /aɪ/ 双元音，嘴巴从大到小" },
+  { type: "word",  text: "name",    label: "跟读这个词",   hint: "注意 /eɪ/ 双元音，嘴角向两边拉开" },
+  { type: "word",  text: "is",      label: "跟读这个词",   hint: "注意 /ɪ/ 短元音，嘴型放松，轻轻带过" },
+  { type: "word",  text: "Li",      label: "跟读这个词",   hint: "注意 /iː/ 长元音，嘴角拉开，像在微笑" },
+  { type: "word",  text: "Ming",    label: "跟读这个词",   hint: "注意 /ɪŋ/，舌尖抵下齿，鼻腔收住" },
+  { type: "phrase",text: "my name", label: "连起来读",      hint: "\"my\" 尾音和 \"name\" 首音 n 自然衔接" },
+  { type: "phrase",text: "Li Ming", label: "连起来读",      hint: "\"Li\" 短促轻声，\"Ming\" 尾音 /ŋ/ 鼻腔收住" },
+  { type: "sentence",text:"My name is Li Ming.",label:"完整说出来",hint:"用刚才练过的词和词组，一气呵成" },
+];
+let speakIndex = 0;
 
 const tabs = document.querySelectorAll(".tab");
 const pages = document.querySelectorAll(".page");
@@ -81,13 +94,8 @@ const centerPhonemeInPage = (btn) => {
 };
 
 /* lesson step constants — use named enum instead of magic numbers */
-const LESSON_STEP = {
-  LISTEN:    1,
-  SPEAK:     2,
-  WRITE:     3,
-  CHALLENGE: 4,
-  DONE:      5,
-};
+/* LESSON_STEP 已在 schema.js 中统一定义为 LessonStep，此处保留旧名兼容 */
+const LESSON_STEP = LessonStep;
 
 /* coach session base score — simulates realistic, consistent evaluation */
 let coachBaseScore = 82;
@@ -96,36 +104,15 @@ let coachBaseScore = 82;
 let lessonStep = LESSON_STEP.LISTEN;
 let lessonLowScoreCount = 0;
 
-/* ── 薄弱点持久化：记录具体的薄弱音标、单词和语法 ── */
+/* ── 薄弱点持久化：委托给 WeakPointStore，全局变量保持兼容 ── */
 function persistWeakPoints() {
-  try {
-    STORE.setJSON(STORE.KEYS.WEAK_POINTS, {
-      lowScoreCount: lessonLowScoreCount,
-      weakPhonemes: weakPhonemes,
-      weakWords: weakWords,
-      weakGrammar: weakGrammar,
-      lastUpdate: new Date().toISOString().slice(0, 10),
-    });
-  } catch {}
+  WeakPointStore.syncFromGlobals();
+  WeakPointStore.persist();
 }
 
 function loadWeakPoints() {
-  try {
-    const data = STORE.getJSON(STORE.KEYS.WEAK_POINTS, {});
-    const today = new Date().toISOString().slice(0, 10);
-    /* 只恢复当天的薄弱点计数，跨天清零 */
-    if (data.lastUpdate === today) {
-      lessonLowScoreCount = data.lowScoreCount || 0;
-      weakPhonemes = data.weakPhonemes || [];
-      weakWords = data.weakWords || [];
-      weakGrammar = data.weakGrammar || [];
-    } else {
-      lessonLowScoreCount = 0;
-      weakPhonemes = [];
-      weakWords = [];
-      weakGrammar = [];
-    }
-  } catch {}
+  WeakPointStore.load();
+  WeakPointStore.syncToGlobals();
 }
 
 /* 薄弱音标列表：记录用户需要加强的音标 */
@@ -136,6 +123,18 @@ let weakWords = [];
 
 /* 薄弱语法点列表：记录用户需要复习的语法点 */
 let weakGrammar = [];
+
+/* 添加薄弱语法点（委托给 WeakPointStore） */
+function addWeakGrammar(grammar) {
+  WeakPointStore.addGrammar(grammar);
+  weakGrammar = WeakPointStore.grammar;
+}
+
+/* 清除薄弱语法点（委托给 WeakPointStore） */
+function clearWeakGrammar(grammar) {
+  WeakPointStore.clearGrammar(grammar);
+  weakGrammar = WeakPointStore.grammar;
+}
 
 /* 记录薄弱音标 */
 function addWeakPhoneme(phoneme) {
@@ -292,20 +291,6 @@ function clearWeakPhonemesForText(s) {
     clearWeakGrammar(grammar);
   });
 }
-
-/* Step 2 speak sequence: 5 words + 2 phrases + 1 sentence = 8 items */
-const speakSequence = [
-  { type: "word",  text: "my",      label: "跟读这个词",   hint: "注意 /aɪ/ 双元音，嘴巴从大到小" },
-  { type: "word",  text: "name",    label: "跟读这个词",   hint: "注意 /eɪ/ 双元音，嘴角向两边拉开" },
-  { type: "word",  text: "is",      label: "跟读这个词",   hint: "注意 /ɪ/ 短元音，嘴型放松，轻轻带过" },
-  { type: "word",  text: "Li",      label: "跟读这个词",   hint: "注意 /iː/ 长元音，嘴角拉开，像在微笑" },
-  { type: "word",  text: "Ming",    label: "跟读这个词",   hint: "注意 /ɪŋ/，舌尖抵下齿，鼻腔收住" },
-  { type: "phrase",text: "my name", label: "连起来读",      hint: "\"my\" 尾音和 \"name\" 首音 n 自然衔接" },
-  { type: "phrase",text: "Li Ming", label: "连起来读",      hint: "\"Li\" 短促轻声，\"Ming\" 尾音 /ŋ/ 鼻腔收住" },
-  { type: "sentence",text:"My name is Li Ming.",label:"完整说出来",hint:"用刚才练过的词和词组，一气呵成" },
-];
-let speakIndex = 0;
-
 
 /* ══════════════════════════════════════════
    更新训练徽章数字（动态计算）
@@ -466,7 +451,7 @@ const pageHooks = {
   },
 };
 
-const switchPage = (target, options = {}) => {
+function switchPage(target, options = {}) {
   /* warn when leaving mid-lesson (step 2-4) to a main tab */
   if (!options.silent && mainPages.has(target) && currentPage === "lesson" &&
       lessonStep >= LESSON_STEP.SPEAK && lessonStep <= LESSON_STEP.CHALLENGE) {
@@ -482,9 +467,9 @@ const switchPage = (target, options = {}) => {
     return;
   }
   doSwitchPage(target, options);
-};
+}
 
-const doSwitchPage = (target, options = {}) => {
+function doSwitchPage(target, options = {}) {
   try {
     /* onLeave for the page we're leaving */
     pageHooks[currentPage]?.onLeave?.();
@@ -1705,10 +1690,27 @@ function lpShowDone() {
   });
 }
 
-/* 今日强化卡片：直接跳转到对应练习 */
+/* 今日强化卡片：智能跳转到对应练习 */
 document.getElementById("aiBuddyBtn")?.addEventListener("click", () => {
-  if (recommendedPhonemes.length > 0) {
+  /* 优先级：音标薄弱 > 语法薄弱 > 默认音标 */
+  if (recommendedPhonemes.length > 0 || weakPhonemes.length > 0) {
     switchPage("phonetics");
+  } else if (weakGrammar.length > 0) {
+    /* 有语法薄弱点：跳转语法训练并选中对应分类 */
+    const firstWeak = weakGrammar[0];
+    const cat = WEAK_GRAMMAR_TO_CAT[firstWeak] || "tense";
+    switchPage("grammar-training");
+    /* 延迟选中分类，确保页面已渲染 */
+    setTimeout(() => {
+      const chip = document.querySelector(`.gt-chip[data-gt-cat="${cat}"]`);
+      if (chip) {
+        document.querySelectorAll(".gt-chip[data-gt-cat]").forEach(b => b.classList.remove("active"));
+        chip.classList.add("active");
+        /* 重新加载题目以匹配薄弱分类 */
+        currentGrammarIndex = 0;
+        loadGrammarQuestion();
+      }
+    }, 100);
   } else {
     switchPage("phonetics");
   }
@@ -2153,6 +2155,9 @@ pageHooks["grammar-training"] = {
 };
 
 /* 语法训练模拟数据 */
+/* 语法分类映射表已在 schema.js 中统一定义，此处直接引用 */
+/* GRAMMAR_TAG_TO_CAT / GRAMMAR_CAT_TO_TAG / WEAK_GRAMMAR_TO_CAT / GRAMMAR_TAG_TO_WEAK */
+
 const grammarQuestions = {
   fill: [
     { tag: "时态", question: "She ___ (go) to school every day.", options: ["go", "goes", "went", "going"], answer: "goes", explain: "主语是第三人称单数she，一般现在时动词要加s/es。", example: "He goes to work by bus." },
@@ -2188,22 +2193,26 @@ const grammarQuestions = {
 let currentGrammarMode = "fill";
 let currentGrammarIndex = 0;
 let currentOrderResult = [];
+let gtKbActiveMode = null; /* 当前激活的输入模式: correct / imitate */
+let gtKbActiveInput = null; /* 当前聚焦的输入框元素 */
 
 /* 语法训练逻辑 */
 function initGrammarTraining() {
   /* 分类切换 */
-  document.querySelectorAll(".gt-cat-btn").forEach(btn => {
+  document.querySelectorAll(".gt-chip[data-gt-cat]").forEach(btn => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".gt-cat-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".gt-chip[data-gt-cat]").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
-      /* TODO: 根据分类加载题目 */
+      /* 切换分类后重新加载题目（优先薄弱点） */
+      currentGrammarIndex = 0;
+      loadGrammarQuestion();
     });
   });
   
   /* Tab切换 */
-  document.querySelectorAll(".gt-tab-btn").forEach(btn => {
+  document.querySelectorAll(".gt-mode-chip").forEach(btn => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".gt-tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".gt-mode-chip").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       
       const mode = btn.dataset.gtMode;
@@ -2217,6 +2226,11 @@ function initGrammarTraining() {
       document.getElementById("gtCorrectCard").hidden = mode !== "correct";
       document.getElementById("gtImitateCard").hidden = mode !== "imitate";
       document.getElementById("gtFeedbackCard").hidden = true;
+      
+      /* 隐藏键盘工具栏 */
+      if (typeof closeGtKeyboard === "function") {
+        closeGtKeyboard();
+      }
       
       /* 重置进度 */
       const progressFill = document.getElementById("gtProgressFill");
@@ -2238,7 +2252,7 @@ function initGrammarTraining() {
   /* 填空题提交 */
   document.getElementById("gtFillSubmit")?.addEventListener("click", () => {
     const input = document.getElementById("gtFillInput");
-    const questions = grammarQuestions.fill;
+    const questions = getSortedGrammarQuestions("fill");
     const currentQ = questions[currentGrammarIndex % questions.length];
     const answer = input.value.trim().toLowerCase();
     const correctAnswer = currentQ.answer.toLowerCase();
@@ -2248,10 +2262,10 @@ function initGrammarTraining() {
   
   /* 句子排序单词点击 */
   document.addEventListener("click", (e) => {
-    if (e.target.classList.contains("gt-word-btn")) {
+    if (e.target.classList.contains("gt-word")) {
       const wordBtn = e.target;
       const wordIndex = parseInt(wordBtn.dataset.wordIndex);
-      const questions = grammarQuestions.order;
+      const questions = getSortedGrammarQuestions("order");
       const currentQ = questions[currentGrammarIndex % questions.length];
       const word = currentQ.words[wordIndex];
       
@@ -2261,13 +2275,13 @@ function initGrammarTraining() {
         currentOrderResult.push(wordIndex);
         updateOrderSlots();
       }
-    } else if (e.target.classList.contains("gt-order-slot") && !e.target.classList.contains("empty")) {
+    } else if (e.target.classList.contains("gt-slot") && !e.target.classList.contains("empty")) {
       /* 点击已排序的单词，从结果中移除 */
       const slotIndex = Array.from(e.target.parentNode.children).indexOf(e.target);
       const wordIndex = currentOrderResult[slotIndex];
       
       /* 恢复单词按钮 */
-      const wordBtn = document.querySelector(`.gt-word-btn[data-word-index="${wordIndex}"]`);
+      const wordBtn = document.querySelector(`.gt-word[data-word-index="${wordIndex}"]`);
       if (wordBtn) wordBtn.classList.remove("selected");
       
       /* 移除排序结果 */
@@ -2278,7 +2292,7 @@ function initGrammarTraining() {
   
   /* 句子排序提交 */
   document.getElementById("gtOrderSubmit")?.addEventListener("click", () => {
-    const questions = grammarQuestions.order;
+    const questions = getSortedGrammarQuestions("order");
     const currentQ = questions[currentGrammarIndex % questions.length];
     
     /* 检查排序是否正确 */
@@ -2289,32 +2303,61 @@ function initGrammarTraining() {
   /* 句子排序重置 */
   document.getElementById("gtOrderReset")?.addEventListener("click", () => {
     /* 恢复所有单词按钮 */
-    document.querySelectorAll(".gt-word-btn").forEach(btn => btn.classList.remove("selected"));
+    document.querySelectorAll(".gt-word").forEach(btn => btn.classList.remove("selected"));
     currentOrderResult = [];
     updateOrderSlots();
   });
   
-  /* 改错题提交 */
-  document.getElementById("gtCorrectSubmit")?.addEventListener("click", () => {
-    const input = document.getElementById("gtCorrectInput");
-    const questions = grammarQuestions.correct;
-    const currentQ = questions[currentGrammarIndex % questions.length];
-    const answer = input.value.trim().toLowerCase();
-    const correctAnswer = currentQ.answer.toLowerCase();
-    
-    showGrammarFeedback(answer === correctAnswer, currentQ);
+  /* 语法训练输入：复用 phone-keyboard 自定义键盘 */
+  /* gtKbActiveMode / gtKbActiveInput 已在全局声明 */
+
+  /* 输入框聚焦时显示自定义键盘 */
+  document.querySelectorAll("[data-gt-keyboard]").forEach(input => {
+    /* 阻止系统键盘弹出 */
+    input.setAttribute("readonly", "");
+    input.addEventListener("click", () => {
+      /* 移除readonly允许聚焦，但不触发系统键盘（phone-keyboard接管） */
+      gtKbActiveMode = input.dataset.gtKeyboard;
+      gtKbActiveInput = input;
+      screen?.classList.add("gt-input-open");
+      document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+      /* 高亮当前输入框 */
+      document.querySelectorAll("[data-gt-keyboard]").forEach(el => el.classList.remove("kb-active"));
+      input.classList.add("kb-active");
+    });
   });
-  
-  /* 仿写提交 */
-  document.getElementById("gtImitateSubmit")?.addEventListener("click", () => {
-    const input = document.getElementById("gtImitateInput");
-    const questions = grammarQuestions.imitate;
-    const currentQ = questions[currentGrammarIndex % questions.length];
-    const answer = input.value.trim().toLowerCase();
-    const correctAnswer = currentQ.answer.toLowerCase();
-    
-    showGrammarFeedback(answer === correctAnswer, currentQ);
+
+  /* 点击键盘以外区域隐藏键盘 */
+  document.addEventListener("click", (e) => {
+    if (!screen?.classList.contains("gt-input-open")) return;
+    if (e.target.closest("[data-gt-keyboard]") || e.target.closest(".phone-keyboard")) return;
+    /* 延迟判断，避免与输入框点击冲突 */
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || !active.dataset.gtKeyboard) {
+        closeGtKeyboard();
+      }
+    }, 100);
   });
+
+  function closeGtKeyboard() {
+    screen?.classList.remove("gt-input-open");
+    document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+    document.querySelectorAll("[data-gt-keyboard]").forEach(el => el.classList.remove("kb-active"));
+    gtKbActiveMode = null;
+    gtKbActiveInput = null;
+  }
+
+  /* 语法训练提交逻辑 */
+  function submitGtInput() {
+    if (!gtKbActiveMode || !gtKbActiveInput) return;
+    const questions = getSortedGrammarQuestions(gtKbActiveMode);
+    const currentQ = questions[currentGrammarIndex % questions.length];
+    const answer = gtKbActiveInput.value.trim().toLowerCase();
+    const correctAnswer = currentQ.answer.toLowerCase();
+    closeGtKeyboard();
+    showGrammarFeedback(answer === correctAnswer, currentQ);
+  }
   
   /* 下一题按钮 */
   document.getElementById("gtNextBtn")?.addEventListener("click", () => {
@@ -2327,7 +2370,7 @@ function initGrammarTraining() {
     /* 更新进度 */
     const progressFill = document.getElementById("gtProgressFill");
     if (progressFill) {
-      const questions = grammarQuestions[currentGrammarMode];
+      const questions = getSortedGrammarQuestions(currentGrammarMode);
       const progress = ((currentGrammarIndex % questions.length) + 1) * 20;
       progressFill.style.width = Math.min(progress, 100) + "%";
     }
@@ -2342,9 +2385,9 @@ function initGrammarTraining() {
 
 /* 更新排序槽位显示 */
 function updateOrderSlots() {
-  const questions = grammarQuestions.order;
+  const questions = getSortedGrammarQuestions("order");
   const currentQ = questions[currentGrammarIndex % questions.length];
-  const slots = document.querySelectorAll(".gt-order-slot");
+  const slots = document.querySelectorAll(".gt-slot");
   
   slots.forEach((slot, idx) => {
     if (currentOrderResult[idx] !== undefined) {
@@ -2357,9 +2400,51 @@ function updateOrderSlots() {
   });
 }
 
+/* 获取当前选中的语法分类值 */
+function getCurrentGrammarCat() {
+  const activeChip = document.querySelector(".gt-chip[data-gt-cat].active");
+  return activeChip ? activeChip.dataset.gtCat : null;
+}
+
+/* 根据分类和薄弱点筛选题目，返回排序后的题目列表（薄弱点优先） */
+function getSortedGrammarQuestions(mode) {
+  const all = grammarQuestions[mode] || [];
+  const selectedCat = getCurrentGrammarCat();
+  
+  /* 将薄弱语法点名称转为分类值集合 */
+  const weakCats = new Set();
+  weakGrammar.forEach(name => {
+    const cat = WEAK_GRAMMAR_TO_CAT[name];
+    if (cat) weakCats.add(cat);
+  });
+  
+  /* 筛选策略：
+     1. 如果用户选了分类，只保留该分类的题目
+     2. 在筛选结果中，薄弱点题目排前面 */
+  let filtered = all;
+  if (selectedCat) {
+    const targetTag = GRAMMAR_CAT_TO_TAG[selectedCat];
+    filtered = all.filter(q => q.tag === targetTag);
+    /* 如果该分类题目不足，补充其他题目 */
+    if (filtered.length === 0) filtered = all;
+  }
+  
+  /* 薄弱点题目优先排序 */
+  const weakQuestions = filtered.filter(q => {
+    const cat = GRAMMAR_TAG_TO_CAT[q.tag];
+    return weakCats.has(cat);
+  });
+  const normalQuestions = filtered.filter(q => {
+    const cat = GRAMMAR_TAG_TO_CAT[q.tag];
+    return !weakCats.has(cat);
+  });
+  
+  return [...weakQuestions, ...normalQuestions];
+}
+
 /* 加载题目 */
 function loadGrammarQuestion() {
-  const questions = grammarQuestions[currentGrammarMode];
+  const questions = getSortedGrammarQuestions(currentGrammarMode);
   const currentQ = questions[currentGrammarIndex % questions.length];
   
   if (currentGrammarMode === "fill") {
@@ -2371,7 +2456,7 @@ function loadGrammarQuestion() {
     /* 更新选项按钮 */
     const options = document.querySelectorAll("#gtFillOptions .gt-option");
     options.forEach((opt, idx) => {
-      opt.querySelector(".gt-option-text").textContent = currentQ.options[idx];
+      opt.querySelector(".gt-option-val").textContent = currentQ.options[idx];
     });
   } else if (currentGrammarMode === "order") {
     document.getElementById("gtOrderTag").textContent = currentQ.tag;
@@ -2383,7 +2468,7 @@ function loadGrammarQuestion() {
     wordBank.innerHTML = "";
     currentQ.words.forEach((word, idx) => {
       const btn = document.createElement("button");
-      btn.className = "gt-word-btn";
+      btn.className = "gt-word";
       btn.type = "button";
       btn.dataset.wordIndex = idx;
       btn.textContent = word;
@@ -2395,7 +2480,7 @@ function loadGrammarQuestion() {
     slots.innerHTML = "";
     currentQ.words.forEach(() => {
       const slot = document.createElement("span");
-      slot.className = "gt-order-slot empty";
+      slot.className = "gt-slot empty";
       slot.textContent = "___";
       slots.appendChild(slot);
     });
@@ -2427,7 +2512,7 @@ function showGrammarFeedback(isCorrect, question) {
   
   feedbackCard.hidden = false;
   feedbackIcon.textContent = isCorrect ? "✓" : "✗";
-  feedbackIcon.className = "gt-feedback-icon " + (isCorrect ? "correct" : "wrong");
+  feedbackIcon.className = "gt-feedback-badge " + (isCorrect ? "correct" : "wrong");
   feedbackTitle.textContent = isCorrect ? "回答正确！" : "回答错误";
   feedbackExplain.textContent = question.explain;
   
@@ -2442,36 +2527,10 @@ function showGrammarFeedback(isCorrect, question) {
   syncGrammarTraining();
 }
 
+/* 语法训练答题记录：委托给 GrammarStore */
 function saveGrammarResult(isCorrect, category) {
-  const today = new Date().toDateString();
-  let data = { history: [], todayDate: "", todayCount: 0, total: 0, correct: 0, weakPoints: [] };
-  try {
-    data = STORE.getJSON(STORE.KEYS.GRAMMAR_TRAINING, data);
-  } catch {}
-  
-  /* 重置今日计数 */
-  if (data.todayDate !== today) {
-    data.todayDate = today;
-    data.todayCount = 0;
-  }
-  
-  data.total++;
-  if (isCorrect) {
-    data.correct++;
-  } else {
-    /* 添加薄弱点 */
-    if (!data.weakPoints) data.weakPoints = [];
-    if (!data.weakPoints.includes(category)) {
-      data.weakPoints.push(category);
-    }
-  }
-  data.todayCount++;
-  
-  STORE.setJSON(STORE.KEYS.GRAMMAR_TRAINING, data);
+  GrammarStore.recordResult(isCorrect, category);
 }
-
-/* 语法训练存储键 */
-STORE.KEYS.GRAMMAR_TRAINING = "yks_grammar_training";
 
 /* ══════════════════════════════════════════
    单词消消乐页数据同步
@@ -2845,6 +2904,25 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
     
     /* 立即触发input事件更新UI */
     input.dispatchEvent(new Event("input"));
+    return;
+  }
+
+  /* gt-input-open mode — 语法训练输入（修正/模仿） */
+  if (screen?.classList.contains("gt-input-open")) {
+    if (!gtKbActiveInput) return;
+    if (char === "⌫") {
+      gtKbActiveInput.value = gtKbActiveInput.value.slice(0, -1);
+    } else if (char === "⇧" || char === "123") {
+      /* 忽略修饰键 */
+    } else if (char === "space") {
+      gtKbActiveInput.value += " ";
+    } else if (char === "↵") {
+      /* 绿色回车键 = 确认提交 */
+      submitGtInput();
+    } else {
+      gtKbActiveInput.value += char.toLowerCase();
+    }
+    gtKbActiveInput.dispatchEvent(new Event("input"));
     return;
   }
 
@@ -6737,25 +6815,28 @@ function updateLessonStepStrip() {
   /* step 5 = summary, handled by revealLessonSummary */
 }
 
+/* 学习流程前进：委托给 LessonFlowEngine，保持全局变量兼容 */
 const advanceLessonStep = () => {
   try {
-    if (lessonStep < LESSON_STEP.CHALLENGE) {
-      lessonStep++;
-      if (lessonStep === LESSON_STEP.SPEAK) {
-        speakIndex = 0;
-        resetSpeakFlow();
-      }
-      if (lessonStep === LESSON_STEP.WRITE) {
-        const input = document.querySelector(".wi-input");
-        input?.focus();
-        updateLessonStepStrip();
-        return;
-      }
-      updateLessonStepStrip();
-    } else if (lessonStep === LESSON_STEP.CHALLENGE) {
-      lessonStep = LESSON_STEP.DONE;
-      revealLessonSummary();
+    /* 同步全局状态到引擎 */
+    LessonFlowEngine.syncFromGlobals();
+
+    const result = LessonFlowEngine.advance();
+    if (!result) return;
+
+    /* 同步引擎状态回全局变量 */
+    LessonFlowEngine.syncToGlobals();
+
+    /* 执行步骤进入动作 */
+    if (lessonStep === LESSON_STEP.SPEAK) {
+      speakIndex = 0;
+      resetSpeakFlow();
     }
+    if (lessonStep === LESSON_STEP.WRITE) {
+      const input = document.querySelector(".wi-input");
+      input?.focus();
+    }
+    updateLessonStepStrip();
   } catch (err) {
     console.error("advanceLessonStep error:", err);
   }
@@ -11026,3 +11107,14 @@ rootDetailBackBtn?.addEventListener("click", () => {
     }
   };
 })();
+
+/* ══════════════════════════════════════════
+   全局暴露（供增强脚本访问）
+   ══════════════════════════════════════════ */
+window.speakSequence = speakSequence;
+window.weakPhonemes = weakPhonemes;
+window.weakWords = weakWords;
+window.weakGrammar = weakGrammar;
+window.pageHooks = pageHooks;
+window.advanceLessonStep = advanceLessonStep;
+window.resetSpeakFlow = resetSpeakFlow;

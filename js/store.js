@@ -25,6 +25,8 @@ const STORE = {
     REPLAY_UNLOCKED:       "yks_replay_unlocked",
     DARK_THEME:            "yks_dark_theme",
     WEAK_POINTS:           "yks_weak_points",
+    GRAMMAR_TRAINING:      "yks_grammar_training",
+    LEARNED_ROOTS:         "yks_learned_roots",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */
@@ -101,3 +103,5 @@ const STORE = {
     }
   },
 };
+/* 显式暴露为全局变量 */
+window.STORE = STORE;

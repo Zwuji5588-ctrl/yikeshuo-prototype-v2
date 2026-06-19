@@ -270,26 +270,31 @@
 
   /* 等待 app.js 加载完毕 */
   var _poll = setInterval(function() {
-    if (typeof switchPage === "function") {
-      clearInterval(_poll);
-      init();
+    try {
+      if (typeof switchPage === "function") {
+        clearInterval(_poll);
+        init();
 
-      /* hook into pageHooks.reader.onEnter for page re-entry */
-      var orig = pageHooks?.reader?.onEnter;
-      if (pageHooks && pageHooks.reader) {
-        pageHooks.reader.onEnter = function() {
-          if (orig) orig();
-          readerPage = document.querySelector(".page-reader");
-          readerContent = document.getElementById("reader-text");
-          if (readerPage && readerContent) {
-            loadStoredProgress();
-            updateETA();
-            /* ⚠️ 不重复调用 initSwipeChapter / initDraggableProgress / initTextHighlight
-               这三个函数会给 document/readerContent 重复注册监听器，
-               多次累积后会干扰其他页面的 click 事件，已在 init() 里注册过一次 */
-          }
-        };
+        /* hook into pageHooks.reader.onEnter for page re-entry */
+        if (pageHooks && pageHooks.reader) {
+          var orig = pageHooks.reader.onEnter;
+          pageHooks.reader.onEnter = function() {
+            if (orig) orig();
+            readerPage = document.querySelector(".page-reader");
+            readerContent = document.getElementById("reader-text");
+            if (readerPage && readerContent) {
+              loadStoredProgress();
+              updateETA();
+              /* 不重复调用 initSwipeChapter / initDraggableProgress / initTextHighlight */
+            }
+          };
+        }
       }
+    } catch(e) {
+      // 静默忽略，避免刷屏
     }
   }, 100);
+  
+  /* 最多轮询 30 秒，防止无限报错 */
+  setTimeout(function() { clearInterval(_poll); }, 30000);
 })();
