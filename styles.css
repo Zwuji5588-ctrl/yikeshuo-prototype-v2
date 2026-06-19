@@ -9490,6 +9490,7 @@ svg {
   font-size: 36px;
   font-weight: 650;
   line-height: 44px;
+  text-align: center;
 }
 
 .wp-word-part {
@@ -9624,53 +9625,6 @@ svg {
   font-size: 18px;
   color: var(--border);
   font-weight: 400;
-}
-
-.wp-syllables {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--spacing-xs);
-  margin-top: 14px;
-}
-
-.syllables-part {
-  padding: 8px 16px;
-  border: 1px dashed rgba(var(--moss-500-rgb), 0.28);
-  border-radius: 14px;
-  background: rgba(var(--sky-500-rgb), 0.05);
-  min-width: 56px;
-  text-align: center;
-  cursor: pointer;
-  user-select: none;
-  transition: all 0.2s;
-}
-
-.syllables-part:hover {
-  background: rgba(var(--sky-500-rgb), 0.12);
-  border-style: solid;
-}
-
-.syllables-part.highlight {
-  background: rgba(var(--sky-500-rgb), 0.25);
-  border-style: solid;
-  border-color: var(--sky-500);
-  transform: scale(1.08);
-  box-shadow: 0 4px 12px rgba(var(--sky-500-rgb), 0.2);
-}
-
-.syllables-part strong {
-  display: block;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--ink);
-  line-height: 26px;
-}
-
-.syllables-dot {
-  font-size: 20px;
-  color: var(--border);
-  font-weight: 300;
 }
 
 .wp-example {

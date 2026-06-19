@@ -5231,12 +5231,6 @@ const renderWPPanel = (mode) => {
         ).join("");
       }
 
-      /* syllables - 平时显示整体单词，点击音节拼读时再分块高亮 */
-      const wordEl = panel.querySelector(".wp-word");
-      if (wordEl) {
-        wordEl.innerHTML = w.word;
-      }
-
       panel.querySelector(".wp-example strong").textContent = w.example;
       panel.querySelector(".wp-example span").textContent = w.exampleCn;
     }
@@ -5328,112 +5322,100 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   if (action === "phonics") {
     /* 自然拼读：逐个朗读发音部分并高亮，最后读整个单词 */
     if (!w) return;
-    if (typeof speechSynthesis !== "undefined") {
-      speechSynthesis.cancel();
-      
-      /* 音标到可读文字的映射（用于语音合成） */
-      const phonemeToWord = {
-        "/s/": "ess", "/z/": "zee", "/ʃ/": "sh", "/ʒ/": "zh",
-        "/t/": "tee", "/d/": "dee", "/k/": "kay", "/g/": "gee",
-        "/p/": "pee", "/b/": "bee", "/f/": "eff", "/v/": "vee",
-        "/θ/": "th", "/ð/": "th", "/h/": "h", "/m/": "em",
-        "/n/": "en", "/ŋ/": "ng", "/l/": "el", "/r/": "ar",
-        "/w/": "w", "/j/": "y", "/tʃ/": "ch", "/dʒ/": "j",
-        "/tr/": "tr", "/dr/": "dr", "/ts/": "ts", "/dz/": "dz",
-        "/iː/": "ee", "/ɪ/": "i", "/e/": "eh", "/æ/": "ae",
-        "/ɜː/": "ur", "/ə/": "uh", "/ʌ/": "u", "/uː/": "oo",
-        "/ʊ/": "oo", "/ɔː/": "aw", "/ɒ/": "o", "/ɑː/": "ah",
-        "/eɪ/": "ay", "/aɪ/": "eye", "/ɔɪ/": "oy", "/əʊ/": "oh",
-        "/aʊ/": "ow", "/ɪə/": "ear", "/eə/": "air", "/ʊə/": "oor"
-      };
-      
-      const phonicsEls = document.querySelectorAll(".wp-phonics .phonics-letter");
-      const delay = 1000; /* 每个部分间隔1秒 */
-      
-      /* 逐个朗读发音部分并高亮 */
-      w.phonics.forEach((p, i) => {
-        setTimeout(() => {
-          /* 移除所有高亮 */
-          phonicsEls.forEach(el => el.classList.remove("highlight"));
-          /* 高亮当前部分 */
-          if (phonicsEls[i]) {
-            phonicsEls[i].classList.add("highlight");
-          }
-          /* 朗读当前发音 - 使用映射后的文字 */
-          const speakText = phonemeToWord[p.sound] || p.sound.replace(/\//g, "");
-          const utter = new SpeechSynthesisUtterance(speakText);
-          utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-          utter.rate = 0.5; /* 更慢的发音速度 */
-          speechSynthesis.speak(utter);
-        }, i * delay);
-      });
-      
-      /* 所有部分读完后，朗读整个单词 */
+    if (typeof speechSynthesis === "undefined") return;
+    speechSynthesis.cancel();
+    
+    /* 音标到可读文字的映射（用于语音合成） */
+    const phonemeToWord = {
+      "/s/": "ess", "/z/": "zee", "/ʃ/": "sh", "/ʒ/": "zh",
+      "/t/": "tee", "/d/": "dee", "/k/": "kay", "/g/": "gee",
+      "/p/": "pee", "/b/": "bee", "/f/": "eff", "/v/": "vee",
+      "/θ/": "th", "/ð/": "th", "/h/": "h", "/m/": "em",
+      "/n/": "en", "/ŋ/": "ng", "/l/": "el", "/r/": "ar",
+      "/w/": "w", "/j/": "y", "/tʃ/": "ch", "/dʒ/": "j",
+      "/tr/": "tr", "/dr/": "dr", "/ts/": "ts", "/dz/": "dz",
+      "/iː/": "ee", "/ɪ/": "i", "/e/": "eh", "/æ/": "ae",
+      "/ɜː/": "ur", "/ə/": "uh", "/ʌ/": "u", "/uː/": "oo",
+      "/ʊ/": "oo", "/ɔː/": "aw", "/ɒ/": "o", "/ɑː/": "ah",
+      "/eɪ/": "ay", "/aɪ/": "eye", "/ɔɪ/": "oy", "/əʊ/": "oh",
+      "/aʊ/": "ow", "/ɪə/": "ear", "/eə/": "air", "/ʊə/": "oor"
+    };
+    
+    const phonicsEls = document.querySelectorAll('[data-wp-panel="look"] .phonics-letter');
+    if (!w.phonics || w.phonics.length === 0) return;
+    
+    const delay = 1000; /* 每个部分间隔1秒 */
+    
+    /* 逐个朗读发音部分并高亮 */
+    w.phonics.forEach((p, i) => {
       setTimeout(() => {
-        /* 移除所有高亮 */
         phonicsEls.forEach(el => el.classList.remove("highlight"));
-        /* 朗读整个单词 */
-        const utter = new SpeechSynthesisUtterance(w.word);
+        if (phonicsEls[i]) phonicsEls[i].classList.add("highlight");
+        const speakText = phonemeToWord[p.sound] || p.sound.replace(/\//g, "");
+        const utter = new SpeechSynthesisUtterance(speakText);
         utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-        utter.rate = 0.7;
+        utter.rate = 0.5;
         speechSynthesis.speak(utter);
-      }, w.phonics.length * delay + 500);
-    }
+      }, i * delay);
+    });
+    
+    /* 所有部分读完后，朗读整个单词 */
+    setTimeout(() => {
+      phonicsEls.forEach(el => el.classList.remove("highlight"));
+      const utter = new SpeechSynthesisUtterance(w.word);
+      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+      utter.rate = 0.7;
+      speechSynthesis.speak(utter);
+    }, w.phonics.length * delay + 500);
   } else if (action === "syllable") {
     /* 音节拼读：点击后按音节分块高亮并朗读，最后恢复整体显示 */
     if (!w) return;
-    if (typeof speechSynthesis !== "undefined") {
-      speechSynthesis.cancel();
-      
-      const wordEl = document.querySelector(".wp-word");
-      const delay = 1000; /* 每个音节间隔1秒 */
-      
-      /* 单音节单词：直接朗读整个单词 */
-      if (w.syllables.length === 1) {
-        const utter = new SpeechSynthesisUtterance(w.word);
-        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-        utter.rate = 0.7;
-        speechSynthesis.speak(utter);
-        return;
-      }
-      
-      /* 多音节单词：先按音节分块显示 */
-      wordEl.innerHTML = w.syllables.map((syl, i) =>
-        `<span class="wp-word-part">${syl}</span>`
-      ).join("");
-      
-      const wordParts = document.querySelectorAll(".wp-word-part");
-      
-      /* 逐个朗读音节并高亮 */
-      w.syllables.forEach((syl, i) => {
-        setTimeout(() => {
-          /* 移除所有高亮 */
-          wordParts.forEach(el => el.classList.remove("highlight"));
-          /* 高亮当前音节 */
-          if (wordParts[i]) {
-            wordParts[i].classList.add("highlight");
-          }
-          /* 朗读当前音节 */
-          const utter = new SpeechSynthesisUtterance(syl);
-          utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-          utter.rate = 0.5; /* 更慢的发音速度 */
-          speechSynthesis.speak(utter);
-        }, i * delay);
-      });
-      
-      /* 所有音节读完后，朗读整个单词并恢复整体显示 */
-      setTimeout(() => {
-        /* 移除所有高亮 */
-        wordParts.forEach(el => el.classList.remove("highlight"));
-        /* 恢复整体显示 */
-        wordEl.innerHTML = w.word;
-        /* 朗读整个单词 */
-        const utter = new SpeechSynthesisUtterance(w.word);
-        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-        utter.rate = 0.7;
-        speechSynthesis.speak(utter);
-      }, w.syllables.length * delay + 500);
+    if (typeof speechSynthesis === "undefined") return;
+    speechSynthesis.cancel();
+    
+    /* 从 look 面板获取单词元素 */
+    const wordEl = document.querySelector('[data-wp-panel="look"] .wp-word');
+    if (!wordEl) return;
+    
+    const delay = 1000; /* 每个音节间隔1秒 */
+    
+    /* 单音节单词或无音节数据：直接朗读整个单词 */
+    if (!w.syllables || w.syllables.length <= 1) {
+      const utter = new SpeechSynthesisUtterance(w.word);
+      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+      utter.rate = 0.7;
+      speechSynthesis.speak(utter);
+      return;
     }
+    
+    /* 多音节单词：先按音节分块显示 */
+    wordEl.innerHTML = w.syllables.map(syl =>
+      `<span class="wp-word-part">${syl}</span>`
+    ).join("");
+    
+    const wordParts = wordEl.querySelectorAll(".wp-word-part");
+    
+    /* 逐个朗读音节并高亮 */
+    w.syllables.forEach((syl, i) => {
+      setTimeout(() => {
+        wordParts.forEach(el => el.classList.remove("highlight"));
+        if (wordParts[i]) wordParts[i].classList.add("highlight");
+        const utter = new SpeechSynthesisUtterance(syl);
+        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+        utter.rate = 0.5;
+        speechSynthesis.speak(utter);
+      }, i * delay);
+    });
+    
+    /* 所有音节读完后，朗读整个单词并恢复整体显示 */
+    setTimeout(() => {
+      wordParts.forEach(el => el.classList.remove("highlight"));
+      wordEl.innerHTML = w.word;
+      const utter = new SpeechSynthesisUtterance(w.word);
+      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+      utter.rate = 0.7;
+      speechSynthesis.speak(utter);
+    }, w.syllables.length * delay + 500);
   } else if (action === "star") {
     /* 收藏：切换收藏状态 */
     if (!w) return;
