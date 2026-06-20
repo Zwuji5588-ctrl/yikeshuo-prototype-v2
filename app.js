@@ -666,12 +666,13 @@ const SpeechService = {
           els.forEach(el => el.classList.remove("highlight"));
           if (els[i]) els[i].classList.add("highlight");
         };
+        /* 最后一个部分用 onend 触发完成回调，消除与 onstart 的竞态 */
+        if (i === parts.length - 1 && onComplete) {
+          utter.onend = () => setTimeout(onComplete, 200);
+        }
         speechSynthesis.speak(utter);
       }, i * delay);
     });
-    if (onComplete) {
-      setTimeout(onComplete, parts.length * delay + 500);
-    }
   },
 };
 
@@ -2668,15 +2669,19 @@ pageHooks["word-match"] = {
    单词练习页数据同步
    ══════════════════════════════════════════ */
 function syncWordPractice() {
-  /* 今日核心词数量 */
-  let totalWords = 0;
+  /* 今日核心词数量：筛选 lastSeen 在24小时内的词条 */
+  const now = Date.now();
+  const todayCutoff = now - 86400000;
+  let todayWords = 0;
   try {
     const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    totalWords = Object.keys(store).length;
+    Object.values(store).forEach(w => {
+      if (w.lastSeen && w.lastSeen > todayCutoff) todayWords++;
+    });
   } catch {}
   
   /* 更新真实词汇总数 */
-  wpRealTotal = Math.max(totalWords, 6);
+  wpRealTotal = Math.max(todayWords, 0);
   
   /* 已练稳数量 */
   let masteredCount = 0;
@@ -2699,7 +2704,7 @@ function syncWordPractice() {
   if (stats.length >= 3) {
     stats[0].textContent = wpRealTotal;
     stats[1].textContent = masteredCount;
-    stats[2].textContent = Math.max(reviewCount, 2);
+    stats[2].textContent = reviewCount;
   }
   
   /* 恢复上次进度（确保在有效范围内） */
@@ -5237,8 +5242,7 @@ let wpIndex = 0;
 const wpDone = new Set();
 const wpReview = new Set();
 let wpTotal = wpDeck.length;
-/* wpRealTotal：用户实际学过的词数（从 STORE 读取，无则用词库总数兜底） */
-let wpRealTotal = wpDeck.length;
+let wpRealTotal = 6;
 let wpCurrentMode = "look";
 
 /* ── 模式切换 ── */
@@ -5638,26 +5642,24 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
 /* ── 说模式：按住跟读 ── */
 let wpSpeakTimer = null;
 let wpSpeakActive = null;
+let wpSpeakReady = false;
 
 speakBar?.addEventListener("pointerdown", (e) => {
   const btn = e.target.closest(".wp-speak-btn");
   if (!btn || wpSpeakTimer) return;
   wpSpeakActive = btn;
+  wpSpeakReady = false;
   btn.classList.add("recording");
   btn.querySelector("span").textContent = "正在听...";
 
+  /* 最小按住 500ms 防止误触 */
   wpSpeakTimer = setTimeout(() => {
-    btn.classList.remove("recording");
-    btn.querySelector("span").textContent = "按住跟读";
+    wpSpeakReady = true;
     wpSpeakTimer = null;
-    wpSpeakActive = null;
-    
-    /* 显示评分卡片 */
-    showWPScoreCard();
-  }, 1800);
+  }, 500);
 });
 
-speakBar?.addEventListener("pointerup", () => {
+const wpSpeakRelease = () => {
   if (wpSpeakTimer) {
     clearTimeout(wpSpeakTimer);
     wpSpeakTimer = null;
@@ -5666,20 +5668,16 @@ speakBar?.addEventListener("pointerup", () => {
     wpSpeakActive.classList.remove("recording");
     wpSpeakActive.querySelector("span").textContent = "按住跟读";
     wpSpeakActive = null;
+    /* 松开时立即显示评分（满足最小按住时间） */
+    if (wpSpeakReady) {
+      wpSpeakReady = false;
+      showWPScoreCard();
+    }
   }
-});
+};
 
-speakBar?.addEventListener("pointerleave", () => {
-  if (wpSpeakTimer) {
-    clearTimeout(wpSpeakTimer);
-    wpSpeakTimer = null;
-  }
-  if (wpSpeakActive) {
-    wpSpeakActive.classList.remove("recording");
-    wpSpeakActive.querySelector("span").textContent = "按住跟读";
-    wpSpeakActive = null;
-  }
-});
+speakBar?.addEventListener("pointerup", wpSpeakRelease);
+speakBar?.addEventListener("pointerleave", wpSpeakRelease);
 
 /* ── 拼模式：播放发音 ── */
 document.querySelector('[data-wp-panel="spell"]')?.addEventListener("click", (e) => {
@@ -11125,6 +11123,7 @@ rootDetailBackBtn?.addEventListener("click", () => {
   document.getElementById("prevRootBtn")?.addEventListener("click", () => {
     const prevRootId = getPrevRootId(currentRootId);
     if (prevRootId) {
+      currentRootId = prevRootId;
       loadRootDetail(prevRootId);
       rootDetailContent?.scrollTo(0, 0);
     }

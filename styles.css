@@ -10056,6 +10056,7 @@ svg {
 .wp-speak-bar .wp-speak-btn {
   width: 80px;
   height: 80px;
+  margin-top: 15px;
   border-radius: 50%;
   border: 2px solid rgba(var(--moss-500-rgb), 0.24);
   background: rgba(var(--paper-rgb), 0.94);
@@ -10095,12 +10096,6 @@ svg {
 
 .wp-speak-bar .wp-speak-btn.recording span {
   color: #c84a3a;
-}
-
-.wp-speak-bar > p {
-  color: var(--clay);
-  font-size: 11px;
-  line-height: 16px;
 }
 
 /* push tab bar further up when speak bar visible */
@@ -15472,6 +15467,7 @@ svg {
 }
 /*  ���ﴳ��  */
 .page-expression-pass {
+  bottom: 15px;
   border-radius: 0 0 28px 28px;
   overflow: hidden;
 }

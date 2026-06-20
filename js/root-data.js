@@ -257,7 +257,7 @@ function getNextRootId(currentId) {
   return null;
 }
 
-function getPrevRootId(currentId) {
+（function getPrevRootId(currentId) {
   const currentIndex = getRootIndexById(currentId);
   if (currentIndex > 0) {
     return ROOT_DATA[currentIndex - 1].id;
