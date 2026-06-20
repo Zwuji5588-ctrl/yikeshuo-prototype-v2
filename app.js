@@ -590,6 +590,91 @@ function getStreak(persist = false) {
   return streak;
 }
 
+/* ══════════════════════════════════════════
+   Flutter 友好的数据模型层（纯数据，无 DOM 依赖）
+   ─ UserState: 统一用户状态（streak/xp/level/theme/progress）
+   ─ SpeechService: 语音合成服务（封装重复的 utter 模式）
+   ══════════════════════════════════════════ */
+
+/* 用户状态模型 —— 映射 Flutter: class UserState */
+const UserState = {
+  /** 从 STORE 读取并构建完整用户状态（纯数据，无副作用） */
+  build() {
+    const streak = getStreak();
+    let theme = "";
+    let themeIdx = 0;
+    try {
+      const td = STORE.getJSON(STORE.KEYS.CURRENT_THEME);
+      if (td) { theme = td.theme || ""; themeIdx = td.idx || 0; }
+    } catch {}
+    let progress = 0;
+    try {
+      const pd = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
+      if (pd && typeof pd.progress === "number") progress = pd.progress;
+    } catch {}
+    const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
+    const level = STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+    return { level, streak, theme, themeIdx, progress, xp };
+  },
+
+  /** 累加经验值（红心 → XP） */
+  addXp(amount) {
+    try {
+      const current = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
+      STORE.set(STORE.KEYS.LESSON_XP, current + amount);
+      return current + amount;
+    } catch { return 0; }
+  },
+
+  /** 获取经验条数据（百分比、当前值、最大值、差距） */
+  getXpBarData(levelConfig) {
+    const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
+    const xpMax = (levelConfig && levelConfig.profileXpMax) || 2000;
+    const xpCurrent = xp > 0 ? xp : (levelConfig && levelConfig.profileXpCurrent) || 0;
+    const xpPercent = Math.min(Math.round((xpCurrent / xpMax) * 100), 100);
+    const gap = xpMax - xpCurrent;
+    return { xpCurrent, xpMax, xpPercent, gap };
+  },
+};
+
+/* 语音合成服务 —— 映射 Flutter: class SpeechService */
+const SpeechService = {
+  /** 创建带统一配置的 SpeechSynthesisUtterance */
+  create(text, rate = 0.7) {
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+    utter.rate = rate;
+    return utter;
+  },
+
+  /** 朗读并在发音开始时触发高亮回调 */
+  speakWithHighlight(text, rate, onStart) {
+    const utter = this.create(text, rate);
+    if (onStart) utter.onstart = onStart;
+    speechSynthesis.speak(utter);
+    return utter;
+  },
+
+  /** 逐部分朗读并同步高亮（用于自然拼读/音节拼读） */
+  speakSequenceWithHighlight(parts, opts) {
+    const { rate = 0.5, delay = 1000, getHighlightEls, onComplete } = opts;
+    parts.forEach((part, i) => {
+      setTimeout(() => {
+        const utter = this.create(part, rate);
+        utter.onstart = () => {
+          const els = getHighlightEls();
+          els.forEach(el => el.classList.remove("highlight"));
+          if (els[i]) els[i].classList.add("highlight");
+        };
+        speechSynthesis.speak(utter);
+      }, i * delay);
+    });
+    if (onComplete) {
+      setTimeout(onComplete, parts.length * delay + 500);
+    }
+  },
+};
+
 function syncHomeProgress() {
   /* ── 连续天数 ── */
   const streak = getStreak(true);
@@ -3743,7 +3828,12 @@ const applyUserLevel = (level) => {
   const c = levelContentMap[level] || levelContentMap["Pre-A1"];
   if (!c) return;
 
-  /* ── 首页 hero ── */
+  /* ── 数据层：从 UserState 获取统一状态（无 DOM 依赖） ── */
+  const state = UserState.build();
+
+  /* ── 渲染层：将状态应用到 DOM（映射 Flutter build 方法） ── */
+
+  /* 首页 hero */
   const heroLevel = document.getElementById("heroLevel");
   const heroDay = document.getElementById("heroDay");
   const heroTitle = document.getElementById("heroTitle");
@@ -3752,29 +3842,11 @@ const applyUserLevel = (level) => {
   const heroPct = document.getElementById("heroProgressText");
 
   if (heroLevel) heroLevel.textContent = c.heroLevel;
-
-  /* 联动真实连续天数 */
-  const realStreak = getStreak();
-  if (heroDay) heroDay.textContent = realStreak > 0 ? `第 ${realStreak} 天` : c.heroDay;
-
-  /* 联动真实课程主题 */
-  let realTheme = "";
-  try {
-    const themeData = STORE.getJSON(STORE.KEYS.CURRENT_THEME);
-    if (themeData && themeData.theme) realTheme = themeData.theme;
-  } catch {}
-  if (heroTitle) heroTitle.textContent = realTheme || c.heroTitle;
+  if (heroDay) heroDay.textContent = state.streak > 0 ? `第 ${state.streak} 天` : c.heroDay;
+  if (heroTitle) heroTitle.textContent = state.theme || c.heroTitle;
   if (heroDesc) heroDesc.textContent = c.heroDesc;
 
-  /* 优先使用真实学习进度，若无则使用默认值 */
-  let progress = c.heroProgress;
-  try {
-    const progressData = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
-    if (progressData && typeof progressData.progress === "number") {
-      progress = progressData.progress;
-    }
-  } catch {}
-
+  const progress = state.progress || c.heroProgress;
   if (heroBar) heroBar.style.width = progress + "%";
   if (heroPct) {
     heroPct.textContent = "今日进度 " + progress + "%";
@@ -3835,18 +3907,13 @@ const applyUserLevel = (level) => {
 
   if (badge) badge.textContent = c.profileBadge;
 
-  /* 联动红心数据到经验条：从 LESSON_XP 读取累积经验值 */
-  const cumulativeXp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
-  const xpMax = c.profileXpMax || 2000;
-  const xpCurrent = cumulativeXp > 0 ? cumulativeXp : c.profileXpCurrent;
-  const xpPercent = Math.min(Math.round((xpCurrent / xpMax) * 100), 100);
-
-  if (xpBar) xpBar.style.width = xpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + xpCurrent + "/" + xpMax);
+  /* 联动红心数据到经验条：统一通过 UserState 获取 */
+  const xpData = UserState.getXpBarData(c);
+  if (xpBar) xpBar.style.width = xpData.xpPercent + "%";
+  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + xpData.xpCurrent + "/" + xpData.xpMax);
   if (nextLevel) {
     if (c.profileNextLevel) {
-      const gap = xpMax - xpCurrent;
-      nextLevel.textContent = gap > 0 ? "还差 " + gap + " 经验值升到" + c.profileNextLevel : "已达最高等级，保持练习！";
+      nextLevel.textContent = xpData.gap > 0 ? "还差 " + xpData.gap + " 经验值升到" + c.profileNextLevel : "已达最高等级，保持练习！";
     } else {
       nextLevel.textContent = "已达最高等级，保持练习！";
     }
@@ -5346,81 +5413,54 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
     if (!w.phonics || w.phonics.length === 0) return;
 
     const delay = 1000; /* 每个部分间隔1秒 */
+    const parts = w.phonics.map(p => phonemeToSpeakable(p.sound));
 
-    /* 逐个朗读发音部分并高亮（使用 onstart 确保高亮与发音同步） */
-    w.phonics.forEach((p, i) => {
-      setTimeout(() => {
-        const speakText = phonemeToSpeakable(p.sound);
-        const utter = new SpeechSynthesisUtterance(speakText);
-        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-        utter.rate = 0.5;
-        utter.onstart = () => {
-          phonicsEls.forEach(el => el.classList.remove("highlight"));
-          if (phonicsEls[i]) phonicsEls[i].classList.add("highlight");
-        };
-        speechSynthesis.speak(utter);
-      }, i * delay);
+    /* 逐个朗读发音部分并高亮（通过 SpeechService 确保同步） */
+    SpeechService.speakSequenceWithHighlight(parts, {
+      rate: 0.5,
+      delay,
+      getHighlightEls: () => phonicsEls,
+      onComplete: () => {
+        phonicsEls.forEach(el => el.classList.remove("highlight"));
+        SpeechService.speakWithHighlight(w.word, 0.7);
+      },
     });
-    
-    /* 所有部分读完后，朗读整个单词 */
-    setTimeout(() => {
-      phonicsEls.forEach(el => el.classList.remove("highlight"));
-      const utter = new SpeechSynthesisUtterance(w.word);
-      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-      utter.rate = 0.7;
-      speechSynthesis.speak(utter);
-    }, w.phonics.length * delay + 500);
   } else if (action === "syllable") {
     /* 音节拼读：点击后按音节分块高亮并朗读，最后恢复整体显示 */
     if (!w) return;
     if (typeof speechSynthesis === "undefined") return;
     speechSynthesis.cancel();
-    
+
     /* 从 look 面板获取单词元素 */
     const wordEl = document.querySelector('[data-wp-panel="look"] .wp-word');
     if (!wordEl) return;
-    
+
     const delay = 1000; /* 每个音节间隔1秒 */
-    
+
     /* 单音节单词或无音节数据：直接朗读整个单词 */
     if (!w.syllables || w.syllables.length <= 1) {
-      const utter = new SpeechSynthesisUtterance(w.word);
-      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-      utter.rate = 0.7;
-      speechSynthesis.speak(utter);
+      speechSynthesis.speak(SpeechService.create(w.word, 0.7));
       return;
     }
-    
+
     /* 多音节单词：先按音节分块显示 */
     wordEl.innerHTML = w.syllables.map(syl =>
       `<span class="wp-word-part">${syl}</span>`
     ).join("");
-    
+
     const wordParts = wordEl.querySelectorAll(".wp-word-part");
-    
-    /* 逐个朗读音节并高亮（使用 onstart 确保高亮与发音同步） */
-    w.syllables.forEach((syl, i) => {
-      setTimeout(() => {
-        const utter = new SpeechSynthesisUtterance(syl);
-        utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-        utter.rate = 0.5;
-        utter.onstart = () => {
-          wordParts.forEach(el => el.classList.remove("highlight"));
-          if (wordParts[i]) wordParts[i].classList.add("highlight");
-        };
-        speechSynthesis.speak(utter);
-      }, i * delay);
+
+    /* 逐个朗读音节并高亮（通过 SpeechService 确保同步） */
+    SpeechService.speakSequenceWithHighlight(w.syllables, {
+      rate: 0.5,
+      delay,
+      getHighlightEls: () => wordParts,
+      onComplete: () => {
+        wordParts.forEach(el => el.classList.remove("highlight"));
+        wordEl.innerHTML = w.word;
+        SpeechService.speakWithHighlight(w.word, 0.7);
+      },
     });
-    
-    /* 所有音节读完后，朗读整个单词并恢复整体显示 */
-    setTimeout(() => {
-      wordParts.forEach(el => el.classList.remove("highlight"));
-      wordEl.innerHTML = w.word;
-      const utter = new SpeechSynthesisUtterance(w.word);
-      utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-      utter.rate = 0.7;
-      speechSynthesis.speak(utter);
-    }, w.syllables.length * delay + 500);
   } else if (action === "star") {
     /* 收藏：切换收藏状态 */
     if (!w) return;
@@ -10242,10 +10282,7 @@ function showToast(msg, duration) {
     navigator.vibrate?.([10, 60, 10, 60, 10]);
 
     /* 保存累积经验值（红心数量联动到我的页经验条） */
-    try {
-      const currentXp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
-      STORE.set(STORE.KEYS.LESSON_XP, currentXp + energy);
-    } catch {}
+    UserState.addXp(energy);
 
     /* 停顿后进入下一课 */
     setTimeout(() => {
