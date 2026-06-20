@@ -27,6 +27,7 @@ const STORE = {
     WEAK_POINTS:           "yks_weak_points",
     GRAMMAR_TRAINING:      "yks_grammar_training",
     LEARNED_ROOTS:         "yks_learned_roots",
+    LESSON_XP:             "yks_lesson_xp",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */

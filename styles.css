@@ -12757,7 +12757,7 @@ svg {
 
 /* 鈹€鈹€ 鍙ｈ闄粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
-  min-height: 127px;
+  min-height: 157px;
   background:
     radial-gradient(circle at 88% 16%, rgba(var(--wheat-rgb), 0.18), transparent 25%),
     linear-gradient(135deg, rgba(var(--paper-rgb), 0.98), rgba(var(--moss-100-rgb), 0.78)),

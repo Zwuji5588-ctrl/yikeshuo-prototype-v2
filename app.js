@@ -3752,10 +3752,20 @@ const applyUserLevel = (level) => {
   const heroPct = document.getElementById("heroProgressText");
 
   if (heroLevel) heroLevel.textContent = c.heroLevel;
-  if (heroDay) heroDay.textContent = c.heroDay;
-  if (heroTitle) heroTitle.textContent = c.heroTitle;
+
+  /* 联动真实连续天数 */
+  const realStreak = getStreak();
+  if (heroDay) heroDay.textContent = realStreak > 0 ? `第 ${realStreak} 天` : c.heroDay;
+
+  /* 联动真实课程主题 */
+  let realTheme = "";
+  try {
+    const themeData = STORE.getJSON(STORE.KEYS.CURRENT_THEME);
+    if (themeData && themeData.theme) realTheme = themeData.theme;
+  } catch {}
+  if (heroTitle) heroTitle.textContent = realTheme || c.heroTitle;
   if (heroDesc) heroDesc.textContent = c.heroDesc;
-  
+
   /* 优先使用真实学习进度，若无则使用默认值 */
   let progress = c.heroProgress;
   try {
@@ -3764,7 +3774,7 @@ const applyUserLevel = (level) => {
       progress = progressData.progress;
     }
   } catch {}
-  
+
   if (heroBar) heroBar.style.width = progress + "%";
   if (heroPct) {
     heroPct.textContent = "今日进度 " + progress + "%";
@@ -3824,12 +3834,19 @@ const applyUserLevel = (level) => {
   const nextLevel = document.getElementById("profileNextLevel");
 
   if (badge) badge.textContent = c.profileBadge;
-  if (xpBar) xpBar.style.width = c.profileXpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + c.profileXpCurrent + "/" + c.profileXpMax);
+
+  /* 联动红心数据到经验条：从 LESSON_XP 读取累积经验值 */
+  const cumulativeXp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
+  const xpMax = c.profileXpMax || 2000;
+  const xpCurrent = cumulativeXp > 0 ? cumulativeXp : c.profileXpCurrent;
+  const xpPercent = Math.min(Math.round((xpCurrent / xpMax) * 100), 100);
+
+  if (xpBar) xpBar.style.width = xpPercent + "%";
+  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + xpCurrent + "/" + xpMax);
   if (nextLevel) {
     if (c.profileNextLevel) {
-      const gap = c.profileXpMax - c.profileXpCurrent;
-      nextLevel.textContent = "还差 " + gap + " 经验值升到" + c.profileNextLevel;
+      const gap = xpMax - xpCurrent;
+      nextLevel.textContent = gap > 0 ? "还差 " + gap + " 经验值升到" + c.profileNextLevel : "已达最高等级，保持练习！";
     } else {
       nextLevel.textContent = "已达最高等级，保持练习！";
     }
@@ -5324,37 +5341,23 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
     if (!w) return;
     if (typeof speechSynthesis === "undefined") return;
     speechSynthesis.cancel();
-    
-    /* 音标到可读文字的映射（用于语音合成） */
-    const phonemeToWord = {
-      "/s/": "ess", "/z/": "zee", "/ʃ/": "sh", "/ʒ/": "zh",
-      "/t/": "tee", "/d/": "dee", "/k/": "kay", "/g/": "gee",
-      "/p/": "pee", "/b/": "bee", "/f/": "eff", "/v/": "vee",
-      "/θ/": "th", "/ð/": "th", "/h/": "h", "/m/": "em",
-      "/n/": "en", "/ŋ/": "ng", "/l/": "el", "/r/": "ar",
-      "/w/": "w", "/j/": "y", "/tʃ/": "ch", "/dʒ/": "j",
-      "/tr/": "tr", "/dr/": "dr", "/ts/": "ts", "/dz/": "dz",
-      "/iː/": "ee", "/ɪ/": "i", "/e/": "eh", "/æ/": "ae",
-      "/ɜː/": "ur", "/ə/": "uh", "/ʌ/": "u", "/uː/": "oo",
-      "/ʊ/": "oo", "/ɔː/": "aw", "/ɒ/": "o", "/ɑː/": "ah",
-      "/eɪ/": "ay", "/aɪ/": "eye", "/ɔɪ/": "oy", "/əʊ/": "oh",
-      "/aʊ/": "ow", "/ɪə/": "ear", "/eə/": "air", "/ʊə/": "oor"
-    };
-    
+
     const phonicsEls = document.querySelectorAll('[data-wp-panel="look"] .phonics-letter');
     if (!w.phonics || w.phonics.length === 0) return;
-    
+
     const delay = 1000; /* 每个部分间隔1秒 */
-    
-    /* 逐个朗读发音部分并高亮 */
+
+    /* 逐个朗读发音部分并高亮（使用 onstart 确保高亮与发音同步） */
     w.phonics.forEach((p, i) => {
       setTimeout(() => {
-        phonicsEls.forEach(el => el.classList.remove("highlight"));
-        if (phonicsEls[i]) phonicsEls[i].classList.add("highlight");
-        const speakText = phonemeToWord[p.sound] || p.sound.replace(/\//g, "");
+        const speakText = phonemeToSpeakable(p.sound);
         const utter = new SpeechSynthesisUtterance(speakText);
         utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
         utter.rate = 0.5;
+        utter.onstart = () => {
+          phonicsEls.forEach(el => el.classList.remove("highlight"));
+          if (phonicsEls[i]) phonicsEls[i].classList.add("highlight");
+        };
         speechSynthesis.speak(utter);
       }, i * delay);
     });
@@ -5395,14 +5398,16 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
     
     const wordParts = wordEl.querySelectorAll(".wp-word-part");
     
-    /* 逐个朗读音节并高亮 */
+    /* 逐个朗读音节并高亮（使用 onstart 确保高亮与发音同步） */
     w.syllables.forEach((syl, i) => {
       setTimeout(() => {
-        wordParts.forEach(el => el.classList.remove("highlight"));
-        if (wordParts[i]) wordParts[i].classList.add("highlight");
         const utter = new SpeechSynthesisUtterance(syl);
         utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
         utter.rate = 0.5;
+        utter.onstart = () => {
+          wordParts.forEach(el => el.classList.remove("highlight"));
+          if (wordParts[i]) wordParts[i].classList.add("highlight");
+        };
         speechSynthesis.speak(utter);
       }, i * delay);
     });
@@ -5452,14 +5457,14 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   }
 });
 
-/* ── 音标点击发音 ── */
+/* ── 音标点击发音（朗读整个单词，而非音标符号） ── */
 document.querySelectorAll(".wp-phonetic")?.forEach(el => {
   el.addEventListener("click", function() {
     const w = wpDeck[wpIndex];
-    if (!w || !w.phonetic || typeof speechSynthesis === "undefined") return;
-    
+    if (!w || !w.word || typeof speechSynthesis === "undefined") return;
+
     speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(w.phonetic);
+    const utter = new SpeechSynthesisUtterance(w.word);
     utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
     utter.rate = 0.7;
     speechSynthesis.speak(utter);
@@ -5470,12 +5475,13 @@ document.querySelectorAll(".wp-phonetic")?.forEach(el => {
 document.querySelector(".wp-phonics")?.addEventListener("click", function(e) {
   const letterEl = e.target.closest(".phonics-letter");
   if (!letterEl) return;
-  
+
   const sound = letterEl.dataset.sound;
   if (!sound || typeof speechSynthesis === "undefined") return;
-  
+
   speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(sound);
+  const speakText = phonemeToSpeakable(sound);
+  const utter = new SpeechSynthesisUtterance(speakText);
   utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
   utter.rate = 0.7;
   speechSynthesis.speak(utter);
@@ -5781,6 +5787,29 @@ if (wpPage) {
 /* ════════════════════════════════════════════
    音标专项页 (phonetics) — 分类浏览
    ════════════════════════════════════════════ */
+
+/* 音标到可读文字的全局映射（语音合成无法直接朗读音标符号） */
+const PHONEME_TO_WORD = {
+  "/s/": "ess", "/z/": "zee", "/ʃ/": "sh", "/ʒ/": "zh",
+  "/t/": "tee", "/d/": "dee", "/k/": "kay", "/g/": "gee",
+  "/p/": "pee", "/b/": "bee", "/f/": "eff", "/v/": "vee",
+  "/θ/": "th", "/ð/": "th", "/h/": "h", "/m/": "em",
+  "/n/": "en", "/ŋ/": "ng", "/l/": "el", "/r/": "ar",
+  "/w/": "w", "/j/": "y", "/tʃ/": "ch", "/dʒ/": "j",
+  "/tr/": "tr", "/dr/": "dr", "/ts/": "ts", "/dz/": "dz",
+  "/iː/": "ee", "/ɪ/": "i", "/i/": "ee", "/e/": "eh", "/æ/": "ae",
+  "/ɜː/": "ur", "/ə/": "uh", "/ʌ/": "u", "/uː/": "oo",
+  "/ʊ/": "oo", "/ɔː/": "aw", "/ɒ/": "o", "/ɑː/": "ah",
+  "/ɑːr/": "ar", "/ɔːl/": "all", "/ər/": "er",
+  "/eɪ/": "ay", "/aɪ/": "eye", "/ɔɪ/": "oy", "/əʊ/": "oh",
+  "/aʊ/": "ow", "/ɪə/": "ear", "/eə/": "air", "/ʊə/": "oor"
+};
+
+/* 将音标转换为语音合成可读的文字 */
+const phonemeToSpeakable = (sound) => {
+  if (!sound) return "";
+  return PHONEME_TO_WORD[sound] || sound.replace(/\//g, "");
+};
 
 const phonemeData = {
   "iː": { hint: "前高长元音，嘴角向两边拉开，舌尖抵下齿。", word: "see", phonetic: "/siː/", meaning: "v. 看见" },
@@ -6088,10 +6117,11 @@ document.querySelector(".phonetics-detail-listen")?.addEventListener("click", fu
   this.querySelector("span").textContent = "正在播放...";
   this.disabled = true;
 
-  const phoneme = document.querySelector(".phonetics-detail-phoneme")?.textContent?.replace(/\//g, "").trim();
-  if (phoneme && typeof speechSynthesis !== "undefined") {
+  const phoneme = document.querySelector(".phonetics-detail-phoneme")?.textContent?.trim();
+  const speakText = phonemeToSpeakable(phoneme);
+  if (speakText && typeof speechSynthesis !== "undefined") {
     speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(phoneme);
+    const utter = new SpeechSynthesisUtterance(speakText);
     utter.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
     utter.rate = 0.7;
     utter.onend = () => {
@@ -6707,8 +6737,9 @@ document.querySelector(".eb-list")?.addEventListener("click", (e) => {
   } else if (text === "重新练习") {
     const ebCat = card?.dataset?.ebCat;
     const phoneme = card?.dataset?.ebPhoneme;
-    
+
     if (ebCat === 'pronounce' && phoneme) {
+      /* 发音错误 → 跳转对应音标练习页 */
       switchPage("phonetics");
       setTimeout(() => {
         const phonemeBtn = document.querySelector(`.phonetics-phonemes button[data-phoneme="${phoneme}"]`);
@@ -6716,15 +6747,35 @@ document.querySelector(".eb-list")?.addEventListener("click", (e) => {
           phonemeBtn.click();
         }
       }, 300);
+    } else if (ebCat === 'grammar') {
+      /* 语法错误 → 跳转语法训练页 */
+      switchPage("grammar-training");
     } else {
+      /* 单词/拼写/搭配错误 → 跳转单词练习页 */
       switchPage("word-practice");
     }
   }
 });
 
-/* retry all */
+/* retry all — 根据错题本内容智能跳转 */
 document.querySelector(".eb-retry-all")?.addEventListener("click", () => {
-  switchPage("word-practice");
+  let hasGrammar = false;
+  let hasPronounce = false;
+  try {
+    const ebData = JSON.parse(STORE.get(STORE.KEYS.ERRORBOOK));
+    const activeErrors = (ebData?.errors || []).filter(e => !e.mastered);
+    hasGrammar = activeErrors.some(e => e.cat === "grammar");
+    hasPronounce = activeErrors.some(e => e.cat === "pronounce");
+  } catch {}
+
+  /* 优先级：语法错误 → 语法训练；发音错误 → 音标练习；其他 → 单词练习 */
+  if (hasGrammar) {
+    switchPage("grammar-training");
+  } else if (hasPronounce) {
+    switchPage("phonetics");
+  } else {
+    switchPage("word-practice");
+  }
 });
 
 /* enter hook */
@@ -8900,9 +8951,9 @@ const badgeDefs = [
 /* ── 获取真实学习数据 ── */
 const getLearningStats = () => {
   let streak = 0;
+  const today = new Date().toISOString().slice(0, 10);
   try {
     const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
-    const today = new Date().toISOString().slice(0, 10);
     if (data.lastDate === today) {
       streak = data.days;
     } else {
@@ -9044,7 +9095,7 @@ const badgeGrid = document.getElementById("badgeModalGrid");
 const badgeDetail = document.getElementById("badgeDetail");
 const badgeModalSub = document.getElementById("badgeModalSub");
 
-const renderBadgeGrid = () => {
+function renderBadgeGrid() {
   if (!badgeGrid) return;
   syncBadgeStatus();
   const unlocked = countUnlockedBadges();
@@ -9122,26 +9173,30 @@ const closeBadgeDetail = () => {
 document.querySelector(".badge-detail-back")?.addEventListener("click", closeBadgeDetail);
 
 /* ── 打开/关闭总览弹窗 ── */
-const openBadgeModal = () => {
+function openBadgeModal() {
   if (!badgeModal || !screen) return;
   renderBadgeGrid();
   screen.classList.remove("badge-detail-open");
   badgeDetailSheet?.setAttribute("hidden", "");
   badgeModal.removeAttribute("hidden");
-  screen.classList.add("badge-open");
-};
+  /* 使用 requestAnimationFrame 确保 display:flex 生效后再触发 transform 过渡 */
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      screen.classList.add("badge-open");
+    });
+  });
+}
 window.openBadgeModal = openBadgeModal;
 
-const closeBadgeModal = () => {
+function closeBadgeModal() {
   screen?.classList.remove("badge-open", "badge-detail-open");
   setTimeout(() => {
     badgeModal?.setAttribute("hidden", "");
     badgeDetailSheet?.setAttribute("hidden", "");
   }, 360);
-};
+}
 
-/* "全部" 按钮 */
-document.getElementById("badgeAllBtn")?.addEventListener("click", openBadgeModal);
+/* "全部" 按钮 — 通过 document 级事件委托处理（见 [data-action="open-badge"]），此处无需重复绑定 */
 
 /* 已解锁徽章点击 → 打开总览弹窗 */
 document.querySelector(".badge-grid")?.addEventListener("click", (e) => {
@@ -10185,6 +10240,12 @@ function showToast(msg, duration) {
     setTimeout(() => { card.style.transform = ""; }, 300);
     showToast(doneGoal ? "完成：" + doneGoal + " 🎉" : "太棒了！完成一课 🎉", 2200);
     navigator.vibrate?.([10, 60, 10, 60, 10]);
+
+    /* 保存累积经验值（红心数量联动到我的页经验条） */
+    try {
+      const currentXp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
+      STORE.set(STORE.KEYS.LESSON_XP, currentXp + energy);
+    } catch {}
 
     /* 停顿后进入下一课 */
     setTimeout(() => {
