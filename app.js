@@ -5237,7 +5237,8 @@ let wpIndex = 0;
 const wpDone = new Set();
 const wpReview = new Set();
 let wpTotal = wpDeck.length;
-let wpRealTotal = 6;
+/* wpRealTotal：用户实际学过的词数（从 STORE 读取，无则用词库总数兜底） */
+let wpRealTotal = wpDeck.length;
 let wpCurrentMode = "look";
 
 /* ── 模式切换 ── */
