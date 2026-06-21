@@ -7422,6 +7422,69 @@ svg {
   color: var(--paper);
 }
 
+/* ── Onboarding 邀请码输入区 ── */
+.invite-code-section {
+  margin-top: 22px;
+  padding: 16px;
+  border: 1px solid rgba(var(--border-rgb), 0.5);
+  border-radius: 18px;
+  background: rgba(var(--paper-rgb), 0.6);
+}
+
+.invite-code-title {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.invite-code-input-wrap {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.invite-code-input-wrap input {
+  flex: 1;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--border-rgb), 0.72);
+  border-radius: 12px;
+  background: rgba(var(--paper-rgb), 0.95);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.invite-code-input-wrap input:focus {
+  outline: none;
+  border-color: var(--moss-600);
+  box-shadow: 0 0 0 3px rgba(var(--moss-rgb, 34, 197, 94), 0.15);
+}
+
+.invite-code-input-wrap button {
+  height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 12px;
+  background: var(--moss-600);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.invite-code-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #c0392b;
+}
+
+.invite-code-hint.valid {
+  color: var(--moss-600);
+}
+
 .level-test-card {
   min-height: 248px;
   margin-top: 22px;
@@ -13729,6 +13792,53 @@ svg {
   border-color: rgba(var(--primary-rgb),0.3);
   color: var(--moss-600);
 }
+
+/* ── 音标锁定样式（免费用户前4个之后锁定） ── */
+.phonetics-phonemes button.phonetic-locked,
+[data-phoneme].phonetic-locked {
+  opacity: 0.6;
+  position: relative;
+}
+
+[data-phoneme].phonetic-locked .phonetic-lock-icon {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 10px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+/* ── 词根锁定样式（免费用户前10个之后锁定） ── */
+.root-item.root-locked {
+  opacity: 0.6;
+  position: relative;
+}
+
+.root-item.root-locked .root-lock-icon {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+/* ── 错题本锁定样式（免费用户前10条之后锁定） ── */
+.eb-item.eb-item-locked {
+  opacity: 0.6;
+  position: relative;
+}
+
+.eb-item.eb-item-locked .eb-lock-icon {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.85;
+}
 .page-phonetics .phonetics-detail {
   background: rgba(var(--paper-rgb),0.98);
   border-color: rgba(var(--border-rgb),0.86);
@@ -13963,6 +14073,7 @@ svg {
 }
 
 /* 鈹€鈹€ 浼氬憳璐拱�?鈹€鈹€ */
+/* 会员购买 */
 .member-hero {
   margin: 0 20px 6px;
   padding: 4px 0 12px;
@@ -13989,7 +14100,7 @@ svg {
   opacity: .66;
 }
 
-/* 瀵规瘮琛?*/
+/* 对比表 */
 .member-compare {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -14053,7 +14164,7 @@ svg {
   background: rgba(var(--primary-rgb), 0.04);
 }
 
-/* 瀹氫环閫夋嫨 */
+/* 定价选择 */
 .member-pricing {
   display: flex;
   gap: var(--spacing-xs);
@@ -14107,7 +14218,7 @@ svg {
   display: none;
 }
 
-/* 鎿嶄綔鎸夐挳 */
+/* 操作按钮 */
 .member-actions {
   margin: 0 16px 8px;
   display: flex;
@@ -14135,7 +14246,7 @@ svg {
   opacity: 1;
 }
 
-/* 娉曞緥鏉℃ */
+/* 法律条款 */
 .member-fine-print {
   margin: 0 20px 12px;
   text-align: center;
@@ -17293,10 +17404,9 @@ svg {
   border: 1px solid rgba(34, 197, 94, 0.2);
 }
 
-/* === 进度条 === */
+/* === 进度条（已隐藏） === */
 .gt-progress {
-  padding: 0 4px;
-  margin-top: 4px;
+  display: none;
 }
 
 .gt-progress-track {
@@ -17350,4 +17460,164 @@ svg {
 .page-practice .accent-lavender .training-icon {
   background: rgba(167, 139, 250, 0.16);
   color: #7c3aed;
+}
+
+/* ═══ 邀请好友卡片 ═══ */
+.invite-card {
+  margin: 16px;
+  padding: 22px 20px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(var(--moss-500-rgb), 0.18), transparent 32%),
+    rgba(var(--paper-rgb), 0.92);
+  border: 1px solid rgba(var(--moss-500-rgb), 0.25);
+  box-shadow: var(--shadow-md);
+}
+
+.invite-card-head h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.invite-card-head p {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 20px;
+}
+
+.invite-code-box {
+  margin: 14px 0 18px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: rgba(var(--moss-500-rgb), 0.08);
+  border: 1px dashed rgba(var(--moss-500-rgb), 0.4);
+  text-align: center;
+}
+
+.invite-code-box .label {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.invite-code-box .code {
+  display: block;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 4px;
+  color: var(--moss-600);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.invite-copy-btn {
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 14px;
+  background: var(--moss-600);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: opacity 0.2s;
+}
+
+.invite-copy-btn.copied {
+  background: var(--moss-600);
+  opacity: 0.85;
+}
+
+/* 状态二/三：低调一行样式 */
+.invite-card.compact {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(var(--paper-rgb), 0.7);
+  border: 1px solid rgba(var(--border-rgb), 0.4);
+  box-shadow: none;
+}
+
+.invite-card.compact .invite-compact-text {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 18px;
+  flex: 1;
+}
+
+.invite-card.compact .invite-compact-btn {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--moss-500-rgb), 0.4);
+  border-radius: 10px;
+  background: rgba(var(--moss-500-rgb), 0.08);
+  color: var(--moss-600);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 邀请页面容器 */
+.page-invite {
+  padding-bottom: 40px;
+}
+
+.invite-page-hero {
+  padding: 28px 20px 8px;
+  text-align: center;
+}
+
+.invite-page-hero h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.invite-page-hero p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 20px;
+}
+
+.invite-rules {
+  margin: 18px 16px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(var(--paper-rgb), 0.7);
+  border: 1px solid rgba(var(--border-rgb), 0.4);
+}
+
+.invite-rules h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.invite-rules li {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 22px;
+  margin-bottom: 4px;
+  list-style: none;
+  padding-left: 18px;
+  position: relative;
+}
+
+.invite-rules li::before {
+  content: "•";
+  position: absolute;
+  left: 4px;
+  color: var(--moss-600);
+  font-weight: 700;
 }

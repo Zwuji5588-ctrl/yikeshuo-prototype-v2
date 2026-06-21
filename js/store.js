@@ -28,6 +28,12 @@ const STORE = {
     GRAMMAR_TRAINING:      "yks_grammar_training",
     LEARNED_ROOTS:         "yks_learned_roots",
     LESSON_XP:             "yks_lesson_xp",
+    GROWTH_RECORD:         "yks_growth_record",
+    USER_ID:               "yks_user_id",
+    INVITE_RECORDS:        "yks_invite_records",
+    MEMBERSHIP:            "yks_membership",
+    DAILY_LESSONS:         "yks_daily_lessons",
+    DAILY_AI_CONVERSATIONS: "yks_daily_ai_conv",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */
@@ -98,6 +104,23 @@ const STORE = {
   remove(key) {
     try {
       localStorage.removeItem(key);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  /** 清除所有 yks_ 前缀的学习数据 */
+  clear() {
+    try {
+      const keysToRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("yks_")) {
+          keysToRemove.push(key);
+        }
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
       return true;
     } catch {
       return false;

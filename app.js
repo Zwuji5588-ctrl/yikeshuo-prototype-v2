@@ -4,6 +4,59 @@ try { STORE.migrate(); } catch(e) {}
 /* ── 加载持久化的薄弱点数据 ── */
 try { loadWeakPoints(); } catch(e) {}
 
+/* ── 全局 TTS 辅助：预加载语音列表，解决首次调用 getVoices 为空的问题 ── */
+const TTSService = {
+  _voices: [],
+  _ready: false,
+  init() {
+    if (typeof speechSynthesis === "undefined") return;
+    const load = () => {
+      this._voices = speechSynthesis.getVoices() || [];
+      this._ready = this._voices.length > 0;
+    };
+    load();
+    if (typeof speechSynthesis.onvoiceschanged !== "undefined") {
+      speechSynthesis.onvoiceschanged = load;
+    }
+    /* 兜底：部分浏览器需要触发一次才加载 */
+    setTimeout(load, 100);
+    setTimeout(load, 500);
+  },
+  /** 根据语言标签匹配最佳语音 */
+  pickVoice(lang) {
+    if (!this._voices.length) {
+      this._voices = speechSynthesis.getVoices() || [];
+    }
+    /* 精确匹配 */
+    let v = this._voices.find(v => v.lang === lang);
+    if (v) return v;
+    /* 同语言前缀匹配（如 en-GB 匹配 en-GB-*） */
+    const prefix = lang.split('-')[0];
+    v = this._voices.find(v => v.lang === prefix || v.lang.startsWith(prefix + '-'));
+    if (v) return v;
+    /* 大小写不敏感匹配 */
+    v = this._voices.find(v => v.lang.toLowerCase() === lang.toLowerCase());
+    return v || null;
+  },
+  /** 朗读文本，可指定语言和速率 */
+  speak(text, lang, rate) {
+    if (typeof speechSynthesis === "undefined") return false;
+    try {
+      speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang || 'en-US';
+      utter.rate = rate || 0.9;
+      const voice = this.pickVoice(utter.lang);
+      if (voice) utter.voice = voice;
+      speechSynthesis.speak(utter);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+};
+TTSService.init();
+
 /* ── 跟读序列（必须在其他脚本使用前初始化） ── */
 const speakSequence = [
   { type: "word",  text: "my",      label: "跟读这个词",   hint: "注意 /aɪ/ 双元音，嘴巴从大到小" },
@@ -910,6 +963,100 @@ function syncGrowthRecord() {
 }
 
 /* ── 成长记录弹窗 ── */
+
+/* 成长记录数据模型 — 对接真实学习数据 */
+const GrowthRecord = {
+  /** 获取成长记录数据 */
+  getData() {
+    return STORE.getJSON(STORE.KEYS.GROWTH_RECORD, {
+      firstSpeakDate: null,
+      firstSpeakScore: 0,
+      scores: { pronunciation: [], fluency: [], duration: [], vocabulary: [] },
+    });
+  },
+
+  /** 记录一次练习成绩 */
+  recordScore(metric, score) {
+    const data = this.getData();
+    const today = new Date().toISOString().slice(0, 10);
+    if (!data.firstSpeakDate) {
+      data.firstSpeakDate = today;
+      data.firstSpeakScore = score;
+    }
+    if (!data.scores[metric]) data.scores[metric] = [];
+    data.scores[metric].push({ date: today, score });
+    if (data.scores[metric].length > 36) data.scores[metric].shift();
+    STORE.setJSON(STORE.KEYS.GROWTH_RECORD, data);
+  },
+
+  /** 获取指定指标的首次成绩 */
+  getFirstScore(metric) {
+    const data = this.getData();
+    const scores = data.scores[metric] || [];
+    return scores.length > 0 ? scores[0].score : 0;
+  },
+
+  /** 获取指定指标的最近成绩 */
+  getLatestScore(metric) {
+    const data = this.getData();
+    const scores = data.scores[metric] || [];
+    return scores.length > 0 ? scores[scores.length - 1].score : 0;
+  },
+
+  /** 计算指定指标的提升百分比 */
+  getImprovement(metric) {
+    const first = this.getFirstScore(metric);
+    const latest = this.getLatestScore(metric);
+    if (first === 0) return 0;
+    return Math.round(((latest - first) / first) * 100);
+  },
+
+  /** 获取第一次开口日期 */
+  getFirstSpeakDate() {
+    const data = this.getData();
+    return data.firstSpeakDate;
+  },
+
+  /** 获取指定指标的时间轴内容 */
+  getTimeline(metric) {
+    const data = this.getData();
+    const metricLabels = {
+      pronunciation: { first: '首次发音', latest: '发音稳定度', unit: '分' },
+      fluency: { first: '首次流利度', latest: '流利度', unit: '分' },
+      duration: { first: '首次开口时长', latest: '开口时长', unit: '秒' },
+      vocabulary: { first: '首次词汇量', latest: '词汇量', unit: '词' },
+    };
+    const label = metricLabels[metric] || metricLabels.pronunciation;
+    const firstScore = this.getFirstScore(metric);
+    const latestScore = this.getLatestScore(metric);
+    const improvement = this.getImprovement(metric);
+    const streak = getStreak();
+
+    return [
+      {
+        day: 1,
+        date: data.firstSpeakDate || 'Day 1',
+        title: label.first,
+        hint: firstScore > 0 ? `${label.unit === '秒' ? firstScore + 's' : firstScore + label.unit}` : '暂无数据',
+        showPlay: firstScore > 0,
+      },
+      {
+        day: 7,
+        date: '第 7 天',
+        title: streak >= 7 ? '连续学习一周' : '坚持学习中',
+        showPlay: false,
+      },
+      {
+        day: 'today',
+        date: '今天',
+        title: `${label.latest}${improvement >= 0 ? '提升' : '变化'} ${Math.abs(improvement)}%`,
+        hint: latestScore > 0 ? `${label.unit === '秒' ? latestScore + 's' : latestScore + label.unit}` : '',
+        showPlay: latestScore > 0,
+      },
+    ];
+  },
+};
+
 function openGrowthDetail() {
   const metric = getGrowthMetric();
   const range = getGrowthRange();
@@ -925,6 +1072,9 @@ function openGrowthDetail() {
   const streak = getGrowthStreak();
   const detailBadge = document.getElementById('grDetailStreak');
   if (detailBadge) detailBadge.textContent = '已坚持 ' + streak + ' 天';
+
+  /* 渲染指标对应的时间轴 */
+  renderGrowthTimeline(metric);
   
   const sheet = document.getElementById('grDetailSheet');
   if (sheet) {
@@ -933,6 +1083,27 @@ function openGrowthDetail() {
     sheet.classList.add('open');
     document.querySelector('.screen')?.classList.add('sheet-open');
   }
+}
+
+/* 根据指标渲染时间轴 */
+function renderGrowthTimeline(metric) {
+  const timeline = document.getElementById('grDetailTimeline');
+  if (!timeline) return;
+  const items = GrowthRecord.getTimeline(metric);
+  timeline.innerHTML = items.map(item => `
+    <div class="gr-tl-item" data-day="${item.day}">
+      <div class="gr-tl-dot${item.day === 'today' ? ' active' : ''}"></div>
+      <div class="gr-tl-content">
+        <span class="gr-tl-date">${item.date}</span>
+        <strong>${item.title}</strong>
+        ${item.hint ? `<span class="gr-tl-hint">${item.hint}</span>` : ''}
+        ${item.showPlay ? `<button class="gr-tl-play" type="button" aria-label="播放录音">
+          <svg viewBox="0 0 24 24"><polygon points="8,5 19,12 8,19"/></svg>
+          ${item.day === 'today' ? '播放对比' : '听听当时的发音'}
+        </button>` : ''}
+      </div>
+    </div>
+  `).join('');
 }
 
 function closeGrowthDetail() {
@@ -1550,8 +1721,12 @@ document.addEventListener('click', (e) => {
       return;
     }
   }
-  /* 折叠卡片点击 → 打开弹窗 */
+  /* 折叠卡片点击 → 打开弹窗（免费用户触发升级弹窗） */
   if (e.target.closest('#growthRecordCard')) {
+    if (typeof Membership !== "undefined" && !Membership.isMember()) {
+      showUpgradeModal("记录每天进步，看见自己的成长轨迹");
+      return;
+    }
     openGrowthDetail();
     return;
   }
@@ -1586,6 +1761,7 @@ document.addEventListener('click', (e) => {
     const range = getGrowthRange();
     renderGrowthChart(metric, range, 'grDetail');
     renderGrowthChart(metric, range, 'gr');
+    renderGrowthTimeline(metric);
     return;
   }
   /* 时间轴播放按钮 */
@@ -2444,6 +2620,10 @@ function initGrammarTraining() {
     closeGtKeyboard();
     showGrammarFeedback(answer === correctAnswer, currentQ);
   }
+
+  /* 暴露为全局，供 phone-keyboard 事件处理器调用 */
+  window.submitGtInput = submitGtInput;
+  window.closeGtKeyboard = closeGtKeyboard;
   
   /* 下一题按钮 */
   document.getElementById("gtNextBtn")?.addEventListener("click", () => {
@@ -5719,6 +5899,9 @@ const showWPScoreCard = () => {
   scoreLabel.textContent = score >= 90 ? "发音优秀！" : score >= 80 ? "发音良好" : "继续加油";
   
   scoreCard.removeAttribute("hidden");
+  
+  /* 记录发音成绩到成长记录 */
+  GrowthRecord.recordScore('pronunciation', score);
 };
 
 /* ── 评分卡片继续按钮 ── */
@@ -6930,6 +7113,11 @@ const revealLessonSummary = () => {
   /* randomise summary score slightly */
   const scoreEl = summary?.querySelector(".summary-score strong");
   if (scoreEl) scoreEl.textContent = Math.min(99, Math.max(60, coachBaseScore + Math.floor((Math.random() - 0.4) * 8)));
+
+  /* 课程完成：记录每日课程计数 + 触发邀请奖励 */
+  try {
+    if (typeof onLessonComplete === "function") onLessonComplete();
+  } catch (e) {}
 };
 
 /* step strip click */
@@ -7378,9 +7566,17 @@ function syncVocab() {
     statEls[2].querySelector("strong").textContent = toReview;
   }
 
-  /* capacity hint */
+  /* capacity hint — 免费用户上限20个，会员无限 */
   const cap = document.querySelector(".vocab-limit span");
-  if (cap) cap.textContent = `还可保存 ${Math.max(0, 500 - total)} 个词`;
+  const capBtn = document.querySelector(".vocab-limit button");
+  if (Membership.isMember()) {
+    if (cap) cap.textContent = "会员无限收藏";
+    if (capBtn) capBtn.textContent = "已开通 ✓";
+  } else {
+    const remaining = Math.max(0, 20 - total);
+    if (cap) cap.textContent = `还可收藏 ${remaining} 个词`;
+    if (capBtn) capBtn.textContent = "升级会员 · 无限收藏";
+  }
 
   /* render word list */
   const list = document.querySelector(".word-list");
@@ -8295,16 +8491,13 @@ const ldScenes = {
   }
 };
 
-/* play button - 使用事件委托 */
+/* play button - 使用事件委托，只播放声音，不控制字幕 */
 document.addEventListener("click", function(e) {
   const btn = e.target.closest(".ld-play-btn");
   if (!btn) return;
   
   if (btn.classList.contains("playing")) {
     btn.classList.remove("playing");
-    /* hide transcript on stop */
-    document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
-    document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
     // 停止语音播放
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
@@ -8312,11 +8505,6 @@ document.addEventListener("click", function(e) {
     return;
   }
   btn.classList.add("playing");
-  /* auto-show transcript after first play */
-  setTimeout(() => {
-    document.querySelector(".ld-transcript")?.removeAttribute("hidden");
-    document.querySelector(".ld-subtitle-btn")?.classList.add("active");
-  }, 2000);
   
   // 逐句播放功能
   if ('speechSynthesis' in window) {
@@ -8343,10 +8531,7 @@ document.addEventListener("click", function(e) {
     
     const playNext = () => {
       if (currentIndex >= sentences.length || !btn.classList.contains("playing")) {
-        // 播放完成或被停止
         btn.classList.remove("playing");
-        document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
-        document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
         return;
       }
       
@@ -8356,7 +8541,6 @@ document.addEventListener("click", function(e) {
       
       utterance.onend = () => {
         currentIndex++;
-        // 每句话之间停顿500毫秒
         setTimeout(playNext, 500);
       };
       
@@ -8451,13 +8635,11 @@ document.querySelector(".ld-more")?.addEventListener("click", (e) => {
     }
   }
   
-  // 停止当前播放
+  // 停止当前播放，但不影响字幕状态
   const mainPlayBtn = document.querySelector(".ld-play-btn");
   if (mainPlayBtn) {
     mainPlayBtn.classList.remove("playing");
   }
-  document.querySelector(".ld-transcript")?.setAttribute("hidden", "");
-  document.querySelector(".ld-subtitle-btn")?.classList.remove("active");
   
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -9519,18 +9701,23 @@ function addFavorite(term, category, source) {
     let favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
     /* 避免重复收藏 */
     const exists = favorites.some(f => f.term === term);
-    if (!exists) {
-      favorites.push({
-        term,
-        category: category || "word",
-        source: source || "",
-        addedAt: Date.now()
-      });
-      STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
+    if (exists) {
       showToast("已加入收藏");
-    } else {
-      showToast("已加入收藏");
+      return;
     }
+    /* 免费用户收藏上限20个 */
+    if (!Membership.isMember() && favorites.length >= 20) {
+      showUpgradeModal("单词无限收藏");
+      return;
+    }
+    favorites.push({
+      term,
+      category: category || "word",
+      source: source || "",
+      addedAt: Date.now()
+    });
+    STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
+    showToast("已加入收藏");
   } catch {}
 }
 
@@ -9578,6 +9765,7 @@ document.querySelector(".share-actions button:not(.primary-action)")?.addEventLi
    ══════════════════════════════════════════ */
 document.getElementById("startTrialBtn")?.addEventListener("click", () => {
   showConfirm("确认开始 7 天免费试用？试用期结束后 ¥38/月，可随时取消。", "开始试用", () => {
+    Membership.startTrial();
     showToast("试用已开启，欢迎加入会员");
   });
 });
@@ -10104,6 +10292,8 @@ function showToast(msg, duration) {
     if (struggled) entry.struggles++;
     store[key] = entry;
     wordSave(store);
+    /* 记录词汇量到成长记录 */
+    GrowthRecord.recordScore('vocabulary', Object.keys(store).length);
     /* 同步更新连续天数 */
     try {
       const today = new Date().toISOString().slice(0, 10);
@@ -10587,6 +10777,15 @@ pageHooks.lesson = {
     evalBtns.forEach(b => b.classList.remove("selected"));
     this.classList.add("selected");
     
+    /* 记录流利度和开口时长到成长记录 */
+    const evalMap = { good: 85, ok: 65, bad: 40 };
+    const fluencyScore = evalMap[this.dataset.eval] || 65;
+    const speakDuration = 10 - timeLeft; /* 实际开口秒数 */
+    try {
+      GrowthRecord.recordScore('fluency', fluencyScore);
+      GrowthRecord.recordScore('duration', Math.max(1, speakDuration));
+    } catch (e) {}
+    
     setTimeout(() => {
       if (currentIndex + 1 < scenes.length) {
         loadScene(currentIndex + 1);
@@ -10729,6 +10928,13 @@ pageHooks.lesson = {
     btn.addEventListener("click", () => {
       evalBtns.forEach(b => b.classList.remove("selected"));
       btn.classList.add("selected");
+      /* 记录流利度和开口时长到成长记录 */
+      const evalMap = { good: 85, ok: 65, bad: 40 };
+      const fluencyScore = evalMap[btn.dataset.eval] || 65;
+      try {
+        GrowthRecord.recordScore('fluency', fluencyScore);
+        GrowthRecord.recordScore('duration', 3); /* 表达闯关每轮约3秒 */
+      } catch (e) {}
       setTimeout(() => {
         if (currentIndex + 1 < rounds.length) {
           loadRound(currentIndex + 1);
@@ -10828,13 +11034,7 @@ pageHooks.lesson = {
     btn.addEventListener("click", () => {
       const accent = btn.dataset.accent;
       const text = sentences[currentSentence];
-      if ("speechSynthesis" in window) {
-        speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = accent;
-        utter.rate = 0.9;
-        speechSynthesis.speak(utter);
-      }
+      TTSService.speak(text, accent, 0.9);
       btn.classList.add("playing");
       btn.innerHTML = "<span class=\"emoji emoji25b6\"></span> 播放中...";
       setTimeout(() => {
@@ -11187,6 +11387,528 @@ rootDetailBackBtn?.addEventListener("click", () => {
     }
   };
 })();
+
+/* ══════════════════════════════════════════
+   会员 & 邀请 & 限制系统
+   ══════════════════════════════════════════ */
+
+/* ── 会员状态管理 ── */
+const Membership = {
+  /** 获取会员状态 */
+  getStatus() {
+    return STORE.getJSON(STORE.KEYS.MEMBERSHIP, { isMember: false, expireDate: "" });
+  },
+  /** 判断当前是否为会员 */
+  isMember() {
+    const status = this.getStatus();
+    if (!status.isMember) return false;
+    if (!status.expireDate) return false;
+    const now = new Date();
+    const expire = new Date(status.expireDate);
+    if (isNaN(expire.getTime())) return false;
+    if (now > expire) {
+      /* 已过期，更新状态 */
+      STORE.setJSON(STORE.KEYS.MEMBERSHIP, { isMember: false, expireDate: "" });
+      return false;
+    }
+    return true;
+  },
+  /** 增加会员天数 */
+  addDays(days) {
+    const status = this.getStatus();
+    const base = (status.isMember && status.expireDate) ? new Date(status.expireDate) : new Date();
+    base.setDate(base.getDate() + days);
+    const newStatus = { isMember: true, expireDate: base.toISOString().slice(0, 10) };
+    STORE.setJSON(STORE.KEYS.MEMBERSHIP, newStatus);
+    return newStatus;
+  },
+  /** 开启试用（7天） */
+  startTrial() {
+    return this.addDays(7);
+  },
+};
+
+/* ── 用户ID & 邀请码管理 ── */
+const InviteService = {
+  /** 获取或生成用户ID */
+  getUserId() {
+    let id = STORE.get(STORE.KEYS.USER_ID);
+    if (!id) {
+      id = "YK" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
+      STORE.set(STORE.KEYS.USER_ID, id);
+    }
+    return id;
+  },
+  /** 生成邀请码：取 yks_user_id 后6位 + 随机2位字母 */
+  getInviteCode() {
+    let records = this.getRecords();
+    if (records.inviteCode) return records.inviteCode;
+    const userId = this.getUserId();
+    /* 取后6位（数字字母混合），不足则补随机字母 */
+    const tail = userId.slice(-6).toUpperCase().padEnd(6, "X");
+    const rand = String.fromCharCode(65 + Math.floor(Math.random() * 26)) +
+                 String.fromCharCode(65 + Math.floor(Math.random() * 26));
+    const code = (tail + rand).slice(0, 8);
+    records.inviteCode = code;
+    STORE.setJSON(STORE.KEYS.INVITE_RECORDS, records);
+    return code;
+  },
+  /** 获取邀请记录 */
+  getRecords() {
+    return STORE.getJSON(STORE.KEYS.INVITE_RECORDS, {
+      inviteCode: "",
+      invitedCount: 0,
+      earnedDays: 0,
+      invitedBy: "", /* 被谁的邀请码邀请 */
+    });
+  },
+  /** 验证邀请码格式（8位字母数字，不区分大小写） */
+  isValidCode(code) {
+    return /^[A-Za-z0-9]{8}$/.test(code);
+  },
+  /** 注册时输入邀请码（被邀请人） */
+  applyInviteCode(code) {
+    if (!this.isValidCode(code)) return false;
+    const records = this.getRecords();
+    if (records.invitedBy) return false; /* 已使用过邀请码 */
+    records.invitedBy = code.toUpperCase();
+    STORE.setJSON(STORE.KEYS.INVITE_RECORDS, records);
+    /* 被邀请人立即获得3天会员 */
+    Membership.addDays(3);
+    return true;
+  },
+  /** 好友完成第一课（邀请人获得7天会员） */
+  onFriendCompleteLesson(inviteCode) {
+    /* 原型中：模拟邀请人获得7天会员 */
+    /* 实际场景下这应由服务端处理，这里仅做本地模拟 */
+    const records = this.getRecords();
+    records.invitedCount = (records.invitedCount || 0) + 1;
+    records.earnedDays = (records.earnedDays || 0) + 7;
+    STORE.setJSON(STORE.KEYS.INVITE_RECORDS, records);
+    Membership.addDays(7);
+    return records;
+  },
+};
+
+/* ── 每日课程限制 ── */
+const DailyLessonLimit = {
+  /** 获取今日已完成课程数 */
+  getTodayCount() {
+    const data = STORE.getJSON(STORE.KEYS.DAILY_LESSONS, { date: "", count: 0 });
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.date !== today) {
+      /* 日期变更，重置 */
+      return 0;
+    }
+    return data.count || 0;
+  },
+  /** 增加一次完成记录 */
+  increment() {
+    const today = new Date().toISOString().slice(0, 10);
+    const data = STORE.getJSON(STORE.KEYS.DAILY_LESSONS, { date: "", count: 0 });
+    if (data.date !== today) {
+      STORE.setJSON(STORE.KEYS.DAILY_LESSONS, { date: today, count: 1 });
+    } else {
+      STORE.setJSON(STORE.KEYS.DAILY_LESSONS, { date: today, count: (data.count || 0) + 1 });
+    }
+  },
+  /** 判断免费用户是否还能继续学习 */
+  canLearn() {
+    if (Membership.isMember()) return true;
+    return this.getTodayCount() < 2;
+  },
+};
+
+/* ── 升级弹窗：复用现有会员页 ── */
+function showUpgradeModal(subtitle) {
+  /* 沿用现有会员介绍页面，通过副标题提示 */
+  const hero = document.querySelector(".page-member .member-hero p");
+  if (hero && subtitle) {
+    hero.dataset.originalText = hero.dataset.originalText || hero.textContent;
+    hero.textContent = subtitle;
+    /* 5秒后恢复 */
+    setTimeout(() => {
+      if (hero.dataset.originalText) {
+        hero.textContent = hero.dataset.originalText;
+      }
+    }, 5000);
+  }
+  switchPage("member");
+}
+
+/* ── 邀请卡片渲染 ── */
+function renderInviteCard() {
+  const container = document.getElementById("inviteCardContainer");
+  if (!container) return;
+
+  const records = InviteService.getRecords();
+  const isMember = Membership.isMember();
+  const inviteCode = InviteService.getInviteCode();
+  const invitedCount = records.invitedCount || 0;
+
+  let html = "";
+  if (invitedCount === 0) {
+    /* 状态一：未邀请过，显示完整卡片 */
+    html = `
+      <div class="invite-card" data-state="1">
+        <div class="invite-card-head">
+          <h2>邀请好友学英语</h2>
+          <p>好友完成第一课，你得7天会员</p>
+        </div>
+        <div class="invite-code-box">
+          <span class="label">你的专属邀请码</span>
+          <span class="code">${inviteCode}</span>
+        </div>
+        <button class="invite-copy-btn" type="button" id="inviteCopyBtn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13" rx="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          复制邀请文案
+        </button>
+      </div>
+    `;
+  } else if (!isMember) {
+    /* 状态二：已邀请 + 非会员 */
+    html = `
+      <div class="invite-card compact" data-state="2">
+        <span class="invite-compact-text">已邀请 ${invitedCount} 人 · 已获得 ${records.earnedDays || 0} 天会员</span>
+        <button class="invite-compact-btn" type="button" id="inviteCopyBtn">继续邀请</button>
+      </div>
+    `;
+  } else {
+    /* 状态三：已邀请 + 已开通会员 */
+    html = `
+      <div class="invite-card compact" data-state="3">
+        <span class="invite-compact-text">已邀请 ${invitedCount} 人 · 帮助了 ${invitedCount} 位朋友免费体验</span>
+        <button class="invite-compact-btn" type="button" id="inviteCopyBtn">继续邀请</button>
+      </div>
+    `;
+  }
+
+  container.innerHTML = html;
+
+  /* 绑定复制按钮 */
+  const copyBtn = document.getElementById("inviteCopyBtn");
+  copyBtn?.addEventListener("click", () => {
+    const text = `我在用亦可说学英语，用我的邀请码 ${inviteCode} 注册，你得3天会员！`;
+    copyToClipboard(text);
+    const original = copyBtn.innerHTML;
+    copyBtn.innerHTML = "已复制 ✓";
+    copyBtn.classList.add("copied");
+    setTimeout(() => {
+      copyBtn.innerHTML = original;
+      copyBtn.classList.remove("copied");
+    }, 2000);
+  });
+}
+
+/* 复制到剪贴板（兼容方案） */
+function copyToClipboard(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) {}
+  document.body.removeChild(ta);
+}
+
+/* ── 邀请页进入钩子 ── */
+const origInviteHook = pageHooks["invite"] || {};
+pageHooks["invite"] = {
+  onEnter() {
+    renderInviteCard();
+    if (origInviteHook.onEnter) origInviteHook.onEnter();
+  },
+  onLeave() {
+    if (origInviteHook.onLeave) origInviteHook.onLeave();
+  },
+};
+
+/* ── 设置页「邀请好友」入口点击（仅点击右侧文字触发） ── */
+document.querySelector("#inviteFriendEntry em[data-action='invite']")?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  switchPage("invite");
+});
+
+/* ── Onboarding 邀请码输入 ── */
+document.getElementById("onboardingInviteSkip")?.addEventListener("click", () => {
+  finishOnboarding();
+});
+
+/* 邀请码输入实时验证 + 回车提交 */
+document.getElementById("onboardingInviteCode")?.addEventListener("input", (e) => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+});
+
+document.getElementById("onboardingInviteCode")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    const code = e.target.value.trim();
+    const hint = document.getElementById("onboardingInviteHint");
+    if (!InviteService.isValidCode(code)) {
+      if (hint) {
+        hint.textContent = "邀请码格式不对，请检查后重新输入";
+        hint.classList.remove("valid");
+        hint.hidden = false;
+      }
+      return;
+    }
+    InviteService.applyInviteCode(code);
+    if (hint) {
+      hint.textContent = "邀请码已使用，获得3天会员！";
+      hint.classList.add("valid");
+      hint.hidden = false;
+    }
+    setTimeout(() => finishOnboarding(), 800);
+  }
+});
+
+/* ── 课程入口限制：免费用户每天2节 ── */
+/* 监听课程入口点击，检查限制 */
+document.addEventListener("click", (e) => {
+  const lessonEntry = e.target.closest("[data-target='lesson'], [data-lesson-entry]");
+  if (!lessonEntry) return;
+  if (Membership.isMember()) return;
+  if (!DailyLessonLimit.canLearn()) {
+    e.preventDefault();
+    e.stopPropagation();
+    showUpgradeModal("每天无限学习不受限制");
+    return;
+  }
+}, true);
+
+/* ── 课程完成时增加计数 ── */
+/* 包装 finishOnboarding 后第一课完成逻辑，由课程完成处调用 */
+function onLessonComplete() {
+  DailyLessonLimit.increment();
+  /* 模拟：如果是被邀请用户，第一课完成后通知邀请人获得7天会员 */
+  const records = InviteService.getRecords();
+  if (records.invitedBy && records.invitedCount === 0) {
+    /* 原型中：模拟邀请人获得7天会员（实际应由服务端处理） */
+    InviteService.onFriendCompleteLesson(records.invitedBy);
+  }
+}
+
+/* ── 音标学习限制：免费用户前4个 ── */
+document.addEventListener("click", (e) => {
+  const phoneticBtn = e.target.closest("[data-phoneme]");
+  if (!phoneticBtn) return;
+  if (Membership.isMember()) return;
+  /* 获取音标在所有音标中的索引 */
+  const allPhonemes = document.querySelectorAll("[data-phoneme]");
+  const index = Array.from(allPhonemes).indexOf(phoneticBtn);
+  if (index >= 4) {
+    e.preventDefault();
+    e.stopPropagation();
+    showUpgradeModal("解锁全部44个音标");
+    return;
+  }
+}, true);
+
+/* ── 成长记录限制：免费用户触发升级弹窗 ── */
+document.addEventListener("click", (e) => {
+  const growthEntry = e.target.closest("[data-target='growth'], .growth-link, .growth-replay");
+  if (!growthEntry) return;
+  if (Membership.isMember()) return;
+  e.preventDefault();
+  e.stopPropagation();
+  showUpgradeModal("记录每天进步，看见自己的成长轨迹");
+}, true);
+
+/* ── 音标列表锁定样式 ── */
+function applyPhoneticLockStyle() {
+  const allPhonemes = document.querySelectorAll("[data-phoneme]");
+  if (Membership.isMember()) {
+    allPhonemes.forEach(el => {
+      el.classList.remove("phonetic-locked");
+      const lock = el.querySelector(".phonetic-lock-icon");
+      if (lock) lock.remove();
+    });
+    return;
+  }
+  allPhonemes.forEach((el, i) => {
+    if (i >= 4) {
+      el.classList.add("phonetic-locked");
+      if (!el.querySelector(".phonetic-lock-icon")) {
+        const lock = document.createElement("span");
+        lock.className = "phonetic-lock-icon";
+        lock.innerHTML = '<span class="emoji emoji1f510"></span>';
+        el.appendChild(lock);
+      }
+    } else {
+      el.classList.remove("phonetic-locked");
+      const lock = el.querySelector(".phonetic-lock-icon");
+      if (lock) lock.remove();
+    }
+  });
+}
+
+/* 进入音标页时应用锁定样式 */
+const origPhoneticsHook = pageHooks["phonetics"] || {};
+pageHooks["phonetics"] = {
+  onEnter() {
+    setTimeout(applyPhoneticLockStyle, 100);
+    if (origPhoneticsHook.onEnter) origPhoneticsHook.onEnter();
+  },
+  onLeave() {
+    if (origPhoneticsHook.onLeave) origPhoneticsHook.onLeave();
+  },
+};
+
+/* ── AI 对话每日限制：免费用户每天3次 ── */
+const DailyAILimit = {
+  getTodayCount() {
+    const data = STORE.getJSON(STORE.KEYS.DAILY_AI_CONVERSATIONS, { date: "", count: 0 });
+    const today = new Date().toISOString().slice(0, 10);
+    if (data.date !== today) return 0;
+    return data.count || 0;
+  },
+  increment() {
+    const today = new Date().toISOString().slice(0, 10);
+    const data = STORE.getJSON(STORE.KEYS.DAILY_AI_CONVERSATIONS, { date: "", count: 0 });
+    if (data.date !== today) {
+      STORE.setJSON(STORE.KEYS.DAILY_AI_CONVERSATIONS, { date: today, count: 1 });
+    } else {
+      STORE.setJSON(STORE.KEYS.DAILY_AI_CONVERSATIONS, { date: today, count: (data.count || 0) + 1 });
+    }
+  },
+  canUse() {
+    if (Membership.isMember()) return true;
+    return this.getTodayCount() < 3;
+  },
+};
+
+/* AI 陪练对话入口限制 */
+document.addEventListener("click", (e) => {
+  const aiEntry = e.target.closest("[data-target='coach'], [data-target='ai-buddy']");
+  if (!aiEntry) return;
+  if (Membership.isMember()) return;
+  if (!DailyAILimit.canUse()) {
+    e.preventDefault();
+    e.stopPropagation();
+    showUpgradeModal("AI 对话无限使用");
+    return;
+  }
+  /* 进入后计数一次 */
+  DailyAILimit.increment();
+}, true);
+
+/* ── 词根速记限制：免费用户前10个 ── */
+document.addEventListener("click", (e) => {
+  const rootItem = e.target.closest(".root-item");
+  if (!rootItem) return;
+  if (Membership.isMember()) return;
+  const allRoots = document.querySelectorAll(".root-item");
+  const index = Array.from(allRoots).indexOf(rootItem);
+  if (index >= 10) {
+    e.preventDefault();
+    e.stopPropagation();
+    showUpgradeModal("解锁全部词根，一次记一串单词");
+    return;
+  }
+}, true);
+
+/* 词根列表锁定样式 */
+function applyRootLockStyle() {
+  const allRoots = document.querySelectorAll(".root-item");
+  if (Membership.isMember()) {
+    allRoots.forEach(el => {
+      el.classList.remove("root-locked");
+      const lock = el.querySelector(".root-lock-icon");
+      if (lock) lock.remove();
+    });
+    return;
+  }
+  allRoots.forEach((el, i) => {
+    if (i >= 10) {
+      el.classList.add("root-locked");
+      if (!el.querySelector(".root-lock-icon")) {
+        const lock = document.createElement("span");
+        lock.className = "root-lock-icon";
+        lock.innerHTML = '<span class="emoji emoji1f510"></span>';
+        el.appendChild(lock);
+      }
+    } else {
+      el.classList.remove("root-locked");
+      const lock = el.querySelector(".root-lock-icon");
+      if (lock) lock.remove();
+    }
+  });
+}
+
+const origRootLearnHook = pageHooks["root-learn"] || {};
+pageHooks["root-learn"] = {
+  onEnter() {
+    setTimeout(applyRootLockStyle, 100);
+    if (origRootLearnHook.onEnter) origRootLearnHook.onEnter();
+  },
+  onLeave() {
+    if (origRootLearnHook.onLeave) origRootLearnHook.onLeave();
+  },
+};
+
+/* ── 错题本限制：免费用户最近10条 ── */
+function applyErrorBookLimit() {
+  if (Membership.isMember()) return;
+  const items = document.querySelectorAll(".eb-item");
+  if (items.length <= 10) return;
+  /* 免费用户只能看到前10条，第11条起触发升级 */
+  items.forEach((el, i) => {
+    if (i >= 10) {
+      el.classList.add("eb-item-locked");
+      if (!el.querySelector(".eb-lock-icon")) {
+        const lock = document.createElement("span");
+        lock.className = "eb-lock-icon";
+        lock.innerHTML = '<span class="emoji emoji1f510"></span>';
+        el.appendChild(lock);
+      }
+    }
+  });
+}
+
+/* 错题本入口限制 */
+document.addEventListener("click", (e) => {
+  const ebEntry = e.target.closest("[data-target='errorbook']");
+  if (!ebEntry) return;
+  if (Membership.isMember()) return;
+  /* 如果有超过10条错题，触发升级弹窗 */
+  const ebItems = document.querySelectorAll(".eb-item");
+  if (ebItems.length > 10) {
+    e.preventDefault();
+    e.stopPropagation();
+    showUpgradeModal("无限错题记录，精准查漏补缺");
+    return;
+  }
+}, true);
+
+const origErrorbookHook = pageHooks["errorbook"] || {};
+pageHooks["errorbook"] = {
+  onEnter() {
+    setTimeout(applyErrorBookLimit, 100);
+    if (origErrorbookHook.onEnter) origErrorbookHook.onEnter();
+  },
+  onLeave() {
+    if (origErrorbookHook.onLeave) origErrorbookHook.onLeave();
+  },
+};
+
+/* 暴露到全局供其他脚本调用 */
+window.DailyAILimit = DailyAILimit;
+window.Membership = Membership;
+window.InviteService = InviteService;
+window.DailyLessonLimit = DailyLessonLimit;
+window.showUpgradeModal = showUpgradeModal;
+window.onLessonComplete = onLessonComplete;
 
 /* ══════════════════════════════════════════
    全局暴露（供增强脚本访问）

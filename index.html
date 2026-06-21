@@ -859,26 +859,25 @@
               <div class="compare-col compare-free">
                 <h3>免费</h3>
                 <ul>
-                  <li>A1 全等级课程</li>
-                  <li>A2 每日 1 课</li>
-                  <li>每日 3 轮口语陪练</li>
-                  <li>发音总评分</li>
-                  <li>单词训练 500 词上限</li>
-                  <li>A1 阅读 + A2 每月 2 篇</li>
-                  <li>最近 7 天成长回放</li>
+                  <li>每天仅可完成 2 节课</li>
+                  <li>仅开放前 4 个音标</li>
+                  <li>无成长记录功能</li>
+                  <li>收藏上限 20 个</li>
+                  <li>前 10 个词根</li>
+                  <li>错题本最近 10 条</li>
+                  <li>AI 对话每天 3 次</li>
                 </ul>
               </div>
               <div class="compare-col compare-pro">
                 <h3>会员</h3>
                 <ul>
-                  <li>全等级课程 A1-C1</li>
-                  <li>无限口语陪练</li>
-                  <li>逐词逐音素发音分析</li>
-                  <li>单词训练无限保存</li>
-                  <li>全部文章，含分级推荐</li>
-                  <li>完整成长回放 + 趋势图表</li>
-                  <li>收藏无限</li>
-                  <li>每月补签 1 次</li>
+                  <li>每天无限课程学习</li>
+                  <li>全部 44 个音标解锁</li>
+                  <li>专属成长记录</li>
+                  <li>单词无限收藏</li>
+                  <li>全部词根解锁</li>
+                  <li>错题本无限记录</li>
+                  <li>AI 对话无限使用</li>
                 </ul>
               </div>
             </section>
@@ -1112,9 +1111,13 @@
               <div class="section-title">
                 <span>账号</span>
               </div>
-              <article class="settings-link" data-target="member" role="button" tabindex="0">
+              <article class="settings-link" id="inviteFriendEntry">
+                <div><strong>邀请好友</strong><span>好友完成第一课，你得7天会员</span></div>
+                <em data-action="invite">分享</em>
+              </article>
+              <article class="settings-link">
                 <div><strong>会员状态</strong><span>7 天完整体验中</span></div>
-                <em>查看</em>
+                <em data-target="member">查看</em>
               </article>
               <article class="settings-link" data-link="feedback">
                 <div><strong>意见反馈</strong><span>告诉我们哪里不好用</span></div>
@@ -1128,9 +1131,9 @@
                 <div><strong>隐私政策</strong><span>录音与学习数据如何使用</span></div>
                 <em>查看</em>
               </article>
-              <article class="settings-link" data-action="logout">
+              <article class="settings-link">
                 <div><strong>注销账号</strong><span>清除所有学习数据并退出</span></div>
-                <em>注销</em>
+                <em data-action="logout">注销</em>
               </article>
               <article class="settings-link">
                 <div><strong>版本号</strong><span>v1.0.0</span></div>
@@ -1139,6 +1142,35 @@
             </section>
 
             <button class="logout-button" type="button">退出登录</button>
+          </section>
+
+          <!-- ═══ 邀请好友页 ═══ -->
+          <section class="page page-invite" data-page="invite" aria-label="邀请好友">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="settings" aria-label="返回设置">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>邀请好友</h1>
+            </header>
+
+            <div class="invite-page-hero">
+              <h1>邀请好友学英语</h1>
+              <p>好友完成第一课，你得7天会员</p>
+            </div>
+
+            <div id="inviteCardContainer">
+              <!-- 邀请卡片由 JS 动态渲染 -->
+            </div>
+
+            <ul class="invite-rules">
+              <h3>活动规则</h3>
+              <li>好友通过你的邀请码注册，立即获得3天会员</li>
+              <li>好友完成第一节课后，你自动获得7天会员</li>
+              <li>邀请人数不限，会员天数可累计</li>
+              <li>会员到期后自动切换为免费模式</li>
+            </ul>
           </section>
 
           <section class="page page-lesson-detail" data-page="lesson" aria-label="课程页">
@@ -1257,8 +1289,8 @@
             </section>
 
             <section class="vocab-limit" aria-label="单词训练容量提示">
-              <span>还可保存 432 个词</span>
-              <button type="button" data-target="member">会员无限保存</button>
+              <span>还可收藏 20 个词</span>
+              <button type="button" data-target="member">升级会员 · 无限收藏</button>
             </section>
 
             <section class="vocab-tabs" aria-label="单词训练筛选">
@@ -2709,6 +2741,14 @@
                 <button type="button">Apple ID 登录</button>
                 <button type="button">微信登录</button>
                 <button type="button">手机号登录</button>
+              </section>
+              <section class="invite-code-section" aria-label="邀请码">
+                <p class="invite-code-title">有邀请码？（选填，可跳过）</p>
+                <div class="invite-code-input-wrap">
+                  <input type="text" id="onboardingInviteCode" placeholder="输入8位邀请码" maxlength="8" autocomplete="off">
+                  <button type="button" id="onboardingInviteSkip">跳过</button>
+                </div>
+                <p class="invite-code-hint" id="onboardingInviteHint" hidden></p>
               </section>
             </div>
 
