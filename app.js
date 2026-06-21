@@ -4437,10 +4437,16 @@ readingFilterOverlay?.addEventListener("click", (e) => {
 
 /* 阅读导航：下拉 + 二级胶囊 + 推荐引擎 */
 const readingNavBar = document.querySelector(".reading-nav-bar");
-const articleList = document.querySelector(".article-list");
+const articleListContainer = document.getElementById("articleListContainer");
+let articleList = null;
+
+function getArticleList() {
+  return document.getElementById("articleListContainer") || document.querySelector(".article-list");
+}
 
 function getRecommendArticles() {
-  const cards = articleList?.querySelectorAll(".article-card") || [];
+  const list = getArticleList();
+  const cards = list?.querySelectorAll(".article-card") || [];
   if (cards.length === 0) return [];
   let userWords = [];
   try { const store = STORE.getJSON(STORE.KEYS.WORDS, {}); userWords = Object.keys(store).map(k => k.toLowerCase()); } catch {}
@@ -4460,20 +4466,22 @@ function getRecommendArticles() {
 
 function applyRecommendSort() {
   const result = getRecommendArticles();
-  if (!articleList) return;
-  result.forEach(({ card }) => { articleList.appendChild(card); card.removeAttribute("hidden"); });
+  const list = getArticleList();
+  if (!list) return;
+  result.forEach(({ card }) => { list.appendChild(card); card.removeAttribute("hidden"); });
   const allZero = result.every(r => r.score === 0);
   if (!allZero && result.length > 0) result.forEach(r => { if (r.score === 0) r.card.setAttribute("hidden", ""); });
-  const visible = articleList.querySelectorAll(".article-card:not([hidden])").length;
+  const visible = list.querySelectorAll(".article-card:not([hidden])").length;
   document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
 }
 
 function filterReadingArticles(sub) {
-  articleList?.querySelectorAll(".article-card").forEach((card) => {
+  const list = getArticleList();
+  list?.querySelectorAll(".article-card").forEach((card) => {
     if (!sub || sub === "all" || card.dataset.cat === sub) card.removeAttribute("hidden");
     else card.setAttribute("hidden", "");
   });
-  const visible = articleList?.querySelectorAll(".article-card:not([hidden])").length || 0;
+  const visible = list?.querySelectorAll(".article-card:not([hidden])").length || 0;
   document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
 }
 
@@ -4760,17 +4768,43 @@ const updateContinueReading = () => {
   if (progressEl) progressEl.textContent = `读到 ${lastReadArticle.progress}%`;
 };
 
+/* 更新阅读统计面板（进度、新词、预计时长） */
+function updateReadingStats() {
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
+  const totalArticles = READER_ARTICLES.length;
+  const readCount = READER_ARTICLES.filter(a => a.read).length;
+  const progress = totalArticles > 0 ? Math.round((readCount / totalArticles) * 100) : 0;
+  const totalNewWords = READER_ARTICLES.reduce((sum, a) =>
+    sum + a.vocab.filter(w => !knownWords.has(w.toLowerCase())).length, 0);
+  const totalTime = READER_ARTICLES.reduce((sum, a) => sum + calcReadingTime(a.wordCount), 0);
+
+  const progressEl = document.getElementById("readingStatProgress");
+  const newWordsEl = document.getElementById("readingStatNewWords");
+  const timeEl = document.getElementById("readingStatTime");
+  if (progressEl) progressEl.textContent = progress + "%";
+  if (newWordsEl) newWordsEl.textContent = totalNewWords;
+  if (timeEl) timeEl.textContent = totalTime + "m";
+}
+
 /* 点击文章卡片 → 记住标题、进度、章节 */
 document.querySelector(".page-reading")?.addEventListener("click", (e) => {
   const card = e.target.closest(".article-card");
   if (!card) return;
+  const articleId = card.dataset.articleId || "";
+  const articleIdx = parseInt(card.dataset.articleIndex || "0", 10);
   const h2 = card.querySelector("h2");
   if (h2) {
     lastReadArticle.title = h2.textContent;
     lastReadArticle.progress = Math.floor(Math.random() * 61) + 20;
-    const chIdx = readerChapters.findIndex(c => c.title === h2.textContent);
-    if (chIdx >= 0) {
-      currentChapter = chIdx;
+    // 按 articleId 匹配，fallback 到 index
+    const chIdx = readerChapters.findIndex(c => c.id === articleId);
+    const idx = chIdx >= 0 ? chIdx : articleIdx;
+    if (idx >= 0 && idx < readerChapters.length) {
+      currentChapter = idx;
+
+      // 动态渲染的卡片没有绑定 data-target 导航，需手动跳转
+      switchPage("reader");
 
       /* ── 加载文章内容 ──────────────────────────────
          TODO（接入真实数据时替换这里）：
@@ -4779,7 +4813,7 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
 
          目前 prototype 阶段：从 readerChapters[].html 取静态内容
       ── */
-      loadArticleContent(readerChapters[chIdx].id).then(html => {
+      loadArticleContent(readerChapters[idx].id).then(html => {
         if (readerContent) {
           readerContent.innerHTML = html;
           readerContent.scrollTop = 0;
@@ -4797,6 +4831,13 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
 /* 进入阅读列表页时刷新 */
 pageHooks.reading = {
   onEnter() {
+    // 动态渲染文章卡片（生词数、阅读时间均从真实数据计算）
+    const container = getArticleList();
+    if (container) {
+      renderArticleCards(container);
+      articleList = container;
+    }
+    updateReadingStats();
     updateContinueReading();
     if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
   },
@@ -5026,6 +5067,19 @@ const MOCK_ARTICLES = {
   article_001: `<h1>A cup of coffee, please</h1><p class="reader-byline">A1 · 日常对话</p><p>It's a busy Monday morning. <span class="word">Anna</span> walks into a small coffee shop near her office. The shop is warm and smells of fresh coffee.</p><p>A <span class="word">barista</span> behind the counter smiles at her. <span class="word">Several</span> people are already waiting in line.</p><p>"Good morning! What can I get for you today?" the barista asks.</p><p>Anna looks at the menu above the counter. There are so many choices. She feels a little <span class="word">nervous</span> — she's still learning English and sometimes struggles to find the right words.</p><p>"I'd like a cup of coffee, please," she says slowly, trying to <span class="word">pronounce</span> each word clearly.</p><p>"Sure! What size — small, medium, or large?"</p><p>"Medium, please. With a little milk."</p><p>"Anything else? A <span class="word">croissant</span>, maybe? They're fresh out of the oven."</p><p>Anna smiles. "Yes, that sounds great. One croissant, please."</p><p>The barista writes her name on the cup and says, "That'll be $5.50. Your coffee will be ready in just a <span class="word">moment</span>."</p><p>Anna pays and steps aside to wait. She feels a small sense of <span class="word">achievement</span>. Ordering coffee in English wasn't as hard as she thought.</p><p>A few minutes later, the barista calls out, "<span class="word">Anna</span>, medium coffee with milk!" She takes her coffee and croissant, finds a quiet corner, and sits down.</p><p>She takes a sip. The coffee is perfect — not too strong, not too <span class="word">bitter</span>. She opens her notebook and writes down a few new words she learned today: barista, croissant, pronounce.</p><p>As she leaves, the barista waves. "Have a great day, Anna! See you tomorrow!" Anna waves back. She's already looking forward to her next visit — and her next English <span class="word">conversation</span>.</p>`,
   article_002: `<h1>Good morning, neighbor!</h1><p class="reader-byline">A1 · 邻里问候</p><p>It is eight o'clock in the morning. Tom opens his front door. His neighbor, Mrs. Green, is watering her flowers.</p><p>"Good morning, Mrs. Green!" says Tom.</p><p>"Oh, good morning, Tom! Beautiful day, isn't it?" says Mrs. Green.</p><p>"Yes, it is! Are you going to the market today?" asks Tom.</p><p>"Yes, I am. Do you need anything?" replies Mrs. Green.</p><p>"That would be great! Can you get me some apples?" says Tom.</p><p>"Sure! See you later, Tom!" waves Mrs. Green.</p>`,
   article_003: `<h1>Where is the station?</h1><p class="reader-byline">A2 · 问路对话</p><p>Tom is standing on the street. He looks confused. He needs to go to the train station. He sees a police officer.</p><p>"Excuse me, sir. Where is the train station?" asks Tom.</p><p>"Go straight ahead. Turn left at the traffic light. Then walk for five minutes. It's on your right," says the officer.</p><p>"Thank you very much!" says Tom.</p><p>"You're welcome. Have a nice day!" replies the officer.</p><p>Tom walks straight ahead. He turns left at the traffic light. After five minutes, he sees the train station. He is happy.</p>`,
+  article_004: `<h1>At the airport</h1><p class="reader-byline">A2 · 旅行对话</p><p>Lisa arrives at the <span class="word">airport</span> early in the morning. She is going to New York for a business trip. She looks for the <span class="word">checkin</span> counter.</p><p>"Good morning. May I see your <span class="word">passport</span>, please?" asks the staff at the counter.</p><p>"Yes, here it is," says Lisa, handing over her passport.</p><p>"Do you have any <span class="word">luggage</span> to check in?"</p><p>"Just one suitcase," Lisa replies.</p><p>"Your <span class="word">boarding</span> pass is ready. Gate 23, <span class="word">departure</span> at 10:30. Please go through <span class="word">security</span> now."</p><p>Lisa walks to the security check. The <span class="word">terminal</span> is busy with travelers. She takes off her jacket and puts her bag on the belt. After passing through security, she finds her gate and waits for the <span class="word">announcement</span>.</p>`,
+  article_005: `<h1>A small dinner</h1><p class="reader-byline">A1 · 美食对话</p><p>Emma <span class="word">invites</span> her friend Sarah for <span class="word">dinner</span> at her apartment. She wants to cook a special meal. She looks at the <span class="word">recipe</span> book her mother gave her.</p><p>"I need to buy some <span class="word">ingredients</span>," Emma says to herself. She goes to the supermarket and buys chicken, vegetables, and rice. The <span class="word">flavor</span> of fresh herbs fills her kitchen.</p><p>"This is <span class="word">delicious</span>!" says Sarah when she tastes the food. "What's the secret?" Emma smiles. "Just fresh ingredients and a little patience." They talk about the <span class="word">taste</span> of different dishes. Emma feels proud of her <span class="word">prepare</span> skills.</p>`,
+  article_006: `<h1>Ordering at a restaurant</h1><p class="reader-byline">A2 · 美食对话</p><p>Jack and Mary go to a nice <span class="word">restaurant</span> for dinner. A <span class="word">waiter</span> greets them at the door and shows them to their table. He gives them the <span class="word">menu</span>.</p><p>"Good evening. Are you ready to <span class="word">order</span>?" asks the waiter.</p><p>"I'd like the salad as an <span class="word">appetizer</span>, and the grilled fish for the <span class="word">maincourse</span>," says Jack.</p><p>"I'll have the soup and the steak, please," says Mary.</p><p>"Excellent choices. Would you like any <span class="word">dessert</span>?"</p><p>"Maybe later. Can we have the <span class="word">bill</span> too?" asks Jack.</p><p>The waiter smiles. "I can <span class="word">recommend</span> the chocolate cake — it's our chef's specialty."</p>`,
+  article_007: `<h1>Spring Festival morning</h1><p class="reader-byline">A2 · 文化故事</p><p>It's the morning of the Spring <span class="word">Festival</span>. Li Wei wakes up early. The <span class="word">spring</span> air is cold but the house is warm. His grandmother is already in the kitchen making <span class="word">dumpling</span>s.</p><p>"Come help me put up the <span class="word">couplet</span>s," says his father. Li Wei takes the red paper with golden characters. It's a <span class="word">tradition</span> that brings good luck.</p><p>Later, the whole family sits together to <span class="word">celebrate</span>. They eat dumplings, share stories, and give <span class="word">blessing</span>s to each other. "This is my favorite <span class="word">custom</span>," says Li Wei's little sister. "I love the red envelopes!"</p>`,
+  article_008: `<h1>The old library</h1><p class="reader-byline">B1 · 文化故事</p><p>In the heart of the city stands an old <span class="word">library</span>. It was built over a <span class="word">century</span> ago. The <span class="word">ancient</span> wooden shelves hold thousands of books, each one a <span class="word">treasure</span> of <span class="word">knowledge</span>.</p><p>Sarah visits the library every Saturday. She loves the <span class="word">silence</span>. The smell of old paper and leather fills the air. The <span class="word">architecture</span> is beautiful — tall windows that let in golden light, marble floors that echo with footsteps.</p><p>She finds a book on <span class="word">literature</span>. A <span class="word">scholar</span> wrote it in 1920. The <span class="word">wisdom</span> in these pages has survived wars and time. "We must <span class="word">preserve</span> this place," she thinks. The old <span class="word">manuscript</span>s are fading, but the stories are eternal.</p>`,
+  article_009: `<h1>My first day at work</h1><p class="reader-byline">A2 · 职场故事</p><p>Today is Michael's first day at his new <span class="word">office</span>. He feels nervous but excited. His <span class="word">manager</span> greets him at the front desk.</p><p>"Welcome to the team! Let me <span class="word">introduce</span> you to everyone," says the manager. They walk through the <span class="word">department</span>. Michael meets his <span class="word">colleague</span>s one by one.</p><p>"This is your desk. We have a team <span class="word">meeting</span> at 10 AM," says the manager. Michael checks his <span class="word">schedule</span>. The first <span class="word">task</span> is to read the project documents. He also has a <span class="word">training</span> session in the afternoon.</p><p>At the end of the day, Michael feels tired but happy. He is looking forward to tomorrow.</p>`,
+  article_010: `<h1>Writing an email</h1><p class="reader-byline">B1 · 职场写作</p><p>Writing a professional <span class="word">email</span> in English can be tricky. Let's learn the basics. First, the <span class="word">subject</span> line should be clear and short. Then, start with a polite <span class="word">greeting</span>.</p><p>"Dear Mr. Smith," or "Hi Sarah," depending on how <span class="word">formal</span> the situation is. If you don't know the person well, use "Dear". For colleagues, "Hi" is more <span class="word">informal</span>.</p><p>After your message, close with "Best <span class="word">regards</span>," or "Sincerely,". If you <span class="word">attached</span> a file, mention it in the email. Don't forget to <span class="word">reply</span> to all emails within 24 hours. And never <span class="word">forward</span> private messages without permission.</p>`,
+  article_011: `<h1>AI starts writing novels</h1><p class="reader-byline">A2 · 科技新闻</p><p><span class="word">Artificial</span> <span class="word">intelligence</span> is changing the world of literature. A new AI system can now write complete <span class="word">novel</span>s. The <span class="word">technology</span> uses deep learning to understand plot, character, and style.</p><p>Some people worry that AI will replace human <span class="word">author</span>s. Others say AI is just a tool that helps writers be more <span class="word">creative</span>. The AI doesn't have emotions or life experience — it can only <span class="word">generate</span> text based on patterns it learned.</p><p>One publisher said, "We see AI as a partner, not a replacement. <span class="word">Fiction</span> still needs the human heart."</p>`,
+  article_012: `<h1>World's tallest garden opens</h1><p class="reader-byline">B1 · 新闻</p><p>The world's <span class="word">tallest</span> <span class="word">garden</span> has opened in <span class="word">dubai</span>, located on the 80th floor of a <span class="word">skyscraper</span>. The garden features over 200 species of plants from around the world, all thriving in a special <span class="word">environment</span> controlled by modern technology.</p><p>The <span class="word">architecture</span> of the garden is stunning. Glass walls offer panoramic views of the city. Solar panels provide energy, making it a <span class="word">sustainable</span> project. <span class="word">urban</span> planners from around the world are visiting to study this green miracle.</p><p>"This is the future of city living," said the lead architect. "Nature and buildings can coexist."</p>`,
+  article_013: `<h1>The Little Prince (ch.1)</h1><p class="reader-byline">A1 · 文学</p><p>Once when I was six years old, I saw a picture in a book about the forest. It was a picture of a snake eating an animal. The book said, "Snakes eat the whole animal." So I drew a picture of a snake eating an elephant.</p><p>I showed my picture to the <span class="word">adult</span>s and asked if they were scared. They said, "Why would we be scared of a hat?" It was not a hat — it was a snake! The <span class="word">adult</span>s never understand anything by themselves. So I became a <span class="word">pilot</span> instead of an artist.</p><p>I flew planes all over the world. One day, my plane broke in the <span class="word">desert</span>. While I was fixing it, a little voice said, "Please, draw me a <span class="word">sheep</span>." It was the little <span class="word">prince</span>. He lived on a tiny <span class="word">planet</span> with a beautiful <span class="word">rose</span>. He had so much <span class="word">imagination</span>.</p>`,
+  article_014: `<h1>Charlotte's Web (excerpt)</h1><p class="reader-byline">A2 · 文学</p><p>The <span class="word">barn</span> was very large. It smelled of hay and animals. Wilbur the <span class="word">piglet</span> lived in the lower part of the barn. He was a small, pink pig with a curly tail. He was very lonely.</p><p>One day, a voice came from above. "Do you want a <span class="word">friend</span>?" Wilbur looked up. There, in the corner, was a grey <span class="word">spider</span>. She was weaving a beautiful <span class="word">web</span>.</p><p>"My name is Charlotte," said the <span class="word">spider</span>. "I live on this <span class="word">farm</span> too." From that day, Wilbur and Charlotte became the best of friends. Their <span class="word">friendship</span> was a small <span class="word">miracle</span> in the busy <span class="word">barnyard</span>.</p>`,
+  article_015: `<h1>Born a Crime (extract)</h1><p class="reader-byline">B1 · 传记</p><p>Trevor Noah was born in South Africa during <span class="word">apartheid</span>. His very existence was a <span class="word">crime</span> — his mother was black and his father was white. Mixed-race relationships were illegal at the time.</p><p>In his <span class="word">memoir</span>, Trevor writes about growing up with his mother's fierce love and sharp <span class="word">humor</span>. They lived in <span class="word">poverty</span>, but his mother always found a way to survive. She taught him to question <span class="word">race</span>, <span class="word">identity</span>, and the world around him.</p><p>"We don't choose our <span class="word">culture</span>," his mother said. "But we can choose how we live in it." Through laughter and <span class="word">struggle</span>, Trevor learned that his <span class="word">biography</span> was not just his own — it was a story of a nation changing.</p>`,
+  article_016: `<h1>Sapiens (preview)</h1><p class="reader-byline">B2 · 科技</p><p>About 70,000 years ago, <span class="word">Sapiens</span> were just one of several human <span class="word">species</span> on Earth. Today, we are the only ones left. What happened? Yuval Noah Harari begins his exploration of human history with this question.</p><p>The first great <span class="word">revolution</span> was the <span class="word">cognitive</span> one — the moment when humans began to think in new ways, to create stories, myths, and shared beliefs. This ability to cooperate flexibly in large groups set us apart from other animals.</p><p>Then came the <span class="word">agriculture</span> <span class="word">revolution</span>. Humans settled down, grew crops, and built the first <span class="word">civilization</span>s. <span class="word">Empire</span>s rose and fell. <span class="word">Religion</span>s spread across continents. The <span class="word">scientific</span> revolution changed everything again.</p><p>Harari asks: "We have become <span class="word">global</span> masters of <span class="word">economics</span> and <span class="word">prehistory</span> — but are we any happier than our hunter-gatherer ancestors?" This book is a journey through <span class="word">anthropology</span> and human nature itself.</p>`,
 };
 
 /* ── 文章加载函数（接入真实 API 时替换函数体） ── */
@@ -5034,13 +5088,100 @@ function loadArticleContent(articleId) {
   return Promise.resolve(MOCK_ARTICLES[articleId] || "<p>文章加载失败</p>");
 }
 
-/* ── 章节导航 ── */
-const readerChapters = [
-  { id: "article_001", title: "A cup of coffee, please",   level: "A1", tag: "日常对话" },
-  { id: "article_002", title: "Good morning, neighbor!",   level: "A1", tag: "邻里问候" },
-  { id: "article_003", title: "Where is the station?",     level: "A2", tag: "问路对话" },
+/* ── 文章数据源（方便 Flutter 生成代码时直接迁移） ── */
+const READER_ARTICLES = [
+  { id:"article_001", title:"A cup of coffee, please",  desc:"在咖啡店点单，听懂常见问句，并试着自然回应。", level:"A1", cat:"daily",    cover:"cafe",    sub:"日常",  vocab:["anna","barista","several","nervous","pronounce","croissant","moment","achievement","bitter","conversation"], wordCount:180, read:false },
+  { id:"article_002", title:"Good morning, neighbor!",  desc:"早上遇到邻居，用英语打招呼、聊几句天气。",     level:"A1", cat:"daily",    cover:"home",    sub:"日常",  vocab:["neighbor","watering","market","beautiful","straight","reply"], wordCount:95, read:false },
+  { id:"article_003", title:"Where is the station?",    desc:"用简单句问路，理解方向词和地点表达。",         level:"A1", cat:"travel",   cover:"street",  sub:"旅行",  vocab:["station","confused","traffic","officer","straight","ahead","direction"], wordCount:110, read:false },
+  { id:"article_004", title:"At the airport",           desc:"在机场办理登机、托运行李，听懂广播通知。",     level:"A2", cat:"travel",   cover:"cafe",    sub:"旅行",  vocab:["airport","checkin","luggage","boarding","departure","passport","security","terminal","counter","announcement"], wordCount:200, read:false },
+  { id:"article_005", title:"A small dinner",           desc:"邀请朋友来家里吃饭，聊食材、做法和口味。",     level:"A1", cat:"food",     cover:"home",    sub:"美食",  vocab:["dinner","invite","recipe","ingredient","taste","delicious","flavor","prepare"], wordCount:150, read:false },
+  { id:"article_006", title:"Ordering at a restaurant", desc:"在西餐厅看菜单、点前菜主菜、礼貌地提需求。",   level:"A2", cat:"food",     cover:"street",  sub:"美食",  vocab:["restaurant","menu","appetizer","maincourse","waiter","order","dessert","bill","recommend"], wordCount:170, read:true },
+  { id:"article_007", title:"Spring Festival morning",  desc:"用英语介绍中国新年习俗，贴春联、包饺子、拜年。", level:"A2", cat:"culture",  cover:"cafe",    sub:"文化",  vocab:["festival","spring","tradition","couplet","dumpling","celebrate","custom","blessing"], wordCount:160, read:false },
+  { id:"article_008", title:"The old library",          desc:"一座百年图书馆的故事，感受文字与时光的交汇。",   level:"B1", cat:"culture",  cover:"home",    sub:"文化",  vocab:["library","century","ancient","knowledge","literature","treasure","silence","wisdom","manuscript","scholar","architecture","preserve"], wordCount:220, read:false },
+  { id:"article_009", title:"My first day at work",     desc:"入职第一天，认识同事、听懂办公室日常用语。",     level:"A2", cat:"work",     cover:"street",  sub:"职场",  vocab:["colleague","manager","office","meeting","introduce","department","schedule","task","training"], wordCount:180, read:false },
+  { id:"article_010", title:"Writing an email",         desc:"学习英文邮件的开头结尾、礼貌用语和常见格式。",   level:"B1", cat:"work",     cover:"cafe",    sub:"职场",  vocab:["email","subject","greeting","regards","attached","forward","formal","informal","reply"], wordCount:140, read:false },
+  { id:"article_011", title:"AI starts writing novels", desc:"一篇关于人工智能写作的短篇新闻，了解科技英语表达。",level:"A2", cat:"today",    cover:"street",  sub:"资讯",  vocab:["artificial","intelligence","novel","technology","author","generate","creative","fiction"], wordCount:120, read:false },
+  { id:"article_012", title:"World's tallest garden opens", desc:"一座空中花园在迪拜开放，适合积累环保与建筑词汇。",level:"B1", cat:"week",     cover:"cafe",    sub:"资讯",  vocab:["garden","tallest","dubai","environment","architecture","sustainable","skyscraper","urban"], wordCount:150, read:false },
+  { id:"article_013", title:"The Little Prince (ch.1)", desc:"小王子第一章英文简写版，适合 A1 入门阅读。",     level:"A1", cat:"literature",cover:"home",    sub:"文学",  vocab:["prince","planet","sheep","rose","desert","pilot","adult","imagination"], wordCount:100, read:false },
+  { id:"article_014", title:"Charlotte's Web (excerpt)",desc:"经典儿童文学英文节选，温暖治愈的农场故事。",     level:"A2", cat:"travelogue",cover:"street",  sub:"游记",  vocab:["spider","web","farm","barn","piglet","friendship","miracle","barnyard"], wordCount:160, read:false },
+  { id:"article_015", title:"Born a Crime (extract)",   desc:"Trevor Noah 自传精选段落，幽默且充满文化碰撞。", level:"B1", cat:"biography",cover:"cafe",    sub:"传记",  vocab:["biography","crime","apartheid","identity","humor","culture","memoir","struggle","poverty","race"], wordCount:200, read:false },
+  { id:"article_016", title:"Sapiens (preview)",        desc:"《人类简史》英文版预览，练习学术类英文阅读。",   level:"B2", cat:"tech",     cover:"home",    sub:"科技",  vocab:["sapiens","evolution","revolution","cognitive","agriculture","species","civilization","empire","religion","scientific","economics","prehistory","anthropology","global"], wordCount:260, read:false },
 ];
+
+/* 章节导航（与 READER_ARTICLES 保持一致） */
+const readerChapters = READER_ARTICLES.map(a => ({ id: a.id, title: a.title, level: a.level, tag: a.sub }));
 let currentChapter = 0;
+
+/* ── 动态渲染文章卡片 ── */
+const WORDS_PER_MINUTE = 200; // 英语学习者阅读速度
+
+function getArticleNewWordCount(article) {
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
+  return article.vocab.filter(w => !knownWords.has(w.toLowerCase())).length;
+}
+
+function calcReadingTime(wordCount) {
+  return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
+}
+
+function renderArticleCards(container) {
+  if (!container) return;
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
+
+  container.innerHTML = READER_ARTICLES.map((a, i) => {
+    const newWordCount = a.vocab.filter(w => !knownWords.has(w.toLowerCase())).length;
+    const readTime = calcReadingTime(a.wordCount);
+    const isRead = a.read;
+    return `
+      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.cat}" data-article-id="${a.id}" data-article-index="${i}">
+        <div class="article-cover cover-${a.cover}" aria-hidden="true">
+          <span class="cover-${a.cover === 'cafe' ? 'cup' : a.cover === 'home' ? 'lamp' : 'road'}"></span>
+          <span class="cover-${a.cover === 'cafe' ? 'window' : a.cover === 'home' ? 'book' : 'sign'}"></span>
+        </div>
+        <div class="article-copy">
+          <div class="article-tags">
+            <span>${a.level}</span>
+            <span>${a.sub}</span>
+          </div>
+          <h2>${a.title}</h2>
+          <p>${a.desc}</p>
+          <div class="article-meta">
+            <span>${isRead ? '已读' : readTime + ' 分钟'}</span>
+            <span>${newWordCount} 个生词</span>
+          </div>
+        </div>
+        ${isRead ? '<span class="read-check">✓</span>' : ''}
+      </article>`;
+  }).join("");
+
+  // 更新 articleList 引用到新生成的内容
+  const cards = container.querySelectorAll(".article-card");
+  return cards;
+}
+
+// 刷新单篇文章卡片（某篇文章读完/词汇变化后调用）
+function refreshArticleCard(articleId) {
+  const article = READER_ARTICLES.find(a => a.id === articleId);
+  if (!article) return;
+  const card = document.querySelector(`.article-card[data-article-id="${articleId}"]`);
+  if (!card) return;
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
+  const newWordCount = article.vocab.filter(w => !knownWords.has(w.toLowerCase())).length;
+  const readTime = calcReadingTime(article.wordCount);
+  const meta = card.querySelector(".article-meta");
+  if (meta) {
+    meta.innerHTML = `<span>${article.read ? '已读' : readTime + ' 分钟'}</span><span>${newWordCount} 个生词</span></span>`;
+  }
+  if (article.read) {
+    card.classList.add("read");
+    if (!card.querySelector(".read-check")) {
+      card.insertAdjacentHTML("beforeend", '<span class="read-check">✓</span>');
+    }
+  }
+}
 
 function updateChapterNav() {
   const label = document.getElementById("chapterLabel");
@@ -11163,17 +11304,81 @@ rootDetailBackBtn?.addEventListener("click", () => {
 /* ═══ 词根速记交互逻辑 ═══ */
 (function() {
   let currentRootId = null;
+  let sortMode = "progress"; // "progress" | "alpha"
 
-  // 词根列表页点击事件
-  document.querySelectorAll(".root-item").forEach(item => {
-    item.addEventListener("click", () => {
-      const rootId = item.dataset.rootId;
-      if (rootId) {
-        currentRootId = rootId;
-        loadRootDetail(rootId);
-        switchPage("root-detail");
-      }
-    });
+  // 渲染词根列表
+  function renderRootList() {
+    const list = document.getElementById("rootList");
+    if (!list) return;
+
+    const roots = [...ROOT_DATA];
+    const learned = getLearnedRoots();
+
+    if (sortMode === "progress") {
+      // 按学习进度：未学的在前，已学的在后
+      roots.sort((a, b) => {
+        const aLearned = learned.includes(a.id);
+        const bLearned = learned.includes(b.id);
+        if (aLearned && !bLearned) return 1;
+        if (!aLearned && bLearned) return -1;
+        return 0; // 同类保持原顺序
+      });
+    } else {
+      // 按首字母排序
+      roots.sort((a, b) => a.root.localeCompare(b.root, "en"));
+    }
+
+    const learnedCount = learned.length;
+    const totalCount = roots.length;
+
+    // 更新进度文字
+    const progressEl = document.getElementById("rootProgress");
+    if (progressEl) {
+      progressEl.textContent = `已学 ${learnedCount} / 共 ${totalCount} 个词根`;
+    }
+
+    // 更新排序按钮文字
+    const sortBtn = document.getElementById("rootSortBtn");
+    if (sortBtn) {
+      const span = sortBtn.querySelector("span");
+      if (span) span.textContent = sortMode === "progress" ? "按首字母" : "按进度";
+    }
+
+    list.innerHTML = roots.map((root, i) => {
+      const isLearned = learned.includes(root.id);
+      const lockedClass = (!Membership.isMember() && i >= 10) ? " root-locked" : "";
+      const preview = root.preview || root.words.slice(0, 4).map(w => w.w).join(" · ");
+      return `
+        <article class="root-item${lockedClass}" data-root-id="${root.id}" data-index="${i}" role="button" tabindex="0">
+          <span class="root-emoji">${root.emoji}</span>
+          <div class="root-info">
+            <strong class="root-text">${root.root}</strong>
+            <span class="root-meaning">${root.mean}</span>
+            <span class="root-preview">${preview}</span>
+          </div>
+          <span class="root-status${isLearned ? " learned" : ""}">${isLearned ? "已学" : "未学"}</span>
+          ${(!Membership.isMember() && i >= 10) ? '<span class="root-lock-icon"><span class="emoji emoji1f510"></span></span>' : ""}
+        </article>
+      `;
+    }).join("");
+  }
+
+  // 排序按钮切换
+  document.getElementById("rootSortBtn")?.addEventListener("click", () => {
+    sortMode = sortMode === "progress" ? "alpha" : "progress";
+    renderRootList();
+  });
+
+  // 词根列表页点击事件（事件委托）
+  document.getElementById("rootList")?.addEventListener("click", (e) => {
+    const item = e.target.closest(".root-item");
+    if (!item) return;
+    const rootId = item.dataset.rootId;
+    if (rootId) {
+      currentRootId = rootId;
+      loadRootDetail(rootId);
+      switchPage("root-detail");
+    }
   });
 
   // 加载词根详情
@@ -11292,17 +11497,12 @@ rootDetailBackBtn?.addEventListener("click", () => {
     }
   });
 
-  // 加入生词本按钮
+  // 加入生词本按钮 — 复用统一收藏逻辑（包含20词上限检查）
   document.getElementById("addToFavBtn")?.addEventListener("click", () => {
     const word = document.getElementById("bubbleWord")?.textContent;
     const meaning = document.getElementById("bubbleMeaning")?.textContent;
     if (word && meaning) {
-      // 添加到生词本逻辑
-      const favorites = JSON.parse(localStorage.getItem("yks_favorites") || "[]");
-      if (!favorites.find(f => f.term === word)) {
-        favorites.push({ term: word, meaning: meaning, category: "word" });
-        localStorage.setItem("yks_favorites", JSON.stringify(favorites));
-      }
+      addFavorite(word, "word", "root-learning");
       closeWordBubble();
     }
   });
@@ -11352,21 +11552,14 @@ rootDetailBackBtn?.addEventListener("click", () => {
 
   // 更新词根列表状态
   function updateRootListStatus() {
-    document.querySelectorAll(".root-item").forEach(item => {
-      const rootId = item.dataset.rootId;
-      const statusEl = item.querySelector(".root-status");
-      if (rootId && statusEl) {
-        statusEl.classList.toggle("learned", isRootLearned(rootId));
-        statusEl.textContent = isRootLearned(rootId) ? "已学" : "未学";
-      }
-    });
+    renderRootList();
   }
 
   // 页面进入时更新状态
   const origRootLearnHook = pageHooks["root-learn"] || {};
   pageHooks["root-learn"] = {
     onEnter() {
-      updateRootListStatus();
+      renderRootList();
       if (origRootLearnHook.onEnter) origRootLearnHook.onEnter();
     },
     onLeave() {
@@ -11907,6 +12100,19 @@ window.DailyAILimit = DailyAILimit;
 window.Membership = Membership;
 window.InviteService = InviteService;
 window.DailyLessonLimit = DailyLessonLimit;
+window.READER_ARTICLES = READER_ARTICLES;
+window.renderArticleCards = renderArticleCards;
+window.refreshArticleCard = refreshArticleCard;
+
+/* 初始渲染文章卡片 */
+(function initArticleCards() {
+  const container = getArticleList();
+  if (container) {
+    renderArticleCards(container);
+    articleList = container;
+  }
+  updateReadingStats();
+})();
 window.showUpgradeModal = showUpgradeModal;
 window.onLessonComplete = onLessonComplete;
 
