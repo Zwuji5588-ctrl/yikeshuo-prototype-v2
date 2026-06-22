@@ -3446,6 +3446,7 @@ svg {
 
 /* 内容区域加底部内边距，防止被绝对定位的底部导航栏遮挡 */
 .page-reader .reader-content {
+  padding-top: 80px;
   padding-bottom: 64px;
 }
 .page-reader[data-page-effect="simulation"] .reader-content {
@@ -3508,17 +3509,19 @@ svg {
   pointer-events: auto;
 }
 
-/* 椤堕儴鏍忥細鍦嗚鑳跺泭鍗＄�?*/
+/* 顶部栏：胶囊卡片 */
 .page-reader .reader-top-bar {
-  position: sticky;
-  top: 8px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: 10;
   background: rgba(var(--paper-rgb), 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-md);
   border-radius: var(--rounded-lg);
-  margin: 0 12px;
+  margin: 8px 12px;
 }
 
 /* 底部栏：胶囊卡片 */
