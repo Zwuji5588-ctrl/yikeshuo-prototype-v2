@@ -1885,6 +1885,16 @@ function syncListeningDaily() {
   const streakEl = document.querySelector(".ld-streak strong");
   if (streakEl) streakEl.textContent = `连续 ${streak} 天`;
   
+  /* 联动解锁奖励倒计时 */
+  const unlockThreshold = 10; // 连续 10 天解锁奖励
+  const remainingDays = Math.max(0, unlockThreshold - streak);
+  const unlockEl = document.querySelector(".ld-streak em");
+  if (unlockEl) {
+    unlockEl.textContent = remainingDays > 0 
+      ? `再坚持 ${remainingDays} 天解锁奖励` 
+      : "🎉 已解锁奖励！";
+  }
+  
   /* 今日任务完成状态 */
   let listeningData = { tasks: [false, false, false] };
   try {
@@ -8408,7 +8418,6 @@ document.querySelector("#coachSwitchScene")?.addEventListener("click", () => {
       if (chatPanel) {
         chatPanel.innerHTML = `
           <div class="bubble ai">${scene.opening}</div>
-          <div class="bubble ai loading" aria-label="等待回复"><span></span><span></span><span></span></div>
         `;
       }
 
@@ -9923,7 +9932,6 @@ function addFavorite(term, category, source) {
     /* 避免重复收藏 */
     const exists = favorites.some(f => f.term === term);
     if (exists) {
-      showToast("已加入收藏");
       return;
     }
     /* 免费用户收藏上限20个 */
@@ -9938,7 +9946,6 @@ function addFavorite(term, category, source) {
       addedAt: Date.now()
     });
     STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
-    showToast("已加入收藏");
   } catch {}
 }
 
@@ -9948,7 +9955,6 @@ function removeFavorite(term) {
     let favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
     favorites = favorites.filter(f => f.term !== term);
     STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
-    showToast("已取消收藏");
   } catch {}
 }
 

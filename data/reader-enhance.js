@@ -252,23 +252,6 @@
     initDraggableProgress();
     initTextHighlight();
     initReadingTime();
-    
-    /* 点击文章中间位置显示/隐藏导航栏 */
-    readerContent.addEventListener("click", function(e) {
-      /* 排除按钮、链接、单词、面板等元素 */
-      if (e.target.closest("button, a, .word, #readerAaPanel, #longpress-menu")) return;
-      if (typeof toggleReaderUIVisibility === "function") {
-        toggleReaderUIVisibility(e);
-      } else {
-        /* 备用方案：直接切换 UI 可见性 */
-        if (readerPage.classList.contains("reader-ui-visible")) {
-          readerPage.classList.remove("reader-ui-visible");
-        } else {
-          readerPage.classList.add("reader-ui-visible");
-        }
-      }
-    });
-
     /* 滚动时更新进度条 + 存进度 */
     readerPage.addEventListener("scroll", function() {
       var pageHeight = readerPage.scrollHeight - readerPage.clientHeight;
