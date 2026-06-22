@@ -32,8 +32,12 @@ const STORE = {
     USER_ID:               "yks_user_id",
     INVITE_RECORDS:        "yks_invite_records",
     MEMBERSHIP:            "yks_membership",
+    MEMBERSHIP_SOURCE:     "yks_membership_source",
+    LOGIN_STATE:           "yks_login_state",
     DAILY_LESSONS:         "yks_daily_lessons",
     DAILY_AI_CONVERSATIONS: "yks_daily_ai_conv",
+    DAILY_TIME:            "yks_daily_time",
+    DAILY_GOAL:            "yks_daily_goal",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */

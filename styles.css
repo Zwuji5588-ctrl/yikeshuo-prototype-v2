@@ -1119,6 +1119,37 @@ svg {
   line-height: 16px;
 }
 
+/* ── 每日目标进度条 ── */
+.daily-goal-progress {
+  margin-top: 8px;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dgp-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--moss-100);
+  overflow: hidden;
+}
+
+.dgp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--moss-600);
+  transition: width 0.4s ease, background 0.3s ease;
+}
+
+.dgp-achieved {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--wheat);
+  text-align: center;
+  line-height: 14px;
+}
+
 /* 鈹€鈹€ 5. Bird Encouragement Card (345�?2, radius 24) 鈹€鈹€ */
 .bird-note {
   min-height: 92px;
@@ -3412,6 +3443,11 @@ svg {
 .page-reader[data-page-effect="simulation"] {
   perspective: 1500px;
 }
+
+/* 内容区域加底部内边距，防止被绝对定位的底部导航栏遮挡 */
+.page-reader .reader-content {
+  padding-bottom: 64px;
+}
 .page-reader[data-page-effect="simulation"] .reader-content {
   transform-style: preserve-3d;
   transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
@@ -3462,8 +3498,7 @@ svg {
 .page-reader .reader-progress {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 250ms ease;
-  visibility: hidden;
+  transition: opacity 250ms ease, transform 250ms ease;
 }
 
 .page-reader.reader-ui-visible .reader-top-bar,
@@ -3471,7 +3506,6 @@ svg {
 .page-reader.reader-ui-visible .reader-progress {
   opacity: 1;
   pointer-events: auto;
-  visibility: visible;
 }
 
 /* 椤堕儴鏍忥細鍦嗚鑳跺泭鍗＄�?*/
@@ -3487,25 +3521,25 @@ svg {
   margin: 0 12px;
 }
 
-/* 搴曢儴鏍忥細鍦嗚鑳跺泭鍗＄�?*/
+/* 底部栏：胶囊卡片 */
 .page-reader .reader-bottom-bar {
-  position: absolute;
-  bottom: 8px;
+  position: fixed;
+  bottom: 96px;
+  left: 24px;
+  right: 24px;
   z-index: 10;
   background: rgba(var(--paper-rgb), 0.92);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow: var(--shadow-md);
   border-radius: var(--rounded-lg);
-  margin: 0 12px;
-  padding: 12px 16px;
-  transform: translateY(20px);
+  margin: 0;
+  padding: 10px 16px;
   opacity: 0;
   pointer-events: none;
 }
 
 .page-reader.reader-ui-visible .reader-bottom-bar {
-  position: sticky;
   opacity: 1;
   pointer-events: auto;
 }

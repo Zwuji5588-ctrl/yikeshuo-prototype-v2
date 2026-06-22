@@ -524,6 +524,9 @@ function switchPage(target, options = {}) {
 
 function doSwitchPage(target, options = {}) {
   try {
+    /* 计时器：离开当前页面时停止 */
+    if (typeof StudyTimer !== "undefined") StudyTimer.stop();
+
     /* onLeave for the page we're leaving */
     pageHooks[currentPage]?.onLeave?.();
 
@@ -562,6 +565,9 @@ function doSwitchPage(target, options = {}) {
   pageHooks[target]?.onEnter?.();
 
   currentPage = target;
+
+  /* 计时器：进入学习页面时开始计时 */
+  if (typeof StudyTimer !== "undefined") StudyTimer.startIfLearningPage(target);
 
   if (!options.silent) {
     try {
@@ -1072,6 +1078,16 @@ function openGrowthDetail() {
   const streak = getGrowthStreak();
   const detailBadge = document.getElementById('grDetailStreak');
   if (detailBadge) detailBadge.textContent = '已坚持 ' + streak + ' 天';
+
+  /* 会员已开通则隐藏解锁提示 */
+  const unlockBanner = document.getElementById('grDetailUnlock');
+  if (unlockBanner) {
+    if (typeof Membership !== "undefined" && Membership.isMember()) {
+      unlockBanner.setAttribute('hidden', '');
+    } else {
+      unlockBanner.removeAttribute('hidden');
+    }
+  }
 
   /* 渲染指标对应的时间轴 */
   renderGrowthTimeline(metric);
@@ -2187,7 +2203,7 @@ pageHooks["listening-practice"] = {
               return;
             }
             const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
-            u.lang = "en-US";
+            u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
             u.rate = 0.8;
             u.onend = () => { i++; setTimeout(playNext, 400); };
             u.onerror = () => { i++; setTimeout(playNext, 400); };
@@ -2214,7 +2230,7 @@ pageHooks["listening-practice"] = {
           const playNext = () => {
             if (i >= LISTENING_SENTENCES.length) return;
             const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
-            u.lang = "en-US";
+            u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
             u.rate = 0.8;
             u.onend = () => { i++; setTimeout(playNext, 400); };
             u.onerror = () => { i++; setTimeout(playNext, 400); };
@@ -3047,6 +3063,7 @@ const setOnboardingStep = (index) => {
 
 const finishOnboarding = () => {
   STORE.set(STORE.KEYS.ONBOARDING_COMPLETE, "true");
+  STORE.set(STORE.KEYS.LOGIN_STATE, "true");
   STORE.set(STORE.KEYS.USER_LEVEL, quizResultLevel);
   applyUserLevel(quizResultLevel);
   onboarding?.classList.add("hidden");
@@ -3681,7 +3698,7 @@ document.addEventListener("click", (e) => {
   if ('speechSynthesis' in window) {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
+    utterance.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
     utterance.rate = 0.9;
     window.speechSynthesis.speak(utterance);
   }
@@ -4218,6 +4235,11 @@ function saveSettings(key, value) {
     const settings = getSettings();
     settings[key] = value;
     STORE.setJSON(STORE.KEYS.SETTINGS, settings);
+    /* 同步每日目标到独立 key，供首页进度条读取 */
+    if (key === "dailyGoal") {
+      STORE.set(STORE.KEYS.DAILY_GOAL, String(value));
+      updateHomeDailyStats();
+    }
   } catch {}
 }
 
@@ -4225,15 +4247,36 @@ function syncSettings() {
   const settings = getSettings();
   
   /* 每日目标 */
+  const dailyGoalHints = {
+    10: "适合碎片化学习",
+    15: "适合轻量坚持",
+    30: "适合深度学习"
+  };
   document.querySelectorAll(".settings-row .segmented-control button").forEach(btn => {
     const val = parseInt(btn.textContent, 10);
     btn.classList.toggle("active", val === settings.dailyGoal);
   });
+  /* 同步每日目标提示文字 */
+  const goalHintSpan = document.querySelector(".settings-row .segmented-control")?.closest(".settings-row")?.querySelector("span");
+  if (goalHintSpan) {
+    goalHintSpan.textContent = dailyGoalHints[settings.dailyGoal] || "适合轻量坚持";
+  }
   
   /* 发音偏好 */
   document.querySelectorAll('.small-switch[data-switch="accent"] button').forEach(btn => {
     btn.classList.toggle("active", btn.dataset.accent === settings.accent);
   });
+  /* 同步发音偏好描述文字 */
+  const accentDesc = document.querySelector('[data-switch="accent"]')?.closest(".settings-row")?.querySelector("span");
+  if (accentDesc) {
+    accentDesc.textContent = settings.accent === "us" ? "课程与朗读默认使用美音" : "课程与朗读默认使用英音";
+  }
+
+  /* 同步会员状态文字 */
+  const memberStatusText = document.getElementById("memberStatusText");
+  if (memberStatusText) {
+    memberStatusText.textContent = getMemberStatusText();
+  }
   
   /* 学习提醒 */
   const studyToggle = document.querySelector(".settings-row:nth-child(4) .toggle");
@@ -4250,16 +4293,25 @@ document.querySelector(".page-settings")?.addEventListener("click", (e) => {
   const goalBtn = e.target.closest(".segmented-control button");
   if (goalBtn) {
     const val = parseInt(goalBtn.textContent, 10);
+    const dailyGoalHints = { 10: "适合碎片化学习", 15: "适合轻量坚持", 30: "适合深度学习" };
     saveSettings("dailyGoal", val);
     goalBtn.closest(".segmented-control").querySelectorAll("button").forEach(b => b.classList.remove("active"));
     goalBtn.classList.add("active");
     showToast(`每日目标已设置为 ${val} 分钟`);
+    /* 更新提示文字 */
+    const hintSpan = goalBtn.closest(".settings-row")?.querySelector("span");
+    if (hintSpan) hintSpan.textContent = dailyGoalHints[val] || "适合轻量坚持";
   }
   
   /* 发音偏好切换 */
   const accentBtn = e.target.closest('.small-switch[data-switch="accent"] button');
   if (accentBtn) {
     saveSettings("accent", accentBtn.dataset.accent);
+    /* 更新发音偏好描述 */
+    const accentDesc = accentBtn.closest(".settings-row")?.querySelector("span");
+    if (accentDesc) {
+      accentDesc.textContent = accentBtn.dataset.accent === "us" ? "课程与朗读默认使用美音" : "课程与朗读默认使用英音";
+    }
   }
   
   /* 学习提醒切换 */
@@ -4553,10 +4605,7 @@ const settingsSheetBody = document.getElementById("settingsSheetBody");
 const settingsSheetContent = {
   membership: {
     title: "会员状态",
-    body: `<p>你正在使用 <strong>7 天完整体验</strong>，到期后将自动切换为免费模式。</p>
-<p>完整会员可解锁：</p>
-<p>· 全部课程与文章<br>· 发音分析报告<br>· 无限口语陪练<br>· 学习数据导出</p>
-<p>体验到期前我们会提醒你，无需担心自动扣费。</p>`,
+    get body() { return getMemberDetailBody(); },
   },
   feedback: {
     title: "意见反馈",
@@ -4883,18 +4932,29 @@ const positionReaderAaPanel = () => {
 
 if (readerPage) {
   /* 点击文章区域切换显隐 */
-  readerPage.addEventListener("click", (e) => {
+  const toggleReaderUIVisibility = (e) => {
     if (e.target.closest("button, a, .word, #readerAaPanel, #longpress-menu")) return;
     if (readerPage.classList.contains("reader-ui-visible")) {
       hideReaderUI();
     } else {
       showReaderUI();
     }
-  });
+  };
+  readerPage.addEventListener("click", toggleReaderUIVisibility);
+  /* 同时监听 .reader-content 确保底部点击也能触发 */
+  const readerContent = readerPage.querySelector(".reader-content");
+  readerContent?.addEventListener("click", toggleReaderUIVisibility);
 
   /* 滚动时自动隐藏 + 关闭 Aa 面板 + 更新进度条 */
+  let readerScrollDebounce = null;
   readerPage.addEventListener("scroll", () => {
-    hideReaderUI();
+    /* 使用 debounce 避免滚动惯性导致点击后立即隐藏 */
+    if (readerScrollDebounce) return;
+    readerScrollDebounce = setTimeout(() => {
+      readerScrollDebounce = null;
+      if (!readerPage.classList.contains("reader-ui-visible")) return;
+      hideReaderUI();
+    }, 150);
     aaPanel?.setAttribute("hidden", "");
     const h = readerPage.scrollHeight - readerPage.clientHeight;
     if (h > 0 && readerProgressSpan) {
@@ -5568,6 +5628,8 @@ let wpCurrentMode = "look";
 
 /* ── 模式切换 ── */
 const switchWPMode = (mode) => {
+  /* 切换模式时停止所有发音 */
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
   wpCurrentMode = mode;
 
   /* update mode strip */
@@ -8054,7 +8116,7 @@ document.addEventListener("click", function(e) {
       window.speechSynthesis.cancel();
       examplePlayBtn.classList.add("playing");
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
+      utterance.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
       utterance.rate = 0.8;
       utterance.onend = () => examplePlayBtn.classList.remove("playing");
       utterance.onerror = () => examplePlayBtn.classList.remove("playing");
@@ -8677,7 +8739,7 @@ document.addEventListener("click", function(e) {
       }
       
       const utterance = new SpeechSynthesisUtterance(sentences[currentIndex]);
-      utterance.lang = 'en-US';
+      utterance.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
       utterance.rate = 0.8;
       
       utterance.onend = () => {
@@ -9633,19 +9695,37 @@ document.getElementById("appConfirm")?.addEventListener("click", (e) => {
   }
 });
 
-/* 退出登录 */
+/* ══════════════════════════════════════════
+   退出登录
+   Flutter 对应逻辑：
+   1. 清除本地 Session/Token（如 SharedPreferences）
+   2. 导航回登录页（Navigator.pushAndRemoveUntil）
+   3. 注意：保留学习进度等非敏感数据
+   ══════════════════════════════════════════ */
 document.querySelector(".logout-button")?.addEventListener("click", () => {
   showConfirm("退出后本设备学习记录仍保留，下次登录自动同步。", "确认退出", () => {
+    /* 清除登录状态标识 */
     STORE.remove(STORE.KEYS.ONBOARDING_COMPLETE);
+    STORE.remove(STORE.KEYS.LOGIN_STATE);
+    /* 返回首页并刷新 */
     window.location.hash = "";
     location.reload();
   });
 });
 
-/* 注销账号 */
-document.querySelector('[data-action="logout"]')?.addEventListener("click", () => {
+/* ══════════════════════════════════════════
+   注销账号
+   Flutter 对应逻辑：
+   1. 调用后端 API 注销账号（DELETE /api/user）
+   2. 清除本地所有数据（SharedPreferences.clear()）
+   3. 导航回登录页
+   4. 注意：需二次确认 + 可能的冷静期提示
+   ══════════════════════════════════════════ */
+document.querySelector('[data-action="deleteAccount"]')?.addEventListener("click", () => {
   showConfirm("注销后所有学习数据将被清除，且无法恢复。确定要注销账号吗？", "确认注销", () => {
+    /* 清除所有本地存储数据 */
     STORE.clear();
+    /* 返回首页 */
     window.location.hash = "";
     location.reload();
   });
@@ -9907,6 +9987,7 @@ document.querySelector(".share-actions button:not(.primary-action)")?.addEventLi
 document.getElementById("startTrialBtn")?.addEventListener("click", () => {
   showConfirm("确认开始 7 天免费试用？试用期结束后 ¥38/月，可随时取消。", "开始试用", () => {
     Membership.startTrial();
+    Membership.setSource("trial");
     showToast("试用已开启，欢迎加入会员");
   });
 });
@@ -10663,7 +10744,7 @@ function showToast(msg, duration) {
     speechSynthesis.cancel();
     const spoken = t.replace(/^(Clerk|User|A|Role play):\s*/i, "");
     const u = new SpeechSynthesisUtterance(spoken);
-    u.lang = "en-US";
+    u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
     u.rate = rate;
     speechSynthesis.speak(u);
   }
@@ -11492,7 +11573,7 @@ rootDetailBackBtn?.addEventListener("click", () => {
     if (word && speechSynthesis) {
       speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(word);
-      utterance.lang = "en-US";
+      utterance.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
       speechSynthesis.speak(utterance);
     }
   });
@@ -11619,6 +11700,53 @@ const Membership = {
   startTrial() {
     return this.addDays(7);
   },
+  /** 获取剩余天数 */
+  getRemainingDays() {
+    const status = this.getStatus();
+    if (!status.isMember || !status.expireDate) return 0;
+    const now = new Date();
+    const expire = new Date(status.expireDate);
+    if (isNaN(expire.getTime())) return 0;
+    const diff = Math.ceil((expire - now) / (1000 * 60 * 60 * 24));
+    return Math.max(0, diff);
+  },
+  /** 获取会员来源 */
+  getSource() {
+    return STORE.get(STORE.KEYS.MEMBERSHIP_SOURCE) || "trial";
+  },
+  /** 设置会员来源 */
+  setSource(source) {
+    STORE.set(STORE.KEYS.MEMBERSHIP_SOURCE, source);
+  },
+};
+
+/** 获取会员状态显示文字 */
+const getMemberStatusText = () => {
+  if (!Membership.isMember()) return "免费模式";
+  const days = Membership.getRemainingDays();
+  const source = Membership.getSource();
+  if (source === "purchase") {
+    return days > 30 ? "会员有效中" : `${days} 天会员体验中`;
+  }
+  return `${days} 天完整体验中`;
+};
+
+/** 获取会员详情面板内容 */
+const getMemberDetailBody = () => {
+  if (!Membership.isMember()) {
+    return `<p>你当前为 <strong>免费模式</strong>，部分功能受限。</p>
+<p>开通会员可解锁：</p>
+<p>· 全部课程与文章<br>· 发音分析报告<br>· 无限口语陪练<br>· 学习数据导出</p>
+<p>邀请好友完成第一课，双方各得 7 天会员体验。</p>`;
+  }
+  const days = Membership.getRemainingDays();
+  const expireDate = Membership.getStatus().expireDate;
+  const source = Membership.getSource();
+  const sourceText = source === "purchase" ? "已开通会员" : "正在体验会员";
+  return `<p>你${sourceText}，剩余 <strong>${days} 天</strong>（至 ${expireDate}），到期后将自动切换为免费模式。</p>
+<p>完整会员可解锁：</p>
+<p>· 全部课程与文章<br>· 发音分析报告<br>· 无限口语陪练<br>· 学习数据导出</p>
+<p>体验到期前我们会提醒你，无需担心自动扣费。</p>`;
 };
 
 /* ── 用户ID & 邀请码管理 ── */
@@ -11668,6 +11796,7 @@ const InviteService = {
     STORE.setJSON(STORE.KEYS.INVITE_RECORDS, records);
     /* 被邀请人立即获得3天会员 */
     Membership.addDays(3);
+    Membership.setSource("trial");
     return true;
   },
   /** 好友完成第一课（邀请人获得7天会员） */
@@ -11679,6 +11808,7 @@ const InviteService = {
     records.earnedDays = (records.earnedDays || 0) + 7;
     STORE.setJSON(STORE.KEYS.INVITE_RECORDS, records);
     Membership.addDays(7);
+    Membership.setSource("trial");
     return records;
   },
 };
@@ -12126,3 +12256,198 @@ window.weakGrammar = weakGrammar;
 window.pageHooks = pageHooks;
 window.advanceLessonStep = advanceLessonStep;
 window.resetSpeakFlow = resetSpeakFlow;
+
+/* ══════════════════════════════════════════
+   学习时间计时系统 StudyTimer
+   ══════════════════════════════════════════
+   Flutter 对应逻辑：
+   - 使用 Timer.periodic 每秒累加
+   - 用 SharedPreferences 存储 yks_daily_time { date, seconds }
+   - 页面切换时通过路由观察者 RouteAware 触发 start/stop
+   - 30秒无操作自动暂停，可通过 GestureDetector 监听恢复
+   ══════════════════════════════════════════ */
+const StudyTimer = (function () {
+  /* 需要计时的学习页面 */
+  const LEARNING_PAGES = new Set([
+    "lesson",              /* 课程页 */
+    "phonetics",           /* 音标练习页 */
+    "vocab",               /* 单词训练页 */
+    "word-practice",       /* 单词练习页（看/说/辨/拼） */
+    "listening-daily",     /* 听力训练页 */
+    "listening-practice",  /* 听力练习页 */
+    "grammar-training",    /* 语法训练页 */
+    "grammar-notes",       /* 语法便签 */
+    "errorbook",           /* 错题本练习页 */
+    "word-match",          /* 单词消消乐 */
+    "daily-challenge",     /* 每日挑战 */
+    "expression-pass",     /* 表达闯关 */
+    "root-learn",          /* 词根速记 */
+    "root-detail",         /* 词根详情 */
+    "situation-speak",     /* 情境急说 */
+    "accent-challenge",    /* 口音挑战 */
+  ]);
+
+  const IDLE_TIMEOUT = 30000; /* 30秒无操作暂停 */
+  let tickInterval = null;    /* 每秒累加定时器 */
+  let idleTimer = null;       /* 无操作检测定时器 */
+  let isRunning = false;
+  let currentPage = null;
+
+  /* ── 今日数据读写 ── */
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function getDailyTime() {
+    try {
+      const data = STORE.getJSON(STORE.KEYS.DAILY_TIME, { date: "", seconds: 0 });
+      if (data.date !== getTodayStr()) {
+        return { date: getTodayStr(), seconds: 0 };
+      }
+      return data;
+    } catch {
+      return { date: getTodayStr(), seconds: 0 };
+    }
+  }
+
+  function saveDailyTime(seconds) {
+    STORE.setJSON(STORE.KEYS.DAILY_TIME, { date: getTodayStr(), seconds: seconds });
+  }
+
+  function addSeconds(n) {
+    const data = getDailyTime();
+    data.seconds += n;
+    saveDailyTime(data.seconds);
+    updateHomeDailyStats();
+  }
+
+  /* ── 计时核心 ── */
+  function tick() {
+    if (!isRunning) return;
+    addSeconds(1);
+  }
+
+  function resetIdleTimer() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      /* 超过30秒无操作，暂停计时 */
+      if (isRunning) {
+        isRunning = false;
+      }
+    }, IDLE_TIMEOUT);
+  }
+
+  function onUserActivity() {
+    if (currentPage && LEARNING_PAGES.has(currentPage)) {
+      if (!isRunning) {
+        isRunning = true;
+        resetIdleTimer();
+      } else {
+        resetIdleTimer();
+      }
+    }
+  }
+
+  function start(pageName) {
+    if (!pageName || !LEARNING_PAGES.has(pageName)) return;
+    /* 切换学习页面时自动接力，不重复计时 */
+    if (isRunning && currentPage === pageName) return;
+    currentPage = pageName;
+    isRunning = true;
+    resetIdleTimer();
+    if (!tickInterval) {
+      tickInterval = setInterval(tick, 1000);
+    }
+  }
+
+  function stop() {
+    isRunning = false;
+    currentPage = null;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    /* 保留 tickInterval，避免频繁创建/销毁 */
+  }
+
+  function startIfLearningPage(pageName) {
+    if (pageName && LEARNING_PAGES.has(pageName)) {
+      start(pageName);
+    } else {
+      stop();
+    }
+  }
+
+  /* ── 全局用户活动监听 ── */
+  function init() {
+    document.addEventListener("click", onUserActivity, { passive: true });
+    document.addEventListener("touchstart", onUserActivity, { passive: true });
+    document.addEventListener("mousemove", onUserActivity, { passive: true });
+    document.addEventListener("keydown", onUserActivity, { passive: true });
+    /* 页面关闭时保存 */
+    window.addEventListener("beforeunload", stop);
+    /* 可见性变化：切到后台时暂停 */
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        isRunning = false;
+      } else if (currentPage && LEARNING_PAGES.has(currentPage)) {
+        isRunning = true;
+        resetIdleTimer();
+      }
+    });
+  }
+
+  init();
+
+  return { start, stop, startIfLearningPage, getDailyTime, LEARNING_PAGES };
+})();
+
+/* ══════════════════════════════════════════
+   首页统计：今日分钟 + 每日目标进度条
+   ══════════════════════════════════════════ */
+function updateHomeDailyStats() {
+  const mpMins = document.getElementById("mpMins");
+  if (!mpMins) return;
+
+  const data = StudyTimer.getDailyTime();
+  const minutes = Math.floor(data.seconds / 60);
+  mpMins.textContent = minutes;
+
+  /* 读取每日目标 */
+  let goal = parseInt(STORE.get(STORE.KEYS.DAILY_GOAL) || "", 10);
+  if (isNaN(goal)) {
+    goal = getSettings().dailyGoal || 15;
+  }
+
+  /* 更新进度条 */
+  const track = document.getElementById("dailyGoalTrack");
+  const fill = document.getElementById("dailyGoalFill");
+  const goalText = document.getElementById("dailyGoalAchieved");
+
+  if (track && fill) {
+    const pct = goal > 0 ? Math.min(100, (minutes / goal) * 100) : 0;
+    fill.style.width = pct + "%";
+    if (minutes >= goal) {
+      /* 达成目标：金色 */
+      fill.style.background = "var(--wheat)";
+      if (goalText) goalText.hidden = false;
+    } else {
+      /* 未达成：moss-600 */
+      fill.style.background = "var(--moss-600)";
+      if (goalText) goalText.hidden = true;
+    }
+  }
+}
+
+/* 页面加载完成后初始化首页统计 */
+document.addEventListener("DOMContentLoaded", () => {
+  /* 同步每日目标到独立 key */
+  const settings = getSettings();
+  if (!STORE.get(STORE.KEYS.DAILY_GOAL)) {
+    STORE.set(STORE.KEYS.DAILY_GOAL, String(settings.dailyGoal));
+  }
+  updateHomeDailyStats();
+  /* 每秒刷新首页分钟数（即使计时器暂停也显示已累计值） */
+  setInterval(updateHomeDailyStats, 5000);
+});
+
+window.StudyTimer = StudyTimer;
+window.updateHomeDailyStats = updateHomeDailyStats;
