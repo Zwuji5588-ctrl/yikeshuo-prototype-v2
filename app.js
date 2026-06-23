@@ -4913,13 +4913,15 @@ const readerProgressSpan = document.querySelector(".reader-progress span");
 const aaBtn = document.getElementById("readerAaBtn");
 const aaPanel = document.getElementById("readerAaPanel");
 let readerUiHideTimer = null;
+const getReaderScrollTarget = () => readerContent || readerPage;
 
 /* 初始化阅读进度条 */
 const initReaderProgress = () => {
   if (!readerPage || !readerProgressSpan) return;
-  const h = readerPage.scrollHeight - readerPage.clientHeight;
+  const scrollTarget = getReaderScrollTarget();
+  const h = scrollTarget.scrollHeight - scrollTarget.clientHeight;
   if (h > 0) {
-    readerProgressSpan.style.width = Math.min(100, (readerPage.scrollTop / h) * 100) + "%";
+    readerProgressSpan.style.width = Math.min(100, (scrollTarget.scrollTop / h) * 100) + "%";
   }
 };
 
@@ -4937,40 +4939,35 @@ const positionReaderAaPanel = () => {
   const pageRect = readerPage.getBoundingClientRect();
   const topBarRect = topBar?.getBoundingClientRect();
   const viewportOffset = topBarRect ? topBarRect.bottom - pageRect.top + 8 : 58;
-  aaPanel.style.setProperty("--reader-aa-top", `${readerPage.scrollTop + viewportOffset}px`);
+  aaPanel.style.setProperty("--reader-aa-top", `${viewportOffset}px`);
 };
 
 if (readerPage) {
-  /* 点击文章区域切换显隐 */
-  const toggleReaderUIVisibility = (e) => {
-    if (e.target.closest("button, a, .word, #readerAaPanel, #longpress-menu")) return;
-    if (readerPage.classList.contains("reader-ui-visible")) {
-      hideReaderUI();
-    } else {
-      showReaderUI();
+  const showReaderUiFromCenterTap = (e) => {
+    if (e.target.closest("button, a, .word, #readerAaPanel, #longpress-menu, .highlight-menu, #readerTocOverlay")) return;
+    const selectionText = window.getSelection?.().toString().trim();
+    if (selectionText) return;
+
+    const pageRect = readerPage.getBoundingClientRect();
+    const y = e.clientY - pageRect.top;
+    const middleTop = pageRect.height * 0.28;
+    const middleBottom = pageRect.height * 0.72;
+    if (y >= middleTop && y <= middleBottom) {
+      if (readerPage.classList.contains("reader-ui-visible")) hideReaderUI();
+      else showReaderUI();
     }
   };
-  readerPage.addEventListener("click", toggleReaderUIVisibility);
-  /* 同时监听 .reader-content 确保底部点击也能触发 */
-  const readerContent = readerPage.querySelector(".reader-content");
-  readerContent?.addEventListener("click", toggleReaderUIVisibility);
+  readerPage.addEventListener("click", showReaderUiFromCenterTap);
 
-  /* 滚动时自动隐藏 + 关闭 Aa 面板 + 更新进度条 */
-  let readerScrollDebounce = null;
-  readerPage.addEventListener("scroll", () => {
-    /* 使用 debounce 避免滚动惯性导致点击后立即隐藏 */
-    if (readerScrollDebounce) return;
-    readerScrollDebounce = setTimeout(() => {
-      readerScrollDebounce = null;
-      if (!readerPage.classList.contains("reader-ui-visible")) return;
-      hideReaderUI();
-    }, 150);
+  getReaderScrollTarget()?.addEventListener("scroll", () => {
+    hideReaderUI();
     aaPanel?.setAttribute("hidden", "");
-    const h = readerPage.scrollHeight - readerPage.clientHeight;
+    const scrollTarget = getReaderScrollTarget();
+    const h = scrollTarget.scrollHeight - scrollTarget.clientHeight;
     if (h > 0 && readerProgressSpan) {
-      readerProgressSpan.style.width = Math.min(100, (readerPage.scrollTop / h) * 100) + "%";
+      readerProgressSpan.style.width = Math.min(100, (scrollTarget.scrollTop / h) * 100) + "%";
     }
-  });
+  }, { passive: true });
 }
 
 /* ── Aa 面板交互 ── */

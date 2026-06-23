@@ -14,6 +14,7 @@
   var dragging = false;
   var chapterNav = { prev: null, next: null, label: null };
   var progressKey = "yks_reader_progress";
+  function getScrollTarget() { return readerContent || readerPage; }
   var touchStartX = 0, touchStartY = 0, touchActive = false;
 
   /* ── 1. 滑边切换章节 ── */
@@ -79,10 +80,11 @@
     var barRect = progressBar.getBoundingClientRect();
     var pct = Math.max(0, Math.min(1, (clientX - barRect.left) / barRect.width));
     updateProgressBar(pct);
-    var pageHeight = readerPage?.scrollHeight || readerContent.scrollHeight;
-    var clientHeight = readerPage?.clientHeight || window.innerHeight;
+    var scrollTarget = readerContent || readerPage;
+    var pageHeight = scrollTarget.scrollHeight;
+    var clientHeight = scrollTarget.clientHeight || window.innerHeight;
     var maxScroll = Math.max(0, pageHeight - clientHeight);
-    (readerPage || readerContent).scrollTop = pct * maxScroll;
+    scrollTarget.scrollTop = pct * maxScroll;
     saveProgress();
   }
 
@@ -162,19 +164,21 @@
 
   function initReadingTime() {
     if (!readerContent) return;
+    readerContent.querySelector(".reader-eta")?.remove();
     etaEl = document.createElement("div");
     etaEl.className = "reader-eta";
     etaEl.textContent = "预计 3 分钟";
-    readerContent.parentNode?.insertBefore(etaEl, readerContent.nextSibling);
+    readerContent.appendChild(etaEl);
 
     /* 滚动 → 更新进度 + 算速度 */
-    readerPage?.addEventListener("scroll", updateETA, { passive: true });
+    getScrollTarget()?.addEventListener("scroll", updateETA, { passive: true });
   }
 
   function updateETA() {
-    var pageHeight = readerPage?.scrollHeight || readerContent?.scrollHeight || 1;
-    var clientHeight = readerPage?.clientHeight || window.innerHeight;
-    var scrollTop = (readerPage || readerContent).scrollTop;
+    var scrollTarget = getScrollTarget();
+    var pageHeight = scrollTarget?.scrollHeight || 1;
+    var clientHeight = scrollTarget?.clientHeight || window.innerHeight;
+    var scrollTop = scrollTarget?.scrollTop || 0;
     var maxScroll = Math.max(1, pageHeight - clientHeight);
     var pct = Math.min(1, scrollTop / maxScroll);
 
@@ -192,11 +196,13 @@
 
   /* ── 5. 真实进度 → STORE + 继续阅读卡片 ── */
   var progressKey = "yks_reader_progress";
+  function getScrollTarget() { return readerContent || readerPage; }
 
   function saveProgress() {
-    var pageHeight = readerPage?.scrollHeight || readerContent?.scrollHeight || 1;
-    var clientHeight = readerPage?.clientHeight || window.innerHeight;
-    var scrollTop = (readerPage || readerContent).scrollTop;
+    var scrollTarget = getScrollTarget();
+    var pageHeight = scrollTarget?.scrollHeight || 1;
+    var clientHeight = scrollTarget?.clientHeight || window.innerHeight;
+    var scrollTop = scrollTarget?.scrollTop || 0;
     var maxScroll = Math.max(1, pageHeight - clientHeight);
     var pct = Math.round(Math.min(100, (scrollTop / maxScroll) * 100));
     var articleTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
@@ -224,10 +230,11 @@
     var pct = data[articleTitle] || 22;
     updateProgressBar(pct / 100);
     delay.delay(300).then(function() {
-      var pageHeight = readerPage?.scrollHeight || readerContent?.scrollHeight || 1;
-      var clientHeight = readerPage?.clientHeight || window.innerHeight;
+      var scrollTarget = getScrollTarget();
+      var pageHeight = scrollTarget?.scrollHeight || 1;
+      var clientHeight = scrollTarget?.clientHeight || window.innerHeight;
       var maxScroll = Math.max(0, pageHeight - clientHeight);
-      if (maxScroll > 0) (readerPage || readerContent).scrollTop = (pct / 100) * maxScroll;
+      if (maxScroll > 0 && scrollTarget) scrollTarget.scrollTop = (pct / 100) * maxScroll;
     });
     return pct;
   }
@@ -253,10 +260,11 @@
     initTextHighlight();
     initReadingTime();
     /* 滚动时更新进度条 + 存进度 */
-    readerPage.addEventListener("scroll", function() {
-      var pageHeight = readerPage.scrollHeight - readerPage.clientHeight;
+    getScrollTarget().addEventListener("scroll", function() {
+      var scrollTarget = readerContent || readerPage;
+      var pageHeight = scrollTarget.scrollHeight - scrollTarget.clientHeight;
       if (pageHeight > 0) {
-        updateProgressBar(readerPage.scrollTop / pageHeight);
+        updateProgressBar(scrollTarget.scrollTop / pageHeight);
       }
       updateETA();
       scheduleSave();
