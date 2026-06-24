@@ -385,7 +385,78 @@ function getPhonemeWeakRecommendation() {
     return null;
   }
 }
+
+function buildReinforcementQueue() {
+  if (typeof ReinforcementQueueStore === "undefined") return null;
+  return ReinforcementQueueStore.build({ recommendedPhonemes, lessonLowScoreCount });
+}
+
+function renderReinforcementCard() {
+  const hint = document.getElementById("aiBuddyHint");
+  const btn = document.getElementById("aiBuddyBtn");
+  const queue = buildReinforcementQueue();
+  if (!queue || !hint) return queue;
+
+  hint.textContent = queue.summary;
+  if (btn) {
+    btn.textContent = queue.done ? "已完成" : queue.empty ? "继续练习" : "去练";
+    btn.disabled = Boolean(queue.done);
+  }
+  if (queue.current?.type === "phoneme") {
+    recommendedPhonemes = queue.current.targets || [];
+  }
+  return queue;
+}
+
+function completeReinforcementTask(type) {
+  if (!type || typeof ReinforcementQueueStore === "undefined") return null;
+  const queue = ReinforcementQueueStore.complete(type);
+  renderReinforcementCard();
+  return queue;
+}
+
+function recordLessonLowScore() {
+  lessonLowScoreCount++;
+  if (typeof WeakPointStore !== "undefined" && WeakPointStore.incrementLowScore) {
+    try {
+      WeakPointStore.incrementLowScore();
+      lessonLowScoreCount = WeakPointStore.lowScoreCount || lessonLowScoreCount;
+    } catch {}
+  }
+  try { renderReinforcementCard(); } catch {}
+  return lessonLowScoreCount;
+}
+
+function goCurrentReinforcementTask() {
+  const queue = renderReinforcementCard();
+  const task = queue?.current;
+  if (!task) {
+    switchPage("practice");
+    return;
+  }
+  if (task.type === "phoneme") {
+    recommendedPhonemes = task.targets || [];
+    switchPage("phonetics");
+    return;
+  }
+  if (task.type === "word") {
+    switchPage("word-practice");
+    return;
+  }
+  if (task.type === "grammar") {
+    switchPage("errorbook");
+    setTimeout(() => {
+      const grammarTab = document.querySelector('[data-eb-cat="grammar"]');
+      grammarTab?.click?.();
+    }, 50);
+    return;
+  }
+  switchPage(task.targetPage || "lesson");
+}
 function updateTrainingBadges() {
+  const queue = renderReinforcementCard();
+  if (queue && (!queue.empty || queue.done)) return;
+
   // 默认音标推荐（作为兜底）
   const todayIdx = Math.floor(Date.now() / 86400000) % 5;
   const defaultPhoneticTexts = [
@@ -785,6 +856,41 @@ const SpeechService = {
   },
 };
 
+
+function renderHomeLearningPath(levelConfig, state) {
+  if (typeof LearningPathStore === "undefined") return null;
+  const plan = LearningPathStore.build({
+    level: state?.level || getUserLevel(),
+    levelConfig,
+    state,
+  });
+
+  const heroTitle = document.getElementById("heroTitle");
+  const heroDesc = document.getElementById("heroDesc");
+  const heroDay = document.getElementById("heroDay");
+  const heroBar = document.getElementById("heroProgressFill");
+  const heroPct = document.getElementById("heroProgressText");
+  const heroCta = document.querySelector(".hero-cta");
+
+  if (heroTitle) heroTitle.textContent = plan.title;
+  if (heroDesc) heroDesc.textContent = plan.desc;
+  if (heroDay) heroDay.textContent = `第 ${plan.day} 天`;
+  if (heroBar) heroBar.style.width = plan.progress + "%";
+  if (heroPct) {
+    heroPct.textContent = "学习进度 " + plan.progress + "%";
+    heroPct.closest(".hero-progress")?.setAttribute("aria-label", "学习进度 " + plan.progress + "%");
+  }
+  if (heroCta) heroCta.dataset.target = plan.targetPage || "lesson";
+
+  plan.steps.forEach((step, index) => {
+    const el = document.getElementById("homeStep" + (index + 1));
+    if (!el) return;
+    const label = el.querySelector(".sf-step-label");
+    if (label) label.textContent = step.label;
+  });
+
+  return plan;
+}
 function syncHomeProgress() {
   /* ── 连续天数 ── */
   const streak = getStreak(true);
@@ -860,6 +966,8 @@ function syncHomeProgress() {
       }
     }
   } catch {}
+
+  renderHomeLearningPath(levelContentMap[getUserLevel()] || levelContentMap["Pre-A1"], UserState.build());
 }
 
 /* 进入首页时刷新数据 */
@@ -2030,28 +2138,7 @@ function lpShowDone() {
 
 /* 今日强化卡片：智能跳转到对应练习 */
 document.getElementById("aiBuddyBtn")?.addEventListener("click", () => {
-  /* 优先级：音标薄弱 > 语法薄弱 > 默认音标 */
-  if (recommendedPhonemes.length > 0 || weakPhonemes.length > 0) {
-    switchPage("phonetics");
-  } else if (weakGrammar.length > 0) {
-    /* 有语法薄弱点：跳转语法训练并选中对应分类 */
-    const firstWeak = weakGrammar[0];
-    const cat = WEAK_GRAMMAR_TO_CAT[firstWeak] || "tense";
-    switchPage("grammar-training");
-    /* 延迟选中分类，确保页面已渲染 */
-    setTimeout(() => {
-      const chip = document.querySelector(`.gt-chip[data-gt-cat="${cat}"]`);
-      if (chip) {
-        document.querySelectorAll(".gt-chip[data-gt-cat]").forEach(b => b.classList.remove("active"));
-        chip.classList.add("active");
-        /* 重新加载题目以匹配薄弱分类 */
-        currentGrammarIndex = 0;
-        loadGrammarQuestion();
-      }
-    }, 100);
-  } else {
-    switchPage("phonetics");
-  }
+  goCurrentReinforcementTask();
 });
 
 /* ══════════════════════════════════════════
@@ -4140,6 +4227,8 @@ const applyUserLevel = (level) => {
   if (rec) rec.textContent = levelWeakRecommendation ? levelWeakRecommendation.text : c.practiceRecommend;
   if (levelWeakRecommendation) recommendedPhonemes = levelWeakRecommendation.phonemes;
 
+  renderHomeLearningPath(c, state);
+
   /* ── 个人页等级标签 ── */
   const profileLabel = document.querySelector(".level-current-label");
   if (profileLabel) profileLabel.textContent = c.profileLevelLabel;
@@ -6218,7 +6307,12 @@ const finishWPDeck = () => {
     STORE.setJSON(STORE.KEYS.WP_PROGRESS, { index: 0 });
   } catch {}
 
-  switchPage("vocab");
+  if (buildReinforcementQueue()?.current?.type === "word") {
+    completeReinforcementTask("word");
+    switchPage("practice");
+  } else {
+    switchPage("vocab");
+  }
 };
 
 /* mode strip click */
@@ -6694,6 +6788,11 @@ document.querySelector(".phonetics-record-btn")?.addEventListener("click", funct
       word: detailWord,
       source: "phonetics-record",
     });
+    if (score >= 85 && buildReinforcementQueue()?.current?.type === "phoneme") {
+      completeReinforcementTask("phoneme");
+      setTimeout(() => switchPage("practice"), 700);
+      return;
+    }
     if (score >= 90 && recommendedPhonemes.length > 0 && currentPhoneme === recommendedPhonemes[0]) {
       recommendedPhonemes.shift();
       if (recommendedPhonemes.length > 0) {
@@ -7228,6 +7327,7 @@ document.querySelector(".eb-list")?.addEventListener("click", (e) => {
             ebData.correctedCount = (ebData.correctedCount || 0) + 1;
           }
           STORE.setJSON(STORE.KEYS.ERRORBOOK, ebData);
+          if (err?.cat === "grammar") completeReinforcementTask("grammar");
         }
       } catch {}
       syncErrorbook();
@@ -7663,7 +7763,7 @@ function handlePushTalk(btn) {
         if (scoreEl) scoreEl.textContent = score;
         advanceSpeakItem();
       } else {
-        lessonLowScoreCount++;
+        recordLessonLowScore();
         persistWeakPoints();
         if (lessonLowScoreCount >= 3) {
           const hint = document.querySelector(".low-score-hint");
@@ -7704,7 +7804,7 @@ lessonPage?.addEventListener("pointerdown", (e) => {
 
     if (lessonStep === LESSON_STEP.SPEAK) {
       if (score < 60) {
-        lessonLowScoreCount++;
+        recordLessonLowScore();
         persistWeakPoints();
         if (lessonLowScoreCount >= 3) {
           const hint = document.querySelector(".low-score-hint");
@@ -10866,7 +10966,7 @@ function showToast(msg, duration) {
       showToast(randomFeedback(s.type, score));
       
       if (score < 60) {
-        lessonLowScoreCount++;
+        recordLessonLowScore();
         // 记录薄弱音标
         recordWeakPhonemes(s);
         persistWeakPoints();
@@ -12082,6 +12182,9 @@ document.addEventListener("click", (e) => {
 /* ── 课程完成时增加计数 ── */
 /* 包装 finishOnboarding 后第一课完成逻辑，由课程完成处调用 */
 function onLessonComplete() {
+  if (buildReinforcementQueue()?.current?.type === "lesson") {
+    completeReinforcementTask("lesson");
+  }
   DailyLessonLimit.increment();
   /* 模拟：如果是被邀请用户，第一课完成后通知邀请人获得7天会员 */
   const records = InviteService.getRecords();
