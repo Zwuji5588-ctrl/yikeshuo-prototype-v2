@@ -348,6 +348,43 @@ function clearWeakPhonemesForText(s) {
 /* ══════════════════════════════════════════
    更新训练徽章数字（动态计算）
    ══════════════════════════════════════════ */
+
+/* Data foundation: record pronunciation score by phoneme for weak-point recommendations. */
+function normalizePhonemeScoreToken(token) {
+  return String(token || "").replace(/[\/\s]/g, "").trim();
+}
+
+function phonemesFromWordItem(wordItem) {
+  const phonics = Array.isArray(wordItem?.phonics) ? wordItem.phonics : [];
+  return phonics
+    .map(item => normalizePhonemeScoreToken(item.sound))
+    .filter(Boolean);
+}
+
+function recordPronunciationScoreEvent({ phonemes = [], score, word = "", source = "phonetics" } = {}) {
+  const unique = [...new Set(phonemes.map(normalizePhonemeScoreToken).filter(Boolean))];
+  unique.forEach((phoneme) => {
+    try {
+      WeakPointStore.recordPhonemeScore({ phoneme, score, word, source });
+    } catch {}
+    if (Number(score) < 70) addWeakPhoneme(phoneme);
+  });
+  try { updateTrainingBadges(); } catch {}
+  return unique;
+}
+
+function getPhonemeWeakRecommendation() {
+  try {
+    const [item] = WeakPointStore.getTopPhonemeWeakness(1);
+    if (!item) return null;
+    return {
+      phonemes: [item.target],
+      text: `先补 /${item.target}/ 发音：${item.reason}，比随机练习更有效。`,
+    };
+  } catch {
+    return null;
+  }
+}
 function updateTrainingBadges() {
   // 默认音标推荐（作为兜底）
   const todayIdx = Math.floor(Date.now() / 86400000) % 5;
@@ -371,6 +408,12 @@ function updateTrainingBadges() {
   // 更新练习推荐卡片（基于用户训练表现的智能推荐）
   const aiBuddyHint = document.getElementById("aiBuddyHint");
   if (aiBuddyHint) {
+    const scoreRecommendation = getPhonemeWeakRecommendation();
+    if (scoreRecommendation) {
+      aiBuddyHint.textContent = scoreRecommendation.text;
+      recommendedPhonemes = scoreRecommendation.phonemes;
+      return;
+    }
     let hintText;
     const parts = [];
     
@@ -465,8 +508,15 @@ const pageHooks = {
   },
   practice: {
     onEnter() {
-      const el = document.getElementById("practiceRecommend");
+      const el = document.getElementById("practiceRecommend") || document.getElementById("aiBuddyHint");
       if (!el) return;
+      const weakRecommendation = getPhonemeWeakRecommendation();
+      if (weakRecommendation) {
+        el.textContent = weakRecommendation.text;
+        recommendedPhonemes = weakRecommendation.phonemes;
+        updateTrainingBadges();
+        return;
+      }
       const texts = [
         { phonemes: ["m", "n"], text: "先练 /m/ 和 /n/，你的自我介绍会更稳。" },
         { phonemes: ["iː", "ɪ"], text: "区分 /iː/ 和 /ɪ/ 能让你的发音更地道。" },
@@ -4085,8 +4135,10 @@ const applyUserLevel = (level) => {
   });
 
   /* ── 练习页弱项推荐 ── */
-  const rec = document.getElementById("practiceRecommend");
-  if (rec) rec.textContent = c.practiceRecommend;
+  const rec = document.getElementById("practiceRecommend") || document.getElementById("aiBuddyHint");
+  const levelWeakRecommendation = getPhonemeWeakRecommendation();
+  if (rec) rec.textContent = levelWeakRecommendation ? levelWeakRecommendation.text : c.practiceRecommend;
+  if (levelWeakRecommendation) recommendedPhonemes = levelWeakRecommendation.phonemes;
 
   /* ── 个人页等级标签 ── */
   const profileLabel = document.querySelector(".level-current-label");
@@ -6112,6 +6164,13 @@ const showWPScoreCard = () => {
   
   /* 记录发音成绩到成长记录 */
   GrowthRecord.recordScore('pronunciation', score);
+  const currentWord = wpDeck[wpIndex];
+  recordPronunciationScoreEvent({
+    phonemes: phonemesFromWordItem(currentWord),
+    score,
+    word: currentWord?.word || "",
+    source: "word-practice",
+  });
 };
 
 /* ── 评分卡片继续按钮 ── */
@@ -6628,6 +6687,13 @@ document.querySelector(".phonetics-record-btn")?.addEventListener("click", funct
     /* if from recommendation, check for next phoneme */
     const selectedBtn = document.querySelector(".page-phonetics .phonetics-phonemes button.selected");
     const currentPhoneme = selectedBtn ? selectedBtn.dataset.phoneme : null;
+    const detailWord = detail.querySelector(".phonetics-detail-example strong")?.textContent?.trim() || "";
+    recordPronunciationScoreEvent({
+      phonemes: currentPhoneme ? [currentPhoneme] : [],
+      score,
+      word: detailWord,
+      source: "phonetics-record",
+    });
     if (score >= 90 && recommendedPhonemes.length > 0 && currentPhoneme === recommendedPhonemes[0]) {
       recommendedPhonemes.shift();
       if (recommendedPhonemes.length > 0) {
@@ -9839,7 +9905,7 @@ document.getElementById("practice-recommend-btn")?.addEventListener("click", () 
   document.querySelector(".coach-end")?.setAttribute("hidden", "");
   document.querySelector(".coach-summary")?.setAttribute("hidden", "");
 
-  const recEl = document.getElementById("practiceRecommend");
+  const recEl = document.getElementById("practiceRecommend") || document.getElementById("aiBuddyHint");
   const text = recEl ? recEl.textContent : "";
   const matches = text.match(/\/([^/]+)\//g);
   if (matches) {

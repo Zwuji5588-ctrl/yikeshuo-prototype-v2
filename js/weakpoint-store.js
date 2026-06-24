@@ -153,6 +153,101 @@ const WeakPointStore = (() => {
     if (typeof lessonLowScoreCount !== "undefined") _lowScoreCount = lessonLowScoreCount;
   }
 
+
+  /* ---- Phoneme score history: data foundation for weak-point recommendations ---- */
+  const PHONEME_SCORE_LIMIT = 240;
+  const DAY_MS = 86400000;
+
+  function _phonemeScoreKey() {
+    return (typeof STORE !== "undefined" && STORE.KEYS && STORE.KEYS.PHONEME_SCORES) || "yks_phoneme_scores";
+  }
+
+  function _normalizePhoneme(phoneme) {
+    return String(phoneme || "").replace(/[\/\s]/g, "").trim();
+  }
+
+  function _readPhonemeScores() {
+    try {
+      const data = STORE.getJSON(_phonemeScoreKey(), []);
+      return Array.isArray(data) ? data : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function _writePhonemeScores(records) {
+    try {
+      STORE.setJSON(_phonemeScoreKey(), records.slice(-PHONEME_SCORE_LIMIT));
+    } catch {}
+  }
+
+  function recordPhonemeScore(input = {}) {
+    const phoneme = _normalizePhoneme(input.phoneme);
+    const score = Math.max(0, Math.min(100, Math.round(Number(input.score) || 0)));
+    if (!phoneme || !score) return null;
+
+    const record = {
+      phoneme,
+      score,
+      word: input.word || "",
+      source: input.source || "phonetics",
+      createdAt: input.createdAt || Date.now(),
+    };
+
+    const records = _readPhonemeScores();
+    records.push(record);
+    _writePhonemeScores(records);
+
+    if (score < 70) addPhoneme(phoneme);
+    return record;
+  }
+
+  function getPhonemeScoreHistory(phoneme) {
+    const target = _normalizePhoneme(phoneme);
+    const records = _readPhonemeScores();
+    if (!target) return records;
+    return records.filter(item => item.phoneme === target);
+  }
+
+  function getTopPhonemeWeakness(limit = 3) {
+    const records = _readPhonemeScores();
+    const groups = new Map();
+
+    records.forEach((item) => {
+      const phoneme = _normalizePhoneme(item.phoneme);
+      const score = Math.max(0, Math.min(100, Math.round(Number(item.score) || 0)));
+      if (!phoneme || !score) return;
+      if (!groups.has(phoneme)) groups.set(phoneme, []);
+      groups.get(phoneme).push({ ...item, phoneme, score });
+    });
+
+    return [...groups.entries()].map(([phoneme, items]) => {
+      const recent = items.slice(-5);
+      const avg = Math.round(recent.reduce((sum, item) => sum + item.score, 0) / recent.length);
+      const lowCount = items.filter(item => item.score < 70).length;
+      const last = items[items.length - 1];
+      const daysAgo = Math.max(0, Math.floor((Date.now() - (last.createdAt || Date.now())) / DAY_MS));
+      const recencyScore = Math.max(0, 14 - daysAgo) * 2;
+      const deficitScore = Math.max(0, 78 - avg) * 1.7;
+      const frequencyScore = Math.min(30, lowCount * 8 + Math.max(0, items.length - 1) * 2);
+      const priority = Math.round(deficitScore + frequencyScore + recencyScore);
+      return {
+        type: "pronunciation",
+        target: phoneme,
+        average: avg,
+        attempts: items.length,
+        lowCount,
+        lastScore: last.score,
+        lastAt: last.createdAt,
+        priority,
+        reason: `最近${recent.length}次平均${avg}分`,
+        action: `去练 /${phoneme}/`,
+      };
+    })
+      .filter(item => item.average < 82 || item.lowCount > 0)
+      .sort((a, b) => b.priority - a.priority || b.lastAt - a.lastAt)
+      .slice(0, limit);
+  }
   return {
     load,
     persist,
@@ -162,6 +257,7 @@ const WeakPointStore = (() => {
     incrementLowScore, resetLowScore,
     on,
     snapshot,
+    recordPhonemeScore, getPhonemeScoreHistory, getTopPhonemeWeakness,
     syncToGlobals, syncFromGlobals,
     /* 直接访问（只读） */
     get phonemes() { return _weakPhonemes; },

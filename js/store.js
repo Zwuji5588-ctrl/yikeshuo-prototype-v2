@@ -38,6 +38,7 @@ const STORE = {
     DAILY_AI_CONVERSATIONS: "yks_daily_ai_conv",
     DAILY_TIME:            "yks_daily_time",
     DAILY_GOAL:            "yks_daily_goal",
+    PHONEME_SCORES:        "yks_phoneme_scores",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */
