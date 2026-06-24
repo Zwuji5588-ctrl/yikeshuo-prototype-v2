@@ -1728,7 +1728,7 @@ svg {
   margin-top: 16px;
   padding: 14px;
   border: 1px solid rgba(168, 195, 163, 0.24);
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     linear-gradient(135deg, rgba(var(--moss-100-rgb), 0.92), rgba(var(--paper-rgb), 0.72)),
     var(--moss-100);
@@ -1922,7 +1922,7 @@ svg {
   margin-top: 16px;
   padding: 12px 16px;
   border: 1px solid rgba(168, 195, 163, 0.24);
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     linear-gradient(135deg, rgba(var(--moss-100-rgb), 0.92), rgba(var(--paper-rgb), 0.72)),
     var(--moss-100);
@@ -2182,7 +2182,7 @@ svg {
   gap: 5px;
   padding: 14px;
   border: 1px solid rgba(var(--border-rgb), 0.66);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--paper-rgb), 0.76);
   box-shadow: 0 7px 20px rgba(15, 23, 42, 0.04);
   text-align: left;
@@ -2728,7 +2728,7 @@ svg {
   align-items: center;
   padding: 12px;
   border: 1px solid rgba(var(--border-rgb), 0.68);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--paper-rgb), 0.76);
   box-shadow: 0 7px 20px rgba(15, 23, 42, 0.035);
   cursor: pointer;
@@ -2929,9 +2929,9 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--wheat-rgb), 0.32);
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     linear-gradient(135deg, rgba(var(--wheat-rgb), 0.16), rgba(var(--paper-rgb), 0.78)),
     var(--paper);
@@ -3339,7 +3339,7 @@ svg {
 
 .reader-quiz-active {
   margin: 0 4px 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
   border-radius: 18px;
   background: rgba(var(--paper-rgb), 0.86);
@@ -3408,7 +3408,7 @@ svg {
 /* 寮€鍙ｈ�?CTA */
 .reader-speak {
   margin: 0 4px 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
   border-radius: var(--rounded-lg);
   background:
@@ -3812,7 +3812,7 @@ svg {
   margin-top: 14px;
   padding: 14px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.68);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--paper-rgb), 0.72);
   box-shadow: var(--shadow-sm);
 }
@@ -3900,7 +3900,7 @@ svg {
   margin-top: 12px;
   padding: 14px 16px;
   border: 1px solid rgba(var(--wheat-rgb), 0.3);
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     linear-gradient(135deg, rgba(var(--wheat-rgb), 0.1), rgba(var(--paper-rgb), 0.78)),
     var(--paper);
@@ -4046,7 +4046,7 @@ svg {
 
 .pronunciation-card {
   margin-top: 15px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.68);
   border-radius: 24px;
   background: rgba(var(--paper-rgb), 0.74);
@@ -4056,7 +4056,7 @@ svg {
 /* 鈺愨晲鈺?鏈湀姒傝�?鈺愨晲鈺?*/
 .month-card {
   margin-top: 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.68);
   border-radius: 24px;
   background: rgba(var(--paper-rgb), 0.74);
@@ -4141,9 +4141,9 @@ svg {
   justify-content: space-between;
   gap: 12px;
   margin-top: 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--wheat-rgb), 0.35);
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     linear-gradient(135deg, rgba(var(--wheat-rgb), 0.18), rgba(var(--paper-rgb), 0.75)),
     var(--paper);
@@ -4287,31 +4287,79 @@ svg {
 
 .badge-section {
   display: grid;
-  gap: 10px;
+  gap: 14px;
 }
 
 .badge-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
 }
 
 .badge-grid article {
-  height: 108px;
+  min-width: 0;
+  height: 104px;
   display: grid;
-  align-content: center;
-  gap: 5px;
-  border: 1px solid rgba(var(--border-rgb), 0.68);
-  border-radius: 22px;
-  background: #f3f0ea;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
   color: var(--muted);
   text-align: center;
 }
 
+.badge-grid article[role="button"] {
+  cursor: pointer;
+}
+
 .badge-grid .unlocked {
-  border-color: rgba(200, 145, 74, 0.38);
-  background: rgba(var(--paper-rgb), 0.78);
+  background: transparent;
   color: var(--ink);
+}
+
+.badge-orb {
+  width: 100%;
+  height: 96px;
+  display: grid;
+  grid-template-rows: 48px 20px;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  border-radius: 24px;
+  color: #7b8492;
+  background: linear-gradient(145deg, rgba(255,255,255,0.92), rgba(239,242,241,0.8));
+  box-shadow: 0 14px 30px rgba(35, 46, 48, 0.08), inset 0 1px 0 rgba(255,255,255,0.8);
+}
+
+.badge-orb svg {
+  width: 38px;
+  height: 38px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.badge-orb-teal {
+  color: var(--moss-600);
+  background: radial-gradient(circle at 45% 28%, rgba(255,255,255,0.95), rgba(var(--moss-100-rgb),0.78) 58%, rgba(var(--moss-100-rgb),0.36));
+}
+
+.badge-orb-fire {
+  color: #e97845;
+  background: radial-gradient(circle at 45% 28%, rgba(255,255,255,0.96), rgba(255,232,218,0.9) 58%, rgba(255,241,231,0.52));
+}
+
+.badge-orb-gold {
+  color: #d7a84c;
+  background: radial-gradient(circle at 45% 28%, rgba(255,255,255,0.96), rgba(255,239,197,0.9) 58%, rgba(255,246,222,0.55));
+}
+
+.badge-orb-all {
+  color: #7f8490;
+  background: radial-gradient(circle at 45% 28%, rgba(255,255,255,0.96), rgba(237,239,241,0.92) 58%, rgba(245,246,247,0.65));
 }
 
 .badge-grid strong {
@@ -4319,22 +4367,25 @@ svg {
   line-height: 30px;
 }
 
-.badge-grid span {
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 16px;
+.badge-orb-label {
+  max-width: 100%;
+  color: #525a68;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .makeup-card,
 .share-card {
-  min-height: 78px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.68);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--paper-rgb), 0.74);
   box-shadow: var(--shadow-sm);
 }
@@ -4374,6 +4425,23 @@ svg {
   line-height: 18px;
 }
 
+
+.compact-profile-card h2 {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.compact-profile-card button {
+  width: 54px;
+  height: 34px;
+}
+
 .makeup-card button,
 .share-card button {
   width: 58px;
@@ -4385,8 +4453,6 @@ svg {
   font-size: 13px;
   font-weight: 700;
 }
-
-/* ── 个人主页 ── */
 .profile-detail-avatar {
   display: flex;
   justify-content: center;
@@ -5213,9 +5279,9 @@ svg {
   width: auto;
   max-width: 90%;
   min-width: 140px;
-  min-height: 78px;
+  min-height: 56px;
   padding: 16px 20px;
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 14px 28px rgba(105, 123, 148, 0.13);
 }
@@ -6227,7 +6293,7 @@ svg {
   grid-template-columns: 62px 1fr;
   gap: 16px;
   align-items: center;
-  padding: 16px;
+  padding: 12px 16px;
   border-radius: 28px;
 }
 
@@ -6946,9 +7012,9 @@ svg {
   align-items: center;
   gap: var(--spacing-xs);
   margin-top: 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(168, 195, 163, 0.24);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--moss-100-rgb), 0.72);
   color: var(--clay);
   font-size: 14px;
@@ -7393,7 +7459,7 @@ svg {
   gap: 14px;
   align-items: center;
   margin-top: 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.68);
   border-radius: 24px;
   background: rgba(var(--paper-rgb), 0.78);
@@ -7471,7 +7537,7 @@ svg {
 /* ── Onboarding 邀请码输入区 ── */
 .invite-code-section {
   margin-top: 22px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.5);
   border-radius: 18px;
   background: rgba(var(--paper-rgb), 0.6);
@@ -9379,7 +9445,7 @@ svg {
   text-align: center;
   padding: 24px 18px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--paper-rgb), 0.78);
   box-shadow: var(--shadow-sm);
 }
@@ -9417,7 +9483,7 @@ svg {
   margin-top: 14px;
   padding: 20px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
-  border-radius: 22px;
+  border-radius: 20px;
   background: rgba(var(--paper-rgb), 0.84);
   box-shadow: var(--shadow-sm);
 }
@@ -11278,9 +11344,9 @@ svg {
   align-items: center;
   gap: 12px;
   margin-bottom: 16px;
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     radial-gradient(circle at 80% 10%, rgba(163, 206, 211, 0.18), transparent 26%),
     rgba(var(--paper-rgb), 0.78);
@@ -11511,7 +11577,7 @@ svg {
 }
 
 .eb-card {
-  padding: 16px;
+  padding: 12px 16px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
   border-radius: var(--rounded-lg);
   background:
@@ -12720,7 +12786,7 @@ svg {
 .confirm-card {
   width: 280px;
   padding: 24px 22px 18px;
-  border-radius: 22px;
+  border-radius: 20px;
   background: var(--paper);
   box-shadow: 0 12px 40px rgba(0,0,0,0.15);
   transform: scale(0.92) translateY(10px);
@@ -13198,25 +13264,10 @@ svg {
 .page-profile .lock-pill { background: rgba(var(--wheat-rgb), 0.2); color: var(--wheat-text); }
 
 /* 鈹€鈹€ 鎴愬氨寰界珷 鈹€鈹€ */
-.page-profile .badge-grid article {
-  background: rgba(var(--surface-2-rgb), 0.86);
-  color: var(--muted);
-}
-.page-profile .badge-grid .unlocked {
-  border-color: rgba(var(--primary-rgb), 0.28);
-  background: rgba(var(--paper-rgb), 0.78);
-  color: var(--ink);
-}
-
-/* 鈹€鈹€ 琛ョ�?鍒嗕韩鍗?鈹€鈹€ */
-.page-profile .makeup-card p,
-.page-profile .share-card p { color: var(--moss-600); }
-.page-profile .makeup-card button,
-.page-profile .share-card button {
-  background: var(--moss-100);
-  color: var(--moss-600);
-}
-
+.page-profile .badge-grid article { color: var(--muted); }
+.page-profile .badge-grid .unlocked { color: var(--ink); }
+.page-profile .profile-action-icon,
+.page-profile .profile-action-row strong { color: var(--moss-600); }
 /* 鈹€鈹€ 璁剧疆椤?鈹€鈹€ */
 .page-profile .settings-link {
   border-color: rgba(var(--border-rgb), 0.68);
@@ -14930,7 +14981,7 @@ svg {
   background: var(--paper);
   border: 1px solid rgba(var(--border-rgb), 0.52);
   border-radius: var(--rounded-lg);
-  padding: 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -15065,7 +15116,7 @@ svg {
   background: var(--paper);
   border: 1px solid rgba(var(--border-rgb), 0.52);
   border-radius: var(--rounded-lg);
-  padding: 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-xs);
@@ -15204,7 +15255,7 @@ svg {
   background: var(--paper);
   border: 1px solid rgba(var(--border-rgb), 0.52);
   border-radius: var(--rounded-lg);
-  padding: 16px;
+  padding: 12px 16px;
   margin-bottom: 16px;
 }
 
@@ -16545,7 +16596,7 @@ svg {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 16px;
+  padding: 12px 16px;
   border-radius: var(--rounded-lg);
   background: rgba(var(--paper-rgb), 0.8);
   border: 1px solid rgba(var(--border-rgb), 0.5);
@@ -16894,7 +16945,7 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 22px;
+  border-radius: 20px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -16944,7 +16995,7 @@ svg {
    ══════════════════════════════════════════ */
 
 .page-grammar-training {
-  padding: 16px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -17543,7 +17594,7 @@ svg {
 .invite-card {
   margin: 16px;
   padding: 22px 20px;
-  border-radius: 22px;
+  border-radius: 20px;
   background:
     radial-gradient(circle at 88% 12%, rgba(var(--moss-500-rgb), 0.18), transparent 32%),
     rgba(var(--paper-rgb), 0.92);
@@ -17668,7 +17719,7 @@ svg {
 
 .invite-rules {
   margin: 18px 16px 0;
-  padding: 16px;
+  padding: 12px 16px;
   border-radius: 16px;
   background: rgba(var(--paper-rgb), 0.7);
   border: 1px solid rgba(var(--border-rgb), 0.4);
@@ -17697,4 +17748,14 @@ svg {
   left: 4px;
   color: var(--moss-600);
   font-weight: 700;
+}
+
+.compact-profile-card {
+  min-height: 56px;
+  padding: 12px 16px;
+}
+
+.compact-profile-card button {
+  width: 54px;
+  height: 34px;
 }
