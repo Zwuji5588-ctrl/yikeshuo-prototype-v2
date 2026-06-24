@@ -2109,7 +2109,28 @@ const LISTENING_SENTENCES = [
   "Is it far from here?",
   "No, it's about five minutes' walk."
 ];
+let listeningPracticePlayToken = 0;
+let listeningPracticeTimers = [];
 
+function stopListeningPracticePlayback({ resetUi = true } = {}) {
+  listeningPracticePlayToken++;
+  listeningPracticeTimers.forEach(timer => clearTimeout(timer));
+  listeningPracticeTimers = [];
+  if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  if (!resetUi) return;
+  const playBtn = document.querySelector(".lp-play-btn");
+  const playHint = document.querySelector(".lp-play-hint");
+  playBtn?.classList.remove("playing");
+  if (playHint) playHint.textContent = "点击播放";
+}
+
+function scheduleListeningPracticeNext(fn, delay = 400) {
+  const timer = setTimeout(() => {
+    listeningPracticeTimers = listeningPracticeTimers.filter(item => item !== timer);
+    fn();
+  }, delay);
+  listeningPracticeTimers.push(timer);
+}
 function lpShowStep(step) {
   /* 隐藏所有步骤 */
   document.querySelectorAll("[data-lp-stage]").forEach(el => {
@@ -2316,12 +2337,53 @@ pageHooks["ai-buddy"] = {
 
 pageHooks["listening-practice"] = {
   onEnter() {
+    stopListeningPracticePlayback({ resetUi: true });
     lpShowStep(1);
 
-    /* 第1步：播放按钮 */
     const playBtn = document.querySelector(".lp-play-btn");
     const playHint = document.querySelector(".lp-play-hint");
     const nextBtn1 = document.querySelector("[data-lp-next='1']");
+
+    const playListeningPractice = ({ markComplete = false } = {}) => {
+      stopListeningPracticePlayback({ resetUi: false });
+      const playToken = ++listeningPracticePlayToken;
+      let i = 0;
+
+      const finish = () => {
+        if (playToken !== listeningPracticePlayToken) return;
+        playBtn?.classList.remove("playing");
+        if (playHint && markComplete) playHint.textContent = "播放完成";
+        if (markComplete && nextBtn1) nextBtn1.disabled = false;
+      };
+
+      const playNext = () => {
+        if (playToken !== listeningPracticePlayToken) return;
+        if (i >= LISTENING_SENTENCES.length) {
+          finish();
+          return;
+        }
+        const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
+        u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
+        u.rate = 0.8;
+        u.onend = () => {
+          if (playToken !== listeningPracticePlayToken) return;
+          i++;
+          scheduleListeningPracticeNext(playNext, 400);
+        };
+        u.onerror = () => {
+          if (playToken !== listeningPracticePlayToken) return;
+          i++;
+          scheduleListeningPracticeNext(playNext, 400);
+        };
+        speechSynthesis.speak(u);
+      };
+
+      if (typeof speechSynthesis !== "undefined") {
+        playNext();
+      } else {
+        scheduleListeningPracticeNext(finish, 3000);
+      }
+    };
 
     if (playBtn) {
       playBtn.classList.remove("playing");
@@ -2330,65 +2392,23 @@ pageHooks["listening-practice"] = {
 
       playBtn.onclick = () => {
         if (playBtn.classList.contains("playing")) {
-          playBtn.classList.remove("playing");
-          if (playHint) playHint.textContent = "点击播放";
-          if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+          stopListeningPracticePlayback({ resetUi: true });
           return;
         }
 
         playBtn.classList.add("playing");
         if (playHint) playHint.textContent = "播放中...";
-
-        if (typeof speechSynthesis !== "undefined") {
-          speechSynthesis.cancel();
-          let i = 0;
-          const playNext = () => {
-            if (i >= LISTENING_SENTENCES.length) {
-              playBtn.classList.remove("playing");
-              if (playHint) playHint.textContent = "播放完成";
-              if (nextBtn1) nextBtn1.disabled = false;
-              return;
-            }
-            const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
-            u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-            u.rate = 0.8;
-            u.onend = () => { i++; setTimeout(playNext, 400); };
-            u.onerror = () => { i++; setTimeout(playNext, 400); };
-            speechSynthesis.speak(u);
-          };
-          playNext();
-        } else {
-          setTimeout(() => {
-            playBtn.classList.remove("playing");
-            if (playHint) playHint.textContent = "播放完成";
-            if (nextBtn1) nextBtn1.disabled = false;
-          }, 3000);
-        }
+        playListeningPractice({ markComplete: true });
       };
     }
 
-    /* 第2步：再听一遍按钮 */
     const replayBtn = document.querySelector(".lp-replay-btn");
     if (replayBtn) {
       replayBtn.onclick = () => {
-        if (typeof speechSynthesis !== "undefined") {
-          speechSynthesis.cancel();
-          let i = 0;
-          const playNext = () => {
-            if (i >= LISTENING_SENTENCES.length) return;
-            const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
-            u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
-            u.rate = 0.8;
-            u.onend = () => { i++; setTimeout(playNext, 400); };
-            u.onerror = () => { i++; setTimeout(playNext, 400); };
-            speechSynthesis.speak(u);
-          };
-          playNext();
-        }
+        playListeningPractice({ markComplete: false });
       };
     }
 
-    /* 第3步：录音按钮 */
     const recordBtn = document.querySelector(".lp-record-btn");
     const recordHint = document.querySelector(".lp-record-hint");
     if (recordBtn) {
@@ -2403,11 +2423,10 @@ pageHooks["listening-practice"] = {
       };
     }
 
-    /* 统一处理 next 按钮和 skip 按钮 */
     document.querySelectorAll("[data-lp-next]").forEach(btn => {
       btn.onclick = () => {
         const step = parseInt(btn.dataset.lpNext);
-        if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+        stopListeningPracticePlayback({ resetUi: false });
         if (step < 4) {
           lpShowStep(step + 1);
         } else {
@@ -2416,18 +2435,19 @@ pageHooks["listening-practice"] = {
       };
     });
 
-    /* 完成页返回按钮 */
     const finishBtn = document.querySelector(".lp-finish-btn");
     if (finishBtn) {
-      finishBtn.onclick = () => switchPage("listening-daily");
+      finishBtn.onclick = () => {
+        stopListeningPracticePlayback({ resetUi: true });
+        switchPage("listening-daily");
+      };
     }
   },
 
   onLeave() {
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    stopListeningPracticePlayback({ resetUi: true });
   }
 };
-
 /* ══════════════════════════════════════════
    每日挑战页数据同步
    ══════════════════════════════════════════ */
@@ -2491,8 +2511,7 @@ function getWeekKey() {
   return startOfWeek.toISOString().slice(0, 10);
 }
 
-/* 进入每日挑战页时刷新数据 */
-pageHooks["daily-challenge"] = {
+/* 进入每日挑战页时刷新数据 */pageHooks["daily-challenge"] = {
   onEnter() {
     syncDailyChallenge();
   },
@@ -6790,7 +6809,9 @@ document.querySelector(".phonetics-record-btn")?.addEventListener("click", funct
     });
     if (score >= 85 && buildReinforcementQueue()?.current?.type === "phoneme") {
       completeReinforcementTask("phoneme");
-      setTimeout(() => switchPage("practice"), 700);
+      setTimeout(() => {
+        if (currentPage === "phonetics") switchPage("practice");
+      }, 2200);
       return;
     }
     if (score >= 90 && recommendedPhonemes.length > 0 && currentPhoneme === recommendedPhonemes[0]) {
