@@ -1799,23 +1799,17 @@
               <em class="gt-stat-divider"></em>
               <div class="gt-stat-item">
                 <strong id="gtWeakCount">0</strong>
-                <span>薄弱点</span>
+                <span>待强化</span>
               </div>
             </section>
 
-            <!-- 紧凑选择器：分类 + 方式 -->
+            <!-- 知识点分类选择器 -->
             <section class="gt-selector" aria-label="训练设置">
               <div class="gt-selector-row" role="group" aria-label="语法分类">
                 <button class="gt-chip active" type="button" data-gt-cat="tense">时态</button>
                 <button class="gt-chip" type="button" data-gt-cat="sentence">句型</button>
                 <button class="gt-chip" type="button" data-gt-cat="agreement">主谓</button>
                 <button class="gt-chip" type="button" data-gt-cat="voice">语态</button>
-              </div>
-              <div class="gt-selector-row gt-mode-row" role="group" aria-label="训练方式">
-                <button class="gt-chip gt-mode-chip active" type="button" data-gt-mode="fill">填空</button>
-                <button class="gt-chip gt-mode-chip" type="button" data-gt-mode="order">语序</button>
-                <button class="gt-chip gt-mode-chip" type="button" data-gt-mode="correct">修正</button>
-                <button class="gt-chip gt-mode-chip" type="button" data-gt-mode="imitate">模仿</button>
               </div>
             </section>
 
@@ -1825,15 +1819,31 @@
               <!-- Component: GTFillCard — 填空题（含选项辅助） -->
               <article class="gt-card" id="gtFillCard">
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtFillTag">时态</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTrigger" aria-label="切换训练模式">填空 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：填空模式 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownFill">
+                    <button class="gt-mode-option active" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check"></span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check"></span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check"></span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtFillProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
                   <p class="gt-question" id="gtFillText">She ___ (go) to school every day.</p>
-                  <div class="gt-input-row">
-                    <input type="text" class="gt-input" id="gtFillInput" placeholder="输入答案或选择下方" autocomplete="off" />
-                    <button class="gt-submit" type="button" id="gtFillSubmit">确认</button>
-                  </div>
+                  <input type="text" class="gt-input gt-input-full" id="gtFillInput" placeholder="输入答案或点击下方选项" autocomplete="off" />
                   <div class="gt-options" id="gtFillOptions">
                     <button class="gt-option" type="button" data-gt-option="go">
                       <span class="gt-option-key">A</span>
@@ -1859,7 +1869,26 @@
               <!-- Component: GTOrderCard — 句子排序题 -->
               <article class="gt-card" id="gtOrderCard" hidden>
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtOrderTag">句型</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTriggerOrder" aria-label="切换训练模式">语序 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：语序模式 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownOrder">
+                    <button class="gt-mode-option" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check"></span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option active" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check"></span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check"></span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtOrderProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
@@ -1893,7 +1922,26 @@
               <!-- Component: GTCorrectCard — 改错题（自定义键盘输入） -->
               <article class="gt-card" id="gtCorrectCard" hidden>
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtCorrectTag">时态</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTriggerCorrect" aria-label="切换训练模式">修正 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：修正模式 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownCorrect">
+                    <button class="gt-mode-option" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check"></span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check"></span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option active" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check"></span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtCorrectProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
@@ -1907,7 +1955,26 @@
               <!-- Component: GTImitateCard — 仿写题（自定义键盘输入） -->
               <article class="gt-card" id="gtImitateCard" hidden>
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtImitateTag">句型</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTriggerImitate" aria-label="切换训练模式">模仿 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：模仿 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownImitate">
+                    <button class="gt-mode-option" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check"></span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check"></span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check"></span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option active" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtImitateProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
@@ -1937,6 +2004,7 @@
                 </div>
                 <button class="gt-submit gt-submit-full" type="button" id="gtNextBtn">下一题</button>
               </article>
+
             </section>
 
             <!-- 底部进度条 -->

@@ -2639,6 +2639,40 @@ let currentGrammarIndex = 0;
 let currentOrderResult = [];
 let gtKbActiveMode = null; /* 当前激活的输入模式: correct / imitate */
 let gtKbActiveInput = null; /* 当前聚焦的输入框元素 */
+let gtAnswerSubmitted = false; /* 标记当前题目是否已提交答案 */
+
+/* 隐藏反馈卡（统一函数） */
+function hideGrammarFeedback() {
+  const feedbackCard = document.getElementById("gtFeedbackCard");
+  if (feedbackCard) {
+    feedbackCard.hidden = true;
+  }
+  gtAnswerSubmitted = false;
+}
+
+/* 重置卡片状态（统一函数） */
+function resetGtCardState() {
+  /* 重置填空选项 */
+  document.querySelectorAll("#gtFillOptions .gt-option").forEach(opt => {
+    opt.classList.remove("correct", "wrong");
+    opt.disabled = false;
+  });
+  /* 重置语序单词和槽位 */
+  document.querySelectorAll(".gt-word").forEach(btn => btn.classList.remove("selected"));
+  currentOrderResult = [];
+  /* 直接重置排序槽位显示 */
+  const slots = document.querySelectorAll(".gt-slot");
+  slots.forEach((slot, idx) => {
+    if (currentOrderResult[idx] !== undefined) {
+      const word = getSortedGrammarQuestions("order")[currentGrammarIndex % getSortedGrammarQuestions("order").length]?.words[currentOrderResult[idx]];
+      slot.textContent = word || "___";
+      slot.classList.remove("empty");
+    } else {
+      slot.textContent = "___";
+      slot.classList.add("empty");
+    }
+  });
+}
 
 /* 语法训练逻辑 */
 function initGrammarTraining() {
@@ -2647,66 +2681,109 @@ function initGrammarTraining() {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".gt-chip[data-gt-cat]").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
+      /* 切换分类时隐藏反馈并重置状态 */
+      hideGrammarFeedback();
+      resetGtCardState();
       /* 切换分类后重新加载题目（优先薄弱点） */
       currentGrammarIndex = 0;
       loadGrammarQuestion();
     });
   });
   
-  /* Tab切换 */
-  document.querySelectorAll(".gt-mode-chip").forEach(btn => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".gt-mode-chip").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      
-      const mode = btn.dataset.gtMode;
-      currentGrammarMode = mode;
-      currentGrammarIndex = 0;
-      currentOrderResult = [];
-      
-      /* 隐藏所有卡片，显示对应模式的卡片 */
-      document.getElementById("gtFillCard").hidden = mode !== "fill";
-      document.getElementById("gtOrderCard").hidden = mode !== "order";
-      document.getElementById("gtCorrectCard").hidden = mode !== "correct";
-      document.getElementById("gtImitateCard").hidden = mode !== "imitate";
-      document.getElementById("gtFeedbackCard").hidden = true;
-      
-      /* 隐藏键盘工具栏 */
-      if (typeof closeGtKeyboard === "function") {
-        closeGtKeyboard();
-      }
-      
-      /* 重置进度 */
-      const progressFill = document.getElementById("gtProgressFill");
-      if (progressFill) progressFill.style.width = "10%";
-      
-      /* 加载当前模式的题目 */
-      loadGrammarQuestion();
-    });
-  });
-  
-  /* 填空题选项点击 */
+  /* 填空题选项点击 - 立即判定 */
   document.querySelectorAll("#gtFillOptions .gt-option").forEach(option => {
     option.addEventListener("click", () => {
+      /* 如果已提交过答案，重新开始时隐藏反馈并重置状态 */
+      if (gtAnswerSubmitted) {
+        hideGrammarFeedback();
+        /* 重置所有选项状态 */
+        document.querySelectorAll("#gtFillOptions .gt-option").forEach(opt => {
+          opt.classList.remove("correct", "wrong");
+          opt.disabled = false;
+        });
+      }
+      
       const value = option.dataset.gtOption;
-      document.getElementById("gtFillInput").value = value;
+      const input = document.getElementById("gtFillInput");
+      input.value = value;
+      
+      /* 立即判定 */
+      const questions = getSortedGrammarQuestions("fill");
+      const currentQ = questions[currentGrammarIndex % questions.length];
+      const answer = value.trim().toLowerCase();
+      const correctAnswer = currentQ.answer.toLowerCase();
+      
+      /* 高亮选项 */
+      option.classList.add(answer === correctAnswer ? "correct" : "wrong");
+      if (answer !== correctAnswer) {
+        /* 高亮正确答案 */
+        document.querySelectorAll("#gtFillOptions .gt-option").forEach(opt => {
+          if (opt.dataset.gtOption.toLowerCase() === correctAnswer) {
+            opt.classList.add("correct");
+          }
+        });
+      }
+      
+      /* 禁用所有选项 */
+      document.querySelectorAll("#gtFillOptions .gt-option").forEach(opt => {
+        opt.disabled = true;
+      });
+      
+      /* 显示反馈 */
+      setTimeout(() => {
+        showGrammarFeedback(answer === correctAnswer, currentQ);
+      }, 300);
     });
   });
   
-  /* 填空题提交 */
-  document.getElementById("gtFillSubmit")?.addEventListener("click", () => {
-    const input = document.getElementById("gtFillInput");
-    const questions = getSortedGrammarQuestions("fill");
-    const currentQ = questions[currentGrammarIndex % questions.length];
-    const answer = input.value.trim().toLowerCase();
-    const correctAnswer = currentQ.answer.toLowerCase();
-    
-    showGrammarFeedback(answer === correctAnswer, currentQ);
+  /* 填空输入框开始输入时隐藏反馈 */
+  document.getElementById("gtFillInput")?.addEventListener("input", () => {
+    if (gtAnswerSubmitted) {
+      hideGrammarFeedback();
+      /* 重置选项状态 */
+      document.querySelectorAll("#gtFillOptions .gt-option").forEach(opt => {
+        opt.classList.remove("correct", "wrong");
+        opt.disabled = false;
+      });
+    }
+  });
+  
+  /* 输入框回车提交 */
+  document.getElementById("gtFillInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      const input = document.getElementById("gtFillInput");
+      const questions = getSortedGrammarQuestions("fill");
+      const currentQ = questions[currentGrammarIndex % questions.length];
+      const answer = input.value.trim().toLowerCase();
+      const correctAnswer = currentQ.answer.toLowerCase();
+      
+      if (answer) {
+        /* 高亮正确答案 */
+        document.querySelectorAll("#gtFillOptions .gt-option").forEach(opt => {
+          if (opt.dataset.gtOption.toLowerCase() === correctAnswer) {
+            opt.classList.add("correct");
+          }
+          if (opt.dataset.gtOption.toLowerCase() === answer && answer !== correctAnswer) {
+            opt.classList.add("wrong");
+          }
+          opt.disabled = true;
+        });
+        
+        setTimeout(() => {
+          showGrammarFeedback(answer === correctAnswer, currentQ);
+        }, 300);
+      }
+    }
   });
   
   /* 句子排序单词点击 */
   document.addEventListener("click", (e) => {
     if (e.target.classList.contains("gt-word")) {
+      /* 如果已提交过答案，重新开始时隐藏反馈 */
+      if (gtAnswerSubmitted) {
+        hideGrammarFeedback();
+      }
+      
       const wordBtn = e.target;
       const wordIndex = parseInt(wordBtn.dataset.wordIndex);
       const questions = getSortedGrammarQuestions("order");
@@ -2721,6 +2798,11 @@ function initGrammarTraining() {
       }
     } else if (e.target.classList.contains("gt-slot") && !e.target.classList.contains("empty")) {
       /* 点击已排序的单词，从结果中移除 */
+      /* 如果已提交过答案，重新开始时隐藏反馈 */
+      if (gtAnswerSubmitted) {
+        hideGrammarFeedback();
+      }
+      
       const slotIndex = Array.from(e.target.parentNode.children).indexOf(e.target);
       const wordIndex = currentOrderResult[slotIndex];
       
@@ -2734,6 +2816,16 @@ function initGrammarTraining() {
     }
   });
   
+  /* 句子排序重置时隐藏反馈 */
+  document.getElementById("gtOrderReset")?.addEventListener("click", () => {
+    /* 隐藏反馈 */
+    hideGrammarFeedback();
+    /* 恢复所有单词按钮 */
+    document.querySelectorAll(".gt-word").forEach(btn => btn.classList.remove("selected"));
+    currentOrderResult = [];
+    updateOrderSlots();
+  });
+  
   /* 句子排序提交 */
   document.getElementById("gtOrderSubmit")?.addEventListener("click", () => {
     const questions = getSortedGrammarQuestions("order");
@@ -2744,14 +2836,6 @@ function initGrammarTraining() {
     showGrammarFeedback(isCorrect, currentQ);
   });
   
-  /* 句子排序重置 */
-  document.getElementById("gtOrderReset")?.addEventListener("click", () => {
-    /* 恢复所有单词按钮 */
-    document.querySelectorAll(".gt-word").forEach(btn => btn.classList.remove("selected"));
-    currentOrderResult = [];
-    updateOrderSlots();
-  });
-  
   /* 语法训练输入：复用 phone-keyboard 自定义键盘 */
   /* gtKbActiveMode / gtKbActiveInput 已在全局声明 */
 
@@ -2760,6 +2844,11 @@ function initGrammarTraining() {
     /* 阻止系统键盘弹出 */
     input.setAttribute("readonly", "");
     input.addEventListener("click", () => {
+      /* 如果已提交过答案，重新开始时隐藏反馈 */
+      if (gtAnswerSubmitted) {
+        hideGrammarFeedback();
+      }
+      
       /* 移除readonly允许聚焦，但不触发系统键盘（phone-keyboard接管） */
       gtKbActiveMode = input.dataset.gtKeyboard;
       gtKbActiveInput = input;
@@ -2768,6 +2857,13 @@ function initGrammarTraining() {
       /* 高亮当前输入框 */
       document.querySelectorAll("[data-gt-keyboard]").forEach(el => el.classList.remove("kb-active"));
       input.classList.add("kb-active");
+    });
+    
+    /* 输入内容时隐藏反馈（修正/模仿模式） */
+    input.addEventListener("input", () => {
+      if (gtAnswerSubmitted) {
+        hideGrammarFeedback();
+      }
     });
   });
 
@@ -2809,8 +2905,9 @@ function initGrammarTraining() {
   
   /* 下一题按钮 */
   document.getElementById("gtNextBtn")?.addEventListener("click", () => {
-    const feedbackCard = document.getElementById("gtFeedbackCard");
-    if (feedbackCard) feedbackCard.hidden = true;
+    /* 隐藏反馈并重置状态 */
+    hideGrammarFeedback();
+    resetGtCardState();
     
     currentGrammarIndex++;
     currentOrderResult = [];
@@ -2829,6 +2926,129 @@ function initGrammarTraining() {
   
   /* 初始化加载题目 */
   loadGrammarQuestion();
+
+  /* === 训练模式切换：轻量下拉菜单 === */
+  /* 模式名称映射 */
+  const modeNames = {
+    fill: "填空",
+    order: "语序",
+    correct: "修正",
+    imitate: "模仿"
+  };
+
+  /* 下拉菜单映射 */
+  const dropdownMap = {
+    fill: "gtModeDropdownFill",
+    order: "gtModeDropdownOrder",
+    correct: "gtModeDropdownCorrect",
+    imitate: "gtModeDropdownImitate"
+  };
+
+  /* 当前打开的下拉菜单 */
+  let currentOpenDropdown = null;
+
+  /* 关闭所有下拉菜单 */
+  function closeAllDropdowns() {
+    document.querySelectorAll(".gt-mode-dropdown").forEach(dropdown => {
+      dropdown.classList.remove("show");
+    });
+    currentOpenDropdown = null;
+  }
+
+  /* 切换下拉菜单 */
+  function toggleDropdown(mode) {
+    const dropdownId = dropdownMap[mode];
+    if (!dropdownId) return;
+
+    const dropdown = document.getElementById(dropdownId);
+    if (!dropdown) return;
+
+    /* 更新所有下拉菜单的选中状态 */
+    document.querySelectorAll(".gt-mode-dropdown").forEach(d => {
+      d.querySelectorAll(".gt-mode-option").forEach(opt => {
+        opt.classList.toggle("active", opt.dataset.gtMode === currentGrammarMode);
+        opt.querySelector(".gt-mode-option-check").textContent = opt.dataset.gtMode === currentGrammarMode ? "✓" : "";
+      });
+    });
+
+    /* 如果点击的是已打开的下拉菜单，则关闭 */
+    if (currentOpenDropdown === dropdown) {
+      closeAllDropdowns();
+      return;
+    }
+
+    /* 关闭其他下拉菜单，打开当前下拉菜单 */
+    closeAllDropdowns();
+    dropdown.classList.add("show");
+    currentOpenDropdown = dropdown;
+  }
+
+  /* 模式触发按钮点击 */
+  document.querySelectorAll(".gt-mode-trigger").forEach(trigger => {
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleDropdown(currentGrammarMode);
+    });
+  });
+
+  /* 点击页面其他区域关闭下拉菜单 */
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".gt-mode-dropdown") && !e.target.closest(".gt-mode-trigger")) {
+      closeAllDropdowns();
+    }
+  });
+
+  /* 模式选项点击切换 */
+  document.querySelectorAll(".gt-mode-dropdown .gt-mode-option").forEach(opt => {
+    opt.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const mode = opt.dataset.gtMode;
+      if (mode === currentGrammarMode) {
+        closeAllDropdowns();
+        return;
+      }
+
+      /* 更新模式 */
+      currentGrammarMode = mode;
+      currentGrammarIndex = 0;
+      currentOrderResult = [];
+
+      /* 切换模式时隐藏反馈并重置状态 */
+      hideGrammarFeedback();
+      resetGtCardState();
+
+      /* 更新模式触发按钮文字 */
+      document.querySelectorAll(".gt-mode-trigger").forEach(trigger => {
+        trigger.innerHTML = `${modeNames[mode]} <span class="gt-arrow">▼</span>`;
+      });
+
+      /* 更新顶部按钮状态 */
+      document.querySelectorAll(".gt-mode-chip").forEach(chip => {
+        chip.classList.toggle("active", chip.dataset.gtMode === mode);
+      });
+
+      /* 隐藏所有卡片，显示对应模式的卡片 */
+      document.getElementById("gtFillCard").hidden = mode !== "fill";
+      document.getElementById("gtOrderCard").hidden = mode !== "order";
+      document.getElementById("gtCorrectCard").hidden = mode !== "correct";
+      document.getElementById("gtImitateCard").hidden = mode !== "imitate";
+
+      /* 隐藏键盘 */
+      if (typeof closeGtKeyboard === "function") {
+        closeGtKeyboard();
+      }
+
+      /* 重置进度 */
+      const progressFill = document.getElementById("gtProgressFill");
+      if (progressFill) progressFill.style.width = "10%";
+
+      /* 加载题目 */
+      loadGrammarQuestion();
+
+      /* 关闭下拉菜单 */
+      closeAllDropdowns();
+    });
+  });
 }
 
 /* 更新排序槽位显示 */
@@ -2896,18 +3116,18 @@ function loadGrammarQuestion() {
   const currentQ = questions[currentGrammarIndex % questions.length];
   
   if (currentGrammarMode === "fill") {
-    document.getElementById("gtFillTag").textContent = currentQ.tag;
     document.getElementById("gtFillProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
     document.getElementById("gtFillText").textContent = currentQ.question;
     document.getElementById("gtFillInput").value = "";
     
-    /* 更新选项按钮 */
+    /* 更新选项按钮并重置状态 */
     const options = document.querySelectorAll("#gtFillOptions .gt-option");
     options.forEach((opt, idx) => {
       opt.querySelector(".gt-option-val").textContent = currentQ.options[idx];
+      opt.classList.remove("correct", "wrong");
+      opt.disabled = false;
     });
   } else if (currentGrammarMode === "order") {
-    document.getElementById("gtOrderTag").textContent = currentQ.tag;
     document.getElementById("gtOrderProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
     document.getElementById("gtOrderHint").textContent = currentQ.hint;
     
@@ -2935,14 +3155,16 @@ function loadGrammarQuestion() {
     
     currentOrderResult = [];
   } else if (currentGrammarMode === "correct") {
-    document.getElementById("gtCorrectTag").textContent = currentQ.tag;
     document.getElementById("gtCorrectProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
     document.getElementById("gtWrongSentence").textContent = currentQ.question;
     document.getElementById("gtCorrectInput").value = "";
   } else if (currentGrammarMode === "imitate") {
-    document.getElementById("gtImitateTag").textContent = currentQ.tag;
     document.getElementById("gtImitateProgress").textContent = `${currentGrammarIndex % questions.length + 1}/${questions.length}`;
-    document.getElementById("gtImitateExample").querySelector("p").textContent = currentQ.example;
+    const imitateExample = document.getElementById("gtImitateExample");
+    if (imitateExample) {
+      const p = imitateExample.querySelector("p");
+      if (p) p.textContent = currentQ.example;
+    }
     document.getElementById("gtImitateHint").textContent = currentQ.hint;
     document.getElementById("gtImitateInput").value = "";
   }
@@ -2958,11 +3180,28 @@ function showGrammarFeedback(isCorrect, question) {
   
   if (!feedbackCard || !feedbackIcon || !feedbackTitle || !feedbackExplain) return;
   
+  /* 标记已提交 */
+  gtAnswerSubmitted = true;
+  
   feedbackCard.hidden = false;
   feedbackIcon.textContent = isCorrect ? "✓" : "✗";
   feedbackIcon.className = "gt-feedback-badge " + (isCorrect ? "correct" : "wrong");
   feedbackTitle.textContent = isCorrect ? "回答正确！" : "回答错误";
-  feedbackExplain.textContent = question.explain;
+  
+  /* AI 讲解：答错时展示详细解析 */
+  if (isCorrect) {
+    feedbackExplain.textContent = question.explain;
+  } else {
+    /* 答错时显示更详细的 AI 讲解 */
+    let aiExplain = question.explain;
+    if (question.answer) {
+      aiExplain += `\n\n正确答案：${question.answer}`;
+    }
+    if (question.wrongWord) {
+      aiExplain += `\n你的答案中有错误：${question.wrongWord}`;
+    }
+    feedbackExplain.textContent = aiExplain;
+  }
   
   if (feedbackExample && question.example) {
     feedbackExample.querySelector("p").textContent = question.example;
@@ -3384,7 +3623,7 @@ document.querySelector(".phone-keyboard")?.addEventListener("click", (e) => {
     } else {
       gtKbActiveInput.value += char.toLowerCase();
     }
-    gtKbActiveInput.dispatchEvent(new Event("input"));
+    gtKbActiveInput?.dispatchEvent(new Event("input"));
     return;
   }
 
@@ -11895,9 +12134,13 @@ const Membership = {
     STORE.setJSON(STORE.KEYS.MEMBERSHIP, newStatus);
     return newStatus;
   },
-  /** 开启试用（7天） */
+  /** 开启试用（7天）- 从今天开始计算，不累加 */
   startTrial() {
-    return this.addDays(7);
+    const base = new Date();
+    base.setDate(base.getDate() + 7);
+    const newStatus = { isMember: true, expireDate: base.toISOString().slice(0, 10) };
+    STORE.setJSON(STORE.KEYS.MEMBERSHIP, newStatus);
+    return newStatus;
   },
   /** 获取剩余天数 */
   getRemainingDays() {

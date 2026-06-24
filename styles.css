@@ -2244,8 +2244,8 @@ svg {
 }
 
 .accent-lavender .training-icon {
-  background: rgba(167, 139, 250, 0.16);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.16);
+  color: #46a302;
 }
 
 .tile-badge {
@@ -17207,9 +17207,9 @@ svg {
 }
 
 .gt-chip.active {
-  background: rgba(167, 139, 250, 0.16);
-  border-color: rgba(167, 139, 250, 0.45);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.15);
+  border-color: rgba(88, 204, 2, 0.45);
+  color: #46a302;
   font-weight: 600;
 }
 
@@ -17254,13 +17254,14 @@ svg {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 14px;
+  position: relative;
 }
 
 .gt-tag {
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(167, 139, 250, 0.14);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.14);
+  color: #46a302;
   font-size: 11px;
   font-weight: 600;
 }
@@ -17309,8 +17310,8 @@ svg {
 }
 
 .gt-input:focus {
-  border-color: #a78bfa;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.12);
+  border-color: var(--moss-500);
+  box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.12);
   background: var(--paper);
 }
 
@@ -17322,7 +17323,7 @@ svg {
 .gt-submit {
   padding: 11px 20px;
   border-radius: 12px;
-  background: #7c3aed;
+  background: var(--moss-500);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -17335,7 +17336,7 @@ svg {
 
 .gt-submit:active {
   transform: scale(0.97);
-  background: #6d28d9;
+  background: var(--moss-600);
 }
 
 .gt-submit-flex {
@@ -17373,8 +17374,8 @@ svg {
 }
 
 .gt-option.selected {
-  border-color: #7c3aed;
-  background: rgba(167, 139, 250, 0.08);
+  border-color: var(--moss-500);
+  background: rgba(88, 204, 2, 0.08);
 }
 
 .gt-option.correct {
@@ -17406,8 +17407,8 @@ svg {
 }
 
 .gt-option.selected .gt-option-key {
-  background: rgba(167, 139, 250, 0.25);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.25);
+  color: #46a302;
 }
 
 .gt-option.correct .gt-option-key {
@@ -17529,10 +17530,10 @@ svg {
 .gt-slot {
   padding: 8px 14px;
   border-radius: 10px;
-  background: rgba(167, 139, 250, 0.12);
+  background: rgba(88, 204, 2, 0.12);
   font-size: 14px;
   font-weight: 500;
-  color: #7c3aed;
+  color: #46a302;
   min-width: 50px;
   text-align: center;
   cursor: pointer;
@@ -17592,8 +17593,8 @@ svg {
 }
 
 .gt-textarea:focus {
-  border-color: #a78bfa;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.12);
+  border-color: var(--moss-500);
+  box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.12);
   background: var(--paper);
 }
 
@@ -17683,7 +17684,7 @@ svg {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #a78bfa, #7c3aed);
+  background: linear-gradient(90deg, var(--moss-300), var(--moss-500));
   transition: width 0.3s ease;
 }
 
@@ -17714,15 +17715,134 @@ svg {
 /* 键盘激活的输入框高亮 */
 .gt-input.kb-active,
 .gt-textarea.kb-active {
-  border-color: #7c3aed !important;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18) !important;
+  border-color: var(--moss-500) !important;
+  box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.18) !important;
   background: var(--paper) !important;
+}
+
+/* === 模式切换触发按钮 === */
+.gt-mode-trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  color: var(--clay);
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gt-mode-trigger:active {
+  opacity: 0.7;
+}
+
+.gt-arrow {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+/* === 下拉菜单：轻量级 Popover === */
+.gt-mode-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 140px;
+  background: #FFFFFF;
+  border-radius: 14px;
+  padding: 6px;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 200;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08);
+  animation: dropdownFadeIn 0.2s ease;
+  margin-top: 8px;
+}
+
+.gt-mode-dropdown.show {
+  display: flex;
+}
+
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gt-mode-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  border: none;
+}
+
+.gt-mode-option:active {
+  transform: scale(0.96);
+}
+
+.gt-mode-option.active {
+  background: rgba(88, 204, 2, 0.1);
+}
+
+.gt-mode-option:hover:not(.active) {
+  background: rgba(var(--border-rgb), 0.08);
+}
+
+.gt-mode-option-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--border-rgb), 0.4);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: transparent;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.gt-mode-option.active .gt-mode-option-check {
+  background: #58CC02;
+  border-color: #58CC02;
+  color: #fff;
+}
+
+.gt-mode-option span:last-child {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 动画 */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 /* 分类按钮 active 状态 */
 .page-practice .accent-lavender .training-icon {
-  background: rgba(167, 139, 250, 0.16);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.16);
+  color: #46a302;
 }
 
 /* ═══ 邀请好友卡片 ═══ */
