@@ -646,7 +646,7 @@ function switchPage(target, options = {}) {
 function doSwitchPage(target, options = {}) {
   try {
     /* 计时器：离开当前页面时停止 */
-    if (typeof StudyTimer !== "undefined") StudyTimer.stop();
+    if (typeof window.StudyTimer !== "undefined") window.StudyTimer.stop();
 
     /* onLeave for the page we're leaving */
     pageHooks[currentPage]?.onLeave?.();
@@ -688,7 +688,7 @@ function doSwitchPage(target, options = {}) {
   currentPage = target;
 
   /* 计时器：进入学习页面时开始计时 */
-  if (typeof StudyTimer !== "undefined") StudyTimer.startIfLearningPage(target);
+  if (typeof window.StudyTimer !== "undefined") window.StudyTimer.startIfLearningPage(target);
 
   if (!options.silent) {
     try {
@@ -3282,6 +3282,15 @@ document.querySelector(".page-member .back-button")?.addEventListener("click", (
     history.back();
   } else {
     switchPage("profile");
+  }
+});
+
+/* ── 邀请好友页返回按钮 ── */
+document.querySelector(".page-invite .back-button")?.addEventListener("click", () => {
+  if (window.history.length > 1) {
+    history.back();
+  } else {
+    switchPage("settings");
   }
 });
 
@@ -12148,9 +12157,8 @@ pageHooks["invite"] = {
   },
 };
 
-/* ── 设置页「邀请好友」入口点击（仅点击右侧文字触发） ── */
-document.querySelector("#inviteFriendEntry em[data-action='invite']")?.addEventListener("click", (e) => {
-  e.stopPropagation();
+/* ── 会员详情页「分享得会员」按钮点击 ── */
+document.querySelector(".member-share-btn")?.addEventListener("click", () => {
   switchPage("invite");
 });
 
@@ -12644,3 +12652,66 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.StudyTimer = StudyTimer;
 window.updateHomeDailyStats = updateHomeDailyStats;
+
+/* ── 会员中心卡片更新逻辑 ── */
+const updateMemberCenterCard = () => {
+  const card = document.querySelector(".member-center-card");
+  const statusEl = document.getElementById("memberStatus");
+  const subtitleEl = document.getElementById("memberSubtitle");
+  if (!card || !statusEl || !subtitleEl) return;
+
+  const isMember = Membership.isMember();
+  const remainingDays = Membership.getRemainingDays();
+  const source = Membership.getSource();
+  const invitedCount = InviteService.getRecords().invitedCount;
+
+  // 清除所有状态类
+  card.classList.remove("free", "trial", "yearly", "lifetime");
+
+  if (!isMember) {
+    // 免费版
+    card.classList.add("free");
+    statusEl.textContent = "👑 免费版";
+    if (invitedCount > 0) {
+      subtitleEl.textContent = `已邀请 ${invitedCount} 位好友`;
+    } else {
+      subtitleEl.textContent = "解锁全部课程与训练";
+    }
+  } else if (source === "trial" || remainingDays <= 30) {
+    // 试用中（7天试用）
+    card.classList.add("trial");
+    statusEl.textContent = "👑 试用中";
+    subtitleEl.textContent = `剩余 ${remainingDays} 天`;
+  } else if (remainingDays > 30 && remainingDays <= 365) {
+    // 年度会员
+    card.classList.add("yearly");
+    statusEl.textContent = "👑 年度会员";
+    const expireDate = Membership.getStatus().expireDate;
+    if (expireDate) {
+      const date = new Date(expireDate);
+      const formatted = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
+      subtitleEl.textContent = `有效期至 ${formatted}`;
+    } else {
+      subtitleEl.textContent = `剩余 ${remainingDays} 天`;
+    }
+  } else if (remainingDays > 365) {
+    // 终身会员（假设超过365天视为终身）
+    card.classList.add("lifetime");
+    statusEl.textContent = "👑 终身会员";
+    subtitleEl.textContent = "已解锁全部学习权益";
+  }
+};
+
+/* ── Profile页面进入时更新会员中心卡片 ── */
+const originalProfileOnEnter = pageHooks['profile']?.onEnter;
+pageHooks['profile'] = {
+  onEnter() {
+    if (originalProfileOnEnter) originalProfileOnEnter();
+    updateMemberCenterCard();
+  }
+};
+
+/* ── 页面加载时初始化会员中心卡片 ── */
+document.addEventListener("DOMContentLoaded", updateMemberCenterCard);
+
+window.updateMemberCenterCard = updateMemberCenterCard;

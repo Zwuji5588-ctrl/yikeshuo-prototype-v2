@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>亦可说 首页高保真原型</title>
-    <link rel="stylesheet" href="./styles.css?v=301" />
+    <link rel="stylesheet" href="./styles.css?v=302" />
   </head>
   <body>
     <main class="stage" aria-label="亦可说首页高保真原型">
@@ -454,6 +454,24 @@
               </div>
             </section>
 
+            <!-- ═══ 会员中心卡片 ═══ -->
+            <section class="member-center-card free" aria-label="会员中心" role="button" tabindex="0" data-target="member">
+              <div class="mcc-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2l3 6H9l3-6zm0 14l-3 6h6l-3-6zm0-7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>
+                </svg>
+              </div>
+              <div class="mcc-body">
+                <div class="mcc-status" id="memberStatus">👑 免费版</div>
+                <div class="mcc-subtitle" id="memberSubtitle">解锁全部课程与训练</div>
+              </div>
+              <div class="mcc-arrow">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 18l6-6-6-6"/>
+                </svg>
+              </div>
+            </section>
+
             <!-- ═══ 连续打卡 Milestone ═══ -->
             <section class="streak-card" aria-label="连续打卡">
               <div class="streak-flame" aria-hidden="true">
@@ -668,6 +686,7 @@
 
             <section class="member-actions">
               <button class="primary-action" type="button" id="startTrialBtn">开始 7 天免费试用</button>
+              <button class="member-share-btn" type="button" data-action="invite">分享得会员</button>
               <button class="member-restore" type="button">恢复购买</button>
             </section>
 
@@ -877,14 +896,6 @@
               <div class="section-title">
                 <span>账号</span>
               </div>
-              <article class="settings-link" id="inviteFriendEntry">
-                <div><strong>邀请好友</strong><span>好友完成第一课，你得7天会员</span></div>
-                <em data-action="invite">分享</em>
-              </article>
-              <article class="settings-link">
-                <div><strong>会员状态</strong><span id="memberStatusText">7 天完整体验中</span></div>
-                <em data-target="member">查看</em>
-              </article>
               <article class="settings-link" data-link="feedback">
                 <div><strong>意见反馈</strong><span>告诉我们哪里不好用</span></div>
                 <em>进入</em>
@@ -913,7 +924,7 @@
           <!-- ═══ 邀请好友页 ═══ -->
           <section class="page page-invite" data-page="invite" aria-label="邀请好友">
             <header class="sub-nav">
-              <button class="back-button" type="button" data-target="settings" aria-label="返回设置">
+              <button class="back-button" type="button" aria-label="返回">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M15 18 9 12l6-6" />
                 </svg>
