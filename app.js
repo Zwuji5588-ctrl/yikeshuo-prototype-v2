@@ -13155,7 +13155,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   function submitCourseStep() {
     const step = window.CourseEngine.getCurrentStep();
     if (step.placeholder) { mvpMode = null; lessonPage()?.removeAttribute("data-mvp-active"); switchPage("home"); return; }
-    if (step.id === "settlement") { const result = window.CourseEngine.complete(); window.ReinforcementEngine.handleCourseResult(result); window.StageEngine.handleCourseResult(result); if (result.completionStatus === "failed") { openMvpCourse("pre-a1-001"); return; } enterMvpRecommendation(); return; }
+    if (step.id === "settlement") { const result = window.CourseEngine.complete(); window.ReinforcementEngine.handleCourseResult(result); window.StageEngine.handleCourseResult(result); window.LearningState?.recordLessonResult?.(result); if (result.completionStatus === "failed") { openMvpCourse("pre-a1-001"); return; } enterMvpRecommendation(); return; }
     window.CourseEngine.submitStep(step.id, { name: activeName(), userInputText: textInputValue(), usedHint: hintPending });
     hintPending = false;
     window.CourseEngine.advance();
@@ -13168,7 +13168,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like";
     const payload = isChoiceStep ? { choice: activeChoice() } : { name: activeName(), userInputText: textInputValue() };
     window.PracticeEngine.submitStep(step.id, payload);
-    if (step.id === "combined_output") { const result = window.PracticeEngine.complete(); window.ReinforcementEngine.resolveTask(result.practiceId, result); window.StageEngine.handlePracticeResult(result); practiceResultPending = result; renderPracticeResult(result); return; }
+    if (step.id === "combined_output") { const result = window.PracticeEngine.complete(); window.ReinforcementEngine.resolveTask(result.practiceId, result); window.StageEngine.handlePracticeResult(result); window.LearningState?.completeRescuePack?.(result.practiceId); practiceResultPending = result; renderPracticeResult(result); return; }
     window.PracticeEngine.advance();
     renderPracticeStep();
   }

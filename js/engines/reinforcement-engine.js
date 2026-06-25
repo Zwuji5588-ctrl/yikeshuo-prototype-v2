@@ -103,5 +103,28 @@
     return passed;
   }
 
-  window.ReinforcementEngine = { handleCourseResult, generateTask, getPendingTask, resolveTask };
+  // ── 轻复习任务预留（不新增独立 LightReviewEngine）
+  // 不做 SM-2、不做日期间隔、不做完整复习页面；只生成 light_review 对象供 PracticeEngine 使用
+  const LIGHT_REVIEW_META = {
+    chunk_im: { title: "Hello, I'm... 复习", reason: "介绍自己还需要复现", lessonId: "pre-a1-001" },
+    chunk_nice_to_meet_you: { title: "Nice to meet you 复习", reason: "回应介绍还需要复现", lessonId: "pre-a1-002" },
+    chunk_i_like: { title: "I like... 复习", reason: "表达喜欢还需要复现", lessonId: "pre-a1-003" }
+  };
+
+  function createLightReviewTask({ lessonId, chunkId } = {}) {
+    if (!chunkId) return null;
+    const meta = LIGHT_REVIEW_META[chunkId];
+    if (!meta) return null;
+    return {
+      id: `light_review_${chunkId}`,
+      type: "light_review",
+      lessonId: lessonId || meta.lessonId,
+      chunkId,
+      title: meta.title,
+      reason: meta.reason,
+      actionLabel: "开始复习"
+    };
+  }
+
+  window.ReinforcementEngine = { handleCourseResult, generateTask, getPendingTask, resolveTask, createLightReviewTask };
 })();

@@ -165,5 +165,74 @@
     return current.result;
   }
 
-  window.PracticeEngine = { startPractice, getCurrentStep, submitStep, advance, complete };
+  // ── 推荐能力预留（不新增独立 PracticeRecommendationEngine）
+  // 仅做数据推荐：优先未完成强化 → 薄弱 chunk light_review → 默认口语练习
+  const RESCUE_PACK_META = {
+    "rescue_pack_pre_a1_001_im": { title: "I'm... 强化", chunkId: "chunk_im", lessonId: "pre-a1-001", reason: "刚才介绍自己时还不完整" },
+    "rescue_pack_pre_a1_002_nice_to_meet_you": { title: "Nice to meet you 强化", chunkId: "chunk_nice_to_meet_you", lessonId: "pre-a1-002", reason: "刚才回应介绍时还不完整" },
+    "rescue_pack_pre_a1_003_i_like": { title: "I like... 强化", chunkId: "chunk_i_like", lessonId: "pre-a1-003", reason: "刚才表达喜欢时还不完整" }
+  };
+
+  function getRecommendations(learningState) {
+    const state = learningState || window.LearningState?.getLearningState?.() || { pendingRescuePacks: [], weakChunks: [] };
+    const recs = [];
+
+    // 优先级 1：未完成的 rescue_pack
+    const pending = Array.isArray(state.pendingRescuePacks) ? state.pendingRescuePacks : [];
+    pending.forEach((task) => {
+      const taskId = task?.id || task?.taskId;
+      if (!taskId) return;
+      const meta = RESCUE_PACK_META[taskId] || {};
+      recs.push({
+        id: `recommend_${taskId}`,
+        title: meta.title || task.title || "强化任务",
+        reason: meta.reason || task.reason || "这个表达需要再练一次",
+        type: "rescue_pack",
+        lessonId: meta.lessonId || task.lessonId || null,
+        taskId,
+        chunkId: meta.chunkId || (task.chunkIds?.[0]) || null,
+        actionLabel: "去强化"
+      });
+    });
+
+    // 优先级 2：薄弱 chunk → light_review
+    if (recs.length < 3) {
+      const weak = Array.isArray(state.weakChunks) ? state.weakChunks : [];
+      weak.forEach((chunkId) => {
+        if (recs.length >= 3) return;
+        const task = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
+        if (!task) return;
+        // 跳过已经被 rescue_pack 推荐覆盖的 chunk
+        if (recs.some((r) => r.chunkId === chunkId && r.type === "rescue_pack")) return;
+        recs.push({
+          id: task.id,
+          title: task.title,
+          reason: task.reason,
+          type: "light_review",
+          lessonId: task.lessonId,
+          taskId: null,
+          chunkId,
+          actionLabel: task.actionLabel || "开始复习"
+        });
+      });
+    }
+
+    // 优先级 3：默认推荐
+    if (recs.length === 0) {
+      recs.push({
+        id: "default_speaking_practice",
+        title: "今日口语小练习",
+        reason: "保持连续开口",
+        type: "default",
+        lessonId: null,
+        taskId: null,
+        chunkId: null,
+        actionLabel: "开始练习"
+      });
+    }
+
+    return recs.slice(0, 3);
+  }
+
+  window.PracticeEngine = { startPractice, getCurrentStep, submitStep, advance, complete, getRecommendations };
 })();

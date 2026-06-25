@@ -1,0 +1,325 @@
+/* ── 全局学习状态层 LearningState ──
+ * 五个学习引擎（Stage/Course/Assessment/Reinforcement/Practice）共用的最小数据层。
+ * - localStorage 持久化（key: yikeshow_learning_state_v1）
+ * - localStorage 不可用时降级为内存状态，不报错
+ * - 不依赖后端、不依赖登录用户
+ * - 只做数据记录，不做算法，不影响 StageEngine 推荐规则
+ */
+(function () {
+  const STORAGE_KEY = "yikeshow_learning_state_v1";
+
+  const DEFAULT_LEARNING_STATE = {
+    version: 1,
+    completedLessons: [],
+    lessonResults: {},
+    weakChunks: [],
+    weakLessons: [],
+    pendingRescuePacks: [],
+    completedRescuePacks: [],
+    lightReviews: [],
+    lastRecommendedLessonId: null,
+    updatedAt: null
+  };
+
+  // localStorage 不可用时的内存兜底
+  let memoryState = null;
+  let localStorageChecked = null;
+
+  function localStorageAvailable() {
+    if (localStorageChecked !== null) return localStorageChecked;
+    try {
+      const k = "__yls_probe__";
+      window.localStorage.setItem(k, "1");
+      window.localStorage.removeItem(k);
+      localStorageChecked = true;
+    } catch {
+      localStorageChecked = false;
+    }
+    return localStorageChecked;
+  }
+
+  function readStorage() {
+    if (!localStorageAvailable()) return null;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorage(state) {
+    if (!localStorageAvailable()) return false;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // 合并缺失字段，避免旧数据结构不完整
+  function mergeDefaults(state) {
+    const src = state && typeof state === "object" ? state : {};
+    return {
+      version: 1,
+      completedLessons: Array.isArray(src.completedLessons) ? [...src.completedLessons] : [],
+      lessonResults: src.lessonResults && typeof src.lessonResults === "object" ? { ...src.lessonResults } : {},
+      weakChunks: Array.isArray(src.weakChunks) ? [...src.weakChunks] : [],
+      weakLessons: Array.isArray(src.weakLessons) ? [...src.weakLessons] : [],
+      pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? [...src.pendingRescuePacks] : [],
+      completedRescuePacks: Array.isArray(src.completedRescuePacks) ? [...src.completedRescuePacks] : [],
+      lightReviews: Array.isArray(src.lightReviews) ? [...src.lightReviews] : [],
+      lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
+      updatedAt: src.updatedAt ?? null
+    };
+  }
+
+  function getLearningState() {
+    const stored = readStorage();
+    if (stored) {
+      // storage 是真相来源；清空内存兜底
+      memoryState = null;
+      return mergeDefaults(stored);
+    }
+    if (!memoryState) memoryState = mergeDefaults({});
+    // 返回副本，避免外部直接 mutate
+    return JSON.parse(JSON.stringify(memoryState));
+  }
+
+  function saveLearningState(nextState) {
+    const merged = mergeDefaults(nextState || {});
+    merged.updatedAt = new Date().toISOString();
+    if (localStorageAvailable()) {
+      writeStorage(merged);
+      memoryState = null;
+    } else {
+      memoryState = JSON.parse(JSON.stringify(merged));
+    }
+    return merged;
+  }
+
+  function resetLearningState() {
+    memoryState = null;
+    if (localStorageAvailable()) {
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
+    }
+    return saveLearningState(mergeDefaults({}));
+  }
+
+  // ── 去重工具 ──
+  function uniqPushString(arr, value) {
+    if (!value || arr.includes(value)) return arr;
+    arr.push(value);
+    return arr;
+  }
+
+  function findTaskIndex(arr, taskId) {
+    return arr.findIndex((t) => (t && (t.id === taskId || t.taskId === taskId)));
+  }
+
+  // 依据 lessonId 推断对应的 rescue_pack id / chunk id（与 CourseEngine 内部映射保持一致）
+  function getRescuePackForLesson(lessonId) {
+    if (lessonId === "pre-a1-001") return { taskId: "rescue_pack_pre_a1_001_im", chunkId: "chunk_im" };
+    if (lessonId === "pre-a1-002") return { taskId: "rescue_pack_pre_a1_002_nice_to_meet_you", chunkId: "chunk_nice_to_meet_you" };
+    if (lessonId === "pre-a1-003") return { taskId: "rescue_pack_pre_a1_003_i_like", chunkId: "chunk_i_like" };
+    return null;
+  }
+
+  // ── 课程结果写入 ──
+  // 接受 CourseEngine.complete() 的输出，归一化后写入 learningState
+  function recordLessonResult(result) {
+    if (!result || !result.lessonId) return null;
+    const state = getLearningState();
+    const lessonId = result.lessonId;
+    const status = result.completionStatus || result.status || "failed";
+    const scoreLevel = result.scoreLevel || status;
+    const weakChunks = Array.isArray(result.weakChunks) ? [...result.weakChunks] : [];
+
+    // CourseEngine.nextRecommendationSignal 包含 targetPracticeId / targetLessonId
+    const signal = result.nextRecommendationSignal || {};
+    const rescueMap = getRescuePackForLesson(lessonId);
+
+    // rescueTaskId：优先取信号里的 targetPracticeId；否则在 partial/failed 时按 lessonId 推断
+    let rescueTaskId = signal.targetPracticeId || result.rescueTaskId || null;
+    if (!rescueTaskId && rescueMap && ["partial", "failed"].includes(status)) {
+      rescueTaskId = rescueMap.taskId;
+    }
+
+    // nextLessonId：优先取信号里的 targetLessonId
+    const nextLessonId = signal.targetLessonId || result.nextLessonId || null;
+
+    const lessonResult = {
+      lessonId,
+      status,
+      scoreLevel,
+      weakChunks,
+      rescueTaskId,
+      nextLessonId,
+      completedAt: new Date().toISOString()
+    };
+
+    state.lessonResults[lessonId] = lessonResult;
+
+    if (["passed", "mastered"].includes(status)) {
+      uniqPushString(state.completedLessons, lessonId);
+      state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
+    } else {
+      // partial / failed
+      uniqPushString(state.weakLessons, lessonId);
+      weakChunks.forEach((chunkId) => uniqPushString(state.weakChunks, chunkId));
+      if (rescueTaskId && findTaskIndex(state.pendingRescuePacks, rescueTaskId) === -1) {
+        state.pendingRescuePacks.push({
+          id: rescueTaskId,
+          type: "rescue_pack",
+          lessonId,
+          chunkIds: weakChunks.length ? weakChunks : (rescueMap ? [rescueMap.chunkId] : []),
+          title: result.nextRecommendationSignal?.blockedBy?.practiceId === rescueTaskId ? null : null,
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    saveLearningState(state);
+    return lessonResult;
+  }
+
+  function markLessonCompleted(lessonId) {
+    if (!lessonId) return;
+    const state = getLearningState();
+    uniqPushString(state.completedLessons, lessonId);
+    state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
+    saveLearningState(state);
+  }
+
+  function addWeakChunk(chunkId) {
+    if (!chunkId) return;
+    const state = getLearningState();
+    uniqPushString(state.weakChunks, chunkId);
+    saveLearningState(state);
+  }
+
+  function removeWeakChunk(chunkId) {
+    if (!chunkId) return;
+    const state = getLearningState();
+    state.weakChunks = state.weakChunks.filter((id) => id !== chunkId);
+    saveLearningState(state);
+  }
+
+  function addWeakLesson(lessonId) {
+    if (!lessonId) return;
+    const state = getLearningState();
+    uniqPushString(state.weakLessons, lessonId);
+    saveLearningState(state);
+  }
+
+  function removeWeakLesson(lessonId) {
+    if (!lessonId) return;
+    const state = getLearningState();
+    state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
+    saveLearningState(state);
+  }
+
+  function addPendingRescuePack(task) {
+    if (!task) return;
+    const taskId = task.id || task.taskId;
+    if (!taskId) return;
+    const state = getLearningState();
+    if (findTaskIndex(state.pendingRescuePacks, taskId) === -1) {
+      state.pendingRescuePacks.push({
+        id: taskId,
+        type: task.type || "rescue_pack",
+        lessonId: task.lessonId || task.sourceLessonId || null,
+        chunkIds: task.chunkIds || task.targetChunkIds || [],
+        title: task.title || null,
+        createdAt: new Date().toISOString()
+      });
+    }
+    saveLearningState(state);
+  }
+
+  function completeRescuePack(taskId) {
+    if (!taskId) return null;
+    const state = getLearningState();
+    const idx = findTaskIndex(state.pendingRescuePacks, taskId);
+    let removed = null;
+    if (idx >= 0) {
+      removed = state.pendingRescuePacks[idx];
+      state.pendingRescuePacks.splice(idx, 1);
+    }
+    if (findTaskIndex(state.completedRescuePacks, taskId) === -1) {
+      state.completedRescuePacks.push({
+        id: taskId,
+        type: removed?.type || "rescue_pack",
+        lessonId: removed?.lessonId || null,
+        chunkIds: removed?.chunkIds || [],
+        completedAt: new Date().toISOString()
+      });
+    }
+    saveLearningState(state);
+    return state.completedRescuePacks.find((t) => t && (t.id === taskId || t.taskId === taskId));
+  }
+
+  function addLightReview(task) {
+    if (!task) return;
+    const taskId = task.id || task.taskId;
+    if (!taskId) return;
+    const state = getLearningState();
+    if (findTaskIndex(state.lightReviews, taskId) === -1) {
+      state.lightReviews.push({
+        id: taskId,
+        type: task.type || "light_review",
+        lessonId: task.lessonId || null,
+        chunkId: task.chunkId || null,
+        title: task.title || null,
+        reason: task.reason || null,
+        createdAt: new Date().toISOString()
+      });
+    }
+    saveLearningState(state);
+  }
+
+  function removeLightReview(taskId) {
+    if (!taskId) return;
+    const state = getLearningState();
+    state.lightReviews = state.lightReviews.filter((t) => !(t && (t.id === taskId || t.taskId === taskId)));
+    saveLearningState(state);
+  }
+
+  function setLastRecommendedLesson(lessonId) {
+    const state = getLearningState();
+    state.lastRecommendedLessonId = lessonId || null;
+    saveLearningState(state);
+  }
+
+  // ── 只读访问器 ──
+  function getPendingRescuePacks() { return getLearningState().pendingRescuePacks; }
+  function getWeakChunks() { return getLearningState().weakChunks; }
+  function getCompletedLessons() { return getLearningState().completedLessons; }
+  function getLessonResult(lessonId) {
+    return getLearningState().lessonResults[lessonId] || null;
+  }
+
+  window.LearningState = {
+    STORAGE_KEY,
+    DEFAULT_LEARNING_STATE,
+    getLearningState,
+    saveLearningState,
+    resetLearningState,
+    recordLessonResult,
+    markLessonCompleted,
+    addWeakChunk,
+    removeWeakChunk,
+    addWeakLesson,
+    removeWeakLesson,
+    addPendingRescuePack,
+    completeRescuePack,
+    addLightReview,
+    removeLightReview,
+    setLastRecommendedLesson,
+    getPendingRescuePacks,
+    getWeakChunks,
+    getCompletedLessons,
+    getLessonResult
+  };
+})();
