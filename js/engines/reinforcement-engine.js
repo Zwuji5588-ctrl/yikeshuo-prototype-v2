@@ -4,16 +4,26 @@
   const write = (state) => window.STORE?.setJSON?.(storeKey, state);
 
   function generateTask(courseResult = {}) {
+    const lessonId = courseResult.lessonId || "pre-a1-001";
+    const isPreA1002 = lessonId === "pre-a1-002";
+
     if (["mastered", "passed"].includes(courseResult.completionStatus)) {
       return {
         type: "light_review",
-        targetChunkIds: ["chunk_hello", "chunk_im"],
-        sourceLessonId: "pre-a1-001"
+        targetChunkIds: isPreA1002 ? ["chunk_nice_to_meet_you"] : ["chunk_hello", "chunk_im"],
+        sourceLessonId: lessonId
       };
     }
 
     if (courseResult.completionStatus === "partial") {
-      return {
+      return isPreA1002 ? {
+        taskId: "rescue_pack_pre_a1_002_nice_to_meet_you",
+        type: "rescue_pack",
+        title: "Nice to meet you. 强化",
+        targetChunkIds: ["chunk_nice_to_meet_you"],
+        sourceLessonId: "pre-a1-002",
+        priority: "high"
+      } : {
         taskId: "rescue_pack_pre_a1_001_im",
         type: "rescue_pack",
         title: "再练一次 I'm...",
@@ -24,7 +34,14 @@
     }
 
     if (courseResult.completionStatus === "failed") {
-      return {
+      return isPreA1002 ? {
+        taskId: "retry_pre_a1_002_simple",
+        type: "retry_lesson_simple",
+        title: "从 Nice to meet you 开始再来一次",
+        targetChunkIds: ["chunk_nice_to_meet_you"],
+        sourceLessonId: "pre-a1-002",
+        priority: "high"
+      } : {
         taskId: "retry_pre_a1_001_simple",
         type: "retry_lesson_simple",
         title: "从 Hello 开始再来一次",

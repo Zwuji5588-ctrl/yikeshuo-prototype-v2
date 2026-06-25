@@ -9,6 +9,11 @@
       id: "chunk_im",
       text: "I'm...",
       meaning: "介绍自己"
+    },
+    chunk_nice_to_meet_you: {
+      id: "chunk_nice_to_meet_you",
+      text: "Nice to meet you.",
+      meaning: "很高兴认识你"
     }
   };
 
@@ -25,6 +30,17 @@
     "pre-a1-002": {
       id: "pre-a1-002",
       title: "Nice to meet you",
+      displayTitle: "回应介绍",
+      cefrLevel: "Pre-A1",
+      goal: "听到别人介绍自己后，用英语礼貌回应。",
+      coreExpression: "Nice to meet you.",
+      coreChunkIds: ["chunk_nice_to_meet_you"],
+      nextLessonId: "pre-a1-003"
+    },
+    "pre-a1-003": {
+      id: "pre-a1-003",
+      title: "I like...",
+      displayTitle: "表达喜欢",
       cefrLevel: "Pre-A1",
       placeholder: true
     }
@@ -37,6 +53,13 @@
       title: "再练一次 I'm...",
       targetChunkIds: ["chunk_im"],
       sourceLessonId: "pre-a1-001"
+    },
+    rescue_pack_pre_a1_002_nice_to_meet_you: {
+      id: "rescue_pack_pre_a1_002_nice_to_meet_you",
+      type: "rescue_pack",
+      title: "Nice to meet you. 强化",
+      targetChunkIds: ["chunk_nice_to_meet_you"],
+      sourceLessonId: "pre-a1-002"
     }
   };
 

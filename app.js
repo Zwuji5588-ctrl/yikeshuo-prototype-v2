@@ -12978,7 +12978,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   }
 
   function readableWeakChunks(weakChunks = []) {
-    const labels = { chunk_hello: "Hello / \u6253\u62db\u547c", chunk_im: "I'm... / \u4ecb\u7ecd\u81ea\u5df1" };
+    const labels = { chunk_hello: "Hello / \u6253\u62db\u547c", chunk_im: "I'm... / \u4ecb\u7ecd\u81ea\u5df1", chunk_nice_to_meet_you: "Nice to meet you. / \u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60" };
     return weakChunks.map((chunk) => labels[chunk]).filter(Boolean);
   }
 
@@ -12995,8 +12995,8 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     return `<div class="mvp-shell-options">${names().map((name) => `<button class="mvp-shell-chip${name === activeName ? " active" : ""}" type="button" data-mvp-name="${name}">${name}</button>`).join("")}</div>`;
   }
 
-  function renderOutputInput() {
-    return `<textarea class="mvp-shell-input" id="mvpTextInput" rows="2" placeholder="\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang."></textarea>`;
+  function renderOutputInput(placeholder) {
+    return `<textarea class="mvp-shell-input" id="mvpTextInput" rows="2" placeholder="${placeholder || "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang."}"></textarea>`;
   }
 
   function setShell({ title, subtitle, progress, energy, cardClass = "", cardBody, primary, hint }) {
@@ -13025,29 +13025,62 @@ window.updateMemberCenterCard = updateMemberCenterCard;
 
   function settlementContent(step) {
     const mode = getSettlementMode(step);
-    const weakLabels = mode === "failed" ? readableWeakChunks(["chunk_hello"]) : readableWeakChunks(step.assessment?.weakChunks);
+    const isPreA1002 = step.lesson?.id === "pre-a1-002";
+    const lessonTitle = isPreA1002 ? "\u56de\u5e94\u4ecb\u7ecd" : "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1";
+    const failChunk = isPreA1002 ? ["chunk_nice_to_meet_you"] : ["chunk_hello"];
+    const weakLabels = mode === "failed" ? readableWeakChunks(failChunk) : readableWeakChunks(step.assessment?.weakChunks);
     const weakHtml = weakLabels.length ? `<div class="mvp-weak-list"><span>\u9700\u8981\u5f3a\u5316\uff1a</span>${weakLabels.map((label) => `<strong>${label}</strong>`).join("")}</div>` : "";
-    const templates = {
+    const templates = isPreA1002 ? {
+      success: { title: "\u56de\u5e94\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u5728\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u7528\u82f1\u8bed\u793c\u8c8c\u56de\u5e94\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+      partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bb0\u4f4f\u4e86\u4e00\u90e8\u5206\uff0c\u63a5\u4e0b\u6765\u518d\u628a\u5b8c\u6574\u8868\u8fbe Nice to meet you \u7ec3\u7a33\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+      failed: { title: "\u5148\u628a\u56de\u5e94\u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece Nice to meet you \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+    } : {
       success: { title: "\u5b8c\u6210\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528\u82f1\u8bed\u5b8c\u6210\u7b2c\u4e00\u6b21\u81ea\u6211\u4ecb\u7ecd\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
       partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 Hello\uff0c\u63a5\u4e0b\u6765\u518d\u7ec3\u4e00\u4e0b I'm...\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
       failed: { title: "\u5148\u4ece Hello \u5f00\u59cb", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u628a\u6253\u62db\u547c\u7ec3\u7a33\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
     };
     const tpl = templates[mode];
-    return { title: "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1", subtitle: `7 / ${step.total} \u00b7 \u53cd\u9988\u7ed3\u7b97`, progress: 100, energy: mode === "failed" ? 1 : 3, primary: tpl.action, hint: "\u53cd\u9988\u7ed3\u7b97", cardClass: mode, cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${tpl.title}</div><div class="ls-card-divider"></div><div class="ls-card-trans">${tpl.body}</div>${weakHtml}` };
+    return { title: lessonTitle, subtitle: `7 / ${step.total} \u00b7 \u53cd\u9988\u7ed3\u7b97`, progress: 100, energy: mode === "failed" ? 1 : 3, primary: tpl.action, hint: "\u53cd\u9988\u7ed3\u7b97", cardClass: mode, cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${tpl.title}</div><div class="ls-card-divider"></div><div class="ls-card-trans">${tpl.body}</div>${weakHtml}` };
   }
 
   function courseStepContent(step) {
     const progress = Math.round(((step.index + 1) / step.total) * 100);
-    const base = { title: "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1", progress, energy: 3 };
-    if (step.id === "warmup") return { ...base, subtitle: `1 / ${step.total} \u00b7 \u70ed\u8eab\u5f15\u5165`, primary: "\u7ee7\u7eed", hint: "\u8f7b\u9009\u62e9\u4efb\u52a1", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u542c\u5230 Hello\uff0c\u4f60\u89c9\u5f97\u5bf9\u65b9\u5728\u505a\u4ec0\u4e48\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u7528\u6cd5\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button">\u6253\u62db\u547c</button><button class="mvp-shell-chip" type="button">\u9053\u522b</button></div>` };
-    if (step.id === "goal_scene") return { ...base, subtitle: `2 / ${step.total} \u00b7 \u76ee\u6807 + \u573a\u666f\u8f93\u5165`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: Hello.</p><p>B: Hello, I'm Zhang.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u7528\u82f1\u8bed\u6253\u62db\u547c\uff0c\u5e76\u4ecb\u7ecd\u81ea\u5df1\u662f\u8c01\u3002</div>` };
-    if (step.id === "chunk_breakdown") return { ...base, subtitle: `3 / ${step.total} \u00b7 \u6838\u5fc3\u8868\u8fbe + \u62c6\u89e3`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>Hello</strong><span>\u6253\u62db\u547c</span></div><div><strong>I'm...</strong><span>\u4ecb\u7ecd\u81ea\u5df1</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">Hello, I'm Zhang.</div>` };
-    if (step.id === "shadowing") return { ...base, subtitle: `4 / ${step.total} \u00b7 \u8ddf\u8bfb\u6210\u53e5`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. Hello</p><p>2. I'm Zhang.</p><p>3. Hello, I'm Zhang.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
+    const isPreA1002 = step.lesson?.id === "pre-a1-002";
+    const base = { title: isPreA1002 ? "\u56de\u5e94\u4ecb\u7ecd" : "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1", progress, energy: 3 };
+
+    if (step.id === "warmup") {
+      if (isPreA1002) return { ...base, subtitle: `1 / ${step.total} \u00b7 Warm up`, primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u56de\u5e94", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u542c\u5230\u522b\u4eba\u8bf4 \u201cI'm Zhang\u201d\uff0c\u4f60\u53ef\u4ee5\u600e\u4e48\u56de\u5e94\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u56de\u5e94\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button" data-mvp-warmup-choice>Nice to meet you</button><button class="mvp-shell-chip" type="button" data-mvp-warmup-choice>Goodbye</button></div>` };
+      return { ...base, subtitle: `1 / ${step.total} \u00b7 \u70ed\u8eab\u5f15\u5165`, primary: "\u7ee7\u7eed", hint: "\u8f7b\u9009\u62e9\u4efb\u52a1", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u542c\u5230 Hello\uff0c\u4f60\u89c9\u5f97\u5bf9\u65b9\u5728\u505a\u4ec0\u4e48\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u7528\u6cd5\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button">\u6253\u62db\u547c</button><button class="mvp-shell-chip" type="button">\u9053\u522b</button></div>` };
+    }
+
+    if (step.id === "goal_scene") {
+      if (isPreA1002) return { ...base, subtitle: `2 / ${step.total} \u00b7 Goal`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: Nice to meet you.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u7528\u82f1\u8bed\u793c\u8c8c\u56de\u5e94\u3002</div>` };
+      return { ...base, subtitle: `2 / ${step.total} \u00b7 \u76ee\u6807 + \u573a\u666f\u8f93\u5165`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: Hello.</p><p>B: Hello, I'm Zhang.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u7528\u82f1\u8bed\u6253\u62db\u547c\uff0c\u5e76\u4ecb\u7ecd\u81ea\u5df1\u662f\u8c01\u3002</div>` };
+    }
+
+    if (step.id === "chunk_breakdown") {
+      if (isPreA1002) return { ...base, subtitle: `3 / ${step.total} \u00b7 Chunks`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>Nice</strong><span>\u53cb\u597d\u3001\u793c\u8c8c</span></div><div><strong>meet you</strong><span>\u8ba4\u8bc6\u4f60</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">Nice to meet you.</div><div class="ls-card-trans">\u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60</div>` };
+      return { ...base, subtitle: `3 / ${step.total} \u00b7 \u6838\u5fc3\u8868\u8fbe + \u62c6\u89e3`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>Hello</strong><span>\u6253\u62db\u547c</span></div><div><strong>I'm...</strong><span>\u4ecb\u7ecd\u81ea\u5df1</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">Hello, I'm Zhang.</div>` };
+    }
+
+    if (step.id === "shadowing") {
+      if (isPreA1002) return { ...base, subtitle: `4 / ${step.total} \u00b7 Repeat`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. Nice</p><p>2. meet you</p><p>3. Nice to meet you.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
+      return { ...base, subtitle: `4 / ${step.total} \u00b7 \u8ddf\u8bfb\u6210\u53e5`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. Hello</p><p>2. I'm Zhang.</p><p>3. Hello, I'm Zhang.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
+    }
+
     if (step.id === "substitution") {
+      if (isPreA1002) return { ...base, subtitle: `5 / ${step.total} \u00b7 Practice`, primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u53ef\u4ee5\u8fd9\u6837\u793c\u8c8c\u56de\u5e94", cardBody: `<div class="mvp-shell-kicker">Practice</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: Nice to meet you.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u53ef\u4ee5\u8fd9\u6837\u793c\u8c8c\u56de\u5e94\u3002</div>` };
       const substitutionName = step.selectedName && step.selectedName !== "Zhang" ? step.selectedName : "Li";
       return { ...base, subtitle: `5 / ${step.total} \u00b7 \u66ff\u6362\u7ec3\u4e60`, primary: "\u5b8c\u6210\u66ff\u6362", hint: "\u9009\u4e00\u4e2a\u540d\u5b57\u66ff\u6362\u7ec3\u4e60", cardBody: `<div class="mvp-shell-kicker">Substitution</div><div class="ls-card-sentence" data-mvp-substitution-sentence>Hello, I'm ${substitutionName}.</div><div class="ls-card-trans">\u6362\u4e00\u4e2a\u540d\u5b57\u8bd5\u8bd5\u3002</div>${renderNameChips(substitutionName)}` };
     }
-    if (step.id === "scene_output") { const feedback = step.assessment ? `<div class="mvp-shell-feedback">${step.assessment.feedbackText}</div>` : ""; return { ...base, subtitle: `6 / ${step.total} \u00b7 \u4e3b\u52a8\u56de\u5fc6 + \u573a\u666f\u8f93\u51fa`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Hello.</p><p>B: ________</p></div>${renderOutputInput()}${feedback}` }; }
+
+    if (step.id === "scene_output") {
+      const outputPlaceholder = isPreA1002 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aNice to meet you." : "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang.";
+      const feedback = step.assessment ? `<div class="mvp-shell-feedback">${step.assessment.feedbackText}</div>` : "";
+      if (isPreA1002) return { ...base, subtitle: `6 / ${step.total} \u00b7 Output`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: ________</p></div>${renderOutputInput(outputPlaceholder)}${feedback}` };
+      return { ...base, subtitle: `6 / ${step.total} \u00b7 \u4e3b\u52a8\u56de\u5fc6 + \u573a\u666f\u8f93\u51fa`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Hello.</p><p>B: ________</p></div>${renderOutputInput(outputPlaceholder)}${feedback}` };
+    }
+
     return settlementContent(step);
   }
 
@@ -13134,7 +13167,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
         renderPracticeStep();
         return;
       }
-      if (recommendation?.type === "lesson" && ["pre-a1-001", "pre-a1-002"].includes(recommendation.lessonId)) {
+      if (recommendation?.type === "lesson" && ["pre-a1-001", "pre-a1-002", "pre-a1-003"].includes(recommendation.lessonId)) {
         mvpMode = "course";
         practiceResultPending = null;
         hintPending = false;

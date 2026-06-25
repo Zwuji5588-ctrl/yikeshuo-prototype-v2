@@ -4,10 +4,60 @@
   const hasHello = (text) => /\bhello\b/i.test(text);
   const hasIm = (text) => /\b(i\s*'?m|i\s+am)\b/i.test(text);
   const hasName = (text) => data().names.some((name) => normalize(text).includes(name.toLowerCase()));
+  const hasNice = (text) => /\bnice\b/i.test(text);
+  const hasMeet = (text) => /\bmeet\b/i.test(text);
 
   function evaluate(input = {}) {
     const text = String(input.userInputText || "").trim();
     const skipped = Boolean(input.skipped);
+    const lessonId = input.lessonId || (input.expectedChunks?.includes("chunk_nice_to_meet_you") ? "pre-a1-002" : "pre-a1-001");
+
+    if (lessonId === "pre-a1-002") {
+      if (!text || skipped) {
+        return {
+          semanticGoalCompleted: false,
+          coreChunkCoverage: 0,
+          recallPassed: false,
+          weakChunks: ["chunk_nice_to_meet_you"],
+          feedbackText: "没关系，先从 Nice to meet you 这句话开始。",
+          needsPronunciationReview: false
+        };
+      }
+
+      const nice = hasNice(text);
+      const meet = hasMeet(text);
+
+      if (nice && meet) {
+        return {
+          semanticGoalCompleted: true,
+          coreChunkCoverage: 1,
+          recallPassed: true,
+          weakChunks: [],
+          feedbackText: "你已经可以在别人介绍自己后，用英语礼貌回应。",
+          needsPronunciationReview: false
+        };
+      }
+
+      if (nice) {
+        return {
+          semanticGoalCompleted: false,
+          coreChunkCoverage: 0.5,
+          recallPassed: false,
+          weakChunks: ["chunk_nice_to_meet_you"],
+          feedbackText: "Nice 说出来了，再加上 meet you 就完整了。",
+          needsPronunciationReview: false
+        };
+      }
+
+      return {
+        semanticGoalCompleted: false,
+        coreChunkCoverage: 0,
+        recallPassed: false,
+        weakChunks: ["chunk_nice_to_meet_you"],
+        feedbackText: "没关系，先从 Nice to meet you 这句话开始。",
+        needsPronunciationReview: false
+      };
+    }
 
     if (!text || skipped) {
       return {
