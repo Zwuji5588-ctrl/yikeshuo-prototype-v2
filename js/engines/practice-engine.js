@@ -21,6 +21,8 @@
   function startPractice(task) {
     const source = typeof task === "string" ? window.MvpLearningData?.getTask(task) : task;
     const resolvedTask = source || window.MvpLearningData?.getTask("rescue_pack_pre_a1_001_im");
+    // 兼容 reinforcement-engine 生成的 task 对象（用 taskId 字段）
+    if (resolvedTask && !resolvedTask.id && resolvedTask.taskId) resolvedTask.id = resolvedTask.taskId;
     state = {
       task: resolvedTask,
       stepIndex: 0,

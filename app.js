@@ -12995,6 +12995,11 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     return `<div class="mvp-shell-options">${names().map((name) => `<button class="mvp-shell-chip${name === activeName ? " active" : ""}" type="button" data-mvp-name="${name}">${name}</button>`).join("")}</div>`;
   }
 
+  const meaningChoices = ["\u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60", "\u6211\u8981\u4e00\u676f\u5496\u5561"];
+  function renderMeaningChips(selectedChoice) {
+    return `<div class="mvp-shell-options meaning">${meaningChoices.map((choice) => `<button class="mvp-shell-chip${choice === selectedChoice ? " active" : ""}" type="button" data-mvp-choice="${choice}">${choice}</button>`).join("")}</div>`;
+  }
+
   function renderOutputInput(placeholder) {
     return `<textarea class="mvp-shell-input" id="mvpTextInput" rows="2" placeholder="${placeholder || "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang."}"></textarea>`;
   }
@@ -13093,6 +13098,15 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   function practiceStepContent(step) {
     const progress = Math.round(((step.index + 1) / step.total) * 100);
     const base = { title: step.task?.title || "\u518d\u7ec3\u4e00\u6b21 I'm...", progress, energy: 3 };
+    const taskId = step.task?.id || step.task?.taskId;
+    const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
+
+    if (isPreA1002) {
+      if (step.id === "select_meaning") return { ...base, subtitle: `1 / ${step.total} \u00b7 \u9009\u62e9\u542b\u4e49`, primary: "\u5b8c\u6210\u9009\u62e9", hint: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", cardBody: `<div class="mvp-shell-kicker">Meaning</div><div class="ls-card-sentence">Nice to meet you.</div><div class="ls-card-trans">Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f</div>${renderMeaningChips(step.selectedChoice)}` };
+      if (step.id === "repeat_phrase") return { ...base, subtitle: `2 / ${step.total} \u00b7 \u8ddf\u8bfb`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="ls-card-sentence">Nice to meet you.</div><div class="ls-card-trans">\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002</div>` };
+      return { ...base, subtitle: `3 / ${step.total} \u00b7 \u5408\u6210\u8f93\u51fa`, primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: ________</p></div>${renderOutputInput("\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aNice to meet you.")}` };
+    }
+
     if (step.id === "fill_im") return { ...base, subtitle: `1 / ${step.total} \u00b7 \u8865\u5168 I'm ___`, primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u62e9\u4e00\u4e2a\u540d\u5b57", cardBody: `<div class="mvp-shell-kicker">Practice</div><div class="ls-card-sentence">I'm ___</div><div class="ls-card-trans">\u8865\u4e0a\u540d\u5b57\u3002</div>${renderNameChips(step.selectedName || "Zhang")}` };
     if (step.id === "repeat_im") return { ...base, subtitle: `2 / ${step.total} \u00b7 \u8ddf\u8bfb I'm Zhang`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="ls-card-sentence">I'm Zhang.</div><div class="ls-card-trans">I'm... / \u4ecb\u7ecd\u81ea\u5df1</div>` };
     return { ...base, subtitle: `3 / ${step.total} \u00b7 \u5408\u6210\u8f93\u51fa`, primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="ls-card-sentence small">Hello, I'm Zhang.</div>${renderOutputInput()}` };
@@ -13109,6 +13123,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   function openMvpPractice(task) { mvpMode = "practice"; practiceResultPending = null; hintPending = false; window.PracticeEngine.startPractice(task || "rescue_pack_pre_a1_001_im"); switchPage("lesson"); renderPracticeStep(); }
   function enterMvpRecommendation() { const recommendation = window.StageEngine.recommendNext(); if (recommendation.type === "practice") { openMvpPractice(recommendation.task || recommendation.practiceId); return; } openMvpCourse(recommendation.lessonId || "pre-a1-001"); }
   function activeName() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active")?.dataset.mvpName; }
+  function activeChoice() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active[data-mvp-choice]")?.dataset.mvpChoice; }
   function textInputValue() { return document.getElementById("mvpTextInput")?.value || ""; }
 
   function submitCourseStep() {
@@ -13124,7 +13139,8 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   function submitPracticeStep() {
     if (practiceResultPending) { practiceResultPending = null; enterMvpRecommendation(); return; }
     const step = window.PracticeEngine.getCurrentStep();
-    window.PracticeEngine.submitStep(step.id, { name: activeName(), userInputText: textInputValue() });
+    const payload = step.id === "select_meaning" ? { choice: activeChoice() } : { name: activeName(), userInputText: textInputValue() };
+    window.PracticeEngine.submitStep(step.id, payload);
     if (step.id === "combined_output") { const result = window.PracticeEngine.complete(); window.ReinforcementEngine.resolveTask(result.practiceId, result); window.StageEngine.handlePracticeResult(result); practiceResultPending = result; renderPracticeResult(result); return; }
     window.PracticeEngine.advance();
     renderPracticeStep();
@@ -13139,6 +13155,8 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     if (fill) { event.preventDefault(); event.stopPropagation(); const input = document.getElementById("mvpTextInput"); if (input) input.value = fill.dataset.mvpFill || ""; return; }
     const nameButton = event.target.closest("[data-mvp-name]");
     if (nameButton) { event.preventDefault(); event.stopPropagation(); nameButton.parentElement?.querySelectorAll(".mvp-shell-chip").forEach((button) => button.classList.remove("active")); nameButton.classList.add("active"); const substitutionSentence = document.querySelector("[data-mvp-substitution-sentence]"); if (substitutionSentence) substitutionSentence.textContent = `Hello, I'm ${nameButton.dataset.mvpName}.`; return; }
+    const choiceButton = event.target.closest("[data-mvp-choice]");
+    if (choiceButton) { event.preventDefault(); event.stopPropagation(); choiceButton.parentElement?.querySelectorAll(".mvp-shell-chip").forEach((button) => button.classList.remove("active")); choiceButton.classList.add("active"); return; }
     const actionButton = event.target.closest(".ls-act-btn");
     if (actionButton) { event.preventDefault(); event.stopPropagation(); actionButton.classList.add("active"); setTimeout(() => actionButton.classList.remove("active"), 260); if (actionButton.classList.contains("ls-follow")) { hintPending = true; const input = document.getElementById("mvpTextInput"); if (input && !input.value) input.value = "Hello, I'm Zhang"; } return; }
     const primary = event.target.closest(".ls-mic[data-mvp-primary]");
