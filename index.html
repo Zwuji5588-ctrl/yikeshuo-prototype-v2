@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>亦可说 首页高保真原型</title>
-    <link rel="stylesheet" href="./styles.css?v=301" />
+    <link rel="stylesheet" href="./styles.css?v=302" />
   </head>
   <body>
     <main class="stage" aria-label="亦可说首页高保真原型">
@@ -454,6 +454,24 @@
               </div>
             </section>
 
+            <!-- ═══ 会员中心卡片 ═══ -->
+            <section class="member-center-card free" aria-label="会员中心" role="button" tabindex="0" data-target="member">
+              <div class="mcc-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2l3 6H9l3-6zm0 14l-3 6h6l-3-6zm0-7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/>
+                </svg>
+              </div>
+              <div class="mcc-body">
+                <div class="mcc-status" id="memberStatus">👑 免费版</div>
+                <div class="mcc-subtitle" id="memberSubtitle">解锁全部课程与训练</div>
+              </div>
+              <div class="mcc-arrow">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9 18l6-6-6-6"/>
+                </svg>
+              </div>
+            </section>
+
             <!-- ═══ 连续打卡 Milestone ═══ -->
             <section class="streak-card" aria-label="连续打卡">
               <div class="streak-flame" aria-hidden="true">
@@ -668,6 +686,7 @@
 
             <section class="member-actions">
               <button class="primary-action" type="button" id="startTrialBtn">开始 7 天免费试用</button>
+              <button class="member-share-btn" type="button" data-action="invite">分享得会员</button>
               <button class="member-restore" type="button">恢复购买</button>
             </section>
 
@@ -877,14 +896,6 @@
               <div class="section-title">
                 <span>账号</span>
               </div>
-              <article class="settings-link" id="inviteFriendEntry">
-                <div><strong>邀请好友</strong><span>好友完成第一课，你得7天会员</span></div>
-                <em data-action="invite">分享</em>
-              </article>
-              <article class="settings-link">
-                <div><strong>会员状态</strong><span id="memberStatusText">7 天完整体验中</span></div>
-                <em data-target="member">查看</em>
-              </article>
               <article class="settings-link" data-link="feedback">
                 <div><strong>意见反馈</strong><span>告诉我们哪里不好用</span></div>
                 <em>进入</em>
@@ -913,7 +924,7 @@
           <!-- ═══ 邀请好友页 ═══ -->
           <section class="page page-invite" data-page="invite" aria-label="邀请好友">
             <header class="sub-nav">
-              <button class="back-button" type="button" data-target="settings" aria-label="返回设置">
+              <button class="back-button" type="button" aria-label="返回">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M15 18 9 12l6-6" />
                 </svg>
@@ -1788,23 +1799,17 @@
               <em class="gt-stat-divider"></em>
               <div class="gt-stat-item">
                 <strong id="gtWeakCount">0</strong>
-                <span>薄弱点</span>
+                <span>待强化</span>
               </div>
             </section>
 
-            <!-- 紧凑选择器：分类 + 方式 -->
+            <!-- 知识点分类选择器 -->
             <section class="gt-selector" aria-label="训练设置">
               <div class="gt-selector-row" role="group" aria-label="语法分类">
                 <button class="gt-chip active" type="button" data-gt-cat="tense">时态</button>
                 <button class="gt-chip" type="button" data-gt-cat="sentence">句型</button>
                 <button class="gt-chip" type="button" data-gt-cat="agreement">主谓</button>
                 <button class="gt-chip" type="button" data-gt-cat="voice">语态</button>
-              </div>
-              <div class="gt-selector-row gt-mode-row" role="group" aria-label="训练方式">
-                <button class="gt-chip gt-mode-chip active" type="button" data-gt-mode="fill">填空</button>
-                <button class="gt-chip gt-mode-chip" type="button" data-gt-mode="order">语序</button>
-                <button class="gt-chip gt-mode-chip" type="button" data-gt-mode="correct">修正</button>
-                <button class="gt-chip gt-mode-chip" type="button" data-gt-mode="imitate">模仿</button>
               </div>
             </section>
 
@@ -1814,15 +1819,31 @@
               <!-- Component: GTFillCard — 填空题（含选项辅助） -->
               <article class="gt-card" id="gtFillCard">
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtFillTag">时态</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTrigger" aria-label="切换训练模式">填空 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：填空模式 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownFill">
+                    <button class="gt-mode-option active" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check"></span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check"></span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check"></span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtFillProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
                   <p class="gt-question" id="gtFillText">She ___ (go) to school every day.</p>
-                  <div class="gt-input-row">
-                    <input type="text" class="gt-input" id="gtFillInput" placeholder="输入答案或选择下方" autocomplete="off" />
-                    <button class="gt-submit" type="button" id="gtFillSubmit">确认</button>
-                  </div>
+                  <input type="text" class="gt-input gt-input-full" id="gtFillInput" placeholder="输入答案或点击下方选项" autocomplete="off" />
                   <div class="gt-options" id="gtFillOptions">
                     <button class="gt-option" type="button" data-gt-option="go">
                       <span class="gt-option-key">A</span>
@@ -1848,7 +1869,26 @@
               <!-- Component: GTOrderCard — 句子排序题 -->
               <article class="gt-card" id="gtOrderCard" hidden>
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtOrderTag">句型</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTriggerOrder" aria-label="切换训练模式">语序 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：语序模式 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownOrder">
+                    <button class="gt-mode-option" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check"></span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option active" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check"></span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check"></span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtOrderProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
@@ -1882,7 +1922,26 @@
               <!-- Component: GTCorrectCard — 改错题（自定义键盘输入） -->
               <article class="gt-card" id="gtCorrectCard" hidden>
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtCorrectTag">时态</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTriggerCorrect" aria-label="切换训练模式">修正 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：修正模式 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownCorrect">
+                    <button class="gt-mode-option" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check"></span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check"></span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option active" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check"></span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtCorrectProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
@@ -1896,7 +1955,26 @@
               <!-- Component: GTImitateCard — 仿写题（自定义键盘输入） -->
               <article class="gt-card" id="gtImitateCard" hidden>
                 <header class="gt-card-head">
-                  <span class="gt-tag" id="gtImitateTag">句型</span>
+                  <button class="gt-mode-trigger" type="button" id="gtModeTriggerImitate" aria-label="切换训练模式">模仿 <span class="gt-arrow">▼</span></button>
+                  <!-- 下拉菜单：模仿 -->
+                  <div class="gt-mode-dropdown" id="gtModeDropdownImitate">
+                    <button class="gt-mode-option" type="button" data-gt-mode="fill">
+                      <span class="gt-mode-option-check"></span>
+                      <span>填空</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="order">
+                      <span class="gt-mode-option-check"></span>
+                      <span>语序</span>
+                    </button>
+                    <button class="gt-mode-option" type="button" data-gt-mode="correct">
+                      <span class="gt-mode-option-check"></span>
+                      <span>修正</span>
+                    </button>
+                    <button class="gt-mode-option active" type="button" data-gt-mode="imitate">
+                      <span class="gt-mode-option-check">✓</span>
+                      <span>模仿</span>
+                    </button>
+                  </div>
                   <span class="gt-progress-text" id="gtImitateProgress">1/10</span>
                 </header>
                 <div class="gt-card-body">
@@ -1926,6 +2004,7 @@
                 </div>
                 <button class="gt-submit gt-submit-full" type="button" id="gtNextBtn">下一题</button>
               </article>
+
             </section>
 
             <!-- 底部进度条 -->
@@ -2333,7 +2412,7 @@
 
               <section class="onboard-intro" aria-label="课程设计说明">
                 <h2>课程设计依据</h2>
-                <p>课程对标 <strong>CEFR 国际标准</strong>（欧洲共同语言参考框架），采用<strong>SM-2间隔重复</strong>算法安排复习，结合 <strong>AI 发音反馈</strong>。每天15-30分钟，按系统路径学习，0基础到 CEFR B2（流利交流）仅需约12个月。</p>
+                <p>课程对标 <strong>CEFR 国际标准</strong>（欧洲共同语言参考框架），采用 <strong>SM-2 间隔重复</strong>算法安排复习，结合 <strong>AI 智能反馈</strong>与发音评测。每天15-30分钟，按照系统路径学习，180-365天达到英语独立表达水平。</p>
               </section>
 
               <section class="onboard-stages" aria-label="学习阶段">
@@ -2341,7 +2420,7 @@
                   <span class="stage-marker"></span>
                   <div class="stage-body">
                     <div class="stage-head">
-                      <strong>A1&nbsp;→&nbsp;A2</strong>
+                      <strong>A1 基础开口</strong>
                       <span>阶段1-2&nbsp;•&nbsp;30-60天</span>
                     </div>
                     <p>日常问候、自我介绍、点餐问路</p>
@@ -2351,8 +2430,18 @@
                   <span class="stage-marker"></span>
                   <div class="stage-body">
                     <div class="stage-head">
-                      <strong>B1&nbsp;→&nbsp;B1+</strong>
+                      <strong>A2 日常交流</strong>
                       <span>阶段3-4&nbsp;•&nbsp;90-180天</span>
+                    </div>
+                    <p>生活场景、常用表达、简单对话</p>
+                  </div>
+                </article>
+                <article class="stage-card">
+                  <span class="stage-marker"></span>
+                  <div class="stage-body">
+                    <div class="stage-head">
+                      <strong>B1 独立表达</strong>
+                      <span>阶段5&nbsp;•&nbsp;180-365天</span>
                     </div>
                     <p>工作沟通、观点表达、话题讨论</p>
                   </div>
@@ -2361,8 +2450,8 @@
                   <span class="stage-marker"></span>
                   <div class="stage-body">
                     <div class="stage-head">
-                      <strong>B2&nbsp;→&nbsp;B2+</strong>
-                      <span>阶段5-6&nbsp;•&nbsp;365天+</span>
+                      <strong>B2 流利沟通</strong>
+                      <span>阶段6&nbsp;•&nbsp;365天+</span>
                     </div>
                     <p>流利交流、地道表达、深度对话</p>
                   </div>
@@ -2385,7 +2474,7 @@
               </section>
 
               <section class="onboard-cta">
-                <button class="primary-action" type="button" data-onboarding-action="next">开始水平测试</button>
+                <button class="primary-action" type="button" data-onboarding-action="next">下一步</button>
                 <button class="text-link" type="button" data-onboarding-action="finish">已有账号？直接进入</button>
               </section>
             </div>
@@ -2427,7 +2516,7 @@
 
               <section class="eval-path" aria-label="学习路径">
                 <h3>你的专属学习路径</h3>
-                <p>亦可说课程严格对标 CEFR 国际标准。从你的水平出发，每天15-30分钟，系统会通过SM-2 算法安排复习巩固，AI陪你开口练习，每个阶段都有明确的学习目标。跟着学，就能看到进步。</p>
+                <p>亦可说课程严格对标CEFR国际标准。从你的水平出发，每天15-30分钟，系统会通过SM-2算法安排复习巩固，AI实时评测并反馈学习表现，每个阶段都有明确的学习目标。跟着学，就能看到进步。</p>
 
                 <div class="eval-stages" id="eval-stages">
                   <article class="eval-stage current" data-eval-stage="Pre-A1">
@@ -2445,7 +2534,7 @@
                     <div class="eval-stage-body">
                       <div class="stage-head">
                         <strong>A1</strong>
-                        <span>阶段1&nbsp;•&nbsp;入门&nbsp;•&nbsp;30-60天</span>
+                        <span>阶段2&nbsp;•&nbsp;入门&nbsp;•&nbsp;30-60天</span>
                       </div>
                       <p>自我介绍、基本需求表达</p>
                     </div>
@@ -2455,7 +2544,7 @@
                     <div class="eval-stage-body">
                       <div class="stage-head">
                         <strong>A2</strong>
-                        <span>阶段2&nbsp;•&nbsp;基础&nbsp;•&nbsp;60-90天</span>
+                        <span>阶段3&nbsp;•&nbsp;基础&nbsp;•&nbsp;60-120天</span>
                       </div>
                       <p>日常对话、简单描述</p>
                     </div>
@@ -2465,7 +2554,7 @@
                     <div class="eval-stage-body">
                       <div class="stage-head">
                         <strong>B1</strong>
-                        <span>阶段3&nbsp;•&nbsp;中级&nbsp;•&nbsp;90-180天</span>
+                        <span>阶段4&nbsp;•&nbsp;独立表达&nbsp;•&nbsp;180-365天</span>
                       </div>
                       <p>工作沟通、观点表达</p>
                     </div>
@@ -2475,7 +2564,7 @@
                     <div class="eval-stage-body">
                       <div class="stage-head">
                         <strong>B2</strong>
-                        <span>阶段4&nbsp;•&nbsp;中高级&nbsp;•&nbsp;180-365天</span>
+                        <span>阶段5&nbsp;•&nbsp;流利沟通&nbsp;•&nbsp;365天+</span>
                       </div>
                       <p>流利交流、地道表达</p>
                     </div>
@@ -2485,7 +2574,7 @@
 
               <section class="eval-cta">
                 <button class="primary-action" type="button" data-onboarding-action="finish">开始学习</button>
-                <button class="text-link" type="button" data-onboarding-action="finish">跳过，直接进入 App</button>
+                <button class="text-link" type="button" data-onboarding-action="finish">跳过，直接进入App</button>
               </section>
             </div>
 

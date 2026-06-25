@@ -2244,8 +2244,8 @@ svg {
 }
 
 .accent-lavender .training-icon {
-  background: rgba(167, 139, 250, 0.16);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.16);
+  color: #46a302;
 }
 
 .tile-badge {
@@ -4001,6 +4001,112 @@ svg {
 .streak-makeup-btn:active {
   transform: scale(0.96);
   background: rgba(141, 106, 61, 0.1);
+}
+
+/* ═══ 会员中心卡片 ═══ */
+.member-center-card {
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: 48px 1fr 24px;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.member-center-card:active {
+  transform: scale(0.985);
+}
+
+.mcc-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(var(--moss-500-rgb), 0.1);
+  color: var(--moss-600);
+}
+.mcc-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.mcc-body {
+  flex: 1;
+  overflow: hidden;
+}
+
+.mcc-status {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--text);
+}
+
+.mcc-subtitle {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text-2);
+}
+
+.mcc-arrow {
+  color: var(--muted);
+}
+.mcc-arrow svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* 免费版 - 绿色皇冠 */
+.member-center-card.free {
+  background: #F3FAEE;
+  border: 1px solid rgba(var(--moss-500-rgb), 0.2);
+}
+.member-center-card.free .mcc-icon {
+  background: rgba(var(--moss-500-rgb), 0.15);
+  color: var(--moss-600);
+}
+
+/* 试用中 - 黄色背景 */
+.member-center-card.trial {
+  background: #FFF8E8;
+  border: 1px solid rgba(var(--wheat-rgb), 0.3);
+}
+.member-center-card.trial .mcc-icon {
+  background: rgba(var(--wheat-rgb), 0.25);
+  color: var(--wheat-text);
+}
+
+/* 年度会员 - 金色皇冠 */
+.member-center-card.yearly {
+  background: #FFF8E8;
+  border: 1px solid rgba(var(--wheat-rgb), 0.3);
+}
+.member-center-card.yearly .mcc-icon {
+  background: rgba(var(--wheat-rgb), 0.25);
+  color: var(--wheat-text);
+}
+
+/* 终身会员 - 金色皇冠 + 光晕效果 */
+.member-center-card.lifetime {
+  background: linear-gradient(135deg, #FFF8E8 0%, #FFFCF2 100%);
+  border: 1px solid rgba(var(--wheat-rgb), 0.35);
+  box-shadow: 0 4px 20px rgba(var(--wheat-rgb), 0.15);
+}
+.member-center-card.lifetime .mcc-icon {
+  background: linear-gradient(135deg, rgba(var(--wheat-rgb), 0.35) 0%, rgba(var(--wheat-rgb), 0.15) 100%);
+  color: var(--wheat-accent);
+  box-shadow: 0 0 16px rgba(var(--wheat-rgb), 0.4);
 }
 
 .stats-grid {
@@ -6719,7 +6825,7 @@ svg {
 }
 
 .onboarding-hero {
-  padding-top: 18px;
+  padding-top: 14px;
   text-align: center;
 }
 
@@ -6792,7 +6898,7 @@ svg {
 }
 
 .onboard-intro {
-  margin-top: 46px;
+  margin-top: 38px;
   transform: translateY(-14px);
 }
 
@@ -6826,8 +6932,8 @@ svg {
 /* 鈹€鈹€ CEFR 闃舵鍗?鈹€鈹€ */
 .onboard-stages {
   display: grid;
-  gap: 15px;
-  margin-top: 16px;
+  gap: 11px;
+  margin-top: 12px;
 }
 
 .stage-card {
@@ -6862,7 +6968,7 @@ svg {
 }
 
 .stage-body {
-  padding: 12px 14px;
+  padding: 10px 14px;
   border: 1px solid rgba(var(--border-rgb), 0.72);
   border-radius: var(--rounded-md);
   background: rgba(var(--paper-rgb), 0.78);
@@ -6902,7 +7008,7 @@ svg {
   display: flex;
   justify-content: center;
   gap: 14px;
-  margin-top: 28px;
+  margin-top: 20px;
 }
 
 .feat-chip {
@@ -6934,7 +7040,7 @@ svg {
 
 /* 鈹€鈹€ CTA �?鈹€鈹€ */
 .onboard-cta {
-  margin-top: 18px;
+  margin-top: 12px;
   text-align: center;
 }
 
@@ -7103,15 +7209,15 @@ svg {
 .onboarding-step[data-onboarding-step="0"].active {
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  padding-bottom: 16px;
+  overflow-y: hidden;
+  padding-bottom: 8px;
 }
 
 .onboarding-step[data-onboarding-step="0"] .onboard-cta {
   position: sticky;
   bottom: 0;
   margin-top: auto;
-  padding-top: 20px;
+  padding-top: 12px;
   padding-bottom: 4px;
   background: linear-gradient(0deg, rgba(250,247,242,0.98) 60%, rgba(250,247,242,0) 100%);
 }
@@ -8919,6 +9025,7 @@ svg {
 
 .page-word-practice { overflow: hidden; }
 .page-reader { overflow: hidden; }
+.page-member { overflow: hidden; }
 
 .comprehension-check {
   margin-top: 14px;
@@ -13218,6 +13325,12 @@ svg {
   background: rgba(var(--moss-100-rgb), 0.62);
 }
 
+/* 鈹€鈹€ 浼氳涓績鍗�?鈹€鈹€ */
+.page-profile .member-center-card {
+  border-width: 1px;
+  border-style: solid;
+}
+
 /* 鈹€鈹€ 杩炵画鎵撳崱�?鈹€鈹€ */
 .page-profile .streak-card {
   border-color: rgba(var(--wheat-rgb), 0.24);
@@ -14319,6 +14432,7 @@ svg {
 .member-actions .primary-action {
   width: 100%;
   height: 48px;
+  margin-top: 14px;
 }
 
 .member-restore {
@@ -14334,6 +14448,27 @@ svg {
 
 .member-restore:active {
   opacity: 1;
+}
+
+/* 分享得会员按钮 */
+.member-share-btn {
+  display: inline-block;
+  width: auto;
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--moss-600);
+  font-size: 14px;
+  font-weight: 600;
+  border: 1px solid var(--moss-500);
+  cursor: pointer;
+  transition: opacity 150ms ease;
+  align-self: center;
+  margin-top: 5px;
+}
+.member-share-btn:active {
+  opacity: 0.7;
 }
 
 /* 法律条款 */
@@ -17072,9 +17207,9 @@ svg {
 }
 
 .gt-chip.active {
-  background: rgba(167, 139, 250, 0.16);
-  border-color: rgba(167, 139, 250, 0.45);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.15);
+  border-color: rgba(88, 204, 2, 0.45);
+  color: #46a302;
   font-weight: 600;
 }
 
@@ -17119,13 +17254,14 @@ svg {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 14px;
+  position: relative;
 }
 
 .gt-tag {
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(167, 139, 250, 0.14);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.14);
+  color: #46a302;
   font-size: 11px;
   font-weight: 600;
 }
@@ -17174,8 +17310,8 @@ svg {
 }
 
 .gt-input:focus {
-  border-color: #a78bfa;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.12);
+  border-color: var(--moss-500);
+  box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.12);
   background: var(--paper);
 }
 
@@ -17187,7 +17323,7 @@ svg {
 .gt-submit {
   padding: 11px 20px;
   border-radius: 12px;
-  background: #7c3aed;
+  background: var(--moss-500);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -17200,7 +17336,7 @@ svg {
 
 .gt-submit:active {
   transform: scale(0.97);
-  background: #6d28d9;
+  background: var(--moss-600);
 }
 
 .gt-submit-flex {
@@ -17238,8 +17374,8 @@ svg {
 }
 
 .gt-option.selected {
-  border-color: #7c3aed;
-  background: rgba(167, 139, 250, 0.08);
+  border-color: var(--moss-500);
+  background: rgba(88, 204, 2, 0.08);
 }
 
 .gt-option.correct {
@@ -17271,8 +17407,8 @@ svg {
 }
 
 .gt-option.selected .gt-option-key {
-  background: rgba(167, 139, 250, 0.25);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.25);
+  color: #46a302;
 }
 
 .gt-option.correct .gt-option-key {
@@ -17394,10 +17530,10 @@ svg {
 .gt-slot {
   padding: 8px 14px;
   border-radius: 10px;
-  background: rgba(167, 139, 250, 0.12);
+  background: rgba(88, 204, 2, 0.12);
   font-size: 14px;
   font-weight: 500;
-  color: #7c3aed;
+  color: #46a302;
   min-width: 50px;
   text-align: center;
   cursor: pointer;
@@ -17457,8 +17593,8 @@ svg {
 }
 
 .gt-textarea:focus {
-  border-color: #a78bfa;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.12);
+  border-color: var(--moss-500);
+  box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.12);
   background: var(--paper);
 }
 
@@ -17548,7 +17684,7 @@ svg {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #a78bfa, #7c3aed);
+  background: linear-gradient(90deg, var(--moss-300), var(--moss-500));
   transition: width 0.3s ease;
 }
 
@@ -17579,15 +17715,134 @@ svg {
 /* 键盘激活的输入框高亮 */
 .gt-input.kb-active,
 .gt-textarea.kb-active {
-  border-color: #7c3aed !important;
-  box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.18) !important;
+  border-color: var(--moss-500) !important;
+  box-shadow: 0 0 0 3px rgba(88, 204, 2, 0.18) !important;
   background: var(--paper) !important;
+}
+
+/* === 模式切换触发按钮 === */
+.gt-mode-trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  color: var(--clay);
+  font-size: 12px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.gt-mode-trigger:active {
+  opacity: 0.7;
+}
+
+.gt-arrow {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+/* === 下拉菜单：轻量级 Popover === */
+.gt-mode-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 140px;
+  background: #FFFFFF;
+  border-radius: 14px;
+  padding: 6px;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 200;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08);
+  animation: dropdownFadeIn 0.2s ease;
+  margin-top: 8px;
+}
+
+.gt-mode-dropdown.show {
+  display: flex;
+}
+
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gt-mode-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  border: none;
+}
+
+.gt-mode-option:active {
+  transform: scale(0.96);
+}
+
+.gt-mode-option.active {
+  background: rgba(88, 204, 2, 0.1);
+}
+
+.gt-mode-option:hover:not(.active) {
+  background: rgba(var(--border-rgb), 0.08);
+}
+
+.gt-mode-option-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--border-rgb), 0.4);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: transparent;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.gt-mode-option.active .gt-mode-option-check {
+  background: #58CC02;
+  border-color: #58CC02;
+  color: #fff;
+}
+
+.gt-mode-option span:last-child {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 动画 */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
 }
 
 /* 分类按钮 active 状态 */
 .page-practice .accent-lavender .training-icon {
-  background: rgba(167, 139, 250, 0.16);
-  color: #7c3aed;
+  background: rgba(88, 204, 2, 0.16);
+  color: #46a302;
 }
 
 /* ═══ 邀请好友卡片 ═══ */
