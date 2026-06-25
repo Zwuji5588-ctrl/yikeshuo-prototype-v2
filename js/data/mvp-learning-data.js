@@ -14,6 +14,16 @@
       id: "chunk_nice_to_meet_you",
       text: "Nice to meet you.",
       meaning: "很高兴认识你"
+    },
+    chunk_i_like: {
+      id: "chunk_i_like",
+      text: "I like...",
+      meaning: "我喜欢..."
+    },
+    chunk_coffee: {
+      id: "chunk_coffee",
+      text: "coffee",
+      meaning: "咖啡"
     }
   };
 
@@ -42,6 +52,16 @@
       title: "I like...",
       displayTitle: "表达喜欢",
       cefrLevel: "Pre-A1",
+      goal: "我能用 I like... 表达自己喜欢的东西。",
+      coreExpression: "I like coffee.",
+      coreChunkIds: ["chunk_i_like", "chunk_coffee"],
+      nextLessonId: "pre-a1-004"
+    },
+    "pre-a1-004": {
+      id: "pre-a1-004",
+      title: "I want...",
+      displayTitle: "表达想要",
+      cefrLevel: "Pre-A1",
       placeholder: true
     }
   };
@@ -60,6 +80,13 @@
       title: "Nice to meet you. 强化",
       targetChunkIds: ["chunk_nice_to_meet_you"],
       sourceLessonId: "pre-a1-002"
+    },
+    rescue_pack_pre_a1_003_i_like: {
+      id: "rescue_pack_pre_a1_003_i_like",
+      type: "rescue_pack",
+      title: "I like... 强化",
+      targetChunkIds: ["chunk_i_like"],
+      sourceLessonId: "pre-a1-003"
     }
   };
 

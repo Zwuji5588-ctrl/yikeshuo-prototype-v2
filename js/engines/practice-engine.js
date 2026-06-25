@@ -9,6 +9,11 @@
       { id: "select_meaning", title: "选择含义", body: "Nice to meet you. 是什么意思？", action: "完成选择", inputType: "choice" },
       { id: "repeat_phrase", title: "跟读", body: "Nice to meet you.", action: "完成跟读", inputType: "record" },
       { id: "combined_output", title: "合成输出", body: "A: Hello, I'm Zhang.\nB: ________", action: "完成强化", inputType: "text" }
+    ],
+    "rescue_pack_pre_a1_003_i_like": [
+      { id: "fill_like", title: "补全 I like...", body: "I ___ coffee.", action: "完成填空", inputType: "choice" },
+      { id: "repeat_phrase", title: "跟读", body: "I like coffee.", action: "完成跟读", inputType: "record" },
+      { id: "combined_output", title: "合成输出", body: "A: What do you like?\nB: ________", action: "完成强化", inputType: "text" }
     ]
   };
 
@@ -50,11 +55,19 @@
     const current = ensureState();
     const taskId = current.task?.id || "rescue_pack_pre_a1_001_im";
     const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
+    const isPreA1003 = taskId === "rescue_pack_pre_a1_003_i_like";
 
     if (stepId === "fill_im") {
       current.selectedName = payload.name || "Zhang";
       current.stepResults[stepId] = { status: "passed", name: current.selectedName };
       return { passed: true };
+    }
+
+    if (stepId === "fill_like") {
+      const correct = payload.choice === "like";
+      current.selectedChoice = payload.choice;
+      current.stepResults[stepId] = { status: correct ? "passed" : "failed", choice: payload.choice };
+      return { passed: correct };
     }
 
     if (stepId === "select_meaning") {
@@ -71,6 +84,12 @@
 
     if (stepId === "combined_output") {
       const text = String(payload.userInputText || "");
+      if (isPreA1003) {
+        const hasI = /\bi\b/i.test(text);
+        const hasLike = /\blike\b/i.test(text);
+        current.stepResults[stepId] = { status: hasI && hasLike ? "passed" : "failed", userInputText: text };
+        return { passed: hasI && hasLike };
+      }
       if (isPreA1002) {
         const hasNice = /\bnice\b/i.test(text);
         const hasMeet = /\bmeet\b/i.test(text);
@@ -104,7 +123,21 @@
     const current = ensureState();
     const taskId = current.task?.id || "rescue_pack_pre_a1_001_im";
     const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
+    const isPreA1003 = taskId === "rescue_pack_pre_a1_003_i_like";
     const combined = current.stepResults.combined_output;
+
+    if (isPreA1003) {
+      const status = combined?.status === "passed" ? "reinforced" : "failed";
+      current.result = {
+        practiceId: taskId,
+        status,
+        targetChunkIds: ["chunk_i_like"],
+        sourceLessonId: "pre-a1-003",
+        resolvedWeakChunks: status === "reinforced" ? ["chunk_i_like"] : [],
+        assessment: null
+      };
+      return current.result;
+    }
 
     if (isPreA1002) {
       const status = combined?.status === "passed" ? "reinforced" : "failed";

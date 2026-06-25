@@ -6,16 +6,27 @@
   function generateTask(courseResult = {}) {
     const lessonId = courseResult.lessonId || "pre-a1-001";
     const isPreA1002 = lessonId === "pre-a1-002";
+    const isPreA1003 = lessonId === "pre-a1-003";
 
     if (["mastered", "passed"].includes(courseResult.completionStatus)) {
       return {
         type: "light_review",
-        targetChunkIds: isPreA1002 ? ["chunk_nice_to_meet_you"] : ["chunk_hello", "chunk_im"],
+        targetChunkIds: isPreA1003 ? ["chunk_i_like", "chunk_coffee"] : isPreA1002 ? ["chunk_nice_to_meet_you"] : ["chunk_hello", "chunk_im"],
         sourceLessonId: lessonId
       };
     }
 
     if (courseResult.completionStatus === "partial") {
+      if (isPreA1003) {
+        return {
+          taskId: "rescue_pack_pre_a1_003_i_like",
+          type: "rescue_pack",
+          title: "I like... 强化",
+          targetChunkIds: ["chunk_i_like"],
+          sourceLessonId: "pre-a1-003",
+          priority: "high"
+        };
+      }
       return isPreA1002 ? {
         taskId: "rescue_pack_pre_a1_002_nice_to_meet_you",
         type: "rescue_pack",
@@ -34,6 +45,16 @@
     }
 
     if (courseResult.completionStatus === "failed") {
+      if (isPreA1003) {
+        return {
+          taskId: "retry_pre_a1_003_simple",
+          type: "retry_lesson_simple",
+          title: "从 I like... 开始再来一次",
+          targetChunkIds: ["chunk_i_like", "chunk_coffee"],
+          sourceLessonId: "pre-a1-003",
+          priority: "high"
+        };
+      }
       return isPreA1002 ? {
         taskId: "retry_pre_a1_002_simple",
         type: "retry_lesson_simple",

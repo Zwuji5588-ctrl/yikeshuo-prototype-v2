@@ -6,11 +6,62 @@
   const hasName = (text) => data().names.some((name) => normalize(text).includes(name.toLowerCase()));
   const hasNice = (text) => /\bnice\b/i.test(text);
   const hasMeet = (text) => /\bmeet\b/i.test(text);
+  const hasILike = (text) => /\bi\b/i.test(text) && /\blike\b/i.test(text);
+  const hasLike = (text) => /\blike\b/i.test(text);
+  const hasCoffee = (text) => /\bcoffee\b/i.test(text);
 
   function evaluate(input = {}) {
     const text = String(input.userInputText || "").trim();
     const skipped = Boolean(input.skipped);
-    const lessonId = input.lessonId || (input.expectedChunks?.includes("chunk_nice_to_meet_you") ? "pre-a1-002" : "pre-a1-001");
+    const lessonId = input.lessonId || (input.expectedChunks?.includes("chunk_nice_to_meet_you") ? "pre-a1-002" : input.expectedChunks?.includes("chunk_i_like") ? "pre-a1-003" : "pre-a1-001");
+
+    if (lessonId === "pre-a1-003") {
+      if (!text || skipped) {
+        return {
+          semanticGoalCompleted: false,
+          coreChunkCoverage: 0,
+          recallPassed: false,
+          weakChunks: ["chunk_i_like"],
+          feedbackText: "没关系，先从 I like... 开始。",
+          needsPronunciationReview: false
+        };
+      }
+
+      const iLike = hasILike(text);
+      const like = hasLike(text);
+      const coffee = hasCoffee(text);
+
+      if (iLike) {
+        return {
+          semanticGoalCompleted: true,
+          coreChunkCoverage: 1,
+          recallPassed: true,
+          weakChunks: [],
+          feedbackText: "你已经可以用 I like... 表达自己喜欢的东西。",
+          needsPronunciationReview: false
+        };
+      }
+
+      if (like) {
+        return {
+          semanticGoalCompleted: false,
+          coreChunkCoverage: 0.5,
+          recallPassed: false,
+          weakChunks: ["chunk_i_like"],
+          feedbackText: "like 说出来了，再加上 I 就完整了。",
+          needsPronunciationReview: false
+        };
+      }
+
+      return {
+        semanticGoalCompleted: false,
+        coreChunkCoverage: 0,
+        recallPassed: false,
+        weakChunks: ["chunk_i_like"],
+        feedbackText: "没关系，先从 I like... 开始。",
+        needsPronunciationReview: false
+      };
+    }
 
     if (lessonId === "pre-a1-002") {
       if (!text || skipped) {
