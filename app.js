@@ -12958,3 +12958,276 @@ pageHooks['profile'] = {
 document.addEventListener("DOMContentLoaded", updateMemberCenterCard);
 
 window.updateMemberCenterCard = updateMemberCenterCard;
+
+/* MVP learning loop: five-engine side path for pre-a1-001 only. */
+(function () {
+  const coursePanel = () => document.getElementById("mvpCoursePanel");
+  const practicePanel = () => document.getElementById("mvpPracticePanel");
+  let lastCourseSubmit = null;
+  let lastPracticeSubmit = null;
+
+  function textToHtml(text) {
+    return String(text || "").split("\n").map((line) => `<p>${line}</p>`).join("");
+  }
+
+  function renderChoiceButtons(kind, value) {
+    if (kind === "name") {
+      return `
+        <div class="mvp-name-row">
+          ${(window.MvpLearningData?.names || ["Zhang", "Li", "Wang"]).map((name) => `<button class="mvp-chip${name === value ? " active" : ""}" type="button" data-mvp-name="${name}">${name}</button>`).join("")}
+        </div>`;
+    }
+    if (kind === "text") {
+      return `
+        <textarea class="mvp-answer" id="mvpTextInput" rows="3" placeholder="输入或模拟你说出的内容"></textarea>
+        <div class="mvp-quick-row">
+          <button class="mvp-ghost" type="button" data-mvp-fill="Hello, I'm Zhang">模拟完整输出</button>
+          <button class="mvp-ghost" type="button" data-mvp-fill="Hello">模拟只说 Hello</button>
+        </div>`;
+    }
+    if (kind === "record") {
+      return `<p class="mvp-note">MVP 阶段用“完成跟读”模拟录音动作，不接入真实 ASR/OES。</p>`;
+    }
+    return "";
+  }
+
+  function readableWeakChunks(weakChunks = []) {
+    const labels = {
+      chunk_hello: "Hello / \u6253\u62db\u547c",
+      chunk_im: "I'm... / \u4ecb\u7ecd\u81ea\u5df1"
+    };
+    return weakChunks.map((chunk) => labels[chunk]).filter(Boolean);
+  }
+
+  function getSettlementMode(step) {
+    const assessment = step.assessment;
+    if (assessment?.recallPassed) return "success";
+    if (assessment?.coreChunkCoverage > 0) return "partial";
+    return "failed";
+  }
+
+  function renderSettlementStep(step) {
+    const panel = coursePanel();
+    if (!panel) return;
+    const mode = getSettlementMode(step);
+    const weakLabels = readableWeakChunks(step.assessment?.weakChunks);
+    const weakHtml = weakLabels.length
+      ? `<div class="mvp-weak-list"><span>\u9700\u8981\u5f3a\u5316\uff1a</span>${weakLabels.map((label) => `<strong>${label}</strong>`).join("")}</div>`
+      : "";
+    const templates = {
+      success: {
+        title: "\u2713 \u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528\u82f1\u8bed\u5b8c\u6210\u7b2c\u4e00\u6b21\u81ea\u6211\u4ecb\u7ecd",
+        body: "<p>\u4f60\u5b8c\u6210\u4e86\uff1a</p><p>Hello</p><p>I'm...</p><p>\u672c\u8bfe\u8868\u8fbe\u5df2\u52a0\u5165\u590d\u4e60\u8ba1\u5212\u3002</p>",
+        action: "\u5b8c\u6210\u8bfe\u7a0b"
+      },
+      partial: {
+        title: "\u8fd8\u5dee\u4e00\u70b9",
+        body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 Hello\u3002</p><p>\u63a5\u4e0b\u6765\u518d\u7ec3\u4e00\u4e0b \u201cI'm...\u201d \u5c31\u80fd\u5b8c\u6210\u81ea\u6211\u4ecb\u7ecd\u3002</p>",
+        action: "\u53bb\u5f3a\u5316\u4e00\u4e0b"
+      },
+      failed: {
+        title: "\u9700\u8981\u91cd\u6765",
+        body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece Hello \u5f00\u59cb\u3002</p>",
+        action: "\u91cd\u65b0\u7ec3\u4e60"
+      }
+    };
+    const tpl = templates[mode];
+    panel.innerHTML = `
+      <article class="mvp-card" data-mvp-step="${step.id}" data-mvp-settlement-mode="${mode}">
+        <span class="mvp-step-tag">${step.index + 1} / ${step.total}</span>
+        <h2>${tpl.title}</h2>
+        <div class="mvp-copy">${tpl.body}</div>
+        ${weakHtml}
+        <button class="mvp-primary" type="button" data-mvp-course-submit="${step.id}">${tpl.action}</button>
+      </article>`;
+  }
+
+  function renderCourseResult(result) {
+    const panel = coursePanel();
+    if (!panel) return;
+    const statusMap = { mastered: "掌握", passed: "通过", partial: "部分完成", failed: "需要重来", placeholder: "占位" };
+    const weak = readableWeakChunks(result.weakChunks);
+    panel.innerHTML = `
+      <article class="mvp-card">
+        <span class="mvp-step-tag">课程结果</span>
+        <h2>${statusMap[result.completionStatus] || result.completionStatus}</h2>
+        <p class="mvp-result-line">\u8584\u5f31\u8868\u8fbe\u5757\uff1a${weak.length ? weak.join("\u3001") : "\u65e0"}</p>
+        <p class="mvp-result-line">${result.assessment?.feedbackText || "阶段引擎已收到结果。"}</p>
+        <button class="mvp-primary" type="button" data-mvp-next-recommendation>查看下一步</button>
+      </article>`;
+  }
+
+  function renderCourseStep() {
+    const step = window.CourseEngine.getCurrentStep();
+    const panel = coursePanel();
+    if (!panel) return;
+    document.getElementById("mvpCourseTitle").textContent = step.lesson?.title || "Hello, I'm...";
+    document.getElementById("mvpCourseLevel").textContent = step.lesson?.cefrLevel ? `${step.lesson.cefrLevel} MVP` : "Pre-A1 MVP";
+
+    if (step.placeholder) {
+      panel.innerHTML = `
+        <article class="mvp-card">
+          <span class="mvp-step-tag">下一课占位</span>
+          <h2>${step.title}</h2>
+          ${textToHtml(step.body)}
+          <button class="mvp-primary" type="button" data-target="home">回到首页</button>
+        </article>`;
+      return;
+    }
+
+    if (step.id === "settlement") {
+      renderSettlementStep(step);
+      return;
+    }
+
+    const feedback = step.assessment ? `<div class="mvp-feedback">${step.assessment.feedbackText}</div>` : "";
+    panel.innerHTML = `
+      <article class="mvp-card" data-mvp-step="${step.id}">
+        <span class="mvp-step-tag">${step.index + 1} / ${step.total}</span>
+        <h2>${step.title}</h2>
+        <div class="mvp-copy">${textToHtml(step.body)}</div>
+        ${renderChoiceButtons(step.inputType, step.selectedName)}
+        ${feedback}
+        <button class="mvp-primary" type="button" data-mvp-course-submit="${step.id}">${step.action}</button>
+        ${step.id === "scene_output" ? '<button class="mvp-secondary" type="button" data-mvp-use-hint>给我一点提示</button>' : ""}
+      </article>`;
+  }
+
+  function openMvpCourse(lessonId) {
+    lastCourseSubmit = null;
+    window.CourseEngine.startLesson(lessonId || "pre-a1-001");
+    switchPage("mvp-course");
+    renderCourseStep();
+  }
+
+  function renderPracticeResult(result) {
+    const panel = practicePanel();
+    if (!panel) return;
+    const resolved = readableWeakChunks(result.resolvedWeakChunks);
+    panel.innerHTML = `
+      <article class="mvp-card">
+        <span class="mvp-step-tag">\u5f3a\u5316\u7ed3\u679c</span>
+        <h2>${["passed", "reinforced"].includes(result.status) ? "\u4eca\u65e5\u5f3a\u5316\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</h2>
+        <p class="mvp-result-line">\u5df2\u5f3a\u5316\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</p>
+        <p class="mvp-result-line">${result.assessment?.feedbackText || "\u9636\u6bb5\u5f15\u64ce\u5df2\u6536\u5230\u5f3a\u5316\u7ed3\u679c\u3002"}</p>
+        <button class="mvp-primary" type="button" data-mvp-next-recommendation>\u67e5\u770b\u4e0b\u4e00\u6b65</button>
+      </article>`;
+  }
+
+  function renderPracticeStep() {
+    const step = window.PracticeEngine.getCurrentStep();
+    const panel = practicePanel();
+    if (!panel) return;
+    document.getElementById("mvpPracticeTitle").textContent = step.task?.title || "再练一次 I'm...";
+    panel.innerHTML = `
+      <article class="mvp-card" data-mvp-practice-step="${step.id}">
+        <span class="mvp-step-tag">${step.index + 1} / ${step.total}</span>
+        <h2>${step.title}</h2>
+        <div class="mvp-copy">${textToHtml(step.body)}</div>
+        ${renderChoiceButtons(step.inputType, step.selectedName)}
+        <button class="mvp-primary" type="button" data-mvp-practice-submit="${step.id}">${step.action}</button>
+      </article>`;
+  }
+
+  function openMvpPractice(task) {
+    lastPracticeSubmit = null;
+    window.PracticeEngine.startPractice(task || "rescue_pack_pre_a1_001_im");
+    switchPage("mvp-practice");
+    renderPracticeStep();
+  }
+
+  function enterMvpRecommendation() {
+    const recommendation = window.StageEngine.recommendNext();
+    if (recommendation.type === "practice") {
+      openMvpPractice(recommendation.task || recommendation.practiceId);
+      return;
+    }
+    openMvpCourse(recommendation.lessonId || "pre-a1-001");
+  }
+
+  document.addEventListener("click", (event) => {
+    const entry = event.target.closest("[data-mvp-entry]");
+    if (!entry) return;
+    event.preventDefault();
+    event.stopPropagation();
+    enterMvpRecommendation();
+  }, true);
+
+  document.addEventListener("click", (event) => {
+    const mvpTarget = event.target.closest(".page-mvp-course [data-target], .page-mvp-practice [data-target]");
+    if (mvpTarget) {
+      switchPage(mvpTarget.dataset.target || "home");
+      return;
+    }
+    const nameButton = event.target.closest("[data-mvp-name]");
+    if (nameButton) {
+      nameButton.parentElement?.querySelectorAll(".mvp-chip").forEach((button) => button.classList.remove("active"));
+      nameButton.classList.add("active");
+      return;
+    }
+
+    const fillButton = event.target.closest("[data-mvp-fill]");
+    if (fillButton) {
+      const input = document.getElementById("mvpTextInput");
+      if (input) input.value = fillButton.dataset.mvpFill || "";
+      return;
+    }
+
+    if (event.target.closest("[data-mvp-use-hint]")) {
+      lastCourseSubmit = { ...(lastCourseSubmit || {}), usedHint: true };
+      const input = document.getElementById("mvpTextInput");
+      if (input && !input.value) input.value = "Hello, I'm Zhang";
+      return;
+    }
+
+    const courseSubmit = event.target.closest("[data-mvp-course-submit]");
+    if (courseSubmit) {
+      const stepId = courseSubmit.dataset.mvpCourseSubmit;
+      const activeName = coursePanel()?.querySelector(".mvp-chip.active")?.dataset.mvpName;
+      const text = document.getElementById("mvpTextInput")?.value || "";
+      lastCourseSubmit = window.CourseEngine.submitStep(stepId, {
+        name: activeName,
+        userInputText: text,
+        usedHint: lastCourseSubmit?.usedHint
+      });
+      if (stepId === "settlement") {
+        const result = window.CourseEngine.complete();
+        window.ReinforcementEngine.handleCourseResult(result);
+        window.StageEngine.handleCourseResult(result);
+        if (result.completionStatus === "failed") {
+          openMvpCourse("pre-a1-001");
+          return;
+        }
+        enterMvpRecommendation();
+      } else {
+        window.CourseEngine.advance();
+        renderCourseStep();
+      }
+      return;
+    }
+
+    const practiceSubmit = event.target.closest("[data-mvp-practice-submit]");
+    if (practiceSubmit) {
+      const stepId = practiceSubmit.dataset.mvpPracticeSubmit;
+      const activeName = practicePanel()?.querySelector(".mvp-chip.active")?.dataset.mvpName;
+      const text = document.getElementById("mvpTextInput")?.value || "";
+      lastPracticeSubmit = window.PracticeEngine.submitStep(stepId, { name: activeName, userInputText: text });
+      if (stepId === "combined_output") {
+        const result = window.PracticeEngine.complete();
+        window.ReinforcementEngine.resolveTask(result.practiceId, result);
+        window.StageEngine.handlePracticeResult(result);
+        renderPracticeResult(result);
+      } else {
+        window.PracticeEngine.advance();
+        renderPracticeStep();
+      }
+      return;
+    }
+
+    if (event.target.closest("[data-mvp-next-recommendation]")) {
+      enterMvpRecommendation();
+    }
+  });
+
+  window.MvpLearningLoop = { enterMvpRecommendation, openMvpCourse, openMvpPractice };
+})();
