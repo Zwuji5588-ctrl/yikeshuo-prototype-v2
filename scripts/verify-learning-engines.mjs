@@ -787,6 +787,111 @@ console.log("✅ PracticeEngine paths passed");
 }
 console.log("✅ light_review MVP paths passed");
 
+// ── 五点五、StageEngine 阶段推进 MVP ───────────────────────────────────────
+// 验证基于 learningState 的阶段进度 / 升级判定 / 推荐结构
+{
+  // 1) 空 learningState
+  const empty = { completedLessons: [], lessonResults: {}, weakChunks: [], pendingRescuePacks: [] };
+  const stage0 = StageEngine.getCurrentStage(empty);
+  ok(stage0.stageId === "pre-a1", "stage empty: stageId pre-a1", () => stage0.stageId);
+  ok(stage0.completedLessonCount === 0, "stage empty: completedLessonCount 0", () => stage0.completedLessonCount);
+  ok(stage0.progress === 0, "stage empty: progress 0", () => stage0.progress);
+  ok(stage0.canAdvance === false, "stage empty: canAdvance false", () => stage0.canAdvance);
+  ok(stage0.nextLessonId === "pre-a1-001", "stage empty: nextLessonId pre-a1-001", () => stage0.nextLessonId);
+  const rec0 = StageEngine.getNextRecommendation(empty);
+  ok(rec0.type === "next_lesson", "stage empty: rec type next_lesson", () => rec0.type);
+  ok(rec0.lessonId === "pre-a1-001", "stage empty: rec lessonId pre-a1-001", () => rec0.lessonId);
+
+  // 2) 已完成 pre-a1-001 / 002（带 mastery）
+  const ls2 = {
+    completedLessons: ["pre-a1-001", "pre-a1-002"],
+    lessonResults: {
+      "pre-a1-001": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-002": { completionStatus: "mastered", mastery: 0.95 }
+    },
+    weakChunks: [],
+    pendingRescuePacks: []
+  };
+  const stage2 = StageEngine.getCurrentStage(ls2);
+  ok(stage2.completedLessonCount === 2, "stage 2 done: completedLessonCount 2", () => stage2.completedLessonCount);
+  ok(stage2.progress > 0, "stage 2 done: progress > 0", () => stage2.progress);
+  ok(stage2.nextLessonId === "pre-a1-003", "stage 2 done: nextLessonId pre-a1-003", () => stage2.nextLessonId);
+  ok(stage2.averageMastery > 0, "stage 2 done: averageMastery > 0", () => stage2.averageMastery);
+  const rec2 = StageEngine.getNextRecommendation(ls2);
+  ok(rec2.type === "next_lesson", "stage 2 done: rec type next_lesson", () => rec2.type);
+  ok(rec2.lessonId === "pre-a1-003", "stage 2 done: rec lessonId pre-a1-003", () => rec2.lessonId);
+
+  // 3) 有 pendingRescuePacks → review_needed (强化)
+  const ls3 = {
+    completedLessons: ["pre-a1-001"],
+    lessonResults: { "pre-a1-001": { completionStatus: "partial", mastery: 0.5 } },
+    weakChunks: ["chunk_im"],
+    pendingRescuePacks: [{ id: "rescue_pack_pre_a1_001_im" }]
+  };
+  const rec3 = StageEngine.getNextRecommendation(ls3);
+  ok(rec3.type === "review_needed", "stage rescue: rec type review_needed", () => rec3.type);
+  ok(/强化/.test(rec3.reason), "stage rescue: reason contains 强化", () => rec3.reason);
+
+  // 4) 有 weakChunks 但无 pendingRescuePacks → review_needed (复习)
+  const ls4 = {
+    completedLessons: ["pre-a1-001"],
+    lessonResults: { "pre-a1-001": { completionStatus: "passed", mastery: 0.8 } },
+    weakChunks: ["chunk_thank_you"],
+    pendingRescuePacks: []
+  };
+  const rec4 = StageEngine.getNextRecommendation(ls4);
+  ok(rec4.type === "review_needed", "stage weak: rec type review_needed", () => rec4.type);
+  ok(/复习/.test(rec4.reason), "stage weak: reason contains 复习", () => rec4.reason);
+
+  // 5) 完成 5 课，averageMastery >= 0.75，无弱点 → canAdvance + stage_complete
+  const ls5 = {
+    completedLessons: ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"],
+    lessonResults: {
+      "pre-a1-001": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-002": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-003": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-004": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-005": { completionStatus: "mastered", mastery: 0.95 }
+    },
+    weakChunks: [],
+    pendingRescuePacks: []
+  };
+  const adv5 = StageEngine.canAdvanceStage(ls5);
+  ok(adv5.canAdvance === true, "stage complete: canAdvance true", () => adv5);
+  const rec5 = StageEngine.getNextRecommendation(ls5);
+  ok(rec5.type === "stage_complete", "stage complete: rec type stage_complete", () => rec5.type);
+  const stage5 = StageEngine.getCurrentStage(ls5);
+  ok(stage5.progress === 1, "stage complete: progress 1", () => stage5.progress);
+  ok(stage5.canAdvance === true, "stage complete: canAdvance true (via getCurrentStage)", () => stage5.canAdvance);
+
+  // 6) 完成 5 课但有 weakChunks → !canAdvance + review_needed
+  const ls6 = {
+    completedLessons: ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"],
+    lessonResults: {
+      "pre-a1-001": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-002": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-003": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-004": { completionStatus: "passed", mastery: 0.8 },
+      "pre-a1-005": { completionStatus: "partial", mastery: 0.5 }
+    },
+    weakChunks: ["chunk_thank_you"],
+    pendingRescuePacks: []
+  };
+  const adv6 = StageEngine.canAdvanceStage(ls6);
+  ok(adv6.canAdvance === false, "stage weak after done: canAdvance false", () => adv6);
+  const rec6 = StageEngine.getNextRecommendation(ls6);
+  ok(rec6.type === "review_needed", "stage weak after done: rec type review_needed", () => rec6.type);
+
+  // 7) 老接口兼容：getCurrentStage() 无参数返回字符串
+  const oldStyle = StageEngine.getCurrentStage();
+  ok(typeof oldStyle === "string", "stage old API: getCurrentStage() returns string", () => typeof oldStyle);
+
+  // 8) 老 recommendNext 仍可用（不报错即可）
+  const oldRec = StageEngine.recommendNext();
+  ok(oldRec && typeof oldRec.type === "string", "stage old API: recommendNext() still works", () => oldRec?.type);
+}
+console.log("✅ StageEngine stage progression passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────

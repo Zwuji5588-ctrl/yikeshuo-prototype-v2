@@ -4,10 +4,6 @@
   const read = () => ({ ...defaultState(), ...(window.STORE?.getJSON?.(storeKey) || {}) });
   const write = (state) => window.STORE?.setJSON?.(storeKey, state);
 
-  function getCurrentStage() {
-    return read().currentStage || "Pre-A1";
-  }
-
   function setRecommendation(state, recommendation) {
     state.lastRecommendation = { ...recommendation, createdAt: Date.now() };
     write(state);
@@ -152,5 +148,163 @@
     return recommendNext();
   }
 
-  window.StageEngine = { recommendNext, handleCourseResult, handlePracticeResult, getCurrentStage };
+  // ── 阶段推进 MVP：基于 LearningState 的阶段/单元/进度/推荐 ──
+  // 这些方法是 learningState 的纯函数，不读写 yks_mvp_stage 老存储，不影响老推荐流程。
+  // Pre-A1 阶段课程（pre-a1-006 是 placeholder，不计入完成度）
+  const STAGE_LESSONS = [
+    { id: "pre-a1-001", title: "Hello, I'm Zhang." },
+    { id: "pre-a1-002", title: "Nice to meet you." },
+    { id: "pre-a1-003", title: "I like coffee." },
+    { id: "pre-a1-004", title: "I want coffee." },
+    { id: "pre-a1-005", title: "Thank you." }
+  ];
+  const STAGE_TOTAL = STAGE_LESSONS.length;
+  const ADVANCE_MASTERY_THRESHOLD = 0.75;
+
+  // 兼容旧 learningState：无 mastery 字段时按 status 兜底估算
+  function masteryFromResult(result) {
+    if (!result) return 0;
+    if (typeof result.mastery === "number") return result.mastery;
+    const status = result.completionStatus || result.status || "failed";
+    if (status === "mastered") return 0.95;
+    if (status === "passed") return 0.80;
+    if (status === "partial") return 0.50;
+    return 0.20;
+  }
+
+  function getStageProgress(learningState) {
+    const ls = learningState || {};
+    const completed = Array.isArray(ls.completedLessons) ? ls.completedLessons : [];
+    const results = ls.lessonResults || {};
+    let completedLessonCount = 0;
+    let masterySum = 0;
+    let masteryCount = 0;
+    for (const lesson of STAGE_LESSONS) {
+      const isCompleted = completed.includes(lesson.id);
+      const result = results[lesson.id];
+      // completedLessons 里有的才算完成；lessonResults 有但未进 completedLessons 不算
+      if (isCompleted) {
+        completedLessonCount += 1;
+        masterySum += masteryFromResult(result);
+        masteryCount += 1;
+      }
+    }
+    const progress = STAGE_TOTAL > 0 ? completedLessonCount / STAGE_TOTAL : 0;
+    const averageMastery = masteryCount > 0 ? masterySum / masteryCount : 0;
+    return {
+      completedLessonCount,
+      totalLessonCount: STAGE_TOTAL,
+      progress,
+      averageMastery
+    };
+  }
+
+  function canAdvanceStage(learningState) {
+    const ls = learningState || {};
+    const completed = Array.isArray(ls.completedLessons) ? ls.completedLessons : [];
+    const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    const weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
+    const progress = getStageProgress(ls);
+    const reasons = [];
+    const allLessonsCompleted = STAGE_LESSONS.every((lesson) => completed.includes(lesson.id));
+    if (!allLessonsCompleted) reasons.push("还有课程未完成");
+    if (pendingRescuePacks.length > 0) reasons.push("还有强化任务需要完成");
+    if (weakChunks.length > 0) reasons.push("还有薄弱表达需要复习");
+    if (progress.averageMastery < ADVANCE_MASTERY_THRESHOLD) reasons.push("平均掌握度还不够");
+    return { canAdvance: reasons.length === 0, reasons };
+  }
+
+  function getNextRecommendation(learningState) {
+    const ls = learningState || {};
+    const completed = Array.isArray(ls.completedLessons) ? ls.completedLessons : [];
+    const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    const weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
+
+    // 优先级 1：pendingRescuePacks 不为空 → 先完成强化
+    if (pendingRescuePacks.length > 0) {
+      return {
+        type: "review_needed",
+        lessonId: null,
+        title: "继续强化",
+        reason: "先完成强化，再继续新课",
+        actionLabel: "去强化"
+      };
+    }
+
+    // 优先级 2：weakChunks 不为空 → 先做轻复习
+    if (weakChunks.length > 0) {
+      return {
+        type: "review_needed",
+        lessonId: null,
+        title: "轻复习",
+        reason: "先做轻复习，巩固薄弱表达",
+        actionLabel: "去复习"
+      };
+    }
+
+    // 优先级 3：还有未完成课程 → 下一节未完成课
+    const nextLesson = STAGE_LESSONS.find((lesson) => !completed.includes(lesson.id));
+    if (nextLesson) {
+      return {
+        type: "next_lesson",
+        lessonId: nextLesson.id,
+        title: nextLesson.title,
+        reason: "继续当前阶段的下一课",
+        actionLabel: "开始学习"
+      };
+    }
+
+    // 5 节课都完成：根据 canAdvance 决定
+    const advance = canAdvanceStage(ls);
+    if (advance.canAdvance) {
+      return {
+        type: "stage_complete",
+        lessonId: null,
+        title: "阶段完成",
+        reason: "Pre-A1 基础表达已完成，可以进入下一阶段",
+        actionLabel: "进入下一阶段"
+      };
+    }
+    return {
+      type: "review_needed",
+      lessonId: null,
+      title: "完成复习",
+      reason: "完成复习后再进入下一阶段",
+      actionLabel: "去复习"
+    };
+  }
+
+  // 重载：无参数时返回老接口的字符串（兼容 app.js / 老调用方）；
+  // 传 learningState 时返回结构化阶段信息。
+  function getCurrentStage(learningState) {
+    if (!learningState) {
+      return read().currentStage || "Pre-A1";
+    }
+    const progress = getStageProgress(learningState);
+    const advance = canAdvanceStage(learningState);
+    const nextRec = getNextRecommendation(learningState);
+    return {
+      stageId: "pre-a1",
+      stageName: "Pre-A1 入门阶段",
+      unitId: "basic-expressions",
+      unitName: "基础表达",
+      completedLessonCount: progress.completedLessonCount,
+      totalLessonCount: progress.totalLessonCount,
+      progress: progress.progress,
+      averageMastery: progress.averageMastery,
+      canAdvance: advance.canAdvance,
+      nextLessonId: nextRec.lessonId || null,
+      recommendationReason: nextRec.reason || null
+    };
+  }
+
+  window.StageEngine = {
+    recommendNext,
+    handleCourseResult,
+    handlePracticeResult,
+    getCurrentStage,
+    getStageProgress,
+    canAdvanceStage,
+    getNextRecommendation
+  };
 })();
