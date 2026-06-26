@@ -703,6 +703,143 @@ console.log("✅ LearningState paths passed");
 }
 console.log("✅ PracticeEngine paths passed");
 
+// ── 六点五、PracticeEngine 多来源推荐池 MVP ───────────────────────────────
+// 验证：rescue_pack / light_review / pronunciation / vocabulary / grammar / default
+// 六类推荐统一字段 + 优先级排序 + UI 兼容（无弱点时 default 仍第一）
+{
+  const REQUIRED_FIELDS = [
+    "id", "type", "title", "subtitle", "reason",
+    "priority", "source", "actionLabel",
+    "targetType", "targetId", "expectedOutcome"
+  ];
+
+  function checkRecFields(rec, label) {
+    for (const f of REQUIRED_FIELDS) {
+      ok(rec && typeof rec === "object" && f in rec, `${label}: has field ${f}`, () => rec?.[f]);
+    }
+  }
+
+  // 1) pendingRescuePacks 存在 → 第一条 rescue_pack，priority=100，source=pending_rescue_pack
+  LearningState.resetLearningState();
+  LearningState.addPendingRescuePack({
+    id: "rescue_pack_pre_a1_005_thank_you",
+    type: "rescue_pack",
+    lessonId: "pre-a1-005",
+    chunkIds: ["chunk_thank_you"],
+  });
+  // 同时把 chunk_thank_you 放进 weakChunks，模拟 partial 场景
+  LearningState.addWeakChunk("chunk_thank_you");
+  {
+    const state1 = LearningState.getLearningState();
+    const recs1 = PracticeEngine.getRecommendations(state1);
+    const first = recs1[0];
+    ok(first?.type === "rescue_pack", "multi-source 1: first rec type rescue_pack", () => first?.type);
+    ok(first?.priority === 100, "multi-source 1: rescue_pack priority 100", () => first?.priority);
+    ok(first?.source === "pending_rescue_pack", "multi-source 1: source pending_rescue_pack", () => first?.source);
+    ok(first?.targetId === "rescue_pack_pre_a1_005_thank_you", "multi-source 1: targetId", () => first?.targetId);
+    ok(typeof first?.reason === "string" && first.reason.length > 0, "multi-source 1: reason exists", () => first?.reason);
+    ok(typeof first?.expectedOutcome === "string" && first.expectedOutcome.length > 0, "multi-source 1: expectedOutcome exists", () => first?.expectedOutcome);
+    checkRecFields(first, "multi-source 1 rescue_pack");
+    // 旧字段兼容
+    ok(first?.taskId === "rescue_pack_pre_a1_005_thank_you", "multi-source 1: taskId backward compat", () => first?.taskId);
+    // 有 pending 时不应出现 default
+    ok(!recs1.some((r) => r.type === "default"), "multi-source 1: no default when pending exists", () => recs1.map((r) => r.type));
+  }
+
+  // 2) 只有 weakChunks（含 chunk_thank_you），无 pending → light_review 第一 + pronunciation 出现
+  {
+    const state2 = {
+      pendingRescuePacks: [],
+      weakChunks: ["chunk_thank_you"],
+    };
+    const recs2 = PracticeEngine.getRecommendations(state2);
+    const first2 = recs2[0];
+    ok(first2?.type === "light_review", "multi-source 2: first rec type light_review", () => first2?.type);
+    ok(first2?.priority === 80, "multi-source 2: light_review priority 80", () => first2?.priority);
+    ok(first2?.source === "weak_chunk", "multi-source 2: source weak_chunk", () => first2?.source);
+    ok(first2?.relatedChunkId === "chunk_thank_you", "multi-source 2: relatedChunkId chunk_thank_you", () => first2?.relatedChunkId);
+    ok(typeof first2?.reason === "string" && first2.reason.length > 0, "multi-source 2: reason exists", () => first2?.reason);
+    ok(typeof first2?.expectedOutcome === "string" && first2.expectedOutcome.length > 0, "multi-source 2: expectedOutcome exists", () => first2?.expectedOutcome);
+    checkRecFields(first2, "multi-source 2 light_review");
+    // 旧字段兼容
+    ok(first2?.taskId === "light_review_chunk_thank_you", "multi-source 2: taskId backward compat", () => first2?.taskId);
+
+    // pronunciation 推荐应出现（因 weakChunks 含 chunk_thank_you）
+    const pron = recs2.find((r) => r.type === "pronunciation");
+    ok(Boolean(pron), "multi-source 2: pronunciation rec exists", () => recs2.map((r) => r.type));
+    ok(pron?.priority === 60, "multi-source 2: pronunciation priority 60", () => pron?.priority);
+    ok(pron?.targetId === "phonetics_th", "multi-source 2: pronunciation targetId phonetics_th", () => pron?.targetId);
+    ok(pron?.relatedChunkId === "chunk_thank_you", "multi-source 2: pronunciation relatedChunkId", () => pron?.relatedChunkId);
+    checkRecFields(pron, "multi-source 2 pronunciation");
+
+    // 排序检查：light_review(80) 应在 pronunciation(60) 之前
+    const lightIdx = recs2.findIndex((r) => r.type === "light_review");
+    const pronIdx = recs2.findIndex((r) => r.type === "pronunciation");
+    ok(lightIdx >= 0 && pronIdx >= 0 && lightIdx < pronIdx, "multi-source 2: light_review before pronunciation", () => ({ lightIdx, pronIdx }));
+  }
+
+  // 3) 只有 weakChunks（不含 chunk_thank_you），无 pending → light_review 第一，无 pronunciation
+  {
+    const state2b = {
+      pendingRescuePacks: [],
+      weakChunks: ["chunk_i_like"],
+    };
+    const recs2b = PracticeEngine.getRecommendations(state2b);
+    ok(recs2b[0]?.type === "light_review", "multi-source 2b: first rec type light_review", () => recs2b[0]?.type);
+    ok(!recs2b.some((r) => r.type === "pronunciation"), "multi-source 2b: no pronunciation when weakChunks has no chunk_thank_you", () => recs2b.map((r) => r.type));
+    // 仍应有 vocabulary / grammar
+    ok(recs2b.some((r) => r.type === "vocabulary"), "multi-source 2b: vocabulary rec exists", () => recs2b.map((r) => r.type));
+    ok(recs2b.some((r) => r.type === "grammar"), "multi-source 2b: grammar rec exists", () => recs2b.map((r) => r.type));
+  }
+
+  // 4) 无弱点 → default 第一，vocabulary/grammar 在后但不能排在 default 前
+  {
+    const state3 = { pendingRescuePacks: [], weakChunks: [] };
+    const recs3 = PracticeEngine.getRecommendations(state3);
+    const first3 = recs3[0];
+    ok(first3?.type === "default", "multi-source 3: first rec type default", () => first3?.type);
+    ok(first3?.id === "default_speaking_practice", "multi-source 3: first rec id default_speaking_practice", () => first3?.id);
+    ok(first3?.title === "今日发音小练习", "multi-source 3: default title", () => first3?.title);
+    ok(first3?.targetType === "phonetics", "multi-source 3: default targetType phonetics", () => first3?.targetType);
+    ok(first3?.actionLabel === "开始练习", "multi-source 3: default actionLabel", () => first3?.actionLabel);
+    checkRecFields(first3, "multi-source 3 default");
+
+    // vocabulary / grammar 应在 default 之后
+    const defIdx = recs3.findIndex((r) => r.type === "default");
+    const vocabIdx = recs3.findIndex((r) => r.type === "vocabulary");
+    const gramIdx = recs3.findIndex((r) => r.type === "grammar");
+    ok(vocabIdx > defIdx, "multi-source 3: vocabulary after default", () => ({ defIdx, vocabIdx }));
+    ok(gramIdx > defIdx, "multi-source 3: grammar after default", () => ({ defIdx, gramIdx }));
+
+    // 检查 vocabulary / grammar 字段完整性
+    const vocab = recs3.find((r) => r.type === "vocabulary");
+    const gram = recs3.find((r) => r.type === "grammar");
+    checkRecFields(vocab, "multi-source 3 vocabulary");
+    checkRecFields(gram, "multi-source 3 grammar");
+    ok(vocab?.targetId === "vocabulary_basic_drinks", "multi-source 3: vocabulary targetId", () => vocab?.targetId);
+    ok(gram?.targetId === "grammar_i_want", "multi-source 3: grammar targetId", () => gram?.targetId);
+  }
+
+  // 5) getTopRecommendation 与 getRecommendations[0] 一致
+  {
+    LearningState.resetLearningState();
+    LearningState.addPendingRescuePack({
+      id: "rescue_pack_pre_a1_003_i_like",
+      type: "rescue_pack",
+      lessonId: "pre-a1-003",
+      chunkIds: ["chunk_i_like"],
+    });
+    const state = LearningState.getLearningState();
+    const top = PracticeEngine.getTopRecommendation(state);
+    const first = PracticeEngine.getRecommendations(state)[0];
+    ok(top && first && top.id === first.id, "multi-source 5: getTopRecommendation === getRecommendations[0]", () => ({ topId: top?.id, firstId: first?.id }));
+  }
+
+  // 重置状态，避免污染后续用例
+  LearningState.resetLearningState();
+}
+console.log("✅ PracticeEngine multi-source recommendations passed");
+
 // ── 七、light_review MVP 完整流程 ──────────────────────────────────────────
 // 验证：createLightReviewTask 5 个 chunk 都返回 2 步结构；
 // PracticeEngine 能跑通 light_review（lr_recall + lr_output → complete）；

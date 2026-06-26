@@ -307,76 +307,227 @@
     return current.result;
   }
 
-  // ── 推荐能力预留（不新增独立 PracticeRecommendationEngine）
-  // 仅做数据推荐：优先未完成强化 → 薄弱 chunk light_review → 默认口语练习
+  // ── 多来源推荐池 MVP ──
+  // 不新增独立 PracticeRecommendationEngine。在 PracticeEngine 内部构建一个可扩展的推荐池：
+  //   rescue_pack(100) > light_review(80) > pronunciation(60) > vocabulary(50) > grammar(40) > default(10)
+  // UI 兼容：有 pending → 第一条 rescue_pack；无 pending 有 weakChunks → 第一条 light_review；
+  //         无弱点 → 第一条 default（强制提到最前，避免 vocab/grammar 排在 default 前影响 UI）。
+  // 旧字段 taskId / lessonId / chunkId 保留，新字段 targetId / relatedLessonId / relatedChunkId 等补全。
   const RESCUE_PACK_META = {
-    "rescue_pack_pre_a1_001_im": { title: "I'm... 强化", chunkId: "chunk_im", lessonId: "pre-a1-001", reason: "刚才介绍自己时还不完整" },
-    "rescue_pack_pre_a1_002_nice_to_meet_you": { title: "Nice to meet you 强化", chunkId: "chunk_nice_to_meet_you", lessonId: "pre-a1-002", reason: "刚才回应介绍时还不完整" },
-    "rescue_pack_pre_a1_003_i_like": { title: "I like... 强化", chunkId: "chunk_i_like", lessonId: "pre-a1-003", reason: "刚才表达喜欢时还不完整" },
-    "rescue_pack_pre_a1_004_i_want": { title: "I want... 强化", chunkId: "chunk_i_want", lessonId: "pre-a1-004", reason: "刚才表达想要时还不完整" },
-    "rescue_pack_pre_a1_005_thank_you": { title: "Thank you 强化", chunkId: "chunk_thank_you", lessonId: "pre-a1-005", reason: "刚才表达感谢时还不完整" }
+    "rescue_pack_pre_a1_001_im": {
+      title: "I'm... 强化", subtitle: "刚才这句还不完整",
+      chunkId: "chunk_im", lessonId: "pre-a1-001",
+      reason: "你刚才在 I'm... 表达中还不完整，建议再练一次。",
+      expectedOutcome: "完成后会清理 I'm... 的强化任务。"
+    },
+    "rescue_pack_pre_a1_002_nice_to_meet_you": {
+      title: "Nice to meet you 强化", subtitle: "刚才这句还不完整",
+      chunkId: "chunk_nice_to_meet_you", lessonId: "pre-a1-002",
+      reason: "你刚才在 Nice to meet you 表达中还不完整，建议再练一次。",
+      expectedOutcome: "完成后会清理 Nice to meet you 的强化任务。"
+    },
+    "rescue_pack_pre_a1_003_i_like": {
+      title: "I like... 强化", subtitle: "刚才这句还不完整",
+      chunkId: "chunk_i_like", lessonId: "pre-a1-003",
+      reason: "你刚才在 I like... 表达中还不完整，建议再练一次。",
+      expectedOutcome: "完成后会清理 I like... 的强化任务。"
+    },
+    "rescue_pack_pre_a1_004_i_want": {
+      title: "I want... 强化", subtitle: "刚才这句还不完整",
+      chunkId: "chunk_i_want", lessonId: "pre-a1-004",
+      reason: "你刚才在 I want... 表达中还不完整，建议再练一次。",
+      expectedOutcome: "完成后会清理 I want... 的强化任务。"
+    },
+    "rescue_pack_pre_a1_005_thank_you": {
+      title: "Thank you 强化", subtitle: "刚才这句还不完整",
+      chunkId: "chunk_thank_you", lessonId: "pre-a1-005",
+      reason: "你刚才在 Thank you 表达中还不完整，建议再练一次。",
+      expectedOutcome: "完成后会清理 Thank you 的强化任务。"
+    }
   };
+
+  function buildRescuePackRec(task) {
+    const taskId = task?.id || task?.taskId;
+    const meta = RESCUE_PACK_META[taskId] || {};
+    const relatedLessonId = meta.lessonId || task?.lessonId || task?.sourceLessonId || null;
+    const relatedChunkId = meta.chunkId || (task?.chunkIds?.[0]) || task?.chunkId || null;
+    return {
+      id: `recommend_${taskId}`,
+      type: "rescue_pack",
+      title: meta.title || task?.title || "强化任务",
+      subtitle: meta.subtitle || "刚才这句还不完整",
+      reason: meta.reason || task?.reason || "这个表达需要再练一次。",
+      priority: 100,
+      source: "pending_rescue_pack",
+      actionLabel: "继续练习",
+      targetType: "practice",
+      targetId: taskId,
+      relatedLessonId,
+      relatedChunkId,
+      expectedOutcome: meta.expectedOutcome || "完成后会清理该强化任务。",
+      // 兼容旧字段
+      taskId,
+      lessonId: relatedLessonId,
+      chunkId: relatedChunkId
+    };
+  }
+
+  function buildLightReviewRec(task, chunkId) {
+    return {
+      id: task.id,
+      type: "light_review",
+      title: task.title,
+      subtitle: "巩固刚学过的表达",
+      reason: task.reason,
+      priority: 80,
+      source: "weak_chunk",
+      actionLabel: task.actionLabel || "开始复习",
+      targetType: "practice",
+      targetId: task.id,
+      relatedLessonId: task.lessonId || null,
+      relatedChunkId: chunkId,
+      expectedOutcome: "完成后会清理该表达的薄弱点。",
+      // 兼容旧字段
+      taskId: task.id,
+      lessonId: task.lessonId || null,
+      chunkId
+    };
+  }
+
+  function buildPronunciationRec() {
+    return {
+      id: "recommend_pronunciation_th",
+      type: "pronunciation",
+      title: "练 thank 的 th 发音",
+      subtitle: "让 Thank you 更清楚",
+      reason: "Thank you 中的 th 会影响清晰度，建议单独练一次。",
+      priority: 60,
+      source: "pronunciation_weakness",
+      actionLabel: "开始练习",
+      targetType: "phonetics",
+      targetId: "phonetics_th",
+      relatedLessonId: null,
+      relatedChunkId: "chunk_thank_you",
+      expectedOutcome: "完成后能让 Thank you 发音更清楚。"
+    };
+  }
+
+  function buildVocabularyRec() {
+    return {
+      id: "recommend_vocabulary_basic_drinks",
+      type: "vocabulary",
+      title: "复习 3 个饮品词",
+      subtitle: "coffee / water / milk",
+      reason: "这些词是 Pre-A1 基础表达中的高频词。",
+      priority: 50,
+      source: "vocabulary_pool",
+      actionLabel: "开始练习",
+      targetType: "vocabulary",
+      targetId: "vocabulary_basic_drinks",
+      relatedLessonId: null,
+      relatedChunkId: null,
+      expectedOutcome: "完成后会巩固本阶段高频词。"
+    };
+  }
+
+  function buildGrammarRec() {
+    return {
+      id: "recommend_grammar_i_want",
+      type: "grammar",
+      title: "练 I want + 名词",
+      subtitle: "表达“我想要……”",
+      reason: "I want 后面可以接名词，用来表达自己想要的东西。",
+      priority: 40,
+      source: "grammar_focus",
+      actionLabel: "开始练习",
+      targetType: "grammar",
+      targetId: "grammar_i_want",
+      relatedLessonId: null,
+      relatedChunkId: "chunk_i_want",
+      expectedOutcome: "完成后能更熟练表达“我想要……”。"
+    };
+  }
+
+  function buildDefaultRec() {
+    return {
+      id: "default_speaking_practice",
+      type: "default",
+      title: "今日发音小练习",
+      subtitle: "练一个重点元音",
+      reason: "今天没有明显弱点，可以做一个轻松练习。",
+      priority: 10,
+      source: "default_daily",
+      actionLabel: "开始练习",
+      targetType: "phonetics",
+      targetId: "default_pronunciation",
+      relatedLessonId: null,
+      relatedChunkId: null,
+      expectedOutcome: "完成后保持今日练习节奏。"
+    };
+  }
 
   function getRecommendations(learningState) {
     const state = learningState || window.LearningState?.getLearningState?.() || { pendingRescuePacks: [], weakChunks: [] };
+    const pending = Array.isArray(state.pendingRescuePacks) ? state.pendingRescuePacks : [];
+    const weak = Array.isArray(state.weakChunks) ? state.weakChunks : [];
     const recs = [];
 
-    // 优先级 1：未完成的 rescue_pack
-    const pending = Array.isArray(state.pendingRescuePacks) ? state.pendingRescuePacks : [];
+    // 1) rescue_pack（最高优先级主推荐；每个 pending 生成一条）
     pending.forEach((task) => {
       const taskId = task?.id || task?.taskId;
       if (!taskId) return;
-      const meta = RESCUE_PACK_META[taskId] || {};
-      recs.push({
-        id: `recommend_${taskId}`,
-        title: meta.title || task.title || "强化任务",
-        reason: meta.reason || task.reason || "这个表达需要再练一次",
-        type: "rescue_pack",
-        lessonId: meta.lessonId || task.lessonId || null,
-        taskId,
-        chunkId: meta.chunkId || (task.chunkIds?.[0]) || null,
-        actionLabel: "去强化"
-      });
+      recs.push(buildRescuePackRec(task));
     });
 
-    // 优先级 2：薄弱 chunk → light_review
-    if (recs.length < 3) {
-      const weak = Array.isArray(state.weakChunks) ? state.weakChunks : [];
+    // 2) light_review（仅当无 pending；每个 weakChunk 生成一条，主推荐）
+    if (pending.length === 0) {
       weak.forEach((chunkId) => {
-        if (recs.length >= 3) return;
         const task = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
         if (!task) return;
-        // 跳过已经被 rescue_pack 推荐覆盖的 chunk
-        if (recs.some((r) => r.chunkId === chunkId && r.type === "rescue_pack")) return;
-        recs.push({
-          id: task.id,
-          title: task.title,
-          reason: task.reason,
-          type: "light_review",
-          lessonId: task.lessonId,
-          taskId: task.id,
-          chunkId,
-          actionLabel: task.actionLabel || "开始复习"
-        });
+        // 跳过已被 rescue_pack 覆盖的 chunk（pending 为空时实际不会跳过，保留逻辑防御）
+        if (recs.some((r) => r.relatedChunkId === chunkId && r.type === "rescue_pack")) return;
+        recs.push(buildLightReviewRec(task, chunkId));
       });
     }
 
-    // 优先级 3：默认推荐
-    if (recs.length === 0) {
-      recs.push({
-        id: "default_speaking_practice",
-        title: "今日口语小练习",
-        reason: "保持连续开口",
-        type: "default",
-        lessonId: null,
-        taskId: null,
-        chunkId: null,
-        actionLabel: "开始练习"
-      });
+    // 3) pronunciation（仅当无 pending，且 weakChunks 含 chunk_thank_you）
+    if (pending.length === 0 && weak.includes("chunk_thank_you")) {
+      recs.push(buildPronunciationRec());
     }
 
-    return recs.slice(0, 3);
+    // 4) vocabulary（仅当无 pending）
+    if (pending.length === 0) {
+      recs.push(buildVocabularyRec());
+    }
+
+    // 5) grammar（仅当无 pending）
+    if (pending.length === 0) {
+      recs.push(buildGrammarRec());
+    }
+
+    // 6) default（仅当无 pending 且无 weakChunks，主推荐）
+    if (pending.length === 0 && weak.length === 0) {
+      recs.push(buildDefaultRec());
+    }
+
+    // 按 priority 降序稳定排序
+    recs.sort((a, b) => b.priority - a.priority);
+
+    // 无弱点场景：强制 default 排第一，避免 vocabulary/grammar 排在 default 前影响 UI
+    if (pending.length === 0 && weak.length === 0) {
+      const defaultIdx = recs.findIndex((r) => r.type === "default");
+      if (defaultIdx > 0) {
+        const [defaultRec] = recs.splice(defaultIdx, 1);
+        recs.unshift(defaultRec);
+      }
+    }
+
+    return recs;
   }
 
-  window.PracticeEngine = { startPractice, getCurrentStep, submitStep, advance, complete, getRecommendations };
+  function getTopRecommendation(learningState) {
+    return getRecommendations(learningState)[0] || null;
+  }
+
+  window.PracticeEngine = { startPractice, getCurrentStep, submitStep, advance, complete, getRecommendations, getTopRecommendation };
 })();
