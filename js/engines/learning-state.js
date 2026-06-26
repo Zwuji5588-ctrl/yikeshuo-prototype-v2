@@ -123,6 +123,8 @@
     if (lessonId === "pre-a1-001") return { taskId: "rescue_pack_pre_a1_001_im", chunkId: "chunk_im" };
     if (lessonId === "pre-a1-002") return { taskId: "rescue_pack_pre_a1_002_nice_to_meet_you", chunkId: "chunk_nice_to_meet_you" };
     if (lessonId === "pre-a1-003") return { taskId: "rescue_pack_pre_a1_003_i_like", chunkId: "chunk_i_like" };
+    if (lessonId === "pre-a1-004") return { taskId: "rescue_pack_pre_a1_004_i_want", chunkId: "chunk_i_want" };
+    if (lessonId === "pre-a1-005") return { taskId: "rescue_pack_pre_a1_005_thank_you", chunkId: "chunk_thank_you" };
     return null;
   }
 
@@ -192,6 +194,67 @@
 
     saveLearningState(state);
     return lessonResult;
+  }
+
+  // ── 应用 CourseEngine.complete() 标准结果 ──
+  // 优先读取 courseResult.statePatch；无 statePatch 时降级到 recordLessonResult
+  // 不破坏老接口；新接口统一更新 completedLessons / lessonResults / weakChunks / pendingRescuePacks
+  function applyCourseResult(courseResult) {
+    if (!courseResult || !courseResult.lessonId) return null;
+    const patch = courseResult.statePatch;
+    if (!patch) return recordLessonResult(courseResult);
+
+    const state = getLearningState();
+    const lessonId = courseResult.lessonId;
+    const lr = patch.lessonResult || {};
+    const status = lr.status || courseResult.status || courseResult.completionStatus || "failed";
+    const score = typeof lr.score === "number" ? lr.score : (typeof courseResult.score === "number" ? courseResult.score : 0);
+    const mastery = typeof lr.mastery === "number" ? lr.mastery : (typeof courseResult.mastery === "number" ? courseResult.mastery : 0);
+    const completedAt = lr.completedAt || courseResult.completedAt || new Date().toISOString();
+    const isPass = status === "passed" || status === "mastered";
+    const patchWeakChunks = Array.isArray(patch.weakChunks) ? [...patch.weakChunks] : [];
+
+    // lessonResults[lessonId] 记录标准化字段 + 老字段兼容（scoreLevel / rescueTaskId / nextLessonId）
+    const lessonResult = {
+      lessonId,
+      status,
+      scoreLevel: status,
+      score,
+      mastery,
+      weakChunks: patchWeakChunks,
+      rescueTaskId: patch.pendingRescuePack || null,
+      nextLessonId: courseResult.targetLessonId || null,
+      nextAction: courseResult.nextAction || null,
+      targetLessonId: courseResult.targetLessonId || null,
+      targetPracticeId: courseResult.targetPracticeId || null,
+      completedAt
+    };
+    state.lessonResults[lessonId] = lessonResult;
+
+    if (isPass) {
+      // passed / mastered：完成课程，不新增弱点 / 强化
+      uniqPushString(state.completedLessons, lessonId);
+      state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
+    } else {
+      // partial / failed：不完成课程，记录弱点 + 强化任务（去重）
+      uniqPushString(state.weakLessons, lessonId);
+      patchWeakChunks.forEach((chunkId) => uniqPushString(state.weakChunks, chunkId));
+      const rescueTaskId = patch.pendingRescuePack;
+      if (rescueTaskId && findTaskIndex(state.pendingRescuePacks, rescueTaskId) === -1) {
+        const rescueMap = getRescuePackForLesson(lessonId);
+        state.pendingRescuePacks.push({
+          id: rescueTaskId,
+          type: "rescue_pack",
+          lessonId,
+          chunkIds: patchWeakChunks.length ? patchWeakChunks : (rescueMap ? [rescueMap.chunkId] : []),
+          status: "pending",
+          createdAt: new Date().toISOString()
+        });
+      }
+    }
+
+    saveLearningState(state);
+    return state.lessonResults[lessonId];
   }
 
   function markLessonCompleted(lessonId) {
@@ -333,6 +396,7 @@
     saveLearningState,
     resetLearningState,
     recordLessonResult,
+    applyCourseResult,
     markLessonCompleted,
     addWeakChunk,
     removeWeakChunk,

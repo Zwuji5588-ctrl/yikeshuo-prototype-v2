@@ -952,6 +952,79 @@ console.log("✅ StageEngine stage progression passed");
 }
 console.log("✅ CourseEngine standardized result passed");
 
+// ── 五点七、LearningState applyCourseResult ─────────────────────────────────
+// 验证 LearningState.applyCourseResult(courseResult) 能正确应用 statePatch
+// 同时保持 recordLessonResult / completeRescuePack 老接口兼容
+{
+  // 重置状态，确保干净起点
+  LearningState.resetLearningState();
+
+  // 1) passed / mastered 路径：pre-a1-004 输入 'I want coffee.'
+  const r1 = runLesson("pre-a1-004", "I want coffee.");
+  LearningState.applyCourseResult(r1);
+  const s1 = LearningState.getLearningState();
+  ok(includesValue(s1.completedLessons, "pre-a1-004"), "apply 004 pass: completedLessons includes pre-a1-004", () => s1.completedLessons);
+  ok(s1.lessonResults["pre-a1-004"] !== undefined, "apply 004 pass: lessonResults exists", () => s1.lessonResults["pre-a1-004"]);
+  ok(typeof s1.lessonResults["pre-a1-004"].score === "number" && s1.lessonResults["pre-a1-004"].score >= 75, "apply 004 pass: score >= 75", () => s1.lessonResults["pre-a1-004"].score);
+  ok(typeof s1.lessonResults["pre-a1-004"].mastery === "number" && s1.lessonResults["pre-a1-004"].mastery >= 0.75, "apply 004 pass: mastery >= 0.75", () => s1.lessonResults["pre-a1-004"].mastery);
+  ok(!includesValue(s1.pendingRescuePacks.map((t) => t.id), "rescue_pack_pre_a1_004_i_want"), "apply 004 pass: no pendingRescuePack", () => s1.pendingRescuePacks);
+  ok(!includesValue(s1.weakChunks, "chunk_i_want"), "apply 004 pass: no chunk_i_want in weakChunks", () => s1.weakChunks);
+
+  // 2) partial 路径：pre-a1-004 输入 'want'
+  LearningState.resetLearningState();
+  const r2 = runLesson("pre-a1-004", "want");
+  LearningState.applyCourseResult(r2);
+  const s2 = LearningState.getLearningState();
+  ok(!includesValue(s2.completedLessons, "pre-a1-004"), "apply 004 partial: NOT in completedLessons", () => s2.completedLessons);
+  ok(s2.lessonResults["pre-a1-004"] !== undefined, "apply 004 partial: lessonResults exists", () => s2.lessonResults["pre-a1-004"]);
+  ok(s2.lessonResults["pre-a1-004"].status === "partial", "apply 004 partial: status partial", () => s2.lessonResults["pre-a1-004"].status);
+  ok(includesValue(s2.weakChunks, "chunk_i_want"), "apply 004 partial: weakChunks includes chunk_i_want", () => s2.weakChunks);
+  ok(includesValue(s2.pendingRescuePacks.map((t) => t.id), "rescue_pack_pre_a1_004_i_want"), "apply 004 partial: pendingRescuePacks includes rescue_pack_pre_a1_004_i_want", () => s2.pendingRescuePacks.map((t) => t.id));
+  ok(s2.pendingRescuePacks.find((t) => t.id === "rescue_pack_pre_a1_004_i_want")?.status === "pending", "apply 004 partial: pendingRescuePack.status pending", () => s2.pendingRescuePacks.find((t) => t.id === "rescue_pack_pre_a1_004_i_want")?.status);
+
+  // 3) pre-a1-005 partial 路径
+  LearningState.resetLearningState();
+  const r3 = runLesson("pre-a1-005", "thank");
+  LearningState.applyCourseResult(r3);
+  const s3 = LearningState.getLearningState();
+  ok(includesValue(s3.weakChunks, "chunk_thank_you"), "apply 005 partial: weakChunks includes chunk_thank_you", () => s3.weakChunks);
+  ok(includesValue(s3.pendingRescuePacks.map((t) => t.id), "rescue_pack_pre_a1_005_thank_you"), "apply 005 partial: pendingRescuePacks includes rescue_pack_pre_a1_005_thank_you", () => s3.pendingRescuePacks.map((t) => t.id));
+
+  // 4) 去重检查：重复 apply 同一个 partial result 两次
+  LearningState.applyCourseResult(r3);
+  const s4 = LearningState.getLearningState();
+  const wc4 = s4.weakChunks.filter((id) => id === "chunk_thank_you").length;
+  const pc4 = s4.pendingRescuePacks.filter((t) => t.id === "rescue_pack_pre_a1_005_thank_you").length;
+  ok(wc4 === 1, "apply dedup: weakChunks not duplicated", () => wc4);
+  ok(pc4 === 1, "apply dedup: pendingRescuePacks not duplicated", () => pc4);
+
+  // 5) 老接口兼容：recordLessonResult 仍可用
+  LearningState.resetLearningState();
+  const oldStyleResult = {
+    lessonId: "pre-a1-001",
+    completionStatus: "passed",
+    weakChunks: [],
+    nextRecommendationSignal: { targetLessonId: "pre-a1-002" }
+  };
+  LearningState.recordLessonResult(oldStyleResult);
+  const s5 = LearningState.getLearningState();
+  ok(includesValue(s5.completedLessons, "pre-a1-001"), "apply compat: recordLessonResult still works (completedLessons)", () => s5.completedLessons);
+  ok(s5.lessonResults["pre-a1-001"] !== undefined, "apply compat: recordLessonResult lessonResults exists", () => s5.lessonResults["pre-a1-001"]);
+
+  // 6) completeRescuePack 清理逻辑仍正常
+  LearningState.resetLearningState();
+  const r6 = runLesson("pre-a1-004", "want");
+  LearningState.applyCourseResult(r6);
+  LearningState.completeRescuePack("rescue_pack_pre_a1_004_i_want");
+  const s6 = LearningState.getLearningState();
+  ok(!includesValue(s6.pendingRescuePacks.map((t) => t.id), "rescue_pack_pre_a1_004_i_want"), "apply rescue cleanup: pendingRescuePack cleared", () => s6.pendingRescuePacks.map((t) => t.id));
+  ok(!includesValue(s6.weakChunks, "chunk_i_want"), "apply rescue cleanup: weakChunk cleared", () => s6.weakChunks);
+
+  // 重置状态，避免污染后续用例
+  LearningState.resetLearningState();
+}
+console.log("✅ LearningState applyCourseResult passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────
