@@ -13016,6 +13016,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   let mvpMode = null;
   let hintPending = false;
   let practiceResultPending = null;
+  let courseResultPending = null;
 
   const lessonPage = () => document.querySelector(".page-lesson-detail");
   const lessonCard = () => document.querySelector(".page-lesson-detail .ls-card");
@@ -13389,8 +13390,8 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     setShell(renderRescueResult(result));
   }
 
-  function openMvpCourse(lessonId) { mvpMode = "course"; practiceResultPending = null; hintPending = false; window.CourseEngine.startLesson(lessonId || "pre-a1-001"); switchPage("lesson"); renderCourseStep(); }
-  function openMvpPractice(task) { mvpMode = "practice"; practiceResultPending = null; hintPending = false; window.PracticeEngine.startPractice(task || "rescue_pack_pre_a1_001_im"); switchPage("lesson"); renderPracticeStep(); }
+  function openMvpCourse(lessonId) { mvpMode = "course"; practiceResultPending = null; courseResultPending = null; hintPending = false; window.CourseEngine.startLesson(lessonId || "pre-a1-001"); switchPage("lesson"); renderCourseStep(); }
+  function openMvpPractice(task) { mvpMode = "practice"; practiceResultPending = null; courseResultPending = null; hintPending = false; window.PracticeEngine.startPractice(task || "rescue_pack_pre_a1_001_im"); switchPage("lesson"); renderPracticeStep(); }
   function enterMvpRecommendation() { const recommendation = window.StageEngine.recommendNext(); if (recommendation.type === "practice") { openMvpPractice(recommendation.task || recommendation.practiceId); return; } openMvpCourse(recommendation.lessonId || "pre-a1-001"); }
   function activeName() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active")?.dataset.mvpName; }
   function activeChoice() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active[data-mvp-choice]")?.dataset.mvpChoice; }
@@ -13399,9 +13400,30 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   function submitCourseStep() {
     const step = window.CourseEngine.getCurrentStep();
     if (step.placeholder) { mvpMode = null; lessonPage()?.removeAttribute("data-mvp-active"); switchPage("home"); return; }
-    if (step.id === "settlement") { const result = window.CourseEngine.complete(); window.ReinforcementEngine.handleCourseResult(result); window.StageEngine.handleCourseResult(result); window.LearningState?.recordLessonResult?.(result); if (result.completionStatus === "failed") { openMvpCourse("pre-a1-001"); return; } enterMvpRecommendation(); return; }
+    if (step.id === "settlement") {
+      // Result 页面已在 scene_output 提交时生成并写入状态；这里只做导航
+      const result = courseResultPending;
+      courseResultPending = null;
+      if (result && result.completionStatus === "failed") { openMvpCourse("pre-a1-001"); return; }
+      enterMvpRecommendation();
+      return;
+    }
     window.CourseEngine.submitStep(step.id, { name: activeName(), userInputText: textInputValue(), usedHint: hintPending });
     hintPending = false;
+    // scene_output 是最后一个输入步：提交后立即 complete() 并写入状态，
+    // 这样 Result 页面出现时 weakChunks / pendingRescuePacks / completedLessons 已就绪
+    if (step.id === "scene_output") {
+      const result = window.CourseEngine.complete();
+      window.ReinforcementEngine.handleCourseResult(result);
+      window.StageEngine.handleCourseResult(result);
+      const ls = window.LearningState;
+      if (ls && typeof ls.applyCourseResult === "function" && result && result.statePatch) {
+        ls.applyCourseResult(result);
+      } else {
+        ls?.recordLessonResult?.(result);
+      }
+      courseResultPending = result;
+    }
     window.CourseEngine.advance();
     renderCourseStep();
   }
