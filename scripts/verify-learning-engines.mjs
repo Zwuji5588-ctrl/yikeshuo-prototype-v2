@@ -145,7 +145,9 @@ function runLesson(lessonId, userInputText, opts = {}) {
       ? "Nice to meet you."
       : lessonId === "pre-a1-003"
         ? "I like coffee."
-        : "Hello, I'm Zhang.";
+        : lessonId === "pre-a1-004"
+          ? "I want coffee."
+          : "Hello, I'm Zhang.";
   CourseEngine.submitStep("shadowing", { userInputText: shadowText });
   // substitution：给个名字（002/003 无 name 字段也没关系，引擎会兜底）
   CourseEngine.submitStep("substitution", { name: opts.name || "Li" });
@@ -262,13 +264,50 @@ console.log("✅ CourseEngine paths passed");
 }
 console.log("✅ AssessmentEngine paths passed");
 
+// ── 三点五、第四课路径 pre-a1-004 ─────────────────────────────────────────
+{
+  // 1) 合格输入 'I want coffee.' → passed/mastered，nextLessonId → pre-a1-005
+  const r = runLesson("pre-a1-004", "I want coffee.");
+  ok(
+    ["passed", "mastered"].includes(r.completionStatus),
+    "pre-a1-004 'I want coffee.' status passed/mastered",
+    () => r.completionStatus,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetLessonId === "pre-a1-005",
+    "pre-a1-004 nextLessonId == pre-a1-005",
+    () => r.nextRecommendationSignal?.targetLessonId,
+  );
+}
+{
+  // 2) 部分输入 'want' → partial，weakChunks 含 chunk_i_want，rescuePackId 指向 i_want
+  const r = runLesson("pre-a1-004", "want");
+  ok(
+    r.completionStatus === "partial",
+    "pre-a1-004 'want' status partial",
+    () => r.completionStatus,
+  );
+  ok(
+    includesValue(r.weakChunks, "chunk_i_want"),
+    "pre-a1-004 'want' weakChunks includes chunk_i_want",
+    () => r.weakChunks,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetPracticeId === "rescue_pack_pre_a1_004_i_want",
+    "pre-a1-004 rescuePackId == rescue_pack_pre_a1_004_i_want",
+    () => r.nextRecommendationSignal?.targetPracticeId,
+  );
+}
+console.log("✅ pre-a1-004 paths passed");
+
 // ── 四、强化任务路径 ReinforcementEngine ───────────────────────────────────
-// 验证三个 rescue_pack 都存在并能 complete；第三课强化输入 'I like coffee.'
+// 验证四个 rescue_pack 都存在并能 complete；第三课强化输入 'I like coffee.'
 // 预期 status passed/reinforced，完成后推荐 pre-a1-004。
 for (const taskId of [
   "rescue_pack_pre_a1_001_im",
   "rescue_pack_pre_a1_002_nice_to_meet_you",
   "rescue_pack_pre_a1_003_i_like",
+  "rescue_pack_pre_a1_004_i_want",
 ]) {
   const task = MvpLearningData.getTask(taskId);
   ok(Boolean(task), `${taskId} exists in MvpLearningData`, () => task);
@@ -289,6 +328,25 @@ for (const taskId of [
   ok(
     includesValue(pr.resolvedWeakChunks, "chunk_i_like"),
     "rescue_pack_pre_a1_003_i_like resolvedWeakChunks includes chunk_i_like",
+    () => pr.resolvedWeakChunks,
+  );
+}
+{
+  // 第四课强化：完整输入 'I want coffee.' → reinforced，resolvedWeakChunks 含 chunk_i_want
+  const task = MvpLearningData.getTask("rescue_pack_pre_a1_004_i_want");
+  PracticeEngine.startPractice(task);
+  PracticeEngine.submitStep("fill_want", { choice: "want" }); // 补全 I want...
+  PracticeEngine.submitStep("repeat_phrase", {}); // 跟读
+  PracticeEngine.submitStep("combined_output", { userInputText: "I want coffee." }); // 合成输出
+  const pr = PracticeEngine.complete();
+  ok(
+    ["passed", "reinforced"].includes(pr.status),
+    "rescue_pack_pre_a1_004_i_want 'I want coffee.' status passed/reinforced",
+    () => pr.status,
+  );
+  ok(
+    includesValue(pr.resolvedWeakChunks, "chunk_i_want"),
+    "rescue_pack_pre_a1_004_i_want resolvedWeakChunks includes chunk_i_want",
     () => pr.resolvedWeakChunks,
   );
 }

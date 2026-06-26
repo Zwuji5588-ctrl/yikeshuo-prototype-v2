@@ -27,6 +27,15 @@
       { id: "substitution", title: "Practice", body: "I like tea.\nI like music.\nI like English.\n用 I like... 说说你喜欢的东西。", action: "完成练习" },
       { id: "scene_output", title: "Output", body: "A: What do you like?\nB: ________\n请用 I like... 回答。", action: "提交回答", inputType: "text" },
       { id: "settlement", title: "Result", body: "反馈强化 + 完成结算", action: "完成课程" }
+    ],
+    "pre-a1-004": [
+      { id: "warmup", title: "Warm up", body: "你想说“我想要咖啡”，应该怎么说？\n选一个你觉得最合适的表达。", action: "准备好了" },
+      { id: "goal_scene", title: "Goal", body: "A: What do you want?\nB: I want coffee.\n目标：学会表达自己想要的东西。", action: "开始学" },
+      { id: "chunk_breakdown", title: "Chunks", body: "核心表达：I want coffee.\n中文：我想要咖啡。\nI / 我\nwant / 想要\ncoffee / 咖啡\n完整句：I want coffee.", action: "明白了" },
+      { id: "shadowing", title: "Repeat", body: "1. I\n2. want\n3. coffee\n4. I want coffee.\n先分开跟读，再合成一句。", action: "完成跟读", inputType: "record" },
+      { id: "substitution", title: "Practice", body: "I want tea.\nI want water.\nI want milk.\n用 I want... 说说你想要的东西。", action: "完成练习" },
+      { id: "scene_output", title: "Output", body: "A: What do you want?\nB: ________\n请用 I want... 回答。", action: "提交回答", inputType: "text" },
+      { id: "settlement", title: "Result", body: "反馈强化 + 完成结算", action: "完成课程" }
     ]
   };
 
@@ -102,12 +111,14 @@
         current.skippedSteps.push(step.id);
         current.stepResults[step.id] = { status: "skipped" };
       } else {
-        const mockText = payload.mockRecognizedText || payload.userInputText || (current.lessonId === "pre-a1-002" ? "Nice to meet you." : current.lessonId === "pre-a1-003" ? "I like coffee." : "Hello, I'm Zhang.");
+        const mockText = payload.mockRecognizedText || payload.userInputText || (current.lessonId === "pre-a1-002" ? "Nice to meet you." : current.lessonId === "pre-a1-003" ? "I like coffee." : current.lessonId === "pre-a1-004" ? "I want coffee." : "Hello, I'm Zhang.");
         let ok;
         if (current.lessonId === "pre-a1-002") {
           ok = /nice/i.test(mockText) && /meet/i.test(mockText);
         } else if (current.lessonId === "pre-a1-003") {
           ok = /\blike\b/i.test(mockText);
+        } else if (current.lessonId === "pre-a1-004") {
+          ok = /\bwant\b/i.test(mockText);
         } else {
           ok = /hello/i.test(mockText) && /\b(i\s*'?m|i\s+am)\b/i.test(mockText);
         }
@@ -186,8 +197,8 @@
 
     const coreChunkIds = current.lesson?.coreChunkIds || ["chunk_hello", "chunk_im"];
     const nextLessonId = current.lesson?.nextLessonId || "pre-a1-002";
-    const rescuePackId = current.lessonId === "pre-a1-002" ? "rescue_pack_pre_a1_002_nice_to_meet_you" : current.lessonId === "pre-a1-003" ? "rescue_pack_pre_a1_003_i_like" : "rescue_pack_pre_a1_001_im";
-    const rescueChunkId = current.lessonId === "pre-a1-002" ? "chunk_nice_to_meet_you" : current.lessonId === "pre-a1-003" ? "chunk_i_like" : "chunk_im";
+    const rescuePackId = current.lessonId === "pre-a1-002" ? "rescue_pack_pre_a1_002_nice_to_meet_you" : current.lessonId === "pre-a1-003" ? "rescue_pack_pre_a1_003_i_like" : current.lessonId === "pre-a1-004" ? "rescue_pack_pre_a1_004_i_want" : "rescue_pack_pre_a1_001_im";
+    const rescueChunkId = current.lessonId === "pre-a1-002" ? "chunk_nice_to_meet_you" : current.lessonId === "pre-a1-003" ? "chunk_i_like" : current.lessonId === "pre-a1-004" ? "chunk_i_want" : "chunk_im";
 
     const scene = current.stepResults.scene_output;
     const assessment = scene?.assessment || current.lastAssessment;

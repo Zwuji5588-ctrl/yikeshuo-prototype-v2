@@ -20,6 +20,11 @@
       text: "I like...",
       meaning: "我喜欢..."
     },
+    chunk_i_want: {
+      id: "chunk_i_want",
+      text: "I want...",
+      meaning: "我想要..."
+    },
     chunk_coffee: {
       id: "chunk_coffee",
       text: "coffee",
@@ -62,6 +67,16 @@
       title: "I want...",
       displayTitle: "表达想要",
       cefrLevel: "Pre-A1",
+      goal: "我能用 I want... 表达自己想要某个东西。",
+      coreExpression: "I want coffee.",
+      coreChunkIds: ["chunk_i_want", "chunk_coffee"],
+      nextLessonId: "pre-a1-005"
+    },
+    "pre-a1-005": {
+      id: "pre-a1-005",
+      title: "Thank you",
+      displayTitle: "感谢与回应",
+      cefrLevel: "Pre-A1",
       placeholder: true
     }
   };
@@ -87,6 +102,13 @@
       title: "I like... 强化",
       targetChunkIds: ["chunk_i_like"],
       sourceLessonId: "pre-a1-003"
+    },
+    rescue_pack_pre_a1_004_i_want: {
+      id: "rescue_pack_pre_a1_004_i_want",
+      type: "rescue_pack",
+      title: "I want... 强化",
+      targetChunkIds: ["chunk_i_want"],
+      sourceLessonId: "pre-a1-004"
     }
   };
 
