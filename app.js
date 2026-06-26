@@ -458,13 +458,6 @@ function goCurrentReinforcementTask() {
  * 五引擎闭环：learningState(weakChunks/pendingRescuePacks) → PracticeEngine 推荐 → 练习页展示
  * 仅展示 PracticeEngine 结果，不在 app.js 重新写推荐逻辑
  */
-const CHUNK_TO_RESCUE_PACK = {
-  chunk_im: "rescue_pack_pre_a1_001_im",
-  chunk_nice_to_meet_you: "rescue_pack_pre_a1_002_nice_to_meet_you",
-  chunk_i_like: "rescue_pack_pre_a1_003_i_like",
-  chunk_i_want: "rescue_pack_pre_a1_004_i_want",
-  chunk_thank_you: "rescue_pack_pre_a1_005_thank_you"
-};
 let todayRecCurrent = null;
 
 function renderTodayRecommendations() {
@@ -507,9 +500,9 @@ function goTodayRecommendation() {
     return;
   }
   if (rec.type === "light_review") {
-    // MVP：light_review 暂无独立页面，复用对应 rescue_pack 结构承载
-    const rescueId = CHUNK_TO_RESCUE_PACK[rec.chunkId];
-    if (rescueId) { window.MvpLearningLoop?.openMvpPractice?.(rescueId); return; }
+    // 直接打开 light_review 流程（不再伪装成 rescue_pack）
+    // rec.taskId 形如 "light_review_chunk_thank_you"，PracticeEngine.startPractice 会识别并建任务
+    if (rec.taskId) { window.MvpLearningLoop?.openMvpPractice?.(rec.taskId); return; }
   }
   // default 或兜底：进入现有默认练习入口
   goCurrentReinforcementTask();
@@ -13214,12 +13207,54 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
   };
 
+  // ── light_review MVP UI 配置（与 rescue_pack 区分：2 步，文案统一为“轻复习”）──
+  // step1 lr_recall：看中文选英文表达（choice）
+  // step2 lr_output：主动输出核心表达（dialogue + textarea）
+  const LIGHT_REVIEW_UI = {
+    "light_review_chunk_im": {
+      title: "Hello, I'm... 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "你好，我是张。", trans: "选择对应的英文表达。", choices: ["Hello, I'm Zhang.", "Nice to meet you.", "Thank you."] },
+        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: Hi!", "B: ________"], placeholder: "输入你的回答，例如：Hello, I'm Zhang." }
+      }
+    },
+    "light_review_chunk_nice_to_meet_you": {
+      title: "Nice to meet you 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "很高兴认识你。", trans: "选择对应的英文表达。", choices: ["Nice to meet you.", "Hello.", "See you."] },
+        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: Hello, I'm Zhang.", "B: ________"], placeholder: "输入你的回答，例如：Nice to meet you." }
+      }
+    },
+    "light_review_chunk_i_like": {
+      title: "I like... 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "我喜欢咖啡。", trans: "选择对应的英文表达。", choices: ["I like coffee.", "I want coffee.", "I have coffee."] },
+        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: What do you like?", "B: ________"], placeholder: "输入你的回答，例如：I like coffee." }
+      }
+    },
+    "light_review_chunk_i_want": {
+      title: "I want... 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "我想要咖啡。", trans: "选择对应的英文表达。", choices: ["I want coffee.", "I like coffee.", "I have coffee."] },
+        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: What do you want?", "B: ________"], placeholder: "输入你的回答，例如：I want coffee." }
+      }
+    },
+    "light_review_chunk_thank_you": {
+      title: "Thank you 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "谢谢你。", trans: "选择对应的英文表达。", choices: ["Thank you.", "Sorry.", "Hello."] },
+        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: Here you are.", "B: ________"], placeholder: "输入你的回答，例如：Thank you." }
+      }
+    }
+  };
+
   function lessonUi(lessonId) {
     return LESSON_UI[lessonId] || LESSON_UI["pre-a1-001"];
   }
 
   function rescueUi(taskId) {
-    return RESCUE_UI[taskId] || RESCUE_UI.rescue_pack_pre_a1_001_im;
+    // 同时支持 rescue_pack 与 light_review 任务 ID
+    return RESCUE_UI[taskId] || LIGHT_REVIEW_UI[taskId] || RESCUE_UI.rescue_pack_pre_a1_001_im;
   }
 
   function stepBase(step, ui) {
@@ -13342,6 +13377,11 @@ window.updateMemberCenterCard = updateMemberCenterCard;
 
   function renderRescueResult(result) {
     const resolved = readableWeakChunks(result.resolvedWeakChunks);
+    // light_review 与 rescue_pack 区分：文案统一为“轻复习”，不显示“强化”
+    const isLightReview = result.type === "light_review" || (result.practiceId && String(result.practiceId).startsWith("light_review_"));
+    if (isLightReview) {
+      return { title: "\u8f7b\u590d\u4e60\u7ed3\u679c", subtitle: "\u8f7b\u590d\u4e60\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u56de\u5230\u7ec3\u4e60", hint: "\u8f7b\u590d\u4e60\u5b8c\u6210\u540e\u56de\u5230\u7ec3\u4e60\u9875", cardClass: result.status === "passed" ? "passed" : "failed", cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${result.status === "passed" ? "\u4eca\u65e5\u8f7b\u590d\u4e60\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u590d\u4e60\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
+    }
     return { title: "\u5f3a\u5316\u7ed3\u679c", subtitle: "\u5f3a\u5316\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u67e5\u770b\u4e0b\u4e00\u6b65", hint: "\u5f3a\u5316\u5b8c\u6210\u540e\u56de\u5230\u9636\u6bb5\u5f15\u64ce", cardClass: "passed", cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${["passed", "reinforced"].includes(result.status) ? "\u4eca\u65e5\u5f3a\u5316\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u5f3a\u5316\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
   }
 
@@ -13367,12 +13407,44 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   }
 
   function submitPracticeStep() {
-    if (practiceResultPending) { practiceResultPending = null; enterMvpRecommendation(); return; }
+    if (practiceResultPending) {
+      // light_review 完成后回到练习页（推荐会在 onEnter 中刷新），rescue_pack 走原 enterMvpRecommendation
+      const wasLightReview = practiceResultPending.type === "light_review" || (practiceResultPending.practiceId && String(practiceResultPending.practiceId).startsWith("light_review_"));
+      practiceResultPending = null;
+      if (wasLightReview) {
+        mvpMode = null;
+        lessonPage()?.removeAttribute("data-mvp-active");
+        switchPage("practice");
+        return;
+      }
+      enterMvpRecommendation();
+      return;
+    }
     const step = window.PracticeEngine.getCurrentStep();
-    const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like" || step.id === "fill_want" || step.id === "fill_thank";
+    const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like" || step.id === "fill_want" || step.id === "fill_thank" || step.id === "lr_recall";
     const payload = isChoiceStep ? { choice: activeChoice() } : { name: activeName(), userInputText: textInputValue() };
     window.PracticeEngine.submitStep(step.id, payload);
-    if (step.id === "combined_output") { const result = window.PracticeEngine.complete(); window.ReinforcementEngine.resolveTask(result.practiceId, result); window.StageEngine.handlePracticeResult(result); window.LearningState?.completeRescuePack?.(result.practiceId); practiceResultPending = result; renderPracticeResult(result); return; }
+    // lr_output 是 light_review 的最后一步；combined_output 是 rescue_pack 的最后一步
+    if (step.id === "combined_output" || step.id === "lr_output") {
+      const result = window.PracticeEngine.complete();
+      const isLightReview = result.type === "light_review" || (result.practiceId && String(result.practiceId).startsWith("light_review_"));
+      if (isLightReview) {
+        // light_review：调用 resolveWeakChunk 清理 weakChunk（不走 completeRescuePack）
+        window.ReinforcementEngine.resolveTask(result.practiceId, result);
+        window.StageEngine.handlePracticeResult?.(result);
+        window.LearningState?.resolveWeakChunk?.(result.chunkId || (result.targetChunkIds && result.targetChunkIds[0]));
+        practiceResultPending = result;
+        renderPracticeResult(result);
+        return;
+      }
+      // rescue_pack 原路径
+      window.ReinforcementEngine.resolveTask(result.practiceId, result);
+      window.StageEngine.handlePracticeResult(result);
+      window.LearningState?.completeRescuePack?.(result.practiceId);
+      practiceResultPending = result;
+      renderPracticeResult(result);
+      return;
+    }
     window.PracticeEngine.advance();
     renderPracticeStep();
   }

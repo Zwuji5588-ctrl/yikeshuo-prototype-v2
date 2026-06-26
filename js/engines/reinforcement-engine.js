@@ -145,16 +145,92 @@
     return passed;
   }
 
-  // ── 轻复习任务预留（不新增独立 LightReviewEngine）
+  // ── 轻复习任务 MVP（不新增独立 LightReviewEngine）
   // 不做 SM-2、不做日期间隔、不做完整复习页面；只生成 light_review 对象供 PracticeEngine 使用
+  // light_review 与 rescue_pack 区分：
+  //   rescue_pack = 错题后的立即强化（3 步：填空 + 跟读 + 合成输出）
+  //   light_review = 已学过但仍在 weakChunks 中的轻量复习（2 步：快速识别 + 主动输出）
   const LIGHT_REVIEW_META = {
-    chunk_im: { title: "Hello, I'm... 复习", reason: "介绍自己还需要复现", lessonId: "pre-a1-001" },
-    chunk_nice_to_meet_you: { title: "Nice to meet you 复习", reason: "回应介绍还需要复现", lessonId: "pre-a1-002" },
-    chunk_i_like: { title: "I like... 复习", reason: "表达喜欢还需要复现", lessonId: "pre-a1-003" },
-    chunk_i_want: { title: "I want... 复习", reason: "表达想要还需要复现", lessonId: "pre-a1-004" },
-    chunk_thank_you: { title: "Thank you 复习", reason: "表达感谢还需要复现", lessonId: "pre-a1-005" }
+    chunk_im: {
+      title: "Hello, I'm... 轻复习",
+      reason: "介绍自己还需要复现",
+      lessonId: "pre-a1-001",
+      recall: {
+        question: "你好，我是张。",
+        choices: ["Hello, I'm Zhang.", "Nice to meet you.", "Thank you."],
+        answer: "Hello, I'm Zhang."
+      },
+      output: {
+        dialogue: ["A: Hi!", "B: ________"],
+        placeholder: "输入你的回答，例如：Hello, I'm Zhang.",
+        expected: "hello|i'm|im|i am"
+      }
+    },
+    chunk_nice_to_meet_you: {
+      title: "Nice to meet you 轻复习",
+      reason: "回应介绍还需要复现",
+      lessonId: "pre-a1-002",
+      recall: {
+        question: "很高兴认识你。",
+        choices: ["Nice to meet you.", "Hello.", "See you."],
+        answer: "Nice to meet you."
+      },
+      output: {
+        dialogue: ["A: Hello, I'm Zhang.", "B: ________"],
+        placeholder: "输入你的回答，例如：Nice to meet you.",
+        expected: "nice|meet"
+      }
+    },
+    chunk_i_like: {
+      title: "I like... 轻复习",
+      reason: "表达喜欢还需要复现",
+      lessonId: "pre-a1-003",
+      recall: {
+        question: "我喜欢咖啡。",
+        choices: ["I like coffee.", "I want coffee.", "I have coffee."],
+        answer: "I like coffee."
+      },
+      output: {
+        dialogue: ["A: What do you like?", "B: ________"],
+        placeholder: "输入你的回答，例如：I like coffee.",
+        expected: "i like|like"
+      }
+    },
+    chunk_i_want: {
+      title: "I want... 轻复习",
+      reason: "表达想要还需要复现",
+      lessonId: "pre-a1-004",
+      recall: {
+        question: "我想要咖啡。",
+        choices: ["I want coffee.", "I like coffee.", "I have coffee."],
+        answer: "I want coffee."
+      },
+      output: {
+        dialogue: ["A: What do you want?", "B: ________"],
+        placeholder: "输入你的回答，例如：I want coffee.",
+        expected: "i want|want"
+      }
+    },
+    chunk_thank_you: {
+      title: "Thank you 轻复习",
+      reason: "表达感谢还需要复现",
+      lessonId: "pre-a1-005",
+      recall: {
+        question: "谢谢你。",
+        choices: ["Thank you.", "Sorry.", "Hello."],
+        answer: "Thank you."
+      },
+      output: {
+        dialogue: ["A: Here you are.", "B: ________"],
+        placeholder: "输入你的回答，例如：Thank you.",
+        expected: "thank"
+      }
+    }
   };
 
+  // 返回 light_review 任务对象，包含 2 步 MVP 结构
+  // step1 lr_recall：看中文选英文表达（inputType=choice）
+  // step2 lr_output：主动输出核心表达（inputType=text）
   function createLightReviewTask({ lessonId, chunkId } = {}) {
     if (!chunkId) return null;
     const meta = LIGHT_REVIEW_META[chunkId];
@@ -166,9 +242,18 @@
       chunkId,
       title: meta.title,
       reason: meta.reason,
-      actionLabel: "开始复习"
+      actionLabel: "开始复习",
+      steps: [
+        { id: "lr_recall", title: "快速识别", body: meta.recall.question, action: "完成选择", inputType: "choice" },
+        { id: "lr_output", title: "主动输出", body: meta.output.dialogue.join("\n"), action: "完成复习", inputType: "text" }
+      ]
     };
   }
 
-  window.ReinforcementEngine = { handleCourseResult, generateTask, getPendingTask, resolveTask, createLightReviewTask };
+  // 供 PracticeEngine 内部使用的元数据访问器
+  function getLightReviewMeta(chunkId) {
+    return chunkId ? LIGHT_REVIEW_META[chunkId] || null : null;
+  }
+
+  window.ReinforcementEngine = { handleCourseResult, generateTask, getPendingTask, resolveTask, createLightReviewTask, getLightReviewMeta };
 })();

@@ -24,6 +24,29 @@
       { id: "fill_thank", title: "补全 Thank you", body: "____ you.", action: "完成填空", inputType: "choice" },
       { id: "repeat_phrase", title: "跟读", body: "Thank you.", action: "完成跟读", inputType: "record" },
       { id: "combined_output", title: "合成输出", body: "A: Here you are.\nB: ________", action: "完成强化", inputType: "text" }
+    ],
+    // ── light_review MVP（2 步：快速识别 + 主动输出）──
+    // 与 rescue_pack 区分：rescue_pack 是错题后立即强化（3 步），
+    // light_review 是 weakChunks 中已学过表达的轻量复习（2 步）。
+    "light_review_chunk_im": [
+      { id: "lr_recall", title: "快速识别", body: "你好，我是张。", action: "完成选择", inputType: "choice" },
+      { id: "lr_output", title: "主动输出", body: "A: Hi!\nB: ________", action: "完成复习", inputType: "text" }
+    ],
+    "light_review_chunk_nice_to_meet_you": [
+      { id: "lr_recall", title: "快速识别", body: "很高兴认识你。", action: "完成选择", inputType: "choice" },
+      { id: "lr_output", title: "主动输出", body: "A: Hello, I'm Zhang.\nB: ________", action: "完成复习", inputType: "text" }
+    ],
+    "light_review_chunk_i_like": [
+      { id: "lr_recall", title: "快速识别", body: "我喜欢咖啡。", action: "完成选择", inputType: "choice" },
+      { id: "lr_output", title: "主动输出", body: "A: What do you like?\nB: ________", action: "完成复习", inputType: "text" }
+    ],
+    "light_review_chunk_i_want": [
+      { id: "lr_recall", title: "快速识别", body: "我想要咖啡。", action: "完成选择", inputType: "choice" },
+      { id: "lr_output", title: "主动输出", body: "A: What do you want?\nB: ________", action: "完成复习", inputType: "text" }
+    ],
+    "light_review_chunk_thank_you": [
+      { id: "lr_recall", title: "快速识别", body: "谢谢你。", action: "完成选择", inputType: "choice" },
+      { id: "lr_output", title: "主动输出", body: "A: Here you are.\nB: ________", action: "完成复习", inputType: "text" }
     ]
   };
 
@@ -34,7 +57,18 @@
   let state = null;
 
   function startPractice(task) {
-    const source = typeof task === "string" ? window.MvpLearningData?.getTask(task) : task;
+    let source;
+    if (typeof task === "string") {
+      if (task.startsWith("light_review_")) {
+        // light_review 任务不在 MvpLearningData 里，按 chunkId 现场生成
+        const chunkId = task.replace("light_review_", "");
+        source = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
+      } else {
+        source = window.MvpLearningData?.getTask(task);
+      }
+    } else {
+      source = task;
+    }
     const resolvedTask = source || window.MvpLearningData?.getTask("rescue_pack_pre_a1_001_im");
     // 兼容 reinforcement-engine 生成的 task 对象（用 taskId 字段）
     if (resolvedTask && !resolvedTask.id && resolvedTask.taskId) resolvedTask.id = resolvedTask.taskId;
@@ -146,6 +180,27 @@
       return { passed: hasIm && hasName, assessment };
     }
 
+    // ── light_review MVP 步骤处理 ──
+    if (stepId === "lr_recall") {
+      const chunkId = current.task?.chunkId || current.task?.id?.replace("light_review_", "");
+      const meta = window.ReinforcementEngine?.getLightReviewMeta?.(chunkId);
+      const answer = meta?.recall?.answer;
+      const correct = answer ? payload.choice === answer : true;
+      current.selectedChoice = payload.choice;
+      current.stepResults[stepId] = { status: correct ? "passed" : "failed", choice: payload.choice };
+      return { passed: correct };
+    }
+
+    if (stepId === "lr_output") {
+      const text = String(payload.userInputText || "").toLowerCase();
+      const chunkId = current.task?.chunkId || current.task?.id?.replace("light_review_", "");
+      const meta = window.ReinforcementEngine?.getLightReviewMeta?.(chunkId);
+      const expected = meta?.output?.expected;
+      const passed = expected ? expected.split("|").some((kw) => text.includes(kw.toLowerCase())) : true;
+      current.stepResults[stepId] = { status: passed ? "passed" : "failed", userInputText: payload.userInputText || "" };
+      return { passed };
+    }
+
     current.stepResults[stepId] = { status: "passed" };
     return { passed: true };
   }
@@ -160,11 +215,32 @@
   function complete() {
     const current = ensureState();
     const taskId = current.task?.id || "rescue_pack_pre_a1_001_im";
+    const isLightReview = taskId.startsWith("light_review_");
     const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
     const isPreA1003 = taskId === "rescue_pack_pre_a1_003_i_like";
     const isPreA1004 = taskId === "rescue_pack_pre_a1_004_i_want";
     const isPreA1005 = taskId === "rescue_pack_pre_a1_005_thank_you";
     const combined = current.stepResults.combined_output;
+
+    // ── light_review MVP 结算：基于 lr_output 步骤状态 ──
+    // 与 rescue_pack 区分：type=light_review，status 用 passed/failed（非 reinforced），
+    // resolvedWeakChunks 在 passed 时返回对应 chunkId，供 app.js 调用 resolveWeakChunk。
+    if (isLightReview) {
+      const chunkId = current.task?.chunkId || taskId.replace("light_review_", "");
+      const output = current.stepResults.lr_output;
+      const status = output?.status === "passed" ? "passed" : "failed";
+      current.result = {
+        practiceId: taskId,
+        type: "light_review",
+        status,
+        chunkId,
+        targetChunkIds: [chunkId],
+        sourceLessonId: current.task?.lessonId || null,
+        resolvedWeakChunks: status === "passed" ? [chunkId] : [],
+        assessment: null
+      };
+      return current.result;
+    }
 
     if (isPreA1005) {
       const status = combined?.status === "passed" ? "reinforced" : "failed";
@@ -278,7 +354,7 @@
           reason: task.reason,
           type: "light_review",
           lessonId: task.lessonId,
-          taskId: null,
+          taskId: task.id,
           chunkId,
           actionLabel: task.actionLabel || "开始复习"
         });

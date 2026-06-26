@@ -502,6 +502,12 @@ console.log("✅ LearningState paths passed");
     "PracticeEngine.getRecommendations: with only weakChunks → light_review",
     () => recs2[0]?.type,
   );
+  // light_review 推荐必须带 taskId（指向 light_review 任务，不再伪装成 rescue_pack）
+  ok(
+    recs2[0]?.taskId === "light_review_chunk_i_like",
+    "PracticeEngine.getRecommendations: light_review rec taskId == light_review_chunk_i_like",
+    () => recs2[0]?.taskId,
+  );
 
   // 3) 连 weakChunks 也清空 → default_speaking_practice
   const state3 = { ...state2, weakChunks: [] };
@@ -513,6 +519,90 @@ console.log("✅ LearningState paths passed");
   );
 }
 console.log("✅ PracticeEngine paths passed");
+
+// ── 七、light_review MVP 完整流程 ──────────────────────────────────────────
+// 验证：createLightReviewTask 5 个 chunk 都返回 2 步结构；
+// PracticeEngine 能跑通 light_review（lr_recall + lr_output → complete）；
+// 完成后 resolveWeakChunk 清理 weakChunks；推荐刷新为 default。
+{
+  // 1) 5 个 chunk 都能创建 light_review 任务，且 steps 长度为 2
+  for (const chunkId of [
+    "chunk_im",
+    "chunk_nice_to_meet_you",
+    "chunk_i_like",
+    "chunk_i_want",
+    "chunk_thank_you",
+  ]) {
+    const task = ReinforcementEngine.createLightReviewTask({ chunkId });
+    ok(Boolean(task), `${chunkId}: createLightReviewTask returns task`, () => task);
+    ok(task?.type === "light_review", `${chunkId}: task.type === light_review`, () => task?.type);
+    ok(task?.id === `light_review_${chunkId}`, `${chunkId}: task.id === light_review_${chunkId}`, () => task?.id);
+    ok(Array.isArray(task?.steps) && task.steps.length === 2, `${chunkId}: task.steps.length === 2`, () => task?.steps?.length);
+    ok(task?.steps[0]?.id === "lr_recall", `${chunkId}: step1 id lr_recall`, () => task?.steps[0]?.id);
+    ok(task?.steps[1]?.id === "lr_output", `${chunkId}: step2 id lr_output`, () => task?.steps[1]?.id);
+  }
+
+  // 2) PracticeEngine 跑通 light_review_chunk_thank_you（正确输入 → passed）
+  LearningState.resetLearningState();
+  LearningState.addWeakChunk("chunk_thank_you");
+  const taskObj = ReinforcementEngine.createLightReviewTask({ chunkId: "chunk_thank_you" });
+  PracticeEngine.startPractice(taskObj);
+  PracticeEngine.submitStep("lr_recall", { choice: "Thank you." }); // 正确选择
+  PracticeEngine.submitStep("lr_output", { userInputText: "Thank you." }); // 正确输出
+  const lrResult = PracticeEngine.complete();
+  ok(
+    lrResult.type === "light_review",
+    "light_review_chunk_thank_you complete: result.type === light_review",
+    () => lrResult.type,
+  );
+  ok(
+    lrResult.status === "passed",
+    "light_review_chunk_thank_you 'Thank you.' status passed",
+    () => lrResult.status,
+  );
+  ok(
+    includesValue(lrResult.resolvedWeakChunks, "chunk_thank_you"),
+    "light_review_chunk_thank_you resolvedWeakChunks includes chunk_thank_you",
+    () => lrResult.resolvedWeakChunks,
+  );
+  ok(
+    lrResult.practiceId === "light_review_chunk_thank_you",
+    "light_review_chunk_thank_you complete: practiceId === light_review_chunk_thank_you（不再伪装成 rescue_pack）",
+    () => lrResult.practiceId,
+  );
+
+  // 3) 调用 resolveWeakChunk 后 weakChunks 应清空，推荐刷新为 default
+  LearningState.resolveWeakChunk("chunk_thank_you");
+  const stateAfter = LearningState.getLearningState();
+  ok(
+    !includesValue(asStringArray(stateAfter.weakChunks), "chunk_thank_you"),
+    "LearningState after resolveWeakChunk: weakChunks no longer has chunk_thank_you",
+    () => stateAfter.weakChunks,
+  );
+  const recsAfter = PracticeEngine.getRecommendations(stateAfter);
+  ok(
+    recsAfter[0]?.type === "default",
+    "After light_review + resolveWeakChunk: recommendation refreshes to default",
+    () => recsAfter[0]?.type,
+  );
+
+  // 4) 错误输入 → failed，resolvedWeakChunks 为空
+  PracticeEngine.startPractice(ReinforcementEngine.createLightReviewTask({ chunkId: "chunk_i_like" }));
+  PracticeEngine.submitStep("lr_recall", { choice: "I want coffee." }); // 错误选择
+  PracticeEngine.submitStep("lr_output", { userInputText: "want" }); // 缺 like
+  const failResult = PracticeEngine.complete();
+  ok(
+    failResult.status === "failed",
+    "light_review_chunk_i_like wrong input status failed",
+    () => failResult.status,
+  );
+  ok(
+    !failResult.resolvedWeakChunks || failResult.resolvedWeakChunks.length === 0,
+    "light_review_chunk_i_like failed: resolvedWeakChunks empty",
+    () => failResult.resolvedWeakChunks,
+  );
+}
+console.log("✅ light_review MVP paths passed");
 
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
