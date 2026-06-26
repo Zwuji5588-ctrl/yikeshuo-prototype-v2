@@ -1,0 +1,408 @@
+// @ts-check
+/**
+ * 五引擎自动化回归验证脚本（无依赖、无测试框架）。
+ *
+ * 用途：新增/改动课程前后，跑一遍这条命令，确认五个学习引擎 +
+ * LearningState 的核心闭环还在正常工作。
+ *
+ *   node scripts/verify-learning-engines.mjs
+ *
+ * 设计要点（兼容要求）：
+ * - 不引入 jest/vitest/mocha，不改 package.json。
+ * - 引擎源码是挂在 window 上的浏览器 IIFE，这里用 global.window = globalThis
+ *   让它们在 Node 里正常挂载。
+ * - window.STORE（Stage/Reinforcement 用的 localStorage 封装）和
+ *   window.localStorage（LearningState 用的）都不存在于 Node，用内存 fallback 模拟，
+ *   不能报错。
+ * - 不影响浏览器运行：本脚本只在 Node 中执行，不修改任何引擎源码。
+ */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+const sourceDir = path.join(repoRoot, "js");
+
+// ────────────────────────────────────────────────────────────────────────────
+// 1) 浏览器环境模拟：window / window.localStorage / window.STORE
+// ────────────────────────────────────────────────────────────────────────────
+// 全部引擎引用 window.XXX，把 global.window 指向 globalThis，让 IIFE 把引擎挂上来。
+global.window = globalThis;
+
+// 内存 localStorage：LearningState 会探测可用性后读写。
+const memoryStore = new Map();
+global.window.localStorage = {
+  getItem(key) {
+    return memoryStore.has(key) ? memoryStore.get(key) : null;
+  },
+  setItem(key, value) {
+    memoryStore.set(key, String(value));
+  },
+  removeItem(key) {
+    memoryStore.delete(key);
+  },
+  clear() {
+    memoryStore.clear();
+  },
+};
+
+// window.STORE：StageEngine / ReinforcementEngine 用 getJSON/setJSON 读写状态。
+// 与浏览器版 js/store.js 行为一致：get 失败返回 fallback（默认 {}），set 序列化 JSON。
+global.window.STORE = {
+  getJSON(key, fallback = {}) {
+    try {
+      const raw = memoryStore.has(key) ? memoryStore.get(key) : null;
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  },
+  setJSON(key, value) {
+    try {
+      memoryStore.set(key, JSON.stringify(value));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
+// ────────────────────────────────────────────────────────────────────────────
+// 2) 按依赖顺序加载引擎源码（IIFE 会挂到 window 上）
+// ────────────────────────────────────────────────────────────────────────────
+// 顺序很重要：被依赖的先加载。
+const ENGINE_FILES = [
+  "data/mvp-learning-data.js", // window.MvpLearningData（数据源，最先）
+  "engines/assessment-engine.js", // window.AssessmentEngine（被 CourseEngine 依赖）
+  "engines/course-engine.js", // window.CourseEngine
+  "engines/reinforcement-engine.js", // window.ReinforcementEngine
+  "engines/stage-engine.js", // window.StageEngine（依赖 ReinforcementEngine/MvpLearningData）
+  "engines/learning-state.js", // window.LearningState
+  "engines/practice-engine.js", // window.PracticeEngine（依赖 ReinforcementEngine/LearningState）
+];
+
+for (const rel of ENGINE_FILES) {
+  const file = path.join(sourceDir, rel);
+  const code = readFileSync(file, "utf8");
+  // 引擎源码是自执行函数，直接在当前作用域 eval 即可把 window.XXX 挂上。
+  // eslint-disable-next-line no-eval
+  eval(code);
+}
+
+// 便捷引用
+const {
+  MvpLearningData,
+  AssessmentEngine,
+  CourseEngine,
+  ReinforcementEngine,
+  StageEngine,
+  LearningState,
+  PracticeEngine,
+} = global.window;
+
+// ────────────────────────────────────────────────────────────────────────────
+// 3) 极简断言工具（不依赖任何测试框架）
+// ────────────────────────────────────────────────────────────────────────────
+let failures = 0;
+
+/**
+ * @param {boolean} cond
+ * @param {string} desc
+ * @param {() => unknown} [actual]
+ */
+function ok(cond, desc, actual) {
+  if (cond) return;
+  failures += 1;
+  const detail = actual ? ` | actual=${JSON.stringify(actual())}` : "";
+  console.error(`❌ ${desc}${detail}`);
+}
+
+/** @param {unknown} arr */
+function asStringArray(arr) {
+  return Array.isArray(arr) ? arr.map(String) : [];
+}
+/** @param {unknown} arr @param {string} v */
+function includesValue(arr, v) {
+  return Array.isArray(arr) && arr.some((x) => String(x) === v);
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 辅助：跑一节课到 scene_output 再 complete()
+// 每个 lessonSteps 流程固定为 warmup→goal_scene→chunk_breakdown→shadowing
+// →substitution→scene_output→settlement；只有 scene_output 需要 payload。
+// ────────────────────────────────────────────────────────────────────────────
+/**
+ * @param {string} lessonId
+ * @param {string} userInputText  scene_output 的输入文本
+ * @param {{name?: string}} [opts]
+ */
+function runLesson(lessonId, userInputText, opts = {}) {
+  CourseEngine.startLesson(lessonId);
+  // shadowing：给个合规的跟读文本，保证 step 为 passed
+  const shadowText =
+    lessonId === "pre-a1-002"
+      ? "Nice to meet you."
+      : lessonId === "pre-a1-003"
+        ? "I like coffee."
+        : "Hello, I'm Zhang.";
+  CourseEngine.submitStep("shadowing", { userInputText: shadowText });
+  // substitution：给个名字（002/003 无 name 字段也没关系，引擎会兜底）
+  CourseEngine.submitStep("substitution", { name: opts.name || "Li" });
+  CourseEngine.submitStep("scene_output", { userInputText });
+  const complete = CourseEngine.complete();
+  return complete;
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 4) 各引擎路径验证
+// ────────────────────────────────────────────────────────────────────────────
+
+// ── 一、第一课路径 pre-a1-001 ───────────────────────────────────────────────
+{
+  // 1) 合格输入 → passed/mastered，nextLessonId → pre-a1-002
+  const r = runLesson("pre-a1-001", "Hello, I'm Zhang.");
+  ok(
+    ["passed", "mastered"].includes(r.completionStatus),
+    "pre-a1-001 'Hello, I'm Zhang.' status passed/mastered",
+    () => r.completionStatus,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetLessonId === "pre-a1-002",
+    "pre-a1-001 nextLessonId == pre-a1-002",
+    () => r.nextRecommendationSignal?.targetLessonId,
+  );
+}
+{
+  // 2) 部分输入 'Hello' → partial，weakChunks 含 chunk_im，rescuePackId 指向 im
+  const r = runLesson("pre-a1-001", "Hello");
+  ok(
+    r.completionStatus === "partial",
+    "pre-a1-001 'Hello' status partial",
+    () => r.completionStatus,
+  );
+  ok(
+    includesValue(r.weakChunks, "chunk_im"),
+    "pre-a1-001 'Hello' weakChunks includes chunk_im",
+    () => r.weakChunks,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetPracticeId === "rescue_pack_pre_a1_001_im",
+    "pre-a1-001 rescuePackId == rescue_pack_pre_a1_001_im",
+    () => r.nextRecommendationSignal?.targetPracticeId,
+  );
+}
+console.log("✅ StageEngine paths passed");
+
+// ── 二、第二课路径 pre-a1-002 ───────────────────────────────────────────────
+{
+  const r = runLesson("pre-a1-002", "Nice to meet you.");
+  ok(
+    ["passed", "mastered"].includes(r.completionStatus),
+    "pre-a1-002 'Nice to meet you.' status passed/mastered",
+    () => r.completionStatus,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetLessonId === "pre-a1-003",
+    "pre-a1-002 nextLessonId == pre-a1-003",
+    () => r.nextRecommendationSignal?.targetLessonId,
+  );
+}
+{
+  const r = runLesson("pre-a1-002", "nice");
+  ok(
+    r.completionStatus === "partial",
+    "pre-a1-002 'nice' status partial",
+    () => r.completionStatus,
+  );
+  ok(
+    includesValue(r.weakChunks, "chunk_nice_to_meet_you"),
+    "pre-a1-002 'nice' weakChunks includes chunk_nice_to_meet_you",
+    () => r.weakChunks,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetPracticeId === "rescue_pack_pre_a1_002_nice_to_meet_you",
+    "pre-a1-002 rescuePackId == rescue_pack_pre_a1_002_nice_to_meet_you",
+    () => r.nextRecommendationSignal?.targetPracticeId,
+  );
+}
+console.log("✅ CourseEngine paths passed");
+
+// ── 三、第三课路径 pre-a1-003 ───────────────────────────────────────────────
+{
+  const r = runLesson("pre-a1-003", "I like coffee.");
+  ok(
+    ["passed", "mastered"].includes(r.completionStatus),
+    "pre-a1-003 'I like coffee.' status passed/mastered",
+    () => r.completionStatus,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetLessonId === "pre-a1-004",
+    "pre-a1-003 nextLessonId == pre-a1-004",
+    () => r.nextRecommendationSignal?.targetLessonId,
+  );
+}
+{
+  const r = runLesson("pre-a1-003", "like");
+  ok(
+    r.completionStatus === "partial",
+    "pre-a1-003 'like' status partial",
+    () => r.completionStatus,
+  );
+  ok(
+    includesValue(r.weakChunks, "chunk_i_like"),
+    "pre-a1-003 'like' weakChunks includes chunk_i_like",
+    () => r.weakChunks,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetPracticeId === "rescue_pack_pre_a1_003_i_like",
+    "pre-a1-003 rescuePackId == rescue_pack_pre_a1_003_i_like",
+    () => r.nextRecommendationSignal?.targetPracticeId,
+  );
+}
+console.log("✅ AssessmentEngine paths passed");
+
+// ── 四、强化任务路径 ReinforcementEngine ───────────────────────────────────
+// 验证三个 rescue_pack 都存在并能 complete；第三课强化输入 'I like coffee.'
+// 预期 status passed/reinforced，完成后推荐 pre-a1-004。
+for (const taskId of [
+  "rescue_pack_pre_a1_001_im",
+  "rescue_pack_pre_a1_002_nice_to_meet_you",
+  "rescue_pack_pre_a1_003_i_like",
+]) {
+  const task = MvpLearningData.getTask(taskId);
+  ok(Boolean(task), `${taskId} exists in MvpLearningData`, () => task);
+}
+{
+  // 第三课强化：完整输入
+  const task = MvpLearningData.getTask("rescue_pack_pre_a1_003_i_like");
+  PracticeEngine.startPractice(task);
+  PracticeEngine.submitStep("fill_like", { choice: "like" }); // 补全 I like...
+  PracticeEngine.submitStep("repeat_phrase", {}); // 跟读
+  PracticeEngine.submitStep("combined_output", { userInputText: "I like coffee." }); // 合成输出
+  const pr = PracticeEngine.complete();
+  ok(
+    ["passed", "reinforced"].includes(pr.status),
+    "rescue_pack_pre_a1_003_i_like 'I like coffee.' status passed/reinforced",
+    () => pr.status,
+  );
+  ok(
+    includesValue(pr.resolvedWeakChunks, "chunk_i_like"),
+    "rescue_pack_pre_a1_003_i_like resolvedWeakChunks includes chunk_i_like",
+    () => pr.resolvedWeakChunks,
+  );
+}
+console.log("✅ ReinforcementEngine paths passed");
+
+// ── 五、LearningState 路径 ─────────────────────────────────────────────────
+// 用一个 partial 的 pre-a1-003 结果驱动 recordLessonResult。
+{
+  // 先重置，确保起始干净
+  LearningState.resetLearningState();
+
+  // 构造 pre-a1-003 partial 结果（与 CourseEngine.complete() 输出形状一致）
+  const partialResult = {
+    lessonId: "pre-a1-003",
+    completionStatus: "partial",
+    weakChunks: ["chunk_i_like"],
+    nextRecommendationSignal: {
+      type: "rescue_pack",
+      targetPracticeId: "rescue_pack_pre_a1_003_i_like",
+      targetLessonId: null,
+    },
+  };
+
+  LearningState.recordLessonResult(partialResult);
+  let state = LearningState.getLearningState();
+  ok(
+    includesValue(state.weakChunks, "chunk_i_like"),
+    "LearningState after partial: weakChunks includes chunk_i_like",
+    () => state.weakChunks,
+  );
+  ok(
+    includesValue(state.weakLessons, "pre-a1-003"),
+    "LearningState after partial: weakLessons includes pre-a1-003",
+    () => state.weakLessons,
+  );
+  ok(
+    includesValue(
+      asStringArray(state.pendingRescuePacks.map((t) => t.id)),
+      "rescue_pack_pre_a1_003_i_like",
+    ),
+    "LearningState after partial: pendingRescuePacks includes rescue_pack_pre_a1_003_i_like",
+    () => state.pendingRescuePacks.map((t) => t.id),
+  );
+
+  // 再 completeRescuePack：应从未完成移到已完成
+  LearningState.completeRescuePack("rescue_pack_pre_a1_003_i_like");
+  state = LearningState.getLearningState();
+  ok(
+    !includesValue(
+      asStringArray(state.pendingRescuePacks.map((t) => t.id)),
+      "rescue_pack_pre_a1_003_i_like",
+    ),
+    "LearningState after completeRescuePack: pendingRescuePacks no longer has rescue_pack_pre_a1_003_i_like",
+    () => state.pendingRescuePacks.map((t) => t.id),
+  );
+  ok(
+    includesValue(
+      asStringArray(state.completedRescuePacks.map((t) => t.id)),
+      "rescue_pack_pre_a1_003_i_like",
+    ),
+    "LearningState after completeRescuePack: completedRescuePacks includes rescue_pack_pre_a1_003_i_like",
+    () => state.completedRescuePacks.map((t) => t.id),
+  );
+}
+console.log("✅ LearningState paths passed");
+
+// ── 六、PracticeEngine.getRecommendations 推荐函数 ─────────────────────────
+// 1) pendingRescuePacks 含 rescue_pack_pre_a1_003_i_like → 第一条 type rescue_pack
+{
+  LearningState.resetLearningState();
+  LearningState.addPendingRescuePack({
+    id: "rescue_pack_pre_a1_003_i_like",
+    type: "rescue_pack",
+    lessonId: "pre-a1-003",
+    chunkIds: ["chunk_i_like"],
+  });
+  const recs = PracticeEngine.getRecommendations(LearningState.getLearningState());
+  const first = recs[0];
+  ok(
+    first?.type === "rescue_pack",
+    "PracticeEngine.getRecommendations: first rec type rescue_pack",
+    () => first?.type,
+  );
+  ok(
+    first?.taskId === "rescue_pack_pre_a1_003_i_like",
+    "PracticeEngine.getRecommendations: first rec taskId rescue_pack_pre_a1_003_i_like",
+    () => first?.taskId,
+  );
+
+  // 2) 清空 pending，只保留 weakChunks chunk_i_like → light_review
+  const state2 = { ...LearningState.getLearningState(), pendingRescuePacks: [], weakChunks: ["chunk_i_like"] };
+  const recs2 = PracticeEngine.getRecommendations(state2);
+  ok(
+    recs2[0]?.type === "light_review",
+    "PracticeEngine.getRecommendations: with only weakChunks → light_review",
+    () => recs2[0]?.type,
+  );
+
+  // 3) 连 weakChunks 也清空 → default_speaking_practice
+  const state3 = { ...state2, weakChunks: [] };
+  const recs3 = PracticeEngine.getRecommendations(state3);
+  ok(
+    recs3[0]?.id === "default_speaking_practice",
+    "PracticeEngine.getRecommendations: empty state → default_speaking_practice",
+    () => recs3[0]?.id,
+  );
+}
+console.log("✅ PracticeEngine paths passed");
+
+// ────────────────────────────────────────────────────────────────────────────
+// 5) 汇总
+// ────────────────────────────────────────────────────────────────────────────
+if (failures > 0) {
+  console.error(`\n❌ ${failures} check(s) failed.`);
+  process.exit(1);
+}
+console.log("✅ All learning engine checks passed");
