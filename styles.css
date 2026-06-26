@@ -13025,7 +13025,25 @@ svg {
 
 /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   缁冧範椤?Falou Teal Editorial 閰嶈�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 
-/* 鈹€鈹€ 鍙ｈ闄粌澶у崱 鈹€鈹€ */
+/* 鈹€鈹€ 浠婃棩鎺ㄨ崘寮哄寲锛堝彛璇崱鐢盤racticeEngine 椹卞姩锛?鈹€鈹€ */
+.page-practice .speaking-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--moss-600);
+  line-height: 16px;
+}
+.page-practice .speaking-kicker {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 20px;
+}
+.page-practice .speaking-copy p { margin-top: 2px; }
+
+/* 鈹€鈹€ 鍙ｈ闄剧粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
   min-height: 157px;
   background:

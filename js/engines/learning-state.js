@@ -126,6 +126,16 @@
     return null;
   }
 
+  // rescue_pack id → 目标 chunkIds（light_review 路由时 rescue pack 不在 pending 里，
+  // 需要此映射才能在 completeRescuePack 时清理对应 weakChunk）
+  const RESCUE_PACK_CHUNKS = {
+    "rescue_pack_pre_a1_001_im": ["chunk_im"],
+    "rescue_pack_pre_a1_002_nice_to_meet_you": ["chunk_nice_to_meet_you"],
+    "rescue_pack_pre_a1_003_i_like": ["chunk_i_like"],
+    "rescue_pack_pre_a1_004_i_want": ["chunk_i_want"],
+    "rescue_pack_pre_a1_005_thank_you": ["chunk_thank_you"]
+  };
+
   // ── 课程结果写入 ──
   // 接受 CourseEngine.complete() 的输出，归一化后写入 learningState
   function recordLessonResult(result) {
@@ -256,8 +266,24 @@
         completedAt: new Date().toISOString()
       });
     }
+    // 完成强化/复习后清理对应 weakChunk，避免立刻又推荐同一 light_review
+    // pending 里有 chunkIds 时用它；light_review 路由（不在 pending）用 RESCUE_PACK_CHUNKS 兜底
+    const chunkIds = (removed?.chunkIds && removed.chunkIds.length) ? removed.chunkIds : (RESCUE_PACK_CHUNKS[taskId] || []);
+    if (chunkIds.length) {
+      state.weakChunks = state.weakChunks.filter((id) => !chunkIds.includes(id));
+      state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId && chunkIds.includes(t.chunkId)));
+    }
     saveLearningState(state);
     return state.completedRescuePacks.find((t) => t && (t.id === taskId || t.taskId === taskId));
+  }
+
+  // 完成 light_review / 强化后清理单个 weakChunk（供 app.js 显式调用）
+  function resolveWeakChunk(chunkId) {
+    if (!chunkId) return;
+    const state = getLearningState();
+    state.weakChunks = state.weakChunks.filter((id) => id !== chunkId);
+    state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId === chunkId));
+    saveLearningState(state);
   }
 
   function addLightReview(task) {
@@ -314,6 +340,7 @@
     removeWeakLesson,
     addPendingRescuePack,
     completeRescuePack,
+    resolveWeakChunk,
     addLightReview,
     removeLightReview,
     setLastRecommendedLesson,

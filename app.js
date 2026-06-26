@@ -453,6 +453,68 @@ function goCurrentReinforcementTask() {
   }
   switchPage(task.targetPage || "lesson");
 }
+
+/* ── 今日推荐强化区：复用 PracticeEngine.getRecommendations(learningState) ──
+ * 五引擎闭环：learningState(weakChunks/pendingRescuePacks) → PracticeEngine 推荐 → 练习页展示
+ * 仅展示 PracticeEngine 结果，不在 app.js 重新写推荐逻辑
+ */
+const CHUNK_TO_RESCUE_PACK = {
+  chunk_im: "rescue_pack_pre_a1_001_im",
+  chunk_nice_to_meet_you: "rescue_pack_pre_a1_002_nice_to_meet_you",
+  chunk_i_like: "rescue_pack_pre_a1_003_i_like",
+  chunk_i_want: "rescue_pack_pre_a1_004_i_want",
+  chunk_thank_you: "rescue_pack_pre_a1_005_thank_you"
+};
+let todayRecCurrent = null;
+
+function renderTodayRecommendations() {
+  // 今日推荐强化：唯一由 PracticeEngine.getRecommendations(learningState) 驱动的推荐入口
+  // 覆盖旧静态音标/单词文案（renderReinforcementCard 写入的 #aiBuddyHint）
+  const kicker = document.getElementById("aiBuddyKicker");
+  const hint = document.getElementById("aiBuddyHint");
+  const btn = document.getElementById("aiBuddyBtn");
+  if (!hint || !btn) return;
+
+  const learningState = window.LearningState?.getLearningState?.() || { pendingRescuePacks: [], weakChunks: [] };
+  const recs = window.PracticeEngine?.getRecommendations?.(learningState) || [];
+  const rec = recs[0] || null;
+  btn.disabled = false;
+  if (!rec) { todayRecCurrent = null; return; }
+
+  todayRecCurrent = rec;
+
+  if (rec.type === "rescue_pack") {
+    if (kicker) kicker.textContent = "继续强化";
+    hint.textContent = rec.title || "强化任务";
+    btn.textContent = "继续练习";
+  } else if (rec.type === "light_review") {
+    if (kicker) kicker.textContent = "轻复习";
+    hint.textContent = rec.title || "轻复习";
+    btn.textContent = "开始复习";
+  } else {
+    // default_speaking_practice 复用旧默认入口（音标专项），文案与之对齐避免跳错感
+    if (kicker) kicker.textContent = "今日发音小练习";
+    hint.textContent = "练一个重点元音";
+    btn.textContent = "开始练习";
+  }
+}
+
+function goTodayRecommendation() {
+  const rec = todayRecCurrent;
+  if (!rec) { goCurrentReinforcementTask(); return; }
+  if (rec.type === "rescue_pack" && rec.taskId) {
+    window.MvpLearningLoop?.openMvpPractice?.(rec.taskId);
+    return;
+  }
+  if (rec.type === "light_review") {
+    // MVP：light_review 暂无独立页面，复用对应 rescue_pack 结构承载
+    const rescueId = CHUNK_TO_RESCUE_PACK[rec.chunkId];
+    if (rescueId) { window.MvpLearningLoop?.openMvpPractice?.(rescueId); return; }
+  }
+  // default 或兜底：进入现有默认练习入口
+  goCurrentReinforcementTask();
+}
+
 function updateTrainingBadges() {
   const queue = renderReinforcementCard();
   if (queue && (!queue.empty || queue.done)) return;
@@ -579,29 +641,26 @@ const pageHooks = {
   },
   practice: {
     onEnter() {
-      const el = document.getElementById("practiceRecommend") || document.getElementById("aiBuddyHint");
-      if (!el) return;
+      // 音标推荐数据（供音标专项导航与默认练习入口使用，不作为推荐文案）
       const weakRecommendation = getPhonemeWeakRecommendation();
       if (weakRecommendation) {
-        el.textContent = weakRecommendation.text;
         recommendedPhonemes = weakRecommendation.phonemes;
-        updateTrainingBadges();
-        return;
+      } else {
+        const texts = [
+          { phonemes: ["m", "n"] },
+          { phonemes: ["iː", "ɪ"] },
+          { phonemes: ["θ", "ð"] },
+          { phonemes: ["æ"] },
+          { phonemes: ["ʃ", "ʒ"] },
+        ];
+        const todayIdx = Math.floor(Date.now() / 86400000) % texts.length;
+        recommendedPhonemes = texts[todayIdx].phonemes;
       }
-      const texts = [
-        { phonemes: ["m", "n"], text: "先练 /m/ 和 /n/，你的自我介绍会更稳。" },
-        { phonemes: ["iː", "ɪ"], text: "区分 /iː/ 和 /ɪ/ 能让你的发音更地道。" },
-        { phonemes: ["θ", "ð"], text: "/θ/ 和 /ð/ 是中文母语者最容易混的音。" },
-        { phonemes: ["æ"], text: "/æ/ 出现在大量日常词里，值得专项练。" },
-        { phonemes: ["ʃ", "ʒ"], text: "掌握 /ʃ/ 和 /ʒ/，你的口语会自然很多。" },
-      ];
-      const todayIdx = Math.floor(Date.now() / 86400000) % texts.length;
-      const rec = texts[todayIdx];
-      el.textContent = rec.text;
-      recommendedPhonemes = rec.phonemes;
-
-      // 更新训练徽章数字
-      updateTrainingBadges();
+      // 训练徽章数字（updateTrainingBadges 会写入旧静态文案，随后被覆盖）
+      try { updateTrainingBadges(); } catch {}
+      // 今日推荐强化：由 PracticeEngine.getRecommendations(learningState) 驱动
+      // 必须最后调用，覆盖 #aiBuddyHint / #aiBuddyBtn 的旧静态音标/单词文案
+      renderTodayRecommendations();
     },
   },
   lesson: {
@@ -2157,9 +2216,9 @@ function lpShowDone() {
   });
 }
 
-/* 今日强化卡片：智能跳转到对应练习 */
+/* 今日推荐强化卡片：由 PracticeEngine 驱动，点击进入对应 rescue_pack / light_review / 默认练习 */
 document.getElementById("aiBuddyBtn")?.addEventListener("click", () => {
-  goCurrentReinforcementTask();
+  goTodayRecommendation();
 });
 
 /* ══════════════════════════════════════════
