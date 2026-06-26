@@ -12978,7 +12978,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   }
 
   function readableWeakChunks(weakChunks = []) {
-    const labels = { chunk_hello: "Hello / \u6253\u62db\u547c", chunk_im: "I'm... / \u4ecb\u7ecd\u81ea\u5df1", chunk_nice_to_meet_you: "Nice to meet you. / \u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60", chunk_i_like: "I like... / \u6211\u559c\u6b22", chunk_i_want: "I want... / \u6211\u60f3\u8981", chunk_coffee: "coffee / \u5496\u5561" };
+    const labels = { chunk_hello: "Hello / \u6253\u62db\u547c", chunk_im: "I'm... / \u4ecb\u7ecd\u81ea\u5df1", chunk_nice_to_meet_you: "Nice to meet you. / \u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60", chunk_i_like: "I like... / \u6211\u559c\u6b22", chunk_i_want: "I want... / \u6211\u60f3\u8981", chunk_coffee: "coffee / \u5496\u5561", chunk_thank_you: "Thank you / \u8c22\u8c22\u4f60" };
     return weakChunks.map((chunk) => labels[chunk]).filter(Boolean);
   }
 
@@ -13008,6 +13008,11 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   const fillWantChoices = ["want", "like", "am"];
   function renderFillWantChips(selectedChoice) {
     return `<div class="mvp-shell-options meaning">${fillWantChoices.map((choice) => `<button class="mvp-shell-chip${choice === selectedChoice ? " active" : ""}" type="button" data-mvp-choice="${choice}">${choice}</button>`).join("")}</div>`;
+  }
+
+  const fillThankChoices = ["Thank", "Hello", "Sorry"];
+  function renderFillThankChips(selectedChoice) {
+    return `<div class="mvp-shell-options meaning">${fillThankChoices.map((choice) => `<button class="mvp-shell-chip${choice === selectedChoice ? " active" : ""}" type="button" data-mvp-choice="${choice}">${choice}</button>`).join("")}</div>`;
   }
 
   function renderOutputInput(placeholder) {
@@ -13044,11 +13049,16 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const isPreA1002 = lessonId === "pre-a1-002";
     const isPreA1003 = lessonId === "pre-a1-003";
     const isPreA1004 = lessonId === "pre-a1-004";
-    const lessonTitle = isPreA1004 ? "\u8868\u8fbe\u60f3\u8981" : isPreA1003 ? "\u8868\u8fbe\u559c\u6b22" : isPreA1002 ? "\u56de\u5e94\u4ecb\u7ecd" : "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1";
-    const failChunk = isPreA1004 ? ["chunk_i_want"] : isPreA1003 ? ["chunk_i_like"] : isPreA1002 ? ["chunk_nice_to_meet_you"] : ["chunk_hello"];
+    const isPreA1005 = lessonId === "pre-a1-005";
+    const lessonTitle = isPreA1005 ? "\u611f\u8c22\u4e0e\u56de\u5e94" : isPreA1004 ? "\u8868\u8fbe\u60f3\u8981" : isPreA1003 ? "\u8868\u8fbe\u559c\u6b22" : isPreA1002 ? "\u56de\u5e94\u4ecb\u7ecd" : "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1";
+    const failChunk = isPreA1005 ? ["chunk_thank_you"] : isPreA1004 ? ["chunk_i_want"] : isPreA1003 ? ["chunk_i_like"] : isPreA1002 ? ["chunk_nice_to_meet_you"] : ["chunk_hello"];
     const weakLabels = mode === "failed" ? readableWeakChunks(failChunk) : readableWeakChunks(step.assessment?.weakChunks);
     const weakHtml = weakLabels.length ? `<div class="mvp-weak-list"><span>\u9700\u8981\u5f3a\u5316\uff1a</span>${weakLabels.map((label) => `<strong>${label}</strong>`).join("")}</div>` : "";
-    const templates = isPreA1004 ? {
+    const templates = isPreA1005 ? {
+      success: { title: "\u8868\u8fbe\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528 Thank you. \u8868\u8fbe\u611f\u8c22\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+      partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 Thank\uff0c\u518d\u52a0\u4e0a you \u5c31\u5b8c\u6574\u4e86\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+      failed: { title: "\u5148\u628a Thank you \u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece Thank you. \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+    } : isPreA1004 ? {
       success: { title: "\u8868\u8fbe\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528 I want... \u8868\u8fbe\u81ea\u5df1\u60f3\u8981\u7684\u4e1c\u897f\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
       partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 want\uff0c\u518d\u52a0\u4e0a I \u5c31\u5b8c\u6574\u4e86\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
       failed: { title: "\u5148\u628a I want \u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece I want... \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
@@ -13075,9 +13085,11 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const isPreA1002 = lessonId === "pre-a1-002";
     const isPreA1003 = lessonId === "pre-a1-003";
     const isPreA1004 = lessonId === "pre-a1-004";
-    const base = { title: isPreA1004 ? "\u8868\u8fbe\u60f3\u8981" : isPreA1003 ? "\u8868\u8fbe\u559c\u6b22" : isPreA1002 ? "\u56de\u5e94\u4ecb\u7ecd" : "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1", progress, energy: 3 };
+    const isPreA1005 = lessonId === "pre-a1-005";
+    const base = { title: isPreA1005 ? "\u611f\u8c22\u4e0e\u56de\u5e94" : isPreA1004 ? "\u8868\u8fbe\u60f3\u8981" : isPreA1003 ? "\u8868\u8fbe\u559c\u6b22" : isPreA1002 ? "\u56de\u5e94\u4ecb\u7ecd" : "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1", progress, energy: 3 };
 
     if (step.id === "warmup") {
+      if (isPreA1005) return { ...base, subtitle: `1 / ${step.total} \u00b7 Warm up`, primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u522b\u4eba\u628a\u4e1c\u897f\u9012\u7ed9\u4f60\uff0c\u4f60\u60f3\u8bf4\u201c\u8c22\u8c22\u4f60\u201d\uff0c\u5e94\u8be5\u600e\u4e48\u8bf4\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button" data-mvp-warmup-choice>Thank you</button><button class="mvp-shell-chip" type="button" data-mvp-warmup-choice>I want coffee</button></div>` };
       if (isPreA1004) return { ...base, subtitle: `1 / ${step.total} \u00b7 Warm up`, primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u4f60\u60f3\u8bf4\u201c\u6211\u60f3\u8981\u5496\u5561\u201d\uff0c\u5e94\u8be5\u600e\u4e48\u8bf4\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button" data-mvp-warmup-choice>I want coffee</button><button class="mvp-shell-chip" type="button" data-mvp-warmup-choice>I like coffee</button></div>` };
       if (isPreA1003) return { ...base, subtitle: `1 / ${step.total} \u00b7 Warm up`, primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u4f60\u60f3\u8bf4\u201c\u6211\u559c\u6b22\u5496\u5561\u201d\uff0c\u5e94\u8be5\u600e\u4e48\u8bf4\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button" data-mvp-warmup-choice>I like coffee</button><button class="mvp-shell-chip" type="button" data-mvp-warmup-choice>I want coffee</button></div>` };
       if (isPreA1002) return { ...base, subtitle: `1 / ${step.total} \u00b7 Warm up`, primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u56de\u5e94", cardBody: `<div class="mvp-shell-kicker">Warm up</div><div class="ls-card-sentence">\u542c\u5230\u522b\u4eba\u8bf4 \u201cI'm Zhang\u201d\uff0c\u4f60\u53ef\u4ee5\u600e\u4e48\u56de\u5e94\uff1f</div><div class="ls-card-trans">\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u56de\u5e94\u3002</div><div class="mvp-shell-options"><button class="mvp-shell-chip active" type="button" data-mvp-warmup-choice>Nice to meet you</button><button class="mvp-shell-chip" type="button" data-mvp-warmup-choice>Goodbye</button></div>` };
@@ -13085,6 +13097,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
 
     if (step.id === "goal_scene") {
+      if (isPreA1005) return { ...base, subtitle: `2 / ${step.total} \u00b7 Goal`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: Here you are.</p><p>B: Thank you.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u5b66\u4f1a\u8868\u8fbe\u611f\u8c22\u3002</div>` };
       if (isPreA1004) return { ...base, subtitle: `2 / ${step.total} \u00b7 Goal`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: What do you want?</p><p>B: I want coffee.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u5b66\u4f1a\u8868\u8fbe\u81ea\u5df1\u60f3\u8981\u7684\u4e1c\u897f\u3002</div>` };
       if (isPreA1003) return { ...base, subtitle: `2 / ${step.total} \u00b7 Goal`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: What do you like?</p><p>B: I like coffee.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u5b66\u4f1a\u7528 I like... \u8868\u8fbe\u81ea\u5df1\u559c\u6b22\u7684\u4e1c\u897f\u3002</div>` };
       if (isPreA1002) return { ...base, subtitle: `2 / ${step.total} \u00b7 Goal`, primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", cardBody: `<div class="mvp-shell-kicker">Goal</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: Nice to meet you.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u76ee\u6807\uff1a\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u7528\u82f1\u8bed\u793c\u8c8c\u56de\u5e94\u3002</div>` };
@@ -13092,6 +13105,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
 
     if (step.id === "chunk_breakdown") {
+      if (isPreA1005) return { ...base, subtitle: `3 / ${step.total} \u00b7 Chunks`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>Thank</strong><span>\u611f\u8c22</span></div><div><strong>you</strong><span>\u4f60</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">Thank you.</div><div class="ls-card-trans">\u8c22\u8c22\u4f60</div>` };
       if (isPreA1004) return { ...base, subtitle: `3 / ${step.total} \u00b7 Chunks`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>I</strong><span>\u6211</span></div><div><strong>want</strong><span>\u60f3\u8981</span></div><div><strong>coffee</strong><span>\u5496\u5561</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">I want coffee.</div><div class="ls-card-trans">\u6211\u60f3\u8981\u5496\u5561</div>` };
       if (isPreA1003) return { ...base, subtitle: `3 / ${step.total} \u00b7 Chunks`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>I</strong><span>\u6211</span></div><div><strong>like</strong><span>\u559c\u6b22</span></div><div><strong>coffee</strong><span>\u5496\u5561</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">I like coffee.</div><div class="ls-card-trans">\u6211\u559c\u6b22\u5496\u5561</div>` };
       if (isPreA1002) return { ...base, subtitle: `3 / ${step.total} \u00b7 Chunks`, primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", cardBody: `<div class="mvp-shell-kicker">Chunks</div><div class="mvp-chunk-list"><div><strong>Nice</strong><span>\u53cb\u597d\u3001\u793c\u8c8c</span></div><div><strong>meet you</strong><span>\u8ba4\u8bc6\u4f60</span></div></div><div class="ls-card-divider"></div><div class="ls-card-sentence small">Nice to meet you.</div><div class="ls-card-trans">\u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60</div>` };
@@ -13099,6 +13113,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
 
     if (step.id === "shadowing") {
+      if (isPreA1005) return { ...base, subtitle: `4 / ${step.total} \u00b7 Repeat`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. Thank</p><p>2. you</p><p>3. Thank you.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
       if (isPreA1004) return { ...base, subtitle: `4 / ${step.total} \u00b7 Repeat`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. I</p><p>2. want</p><p>3. coffee</p><p>4. I want coffee.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
       if (isPreA1003) return { ...base, subtitle: `4 / ${step.total} \u00b7 Repeat`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. I</p><p>2. like</p><p>3. coffee</p><p>4. I like coffee.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
       if (isPreA1002) return { ...base, subtitle: `4 / ${step.total} \u00b7 Repeat`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="mvp-repeat-list"><p>1. Nice</p><p>2. meet you</p><p>3. Nice to meet you.</p></div><div class="ls-card-trans">\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002</div>` };
@@ -13106,6 +13121,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
 
     if (step.id === "substitution") {
+      if (isPreA1005) return { ...base, subtitle: `5 / ${step.total} \u00b7 Practice`, primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u7528\u4e0d\u540c\u65b9\u5f0f\u8868\u8fbe\u611f\u8c22", cardBody: `<div class="mvp-shell-kicker">Practice</div><div class="mvp-repeat-list"><p>Thank you.</p><p>Thanks.</p><p>Thank you very much.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u7528\u4e0d\u540c\u65b9\u5f0f\u8868\u8fbe\u611f\u8c22\u3002</div>` };
       if (isPreA1004) return { ...base, subtitle: `5 / ${step.total} \u00b7 Practice`, primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u7528 I want... \u8bf4\u8bf4\u4f60\u60f3\u8981\u7684\u4e1c\u897f", cardBody: `<div class="mvp-shell-kicker">Practice</div><div class="mvp-repeat-list"><p>I want tea.</p><p>I want water.</p><p>I want milk.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u7528 I want... \u8bf4\u8bf4\u4f60\u60f3\u8981\u7684\u4e1c\u897f\u3002</div>` };
       if (isPreA1003) return { ...base, subtitle: `5 / ${step.total} \u00b7 Practice`, primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u7528 I like... \u8bf4\u8bf4\u4f60\u559c\u6b22\u7684\u4e1c\u897f", cardBody: `<div class="mvp-shell-kicker">Practice</div><div class="mvp-repeat-list"><p>I like tea.</p><p>I like music.</p><p>I like English.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u7528 I like... \u8bf4\u8bf4\u4f60\u559c\u6b22\u7684\u4e1c\u897f\u3002</div>` };
       if (isPreA1002) return { ...base, subtitle: `5 / ${step.total} \u00b7 Practice`, primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u53ef\u4ee5\u8fd9\u6837\u793c\u8c8c\u56de\u5e94", cardBody: `<div class="mvp-shell-kicker">Practice</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: Nice to meet you.</p></div><div class="ls-card-divider"></div><div class="ls-card-trans">\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u53ef\u4ee5\u8fd9\u6837\u793c\u8c8c\u56de\u5e94\u3002</div>` };
@@ -13114,8 +13130,9 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
 
     if (step.id === "scene_output") {
-      const outputPlaceholder = isPreA1004 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI want coffee." : isPreA1003 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI like coffee." : isPreA1002 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aNice to meet you." : "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang.";
+      const outputPlaceholder = isPreA1005 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aThank you." : isPreA1004 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI want coffee." : isPreA1003 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI like coffee." : isPreA1002 ? "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aNice to meet you." : "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang.";
       const feedback = step.assessment ? `<div class="mvp-shell-feedback">${step.assessment.feedbackText}</div>` : "";
+      if (isPreA1005) return { ...base, subtitle: `6 / ${step.total} \u00b7 Output`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Here you are.</p><p>B: ________</p></div>${renderOutputInput(outputPlaceholder)}${feedback}` };
       if (isPreA1004) return { ...base, subtitle: `6 / ${step.total} \u00b7 Output`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: What do you want?</p><p>B: ________</p></div>${renderOutputInput(outputPlaceholder)}${feedback}` };
       if (isPreA1003) return { ...base, subtitle: `6 / ${step.total} \u00b7 Output`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: What do you like?</p><p>B: ________</p></div>${renderOutputInput(outputPlaceholder)}${feedback}` };
       if (isPreA1002) return { ...base, subtitle: `6 / ${step.total} \u00b7 Output`, primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Hello, I'm Zhang.</p><p>B: ________</p></div>${renderOutputInput(outputPlaceholder)}${feedback}` };
@@ -13138,6 +13155,13 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
     const isPreA1003 = taskId === "rescue_pack_pre_a1_003_i_like";
     const isPreA1004 = taskId === "rescue_pack_pre_a1_004_i_want";
+    const isPreA1005 = taskId === "rescue_pack_pre_a1_005_thank_you";
+
+    if (isPreA1005) {
+      if (step.id === "fill_thank") return { ...base, subtitle: `1 / ${step.total} \u00b7 \u8865\u5168 Thank you`, primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", cardBody: `<div class="mvp-shell-kicker">Fill</div><div class="ls-card-sentence">____ you.</div><div class="ls-card-trans">\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002</div>${renderFillThankChips(step.selectedChoice)}` };
+      if (step.id === "repeat_phrase") return { ...base, subtitle: `2 / ${step.total} \u00b7 \u8ddf\u8bfb`, primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", cardBody: `<div class="mvp-shell-kicker">Repeat</div><div class="ls-card-sentence">Thank you.</div><div class="ls-card-trans">\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002</div>` };
+      return { ...base, subtitle: `3 / ${step.total} \u00b7 \u5408\u6210\u8f93\u51fa`, primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", cardBody: `<div class="mvp-shell-kicker">Output</div><div class="mvp-dialogue"><p>A: Here you are.</p><p>B: ________</p></div>${renderOutputInput("\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aThank you.")}` };
+    }
 
     if (isPreA1004) {
       if (step.id === "fill_want") return { ...base, subtitle: `1 / ${step.total} \u00b7 \u8865\u5168 I want...`, primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", cardBody: `<div class="mvp-shell-kicker">Fill</div><div class="ls-card-sentence">I ___ coffee.</div><div class="ls-card-trans">\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002</div>${renderFillWantChips(step.selectedChoice)}` };
@@ -13189,7 +13213,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   function submitPracticeStep() {
     if (practiceResultPending) { practiceResultPending = null; enterMvpRecommendation(); return; }
     const step = window.PracticeEngine.getCurrentStep();
-    const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like" || step.id === "fill_want";
+    const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like" || step.id === "fill_want" || step.id === "fill_thank";
     const payload = isChoiceStep ? { choice: activeChoice() } : { name: activeName(), userInputText: textInputValue() };
     window.PracticeEngine.submitStep(step.id, payload);
     if (step.id === "combined_output") { const result = window.PracticeEngine.complete(); window.ReinforcementEngine.resolveTask(result.practiceId, result); window.StageEngine.handlePracticeResult(result); window.LearningState?.completeRescuePack?.(result.practiceId); practiceResultPending = result; renderPracticeResult(result); return; }
@@ -13236,7 +13260,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
         renderPracticeStep();
         return;
       }
-      if (recommendation?.type === "lesson" && ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"].includes(recommendation.lessonId)) {
+      if (recommendation?.type === "lesson" && ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005", "pre-a1-006"].includes(recommendation.lessonId)) {
         mvpMode = "course";
         practiceResultPending = null;
         hintPending = false;

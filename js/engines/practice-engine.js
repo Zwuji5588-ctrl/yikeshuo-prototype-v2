@@ -19,6 +19,11 @@
       { id: "fill_want", title: "补全 I want...", body: "I ___ coffee.", action: "完成填空", inputType: "choice" },
       { id: "repeat_phrase", title: "跟读", body: "I want coffee.", action: "完成跟读", inputType: "record" },
       { id: "combined_output", title: "合成输出", body: "A: What do you want?\nB: ________", action: "完成强化", inputType: "text" }
+    ],
+    "rescue_pack_pre_a1_005_thank_you": [
+      { id: "fill_thank", title: "补全 Thank you", body: "____ you.", action: "完成填空", inputType: "choice" },
+      { id: "repeat_phrase", title: "跟读", body: "Thank you.", action: "完成跟读", inputType: "record" },
+      { id: "combined_output", title: "合成输出", body: "A: Here you are.\nB: ________", action: "完成强化", inputType: "text" }
     ]
   };
 
@@ -62,6 +67,7 @@
     const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
     const isPreA1003 = taskId === "rescue_pack_pre_a1_003_i_like";
     const isPreA1004 = taskId === "rescue_pack_pre_a1_004_i_want";
+    const isPreA1005 = taskId === "rescue_pack_pre_a1_005_thank_you";
 
     if (stepId === "fill_im") {
       current.selectedName = payload.name || "Zhang";
@@ -83,6 +89,13 @@
       return { passed: correct };
     }
 
+    if (stepId === "fill_thank") {
+      const correct = payload.choice === "Thank";
+      current.selectedChoice = payload.choice;
+      current.stepResults[stepId] = { status: correct ? "passed" : "failed", choice: payload.choice };
+      return { passed: correct };
+    }
+
     if (stepId === "select_meaning") {
       const correct = payload.choice === "很高兴认识你";
       current.selectedChoice = payload.choice;
@@ -97,6 +110,12 @@
 
     if (stepId === "combined_output") {
       const text = String(payload.userInputText || "");
+      if (isPreA1005) {
+        const hasThank = /\bthank\b/i.test(text);
+        const hasYou = /\byou\b/i.test(text);
+        current.stepResults[stepId] = { status: hasThank && hasYou ? "passed" : "failed", userInputText: text };
+        return { passed: hasThank && hasYou };
+      }
       if (isPreA1004) {
         const hasI = /\bi\b/i.test(text);
         const hasWant = /\bwant\b/i.test(text);
@@ -144,7 +163,21 @@
     const isPreA1002 = taskId === "rescue_pack_pre_a1_002_nice_to_meet_you";
     const isPreA1003 = taskId === "rescue_pack_pre_a1_003_i_like";
     const isPreA1004 = taskId === "rescue_pack_pre_a1_004_i_want";
+    const isPreA1005 = taskId === "rescue_pack_pre_a1_005_thank_you";
     const combined = current.stepResults.combined_output;
+
+    if (isPreA1005) {
+      const status = combined?.status === "passed" ? "reinforced" : "failed";
+      current.result = {
+        practiceId: taskId,
+        status,
+        targetChunkIds: ["chunk_thank_you"],
+        sourceLessonId: "pre-a1-005",
+        resolvedWeakChunks: status === "reinforced" ? ["chunk_thank_you"] : [],
+        assessment: null
+      };
+      return current.result;
+    }
 
     if (isPreA1004) {
       const status = combined?.status === "passed" ? "reinforced" : "failed";
@@ -204,7 +237,8 @@
     "rescue_pack_pre_a1_001_im": { title: "I'm... 强化", chunkId: "chunk_im", lessonId: "pre-a1-001", reason: "刚才介绍自己时还不完整" },
     "rescue_pack_pre_a1_002_nice_to_meet_you": { title: "Nice to meet you 强化", chunkId: "chunk_nice_to_meet_you", lessonId: "pre-a1-002", reason: "刚才回应介绍时还不完整" },
     "rescue_pack_pre_a1_003_i_like": { title: "I like... 强化", chunkId: "chunk_i_like", lessonId: "pre-a1-003", reason: "刚才表达喜欢时还不完整" },
-    "rescue_pack_pre_a1_004_i_want": { title: "I want... 强化", chunkId: "chunk_i_want", lessonId: "pre-a1-004", reason: "刚才表达想要时还不完整" }
+    "rescue_pack_pre_a1_004_i_want": { title: "I want... 强化", chunkId: "chunk_i_want", lessonId: "pre-a1-004", reason: "刚才表达想要时还不完整" },
+    "rescue_pack_pre_a1_005_thank_you": { title: "Thank you 强化", chunkId: "chunk_thank_you", lessonId: "pre-a1-005", reason: "刚才表达感谢时还不完整" }
   };
 
   function getRecommendations(learningState) {

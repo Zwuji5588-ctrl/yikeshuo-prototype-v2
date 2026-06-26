@@ -21,6 +21,7 @@
     const rescue002Passed = ["passed", "reinforced"].includes(state.practiceResults?.rescue_pack_pre_a1_002_nice_to_meet_you?.status);
     const rescue003Passed = ["passed", "reinforced"].includes(state.practiceResults?.rescue_pack_pre_a1_003_i_like?.status);
     const rescue004Passed = ["passed", "reinforced"].includes(state.practiceResults?.rescue_pack_pre_a1_004_i_want?.status);
+    const rescue005Passed = ["passed", "reinforced"].includes(state.practiceResults?.rescue_pack_pre_a1_005_thank_you?.status);
 
     if (pendingTask?.type === "rescue_pack") {
       return setRecommendation(state, { type: "practice", practiceId: pendingTask.taskId, task: pendingTask, reason: "chunk_needs_rescue", priority: "high" });
@@ -34,6 +35,7 @@
     const lesson002 = state.lessonResults?.["pre-a1-002"];
     const lesson003 = state.lessonResults?.["pre-a1-003"];
     const lesson004 = state.lessonResults?.["pre-a1-004"];
+    const lesson005 = state.lessonResults?.["pre-a1-005"];
 
     if (!lesson001) {
       return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-001", reason: "start_pre_a1_path", priority: "medium" });
@@ -83,7 +85,7 @@
     }
 
     if (lesson004) {
-      if (["mastered", "passed"].includes(lesson004.completionStatus)) {
+      if (["mastered", "passed"].includes(lesson004.completionStatus) && !lesson005) {
         return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-005", reason: "core_lesson_passed", priority: "medium" });
       }
 
@@ -97,7 +99,26 @@
       }
     }
 
+    if (lesson005) {
+      if (["mastered", "passed"].includes(lesson005.completionStatus)) {
+        return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-006", reason: "core_lesson_passed", priority: "medium" });
+      }
+
+      if (lesson005.completionStatus === "partial" && !rescue005Passed) {
+        const task = window.MvpLearningData?.getTask?.("rescue_pack_pre_a1_005_thank_you");
+        return setRecommendation(state, { type: "practice", practiceId: "rescue_pack_pre_a1_005_thank_you", task, reason: "chunk_thank_you_needs_rescue", priority: "high" });
+      }
+
+      if (lesson005.completionStatus === "failed") {
+        return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-005", variant: "simple_retry", reason: "lesson_failed_retry_simple", priority: "high" });
+      }
+    }
+
     // rescue 兜底：对应 lesson 仍为 partial 但 rescue 已完成时，推进到下一课（从后往前，避免旧 rescue 覆盖新进度）
+    if (rescue005Passed) {
+      return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-006", reason: "rescue_pack_resolved", priority: "medium" });
+    }
+
     if (rescue004Passed) {
       return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-005", reason: "rescue_pack_resolved", priority: "medium" });
     }
