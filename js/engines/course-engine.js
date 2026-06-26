@@ -225,6 +225,14 @@
 
     const weakChunks = assessment?.weakChunks || (status === "failed" ? coreChunkIds : []);
     const needsRescuePack = status === "partial" && weakChunks.includes(rescueChunkId);
+    // 结构化评测字段（与 completionStatus / nextRecommendationSignal 共存，不破坏老代码）
+    // status 取值：mastered / passed / partial / failed；由 AssessmentEngine 统一构造
+    const structured = window.AssessmentEngine?.buildStructuredFields?.(
+      current.lessonId,
+      status,
+      weakChunks,
+      assessment?.feedbackText
+    ) || {};
     current.result = {
       lessonId: current.lessonId,
       cefrLevel: current.lesson?.cefrLevel || "Pre-A1",
@@ -236,6 +244,14 @@
       needsReview: status !== "failed",
       needsRescuePack,
       assessment,
+      // ── 新增结构化字段（老代码读 completionStatus / nextRecommendationSignal 仍可用）──
+      status,
+      score: structured.score ?? 0,
+      mastery: structured.mastery ?? 0,
+      feedback: structured.feedback || null,
+      nextAction: structured.nextAction || (status === "failed" ? "go_rescue_pack" : "go_next_lesson"),
+      targetLessonId: structured.targetLessonId ?? (status === "failed" ? current.lessonId : nextLessonId),
+      targetPracticeId: structured.targetPracticeId ?? (needsRescuePack ? rescuePackId : null),
       nextRecommendationSignal: needsRescuePack ? {
         type: "rescue_pack",
         reason: `${rescueChunkId}_missing`,

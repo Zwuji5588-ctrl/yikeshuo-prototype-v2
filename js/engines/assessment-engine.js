@@ -14,7 +14,7 @@
   const hasThank = (text) => /\bthank\b/i.test(text);
   const hasYou = (text) => /\byou\b/i.test(text);
 
-  function evaluate(input = {}) {
+  function evaluateRaw(input = {}) {
     const text = String(input.userInputText || "").trim();
     const skipped = Boolean(input.skipped);
     const lessonId = input.lessonId || (input.expectedChunks?.includes("chunk_nice_to_meet_you") ? "pre-a1-002" : input.expectedChunks?.includes("chunk_i_like") ? "pre-a1-003" : input.expectedChunks?.includes("chunk_i_want") ? "pre-a1-004" : input.expectedChunks?.includes("chunk_thank_you") ? "pre-a1-005" : "pre-a1-001");
@@ -255,5 +255,84 @@
     };
   }
 
-  window.AssessmentEngine = { evaluate };
+  // ── 结构化评测结果：统一字段 score / mastery / feedback / nextAction / targetLessonId / targetPracticeId ──
+  // 与现有字段（recallPassed / coreChunkCoverage / weakChunks / feedbackText）共存，不破坏老代码。
+  // 评分规则（MVP 规则分，非真实语音评分）：
+  //   mastered: 90-100 / 0.95
+  //   passed:   75-89  / 0.80
+  //   partial:  40-74  / 0.50
+  //   failed:   0-39   / 0.20
+  const LESSON_META = {
+    "pre-a1-001": { nextLessonId: "pre-a1-002", rescuePackId: "rescue_pack_pre_a1_001_im", rescueChunkId: "chunk_im", coreExpression: "Hello, I'm Zhang." },
+    "pre-a1-002": { nextLessonId: "pre-a1-003", rescuePackId: "rescue_pack_pre_a1_002_nice_to_meet_you", rescueChunkId: "chunk_nice_to_meet_you", coreExpression: "Nice to meet you." },
+    "pre-a1-003": { nextLessonId: "pre-a1-004", rescuePackId: "rescue_pack_pre_a1_003_i_like", rescueChunkId: "chunk_i_like", coreExpression: "I like coffee." },
+    "pre-a1-004": { nextLessonId: "pre-a1-005", rescuePackId: "rescue_pack_pre_a1_004_i_want", rescueChunkId: "chunk_i_want", coreExpression: "I want coffee." },
+    "pre-a1-005": { nextLessonId: "pre-a1-006", rescuePackId: "rescue_pack_pre_a1_005_thank_you", rescueChunkId: "chunk_thank_you", coreExpression: "Thank you." }
+  };
+
+  const SCORE_TABLE = {
+    mastered: { score: 95, mastery: 0.95 },
+    passed: { score: 80, mastery: 0.80 },
+    partial: { score: 55, mastery: 0.50 },
+    failed: { score: 20, mastery: 0.20 }
+  };
+
+  // 根据 status 构造结构化反馈文案
+  function buildFeedback(lessonId, status, rawFeedbackText) {
+    const meta = LESSON_META[lessonId] || LESSON_META["pre-a1-001"];
+    const expr = meta.coreExpression;
+    if (status === "mastered" || status === "passed") {
+      return {
+        title: "表达得很好",
+        message: rawFeedbackText || `你已经可以用 ${expr} 完成这次表达。`,
+        hint: "继续保持完整表达。"
+      };
+    }
+    if (status === "partial") {
+      return {
+        title: "还差一点",
+        message: rawFeedbackText || `核心表达还不够完整。`,
+        hint: `重点练 ${expr}`
+      };
+    }
+    return {
+      title: "先练关键表达",
+      message: rawFeedbackText || "这次还没有说出核心表达。",
+      hint: "先跟着练一遍。"
+    };
+  }
+
+  // 统一构造结构化字段（供 AssessmentEngine.evaluate 和 CourseEngine.complete 共用）
+  // status 取值：mastered / passed / partial / failed
+  function buildStructuredFields(lessonId, status, weakChunks = [], rawFeedbackText = "") {
+    const meta = LESSON_META[lessonId] || LESSON_META["pre-a1-001"];
+    const scoreRow = SCORE_TABLE[status] || SCORE_TABLE.failed;
+    const isPass = status === "mastered" || status === "passed";
+    return {
+      status,
+      score: scoreRow.score,
+      mastery: scoreRow.mastery,
+      weakChunks: Array.isArray(weakChunks) ? [...weakChunks] : [],
+      feedback: buildFeedback(lessonId, status, rawFeedbackText),
+      nextAction: isPass ? "go_next_lesson" : "go_rescue_pack",
+      targetLessonId: isPass ? meta.nextLessonId : null,
+      targetPracticeId: isPass ? null : meta.rescuePackId
+    };
+  }
+
+  // 把 evaluateRaw 的输出增强为带结构化字段的结果
+  // 评估层 status 只会是 passed/partial/failed（mastered 由 CourseEngine 结合提示/跳过判定后注入）
+  function enrichResult(raw, lessonId) {
+    const status = raw.recallPassed ? "passed" : (raw.coreChunkCoverage > 0 ? "partial" : "failed");
+    const structured = buildStructuredFields(lessonId, status, raw.weakChunks, raw.feedbackText);
+    return { ...raw, ...structured };
+  }
+
+  function evaluate(input = {}) {
+    const raw = evaluateRaw(input);
+    const lessonId = input.lessonId || (input.expectedChunks?.includes("chunk_nice_to_meet_you") ? "pre-a1-002" : input.expectedChunks?.includes("chunk_i_like") ? "pre-a1-003" : input.expectedChunks?.includes("chunk_i_want") ? "pre-a1-004" : input.expectedChunks?.includes("chunk_thank_you") ? "pre-a1-005" : "pre-a1-001");
+    return enrichResult(raw, lessonId);
+  }
+
+  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, LESSON_META };
 })();

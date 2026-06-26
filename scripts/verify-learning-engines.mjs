@@ -338,6 +338,189 @@ console.log("✅ pre-a1-004 paths passed");
 }
 console.log("✅ pre-a1-005 paths passed");
 
+// ── 三点六、AssessmentEngine 结构化评测结果 ───────────────────────────────
+// 验证 CourseEngine.complete() 输出包含新字段：status / score / mastery / feedback / nextAction
+// 同时保持老字段兼容：completionStatus / weakChunks / nextRecommendationSignal.targetLessonId / targetPracticeId
+{
+  // 1) pre-a1-004 输入 'I want coffee.' → passed/mastered
+  const r = runLesson("pre-a1-004", "I want coffee.");
+  ok(
+    ["passed", "mastered"].includes(r.status),
+    "pre-a1-004 'I want coffee.' structured status passed/mastered",
+    () => r.status,
+  );
+  ok(
+    typeof r.score === "number" && r.score >= 75,
+    "pre-a1-004 passed: score >= 75",
+    () => r.score,
+  );
+  ok(
+    typeof r.mastery === "number" && r.mastery >= 0.75,
+    "pre-a1-004 passed: mastery >= 0.75",
+    () => r.mastery,
+  );
+  ok(
+    r.nextAction === "go_next_lesson",
+    "pre-a1-004 passed: nextAction go_next_lesson",
+    () => r.nextAction,
+  );
+  ok(
+    r.targetLessonId === "pre-a1-005",
+    "pre-a1-004 passed: targetLessonId pre-a1-005",
+    () => r.targetLessonId,
+  );
+  ok(
+    !r.weakChunks || r.weakChunks.length === 0,
+    "pre-a1-004 passed: weakChunks empty",
+    () => r.weakChunks,
+  );
+  ok(
+    r.feedback && typeof r.feedback.title === "string",
+    "pre-a1-004 passed: feedback.title exists",
+    () => r.feedback,
+  );
+  // 老字段兼容
+  ok(
+    r.completionStatus === r.status,
+    "pre-a1-004 passed: completionStatus == status (backward compat)",
+    () => r.completionStatus,
+  );
+  ok(
+    r.nextRecommendationSignal?.targetLessonId === "pre-a1-005",
+    "pre-a1-004 passed: nextRecommendationSignal.targetLessonId still works",
+    () => r.nextRecommendationSignal?.targetLessonId,
+  );
+
+  // 2) pre-a1-004 输入 'want' → partial
+  const r2 = runLesson("pre-a1-004", "want");
+  ok(
+    r2.status === "partial",
+    "pre-a1-004 'want' structured status partial",
+    () => r2.status,
+  );
+  ok(
+    typeof r2.score === "number" && r2.score >= 40 && r2.score <= 74,
+    "pre-a1-004 partial: score in 40-74",
+    () => r2.score,
+  );
+  ok(
+    typeof r2.mastery === "number" && r2.mastery >= 0.4 && r2.mastery <= 0.74,
+    "pre-a1-004 partial: mastery in 0.4-0.74",
+    () => r2.mastery,
+  );
+  ok(
+    r2.nextAction === "go_rescue_pack",
+    "pre-a1-004 partial: nextAction go_rescue_pack",
+    () => r2.nextAction,
+  );
+  ok(
+    r2.targetPracticeId === "rescue_pack_pre_a1_004_i_want",
+    "pre-a1-004 partial: targetPracticeId rescue_pack_pre_a1_004_i_want",
+    () => r2.targetPracticeId,
+  );
+  ok(
+    includesValue(r2.weakChunks, "chunk_i_want"),
+    "pre-a1-004 partial: weakChunks includes chunk_i_want",
+    () => r2.weakChunks,
+  );
+  ok(
+    r2.feedback && typeof r.feedback.message === "string",
+    "pre-a1-004 partial: feedback exists",
+    () => r2.feedback,
+  );
+
+  // 3) pre-a1-005 输入 'Thank you.' → passed/mastered
+  const r3 = runLesson("pre-a1-005", "Thank you.");
+  ok(
+    ["passed", "mastered"].includes(r3.status),
+    "pre-a1-005 'Thank you.' structured status passed/mastered",
+    () => r3.status,
+  );
+  ok(
+    typeof r3.score === "number" && r3.score >= 75,
+    "pre-a1-005 passed: score >= 75",
+    () => r3.score,
+  );
+  ok(
+    r3.nextAction === "go_next_lesson",
+    "pre-a1-005 passed: nextAction go_next_lesson",
+    () => r3.nextAction,
+  );
+  ok(
+    r3.targetLessonId === "pre-a1-006",
+    "pre-a1-005 passed: targetLessonId pre-a1-006",
+    () => r3.targetLessonId,
+  );
+
+  // 4) pre-a1-005 输入 'thank' → partial
+  const r4 = runLesson("pre-a1-005", "thank");
+  ok(
+    r4.status === "partial",
+    "pre-a1-005 'thank' structured status partial",
+    () => r4.status,
+  );
+  ok(
+    r4.nextAction === "go_rescue_pack",
+    "pre-a1-005 partial: nextAction go_rescue_pack",
+    () => r4.nextAction,
+  );
+  ok(
+    r4.targetPracticeId === "rescue_pack_pre_a1_005_thank_you",
+    "pre-a1-005 partial: targetPracticeId rescue_pack_pre_a1_005_thank_you",
+    () => r4.targetPracticeId,
+  );
+  ok(
+    includesValue(r4.weakChunks, "chunk_thank_you"),
+    "pre-a1-005 partial: weakChunks includes chunk_thank_you",
+    () => r4.weakChunks,
+  );
+  ok(
+    r4.feedback && typeof r4.feedback.title === "string",
+    "pre-a1-005 partial: feedback exists",
+    () => r4.feedback,
+  );
+
+  // 5) AssessmentEngine.evaluate 直接调用也带结构化字段
+  const direct = AssessmentEngine.evaluate({
+    lessonId: "pre-a1-004",
+    userInputText: "I want coffee.",
+    expectedChunks: ["chunk_i_want"],
+    stepId: "scene_output",
+  });
+  ok(
+    direct.status === "passed",
+    "AssessmentEngine.evaluate direct: status passed",
+    () => direct.status,
+  );
+  ok(
+    typeof direct.score === "number" && direct.score >= 75,
+    "AssessmentEngine.evaluate direct: score >= 75",
+    () => direct.score,
+  );
+  ok(
+    typeof direct.mastery === "number",
+    "AssessmentEngine.evaluate direct: mastery is number",
+    () => direct.mastery,
+  );
+  ok(
+    direct.feedback && typeof direct.feedback.title === "string",
+    "AssessmentEngine.evaluate direct: feedback exists",
+    () => direct.feedback,
+  );
+  // 老字段仍可用
+  ok(
+    direct.recallPassed === true,
+    "AssessmentEngine.evaluate direct: recallPassed still works (backward compat)",
+    () => direct.recallPassed,
+  );
+  ok(
+    typeof direct.feedbackText === "string",
+    "AssessmentEngine.evaluate direct: feedbackText still works (backward compat)",
+    () => direct.feedbackText,
+  );
+}
+console.log("✅ AssessmentEngine structured result passed");
+
 // ── 四、强化任务路径 ReinforcementEngine ───────────────────────────────────
 // 验证五个 rescue_pack 都存在并能 complete；第三课强化输入 'I like coffee.'
 // 预期 status passed/reinforced，完成后推荐 pre-a1-004。
