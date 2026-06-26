@@ -190,6 +190,7 @@
 
   function complete() {
     const current = ensureState();
+    const completedAt = new Date().toISOString();
     if (current.lesson?.placeholder) {
       current.result = {
         lessonId: current.lessonId,
@@ -201,7 +202,17 @@
         usedHintsCount: 0,
         needsReview: false,
         needsRescuePack: false,
-        nextRecommendationSignal: null
+        nextRecommendationSignal: null,
+        // 标准化字段
+        status: "placeholder",
+        completedAt,
+        assessmentResult: null,
+        statePatch: {
+          completedLessonId: null,
+          lessonResult: { lessonId: current.lessonId, status: "placeholder", score: 0, mastery: 0, completedAt },
+          weakChunks: [],
+          pendingRescuePack: null
+        }
       };
       return current.result;
     }
@@ -233,6 +244,27 @@
       weakChunks,
       assessment?.feedbackText
     ) || {};
+    const score = structured.score ?? 0;
+    const mastery = structured.mastery ?? 0;
+    const isPass = status === "mastered" || status === "passed";
+    const finalTargetLessonId = structured.targetLessonId ?? (status === "failed" ? current.lessonId : nextLessonId);
+    const finalTargetPracticeId = structured.targetPracticeId ?? (needsRescuePack ? rescuePackId : null);
+
+    // statePatch：只描述该如何更新 learningState，不直接写状态
+    // passed/mastered → 完成 lesson + 清弱点；partial/failed → 不完成 lesson + 建议强化
+    const statePatch = {
+      completedLessonId: isPass ? current.lessonId : null,
+      lessonResult: {
+        lessonId: current.lessonId,
+        status,
+        score,
+        mastery,
+        completedAt
+      },
+      weakChunks: isPass ? [] : [...weakChunks],
+      pendingRescuePack: isPass ? null : (finalTargetPracticeId || rescuePackId)
+    };
+
     current.result = {
       lessonId: current.lessonId,
       cefrLevel: current.lesson?.cefrLevel || "Pre-A1",
@@ -246,12 +278,16 @@
       assessment,
       // ── 新增结构化字段（老代码读 completionStatus / nextRecommendationSignal 仍可用）──
       status,
-      score: structured.score ?? 0,
-      mastery: structured.mastery ?? 0,
+      score,
+      mastery,
       feedback: structured.feedback || null,
       nextAction: structured.nextAction || (status === "failed" ? "go_rescue_pack" : "go_next_lesson"),
-      targetLessonId: structured.targetLessonId ?? (status === "failed" ? current.lessonId : nextLessonId),
-      targetPracticeId: structured.targetPracticeId ?? (needsRescuePack ? rescuePackId : null),
+      targetLessonId: finalTargetLessonId,
+      targetPracticeId: finalTargetPracticeId,
+      // ── 标准化字段：完成时间 / 原始评测结果 / 状态补丁 ──
+      completedAt,
+      assessmentResult: assessment || null,
+      statePatch,
       nextRecommendationSignal: needsRescuePack ? {
         type: "rescue_pack",
         reason: `${rescueChunkId}_missing`,

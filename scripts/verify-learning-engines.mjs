@@ -892,6 +892,66 @@ console.log("✅ light_review MVP paths passed");
 }
 console.log("✅ StageEngine stage progression passed");
 
+// ── 五点六、CourseEngine 标准化课程结果 ─────────────────────────────────────
+// 验证 complete() 输出包含标准化字段：completedAt / assessmentResult / statePatch
+// 同时保持老字段兼容：completionStatus / nextRecommendationSignal / assessment
+{
+  // 1) pre-a1-004 输入 'I want coffee.' → passed/mastered
+  const r = runLesson("pre-a1-004", "I want coffee.");
+  ok(r.lessonId === "pre-a1-004", "course std 004 pass: lessonId", () => r.lessonId);
+  ok(["passed", "mastered"].includes(r.status), "course std 004 pass: status", () => r.status);
+  ok(typeof r.score === "number" && r.score >= 75, "course std 004 pass: score >= 75", () => r.score);
+  ok(typeof r.mastery === "number" && r.mastery >= 0.75, "course std 004 pass: mastery >= 0.75", () => r.mastery);
+  ok(typeof r.completedAt === "string" && r.completedAt.length > 0, "course std 004 pass: completedAt exists", () => r.completedAt);
+  ok(r.assessmentResult !== null && typeof r.assessmentResult === "object", "course std 004 pass: assessmentResult exists", () => r.assessmentResult);
+  ok(r.nextAction === "go_next_lesson", "course std 004 pass: nextAction go_next_lesson", () => r.nextAction);
+  ok(r.targetLessonId === "pre-a1-005", "course std 004 pass: targetLessonId pre-a1-005", () => r.targetLessonId);
+  ok(!r.targetPracticeId, "course std 004 pass: targetPracticeId empty", () => r.targetPracticeId);
+  ok(!r.weakChunks || r.weakChunks.length === 0, "course std 004 pass: weakChunks empty", () => r.weakChunks);
+  ok(r.statePatch.completedLessonId === "pre-a1-004", "course std 004 pass: statePatch.completedLessonId", () => r.statePatch.completedLessonId);
+  ok(r.statePatch.pendingRescuePack === null, "course std 004 pass: statePatch.pendingRescuePack null", () => r.statePatch.pendingRescuePack);
+  ok(Array.isArray(r.statePatch.weakChunks) && r.statePatch.weakChunks.length === 0, "course std 004 pass: statePatch.weakChunks empty", () => r.statePatch.weakChunks);
+  ok(r.statePatch.lessonResult.lessonId === "pre-a1-004", "course std 004 pass: statePatch.lessonResult.lessonId", () => r.statePatch.lessonResult.lessonId);
+  ok(r.statePatch.lessonResult.status === r.status, "course std 004 pass: statePatch.lessonResult.status", () => r.statePatch.lessonResult.status);
+
+  // 2) pre-a1-004 输入 'want' → partial
+  const r2 = runLesson("pre-a1-004", "want");
+  ok(r2.lessonId === "pre-a1-004", "course std 004 partial: lessonId", () => r2.lessonId);
+  ok(r2.status === "partial", "course std 004 partial: status partial", () => r2.status);
+  ok(typeof r2.score === "number" && r2.score >= 40 && r2.score <= 74, "course std 004 partial: score in 40-74", () => r2.score);
+  ok(typeof r2.mastery === "number" && r2.mastery >= 0.4 && r2.mastery <= 0.74, "course std 004 partial: mastery in 0.4-0.74", () => r2.mastery);
+  ok(typeof r2.completedAt === "string", "course std 004 partial: completedAt exists", () => r2.completedAt);
+  ok(r2.assessmentResult !== null, "course std 004 partial: assessmentResult exists", () => r2.assessmentResult);
+  ok(r2.nextAction === "go_rescue_pack", "course std 004 partial: nextAction go_rescue_pack", () => r2.nextAction);
+  ok(r2.targetPracticeId === "rescue_pack_pre_a1_004_i_want", "course std 004 partial: targetPracticeId", () => r2.targetPracticeId);
+  ok(includesValue(r2.weakChunks, "chunk_i_want"), "course std 004 partial: weakChunks includes chunk_i_want", () => r2.weakChunks);
+  ok(r2.statePatch.completedLessonId === null, "course std 004 partial: statePatch.completedLessonId null", () => r2.statePatch.completedLessonId);
+  ok(r2.statePatch.pendingRescuePack === "rescue_pack_pre_a1_004_i_want", "course std 004 partial: statePatch.pendingRescuePack", () => r2.statePatch.pendingRescuePack);
+  ok(includesValue(r2.statePatch.weakChunks, "chunk_i_want"), "course std 004 partial: statePatch.weakChunks includes chunk_i_want", () => r2.statePatch.weakChunks);
+
+  // 3) pre-a1-005 输入 'Thank you.' → passed/mastered
+  const r3 = runLesson("pre-a1-005", "Thank you.");
+  ok(r3.lessonId === "pre-a1-005", "course std 005 pass: lessonId", () => r3.lessonId);
+  ok(["passed", "mastered"].includes(r3.status), "course std 005 pass: status", () => r3.status);
+  ok(r3.targetLessonId === "pre-a1-006", "course std 005 pass: targetLessonId pre-a1-006", () => r3.targetLessonId);
+  ok(r3.statePatch.completedLessonId === "pre-a1-005", "course std 005 pass: statePatch.completedLessonId", () => r3.statePatch.completedLessonId);
+  ok(typeof r3.completedAt === "string", "course std 005 pass: completedAt exists", () => r3.completedAt);
+  ok(r3.assessmentResult !== null, "course std 005 pass: assessmentResult exists", () => r3.assessmentResult);
+
+  // 4) 老字段兼容
+  ok(r.completionStatus === r.status, "course std compat: completionStatus == status", () => r.completionStatus);
+  ok(r.nextRecommendationSignal !== null && typeof r.nextRecommendationSignal === "object", "course std compat: nextRecommendationSignal exists", () => r.nextRecommendationSignal);
+  ok(r.nextRecommendationSignal?.targetLessonId === "pre-a1-005", "course std compat: nextRecommendationSignal.targetLessonId", () => r.nextRecommendationSignal?.targetLessonId);
+  ok(r.assessment !== null && typeof r.assessment === "object", "course std compat: assessment (old field) exists", () => r.assessment);
+  ok(typeof r.assessment?.recallPassed === "boolean", "course std compat: assessment.recallPassed (old field)", () => r.assessment?.recallPassed);
+  ok(typeof r.assessment?.coreChunkCoverage === "number", "course std compat: assessment.coreChunkCoverage (old field)", () => r.assessment?.coreChunkCoverage);
+
+  // 5) partial 路径老字段兼容
+  ok(r2.completionStatus === r2.status, "course std partial compat: completionStatus == status", () => r2.completionStatus);
+  ok(r2.nextRecommendationSignal?.targetPracticeId === "rescue_pack_pre_a1_004_i_want", "course std partial compat: nextRecommendationSignal.targetPracticeId", () => r2.nextRecommendationSignal?.targetPracticeId);
+}
+console.log("✅ CourseEngine standardized result passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────
