@@ -1286,6 +1286,173 @@ console.log("✅ CourseEngine standardized result passed");
 }
 console.log("✅ LearningState applyCourseResult passed");
 
+// ── 八点五、LearningState weaknesses persistence MVP ──────────────────────
+// 验证 weaknesses 保存 / 去重 / 清理（passed 清理本课 / completeRescuePack / resolveWeakChunk）
+{
+  function findWeaknessByType(weaknesses, type) {
+    return weaknesses.find((w) => w.type === type);
+  }
+
+  function countWeaknessesByLesson(weaknesses, lessonId) {
+    return weaknesses.filter((w) => w.relatedLessonId === lessonId).length;
+  }
+
+  // 1) partial 保存 weaknesses（pre-a1-005 thank）
+  {
+    LearningState.resetLearningState();
+    const result = runLesson("pre-a1-005", "thank");
+    LearningState.applyCourseResult(result);
+    const state = LearningState.getLearningState();
+    ok(Array.isArray(state.weaknesses) && state.weaknesses.length >= 3, "weak-state 1: weaknesses saved", () => state.weaknesses?.length);
+
+    const expr = findWeaknessByType(state.weaknesses, "expression");
+    ok(Boolean(expr), "weak-state 1: expression weakness exists", () => state.weaknesses.map((w) => w.type));
+    ok(expr?.id === "chunk_thank_you", "weak-state 1: expression id chunk_thank_you", () => expr?.id);
+    ok(expr?.relatedChunkId === "chunk_thank_you", "weak-state 1: expression relatedChunkId", () => expr?.relatedChunkId);
+    ok(expr?.relatedLessonId === "pre-a1-005", "weak-state 1: expression relatedLessonId", () => expr?.relatedLessonId);
+    ok(expr?.recommendationType === "light_review", "weak-state 1: expression recommendationType", () => expr?.recommendationType);
+    ok(expr?.status === "active", "weak-state 1: expression status active", () => expr?.status);
+    ok(typeof expr?.createdAt === "string", "weak-state 1: expression createdAt", () => expr?.createdAt);
+    ok(typeof expr?.updatedAt === "string", "weak-state 1: expression updatedAt", () => expr?.updatedAt);
+
+    const pron = findWeaknessByType(state.weaknesses, "pronunciation");
+    ok(Boolean(pron) && pron.id === "phonetics_th", "weak-state 1: pronunciation weakness", () => pron?.id);
+    ok(pron?.status === "active", "weak-state 1: pronunciation status active", () => pron?.status);
+
+    const vocab = findWeaknessByType(state.weaknesses, "vocabulary");
+    ok(Boolean(vocab) && vocab.id === "word_thank", "weak-state 1: vocabulary weakness", () => vocab?.id);
+    ok(vocab?.status === "active", "weak-state 1: vocabulary status active", () => vocab?.status);
+  }
+
+  // 2) 去重检查：重复 apply 同一个 partial result 两次，weaknesses 不重复
+  {
+    LearningState.resetLearningState();
+    const result = runLesson("pre-a1-005", "thank");
+    LearningState.applyCourseResult(result);
+    LearningState.applyCourseResult(result); // 重复
+    const state = LearningState.getLearningState();
+    const thankWeaknesses = state.weaknesses.filter((w) => w.relatedLessonId === "pre-a1-005");
+    const keys = thankWeaknesses.map((w) => `${w.type}::${w.id}`);
+    const uniqueKeys = [...new Set(keys)];
+    ok(keys.length === uniqueKeys.length, "weak-state 2: no duplicate weaknesses (type+id+relatedLessonId)", () => ({ keys, uniqueKeys }));
+  }
+
+  // 3) passed 清理本课 weaknesses
+  {
+    LearningState.resetLearningState();
+    // 先 partial
+    const partialResult = runLesson("pre-a1-005", "thank");
+    LearningState.applyCourseResult(partialResult);
+    let state = LearningState.getLearningState();
+    ok(state.weaknesses.some((w) => w.relatedLessonId === "pre-a1-005"), "weak-state 3: partial added weaknesses", () => state.weaknesses.length);
+    ok(state.weakChunks.includes("chunk_thank_you"), "weak-state 3: partial added weakChunk", () => state.weakChunks);
+
+    // 再 passed
+    const passedResult = runLesson("pre-a1-005", "Thank you.");
+    LearningState.applyCourseResult(passedResult);
+    state = LearningState.getLearningState();
+    ok(countWeaknessesByLesson(state.weaknesses, "pre-a1-005") === 0, "weak-state 3: passed cleared lesson weaknesses", () => state.weaknesses.filter((w) => w.relatedLessonId === "pre-a1-005"));
+    ok(!state.weakChunks.includes("chunk_thank_you"), "weak-state 3: passed cleared weakChunk", () => state.weakChunks);
+    ok(!state.pendingRescuePacks.some((t) => t.id === "rescue_pack_pre_a1_005_thank_you"), "weak-state 3: passed cleared pendingRescuePack", () => state.pendingRescuePacks);
+  }
+
+  // 4) completeRescuePack 清理 weaknesses
+  {
+    LearningState.resetLearningState();
+    const partialResult = runLesson("pre-a1-005", "thank");
+    LearningState.applyCourseResult(partialResult);
+    let state = LearningState.getLearningState();
+    ok(state.weaknesses.some((w) => w.relatedChunkId === "chunk_thank_you"), "weak-state 4: partial added chunk_thank_you weaknesses", () => state.weaknesses.length);
+
+    LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    state = LearningState.getLearningState();
+    ok(!state.weakChunks.includes("chunk_thank_you"), "weak-state 4: completeRescuePack cleared weakChunk", () => state.weakChunks);
+    ok(!state.pendingRescuePacks.some((t) => t.id === "rescue_pack_pre_a1_005_thank_you"), "weak-state 4: completeRescuePack cleared pending", () => state.pendingRescuePacks);
+    ok(!state.weaknesses.some((w) => w.relatedChunkId === "chunk_thank_you"), "weak-state 4: completeRescuePack cleared weaknesses", () => state.weaknesses.filter((w) => w.relatedChunkId === "chunk_thank_you"));
+    ok(state.completedRescuePacks.some((t) => t.id === "rescue_pack_pre_a1_005_thank_you"), "weak-state 4: completedRescuePacks has task", () => state.completedRescuePacks);
+  }
+
+  // 5) resolveWeakChunk 清理 weaknesses
+  {
+    LearningState.resetLearningState();
+    // 手动构造 weakChunks + weaknesses
+    LearningState.saveLearningState({
+      version: 1,
+      completedLessons: [],
+      lessonResults: {},
+      weakChunks: ["chunk_thank_you"],
+      weakLessons: ["pre-a1-005"],
+      pendingRescuePacks: [],
+      completedRescuePacks: [],
+      lightReviews: [],
+      weaknesses: [
+        { type: "expression", id: "chunk_thank_you", relatedChunkId: "chunk_thank_you", relatedLessonId: "pre-a1-005", status: "active" },
+        { type: "pronunciation", id: "phonetics_th", relatedChunkId: "chunk_thank_you", relatedLessonId: "pre-a1-005", status: "active" }
+      ],
+      lastRecommendedLessonId: null,
+      updatedAt: new Date().toISOString()
+    });
+    LearningState.resolveWeakChunk("chunk_thank_you");
+    const state = LearningState.getLearningState();
+    ok(!state.weakChunks.includes("chunk_thank_you"), "weak-state 5: resolveWeakChunk cleared weakChunk", () => state.weakChunks);
+    ok(!state.weaknesses.some((w) => w.relatedChunkId === "chunk_thank_you"), "weak-state 5: resolveWeakChunk cleared weaknesses", () => state.weaknesses);
+  }
+
+  // 6) recordLessonResult 老接口兼容（无 weaknesses 不报错；有 weaknesses 可保存）
+  {
+    LearningState.resetLearningState();
+    // 无 weaknesses：不报错
+    LearningState.recordLessonResult({
+      lessonId: "pre-a1-005",
+      status: "partial",
+      weakChunks: ["chunk_thank_you"],
+      rescueTaskId: "rescue_pack_pre_a1_005_thank_you",
+      nextLessonId: null,
+      completedAt: new Date().toISOString()
+    });
+    let state = LearningState.getLearningState();
+    ok(state.lessonResults["pre-a1-005"]?.status === "partial", "weak-state 6: recordLessonResult no weaknesses works", () => state.lessonResults["pre-a1-005"]?.status);
+
+    // 有 weaknesses：可保存
+    LearningState.recordLessonResult({
+      lessonId: "pre-a1-005",
+      status: "partial",
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: [
+        { type: "expression", id: "chunk_thank_you", label: "Thank you 表达", severity: "medium", source: "course_output", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you", recommendationType: "light_review" }
+      ],
+      completedAt: new Date().toISOString()
+    });
+    state = LearningState.getLearningState();
+    ok(state.weaknesses.some((w) => w.type === "expression" && w.id === "chunk_thank_you"), "weak-state 6: recordLessonResult with weaknesses saved", () => state.weaknesses);
+  }
+
+  // 7) 旧 state 没有 weaknesses 字段时兼容（mergeDefaults 自动补 []）
+  {
+    LearningState.resetLearningState();
+    // 手动写入一个没有 weaknesses 字段的旧 state
+    const oldState = {
+      version: 1,
+      completedLessons: ["pre-a1-001"],
+      lessonResults: {},
+      weakChunks: [],
+      weakLessons: [],
+      pendingRescuePacks: [],
+      completedRescuePacks: [],
+      lightReviews: [],
+      lastRecommendedLessonId: null,
+      updatedAt: new Date().toISOString()
+    };
+    LearningState.saveLearningState(oldState);
+    const state = LearningState.getLearningState();
+    ok(Array.isArray(state.weaknesses) && state.weaknesses.length === 0, "weak-state 7: old state without weaknesses auto-filled", () => state.weaknesses);
+  }
+
+  // 重置状态，避免污染后续用例
+  LearningState.resetLearningState();
+}
+console.log("✅ LearningState weaknesses persistence passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────

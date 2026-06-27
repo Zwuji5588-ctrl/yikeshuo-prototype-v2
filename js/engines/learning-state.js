@@ -17,6 +17,7 @@
     pendingRescuePacks: [],
     completedRescuePacks: [],
     lightReviews: [],
+    weaknesses: [],
     lastRecommendedLessonId: null,
     updatedAt: null
   };
@@ -70,6 +71,7 @@
       pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? [...src.pendingRescuePacks] : [],
       completedRescuePacks: Array.isArray(src.completedRescuePacks) ? [...src.completedRescuePacks] : [],
       lightReviews: Array.isArray(src.lightReviews) ? [...src.lightReviews] : [],
+      weaknesses: Array.isArray(src.weaknesses) ? src.weaknesses.map((w) => ({ ...w })) : [],
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
       updatedAt: src.updatedAt ?? null
     };
@@ -138,6 +140,61 @@
     "rescue_pack_pre_a1_005_thank_you": ["chunk_thank_you"]
   };
 
+  // ── weaknesses 写入 helper ──
+  // 去重规则：type + id + relatedLessonId
+  // passed/mastered → 移除 relatedLessonId === lessonId 的弱点（避免旧弱点残留）
+  // partial/failed  → 添加/更新 incomingWeaknesses，已存在则更新 severity / updatedAt / status=active
+  function weaknessesKey(w) {
+    return `${w.type}::${w.id}::${w.relatedLessonId || ""}`;
+  }
+
+  function applyWeaknesses(state, incomingWeaknesses, lessonId, status) {
+    if (!Array.isArray(state.weaknesses)) state.weaknesses = [];
+
+    // passed/mastered：清理本课相关的 weaknesses
+    if (status === "passed" || status === "mastered") {
+      state.weaknesses = state.weaknesses.filter((w) => w.relatedLessonId !== lessonId);
+      return;
+    }
+
+    // partial/failed：添加/更新 weaknesses（去重 type+id+relatedLessonId）
+    const incoming = Array.isArray(incomingWeaknesses) ? incomingWeaknesses : [];
+    const now = new Date().toISOString();
+    const existingMap = new Map();
+    state.weaknesses.forEach((w) => { existingMap.set(weaknessesKey(w), w); });
+
+    incoming.forEach((w) => {
+      if (!w || !w.type || !w.id) return;
+      const key = weaknessesKey(w);
+      const existing = existingMap.get(key);
+      if (existing) {
+        existing.severity = w.severity || existing.severity;
+        existing.label = w.label || existing.label;
+        existing.source = w.source || existing.source;
+        existing.relatedChunkId = w.relatedChunkId || existing.relatedChunkId;
+        existing.recommendationType = w.recommendationType || existing.recommendationType;
+        existing.status = "active";
+        existing.updatedAt = now;
+      } else {
+        const newW = {
+          type: w.type,
+          id: w.id,
+          label: w.label || "",
+          severity: w.severity || "low",
+          source: w.source || "course_output",
+          relatedLessonId: w.relatedLessonId || lessonId,
+          relatedChunkId: w.relatedChunkId || null,
+          recommendationType: w.recommendationType || null,
+          status: "active",
+          createdAt: now,
+          updatedAt: now
+        };
+        existingMap.set(key, newW);
+        state.weaknesses.push(newW);
+      }
+    });
+  }
+
   // ── 课程结果写入 ──
   // 接受 CourseEngine.complete() 的输出，归一化后写入 learningState
   function recordLessonResult(result) {
@@ -192,6 +249,13 @@
       }
     }
 
+    // 兼容：如果传入 result.weaknesses，也保存；passed/mastered 时清理本课 weaknesses
+    if (Array.isArray(result.weaknesses) && result.weaknesses.length) {
+      applyWeaknesses(state, result.weaknesses, lessonId, status);
+    } else if (["passed", "mastered"].includes(status)) {
+      applyWeaknesses(state, [], lessonId, status);
+    }
+
     saveLearningState(state);
     return lessonResult;
   }
@@ -232,9 +296,14 @@
     state.lessonResults[lessonId] = lessonResult;
 
     if (isPass) {
-      // passed / mastered：完成课程，不新增弱点 / 强化
+      // passed / mastered：完成课程，清理本课弱点 / 强化 / 弱 chunk
       uniqPushString(state.completedLessons, lessonId);
       state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
+      const rescueMap = getRescuePackForLesson(lessonId);
+      if (rescueMap) {
+        state.weakChunks = state.weakChunks.filter((id) => id !== rescueMap.chunkId);
+        state.pendingRescuePacks = state.pendingRescuePacks.filter((t) => t.lessonId !== lessonId);
+      }
     } else {
       // partial / failed：不完成课程，记录弱点 + 强化任务（去重）
       uniqPushString(state.weakLessons, lessonId);
@@ -252,6 +321,11 @@
         });
       }
     }
+
+    // 保存 AssessmentEngine 输出的更细 weaknesses
+    // 优先从 courseResult.assessmentResult.weaknesses 读取；兼容 courseResult.weaknesses
+    const assessmentWeaknesses = courseResult.assessmentResult?.weaknesses || courseResult.weaknesses || [];
+    applyWeaknesses(state, assessmentWeaknesses, lessonId, status);
 
     saveLearningState(state);
     return state.lessonResults[lessonId];
@@ -335,6 +409,8 @@
     if (chunkIds.length) {
       state.weakChunks = state.weakChunks.filter((id) => !chunkIds.includes(id));
       state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId && chunkIds.includes(t.chunkId)));
+      // 同步清理 weaknesses 中 relatedChunkId 对应的弱点
+      state.weaknesses = state.weaknesses.filter((w) => !(w.relatedChunkId && chunkIds.includes(w.relatedChunkId)));
     }
     saveLearningState(state);
     return state.completedRescuePacks.find((t) => t && (t.id === taskId || t.taskId === taskId));
@@ -346,6 +422,8 @@
     const state = getLearningState();
     state.weakChunks = state.weakChunks.filter((id) => id !== chunkId);
     state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId === chunkId));
+    // 同步清理 weaknesses 中 relatedChunkId 对应的弱点
+    state.weaknesses = state.weaknesses.filter((w) => w.relatedChunkId !== chunkId);
     saveLearningState(state);
   }
 
