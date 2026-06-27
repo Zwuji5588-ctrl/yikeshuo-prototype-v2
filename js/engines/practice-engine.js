@@ -437,6 +437,104 @@
     };
   }
 
+  // ── 到期 completed 记录重新推荐 helper ──
+  // 注意：completed 记录是历史记录，不是 pending 任务
+  // 只有有合法 dueAt 且到期的 completed 记录才进入推荐队列
+  // 没有 dueAt / invalid dueAt 的旧数据不重新推荐
+
+  function getDueCompletedRescuePacks(learningState, now = new Date()) {
+    const completed = Array.isArray(learningState?.completedRescuePacks) ? learningState.completedRescuePacks : [];
+    const pendingIds = (Array.isArray(learningState?.pendingRescuePacks) ? learningState.pendingRescuePacks : [])
+      .map((t) => (typeof t === "string" ? t : t?.id || t?.taskId))
+      .filter(Boolean);
+    return completed.filter((item) => {
+      if (!item || typeof item !== "object") return false;
+      if (item.status !== "completed") return false;
+      if (!item.id || !item.dueAt) return false;
+      const dueTime = Date.parse(item.dueAt);
+      if (Number.isNaN(dueTime)) return false;
+      if (dueTime > now.getTime()) return false;
+      if (pendingIds.includes(item.id)) return false; // 不与 pending 重复
+      return true;
+    });
+  }
+
+  function getDueCompletedLightReviews(learningState, now = new Date()) {
+    const reviews = Array.isArray(learningState?.lightReviews) ? learningState.lightReviews : [];
+    const weak = Array.isArray(learningState?.weakChunks) ? learningState.weakChunks : [];
+    return reviews.filter((item) => {
+      if (!item || typeof item !== "object") return false;
+      if (item.status !== "completed") return false;
+      if (!item.dueAt) return false;
+      const dueTime = Date.parse(item.dueAt);
+      if (Number.isNaN(dueTime)) return false;
+      if (dueTime > now.getTime()) return false;
+      const chunkId = item.chunkId || item.relatedChunkId;
+      if (chunkId && weak.includes(chunkId)) return false; // 已由 active light_review 处理
+      return true;
+    });
+  }
+
+  function buildCompletedRescuePackRec(record) {
+    const taskId = record.id;
+    const meta = RESCUE_PACK_META[taskId] || {};
+    const relatedLessonId = meta.lessonId || record.lessonId || null;
+    const relatedChunkId = meta.chunkId || (record.chunkIds?.[0]) || record.chunkId || null;
+    const priority = getSchedulePriority(record, 90);
+    return {
+      id: `recommend_completed_${taskId}`,
+      type: "rescue_pack",
+      title: meta.title || record.title || "到期强化复习",
+      subtitle: meta.subtitle || "到期强化复习",
+      reason: "这个强化任务已经到复习时间了，建议再练一次。",
+      priority,
+      source: "completed_schedule",
+      actionLabel: "继续练习",
+      targetType: "practice",
+      targetId: taskId,
+      relatedLessonId,
+      relatedChunkId,
+      dueAt: record.dueAt || null,
+      nextReviewAt: record.nextReviewAt || null,
+      scheduleStatus: "due",
+      expectedOutcome: "完成后会更新下一次复习时间。",
+      // 兼容旧字段
+      taskId,
+      lessonId: relatedLessonId,
+      chunkId: relatedChunkId
+    };
+  }
+
+  function buildCompletedLightReviewRec(record) {
+    const chunkId = record.chunkId || record.relatedChunkId;
+    const taskId = record.id || (`light_review_${chunkId}`);
+    // 复用 ReinforcementEngine 的元数据获取 title / lessonId
+    const task = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
+    const priority = getSchedulePriority(record, 70);
+    return {
+      id: `recommend_completed_${taskId}`,
+      type: "light_review",
+      title: task?.title || record.title || "到期轻复习",
+      subtitle: "到期轻复习",
+      reason: "这个表达已经到复习时间了，建议轻量复习一次。",
+      priority,
+      source: "completed_schedule",
+      actionLabel: "开始复习",
+      targetType: "practice",
+      targetId: taskId,
+      relatedLessonId: task?.lessonId || record.lessonId || null,
+      relatedChunkId: chunkId,
+      dueAt: record.dueAt || null,
+      nextReviewAt: record.nextReviewAt || null,
+      scheduleStatus: "due",
+      expectedOutcome: "完成后会更新下一次复习时间。",
+      // 兼容旧字段
+      taskId,
+      lessonId: task?.lessonId || record.lessonId || null,
+      chunkId
+    };
+  }
+
   // ── weaknesses → 真实推荐 helper ──
   // 读取 learningState.weaknesses 中 status !== "resolved" 的弱点
   // status 缺失视为 active（兼容旧数据）
@@ -519,7 +617,7 @@
     const weak = Array.isArray(state.weakChunks) ? state.weakChunks : [];
     const recs = [];
 
-    // 1) rescue_pack（最高优先级主推荐；仅 due 的加入推荐）
+    // 1) pending rescue_pack（priority 100；最高优先级主推荐；仅 due 的加入推荐）
     // 兼容字符串 id（老数据无 dueAt，视为 due）和对象（读取 dueAt / priority）
     const dueRescuePacks = pending
       .map((task) => (typeof task === "string" ? { id: task } : task))
@@ -531,7 +629,15 @@
     dueRescuePacks.forEach((task) => recs.push(buildRescuePackRec(task)));
     const hasDueRescuePack = dueRescuePacks.length > 0;
 
-    // 2) light_review（仅当无 due rescue_pack；每个 weakChunk 生成一条，仅 due 的加入）
+    // 2) due completed rescue_pack（priority 90；到期复习，仅当无 due pending rescue_pack）
+    let hasDueCompletedRescuePack = false;
+    if (!hasDueRescuePack) {
+      const dueCompleted = getDueCompletedRescuePacks(state);
+      dueCompleted.forEach((record) => recs.push(buildCompletedRescuePackRec(record)));
+      hasDueCompletedRescuePack = dueCompleted.length > 0;
+    }
+
+    // 3) active weakChunks light_review（priority 80；仅当无 due pending rescue_pack）
     if (!hasDueRescuePack) {
       weak.forEach((chunkId) => {
         const task = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
@@ -542,7 +648,21 @@
       });
     }
 
-    // 3) pronunciation / vocabulary / grammar（来自 active weaknesses，仅当无 due rescue_pack）
+    // 4) due completed light_review（priority 70；到期复习，仅当无 due pending rescue_pack）
+    let dueCompletedLightCount = 0;
+    if (!hasDueRescuePack) {
+      const dueCompletedLight = getDueCompletedLightReviews(state);
+      dueCompletedLight.forEach((record) => {
+        const chunkId = record.chunkId || record.relatedChunkId;
+        const taskId = record.id || (`light_review_${chunkId}`);
+        // 跳过已生成的同 taskId
+        if (recs.some((r) => r.taskId === taskId)) return;
+        recs.push(buildCompletedLightReviewRec(record));
+        dueCompletedLightCount++;
+      });
+    }
+
+    // 5) pronunciation / vocabulary / grammar（priority 60/50/40；来自 active weaknesses，仅当无 due pending rescue_pack）
     if (!hasDueRescuePack) {
       const weaknesses = getActiveWeaknesses(state);
       weaknesses.forEach((w) => {
@@ -551,7 +671,7 @@
       });
     }
 
-    // 4) default（仅当无 due rescue_pack 且无 weakChunks）
+    // 6) default（priority 10；仅当无 due pending rescue_pack 且无 weakChunks）
     if (!hasDueRescuePack && weak.length === 0) {
       recs.push(buildDefaultRec());
     }
@@ -559,9 +679,10 @@
     // 按 priority 降序稳定排序
     recs.sort((a, b) => b.priority - a.priority);
 
-    // 无弱点场景：无 due rescue_pack、无 weakChunks、无 active typed weaknesses 时，强制 default 第一
-    // 有真实 pronunciation/vocabulary/grammar weaknesses 时，它们排在 default 前面
-    if (!hasDueRescuePack && weak.length === 0) {
+    // 无弱点场景：无 due rescue_pack、无 due completed rescue_pack、无 weakChunks、
+    // 无 due completed light_review、无 active typed weaknesses 时，强制 default 第一
+    // 有真实 pronunciation/vocabulary/grammar weaknesses 或到期 completed 记录时，它们排在 default 前面
+    if (!hasDueRescuePack && !hasDueCompletedRescuePack && weak.length === 0 && dueCompletedLightCount === 0) {
       const typedWeaknesses = getActiveWeaknesses(state).filter((w) =>
         w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar"
       );

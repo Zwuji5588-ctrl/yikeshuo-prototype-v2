@@ -2117,6 +2117,249 @@ console.log("✅ LearningState completion scheduling updates passed");
 }
 console.log("✅ LearningState review intervals by type passed");
 
+// ── 五点七、PracticeEngine 到期 completed 重新推荐 MVP ─────────────────────
+// 验证 completedRescuePacks / lightReviews 到期后重新进入推荐队列
+{
+  const now = new Date();
+  const past = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const future = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+
+  function emptyState() {
+    return {
+      version: 1,
+      completedLessons: [],
+      lessonResults: {},
+      weakChunks: [],
+      weakLessons: [],
+      pendingRescuePacks: [],
+      completedRescuePacks: [],
+      lightReviews: [],
+      weaknesses: [],
+      lastRecommendedLessonId: null,
+      updatedAt: null
+    };
+  }
+
+  // 1) due completed rescue_pack 重新推荐
+  {
+    const state = emptyState();
+    state.completedRescuePacks = [{
+      id: "rescue_pack_pre_a1_005_thank_you",
+      type: "rescue_pack",
+      status: "completed",
+      dueAt: past,
+      nextReviewAt: past,
+      attemptCount: 1,
+      chunkIds: ["chunk_thank_you"],
+      lessonId: "pre-a1-005"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs.length > 0, "dc 1: has recommendations", () => recs.length);
+    ok(recs[0].type === "rescue_pack", "dc 1: first type rescue_pack", () => recs[0]?.type);
+    ok(recs[0].source === "completed_schedule", "dc 1: source completed_schedule", () => recs[0]?.source);
+    ok(recs[0].scheduleStatus === "due", "dc 1: scheduleStatus due", () => recs[0]?.scheduleStatus);
+    ok(recs[0].taskId === "rescue_pack_pre_a1_005_thank_you", "dc 1: taskId", () => recs[0]?.taskId);
+    ok(recs[0].priority === 90, "dc 1: priority 90", () => recs[0]?.priority);
+    ok(Boolean(recs[0].dueAt), "dc 1: dueAt exists", () => recs[0]?.dueAt);
+    ok(recs[0].targetId === "rescue_pack_pre_a1_005_thank_you", "dc 1: targetId", () => recs[0]?.targetId);
+  }
+
+  // 2) future completed rescue_pack 不推荐
+  {
+    const state = emptyState();
+    state.completedRescuePacks = [{
+      id: "rescue_pack_pre_a1_005_thank_you",
+      type: "rescue_pack",
+      status: "completed",
+      dueAt: future,
+      nextReviewAt: future,
+      attemptCount: 1,
+      chunkIds: ["chunk_thank_you"],
+      lessonId: "pre-a1-005"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "default", "dc 2: first default", () => recs[0]?.type);
+    ok(!recs.some((r) => r.type === "rescue_pack" && r.source === "completed_schedule"), "dc 2: no completed rescue_pack", () => recs.map(r => r.type));
+  }
+
+  // 3) completed rescue_pack 无 dueAt 不推荐
+  {
+    const state = emptyState();
+    state.completedRescuePacks = [{
+      id: "rescue_pack_pre_a1_005_thank_you",
+      type: "rescue_pack",
+      status: "completed",
+      attemptCount: 1,
+      chunkIds: ["chunk_thank_you"],
+      lessonId: "pre-a1-005"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "default", "dc 3: first default", () => recs[0]?.type);
+    ok(!recs.some((r) => r.source === "completed_schedule"), "dc 3: no completed_schedule", () => recs.map(r => r.source));
+  }
+
+  // 4) completed rescue_pack invalid dueAt 不推荐
+  {
+    const state = emptyState();
+    state.completedRescuePacks = [{
+      id: "rescue_pack_pre_a1_005_thank_you",
+      type: "rescue_pack",
+      status: "completed",
+      dueAt: "bad-date",
+      nextReviewAt: "bad-date",
+      attemptCount: 1,
+      chunkIds: ["chunk_thank_you"],
+      lessonId: "pre-a1-005"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "default", "dc 4: first default", () => recs[0]?.type);
+    ok(!recs.some((r) => r.source === "completed_schedule"), "dc 4: no completed_schedule", () => recs.map(r => r.source));
+  }
+
+  // 5) pending rescue_pack 高于 due completed rescue_pack
+  {
+    const state = emptyState();
+    state.pendingRescuePacks = ["rescue_pack_pre_a1_004_i_want"];
+    state.completedRescuePacks = [{
+      id: "rescue_pack_pre_a1_005_thank_you",
+      type: "rescue_pack",
+      status: "completed",
+      dueAt: past,
+      nextReviewAt: past,
+      attemptCount: 1,
+      chunkIds: ["chunk_thank_you"],
+      lessonId: "pre-a1-005"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "rescue_pack", "dc 5: first rescue_pack", () => recs[0]?.type);
+    ok(recs[0].source === "pending_rescue_pack", "dc 5: source pending_rescue_pack", () => recs[0]?.source);
+    ok(recs[0].priority === 100, "dc 5: priority 100", () => recs[0]?.priority);
+    ok(recs[0].taskId === "rescue_pack_pre_a1_004_i_want", "dc 5: taskId pending", () => recs[0]?.taskId);
+  }
+
+  // 6) due completed light_review 重新推荐
+  {
+    const state = emptyState();
+    state.lightReviews = [{
+      id: "light_review_chunk_thank_you",
+      type: "light_review",
+      status: "completed",
+      dueAt: past,
+      nextReviewAt: past,
+      attemptCount: 1,
+      chunkId: "chunk_thank_you",
+      relatedChunkId: "chunk_thank_you"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs.length > 0, "dc 6: has recommendations", () => recs.length);
+    ok(recs[0].type === "light_review", "dc 6: first type light_review", () => recs[0]?.type);
+    ok(recs[0].source === "completed_schedule", "dc 6: source completed_schedule", () => recs[0]?.source);
+    ok(recs[0].scheduleStatus === "due", "dc 6: scheduleStatus due", () => recs[0]?.scheduleStatus);
+    ok(recs[0].taskId === "light_review_chunk_thank_you", "dc 6: taskId", () => recs[0]?.taskId);
+    ok(recs[0].priority === 70, "dc 6: priority 70", () => recs[0]?.priority);
+  }
+
+  // 7) future completed light_review 不推荐
+  {
+    const state = emptyState();
+    state.lightReviews = [{
+      id: "light_review_chunk_thank_you",
+      type: "light_review",
+      status: "completed",
+      dueAt: future,
+      nextReviewAt: future,
+      attemptCount: 1,
+      chunkId: "chunk_thank_you",
+      relatedChunkId: "chunk_thank_you"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "default", "dc 7: first default", () => recs[0]?.type);
+    ok(!recs.some((r) => r.source === "completed_schedule"), "dc 7: no completed_schedule", () => recs.map(r => r.source));
+  }
+
+  // 8) active weakChunks light_review 高于 due completed light_review
+  {
+    const state = emptyState();
+    state.weakChunks = ["chunk_i_want"];
+    state.lightReviews = [{
+      id: "light_review_chunk_thank_you",
+      type: "light_review",
+      status: "completed",
+      dueAt: past,
+      nextReviewAt: past,
+      attemptCount: 1,
+      chunkId: "chunk_thank_you",
+      relatedChunkId: "chunk_thank_you"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "light_review", "dc 8: first light_review", () => recs[0]?.type);
+    ok(recs[0].source === "weak_chunk", "dc 8: source weak_chunk", () => recs[0]?.source);
+    ok(recs[0].priority === 80, "dc 8: priority 80", () => recs[0]?.priority);
+    ok(recs[0].chunkId === "chunk_i_want", "dc 8: chunkId chunk_i_want", () => recs[0]?.chunkId);
+  }
+
+  // 9) due completed light_review 高于 typed weaknesses
+  {
+    const state = emptyState();
+    state.lightReviews = [{
+      id: "light_review_chunk_thank_you",
+      type: "light_review",
+      status: "completed",
+      dueAt: past,
+      nextReviewAt: past,
+      attemptCount: 1,
+      chunkId: "chunk_thank_you",
+      relatedChunkId: "chunk_thank_you"
+    }];
+    state.weaknesses = [{
+      type: "pronunciation",
+      id: "phonetics_th",
+      label: "th 发音",
+      severity: "low",
+      relatedLessonId: "pre-a1-005",
+      relatedChunkId: "chunk_thank_you",
+      recommendationType: "pronunciation",
+      status: "active"
+    }];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "light_review", "dc 9: first light_review", () => recs[0]?.type);
+    ok(recs[0].source === "completed_schedule", "dc 9: source completed_schedule", () => recs[0]?.source);
+    ok(recs[0].priority === 70, "dc 9: priority 70", () => recs[0]?.priority);
+    const pronunciationIdx = recs.findIndex((r) => r.type === "pronunciation");
+    ok(pronunciationIdx > 0, "dc 9: pronunciation after light_review", () => pronunciationIdx);
+  }
+
+  // 10) completed old string 不推荐且不报错
+  {
+    const state = emptyState();
+    state.completedRescuePacks = ["rescue_pack_pre_a1_005_thank_you"];
+    state.lightReviews = ["light_review_chunk_thank_you"];
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0].type === "default", "dc 10: first default", () => recs[0]?.type);
+    ok(!recs.some((r) => r.source === "completed_schedule"), "dc 10: no completed_schedule", () => recs.map(r => r.source));
+  }
+
+  // 11) getTopRecommendation 一致
+  {
+    const state = emptyState();
+    state.completedRescuePacks = [{
+      id: "rescue_pack_pre_a1_005_thank_you",
+      type: "rescue_pack",
+      status: "completed",
+      dueAt: past,
+      nextReviewAt: past,
+      attemptCount: 1,
+      chunkIds: ["chunk_thank_you"],
+      lessonId: "pre-a1-005"
+    }];
+    const top = PracticeEngine.getTopRecommendation(state);
+    const first = PracticeEngine.getRecommendations(state)[0];
+    ok(Boolean(top), "dc 11: top exists", () => top);
+    ok(top?.id === first?.id && top?.type === first?.type, "dc 11: top === first", () => ({ top: top?.id, first: first?.id }));
+  }
+}
+console.log("✅ PracticeEngine due completed reviews passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────
