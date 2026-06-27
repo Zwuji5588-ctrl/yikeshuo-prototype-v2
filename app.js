@@ -523,6 +523,87 @@ function renderTodayRecommendations() {
   }
 }
 
+/* ── 阶段完成：接入 StageEngine.getStageAdvanceResult(learningState) ──
+ * 当 Pre-A1 五课完成、mastery 足够、无弱点时，直接替换首页 hero-card 内容为阶段完成信息。
+ * canAdvance === false 时恢复 hero-card 原始内容。
+ */
+let stageAdvanceView = null; // null | "complete" | "placeholder"
+let stageAdvanceResult = null;
+let heroBodyOriginalHTML = null;
+
+function renderStageAdvanceCard() {
+  const learningState = window.LearningState?.getLearningState?.() || {};
+  const result = window.StageEngine?.getStageAdvanceResult?.(learningState);
+  const heroBody = document.querySelector(".page-home .hero-card .hero-body");
+  if (!heroBody) return;
+
+  if (!result || !result.canAdvance) {
+    // 恢复原始 hero-card 内容
+    if (heroBodyOriginalHTML !== null) {
+      heroBody.innerHTML = heroBodyOriginalHTML;
+      heroBodyOriginalHTML = null;
+    }
+    stageAdvanceView = null;
+    stageAdvanceResult = null;
+    return;
+  }
+
+  // 首次进入阶段完成：保存原始内容
+  if (heroBodyOriginalHTML === null) {
+    heroBodyOriginalHTML = heroBody.innerHTML;
+  }
+
+  stageAdvanceResult = result;
+  stageAdvanceView = "complete";
+  paintStageAdvanceCard();
+}
+
+function paintStageAdvanceCard() {
+  const heroBody = document.querySelector(".page-home .hero-card .hero-body");
+  if (!heroBody || !stageAdvanceResult) return;
+
+  let label, title, desc, btnLabel, nextView;
+  if (stageAdvanceView === "complete") {
+    label = "阶段完成";
+    title = stageAdvanceResult.title;
+    desc = stageAdvanceResult.message;
+    btnLabel = stageAdvanceResult.actionLabel || "查看下一阶段";
+    nextView = "placeholder";
+  } else if (stageAdvanceView === "placeholder" && stageAdvanceResult.nextStage) {
+    const ns = stageAdvanceResult.nextStage;
+    label = "下一阶段";
+    title = ns.stageName;
+    desc = ns.unitName + " · " + (ns.reason || "下一阶段内容即将开放");
+    btnLabel = "知道了";
+    nextView = "complete";
+  } else {
+    return;
+  }
+
+  heroBody.innerHTML = "";
+  const meta = document.createElement("div");
+  meta.className = "hero-meta";
+  const level = document.createElement("span");
+  level.className = "hero-meta-level";
+  level.textContent = label;
+  meta.appendChild(level);
+  const titleEl = document.createElement("h2");
+  titleEl.className = "hero-title";
+  titleEl.textContent = title;
+  const descEl = document.createElement("p");
+  descEl.className = "hero-desc";
+  descEl.textContent = desc;
+  const btn = document.createElement("button");
+  btn.className = "hero-cta";
+  btn.type = "button";
+  btn.textContent = btnLabel;
+  btn.addEventListener("click", () => {
+    stageAdvanceView = nextView;
+    paintStageAdvanceCard();
+  });
+  heroBody.append(meta, titleEl, descEl, btn);
+}
+
 function goTodayRecommendation() {
   const rec = todayRecCurrent;
   if (!rec) { goCurrentReinforcementTask(); return; }
@@ -1051,6 +1132,9 @@ function syncHomeProgress() {
   } catch {}
 
   renderHomeLearningPath(levelContentMap[getUserLevel()] || levelContentMap["Pre-A1"], UserState.build());
+
+  // 阶段完成卡片：如果 canAdvance，在 hero-card 下方插入阶段完成结果
+  renderStageAdvanceCard();
 }
 
 /* 进入首页时刷新数据 */
