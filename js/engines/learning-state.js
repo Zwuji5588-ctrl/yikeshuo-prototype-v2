@@ -140,11 +140,34 @@
     "rescue_pack_pre_a1_005_thank_you": ["chunk_thank_you"]
   };
 
-  // ── 完成调度 helper（MVP：固定 1 天后复习，不做 SM-2 / easeFactor）──
+  // ── 完成调度 helper（MVP：固定间隔规则表，不做 SM-2 / easeFactor）──
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-  function createNextReviewSchedule(previous = {}, now = new Date()) {
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  const TWO_DAYS_MS = 2 * ONE_DAY_MS;
+
+  // 不同类型弱点使用不同间隔（毫秒）
+  const REVIEW_INTERVALS = {
+    expression: ONE_DAY_MS,
+    pronunciation: SIX_HOURS_MS,
+    vocabulary: ONE_DAY_MS,
+    grammar: TWO_DAYS_MS,
+    rescue_pack: ONE_DAY_MS,
+    light_review: ONE_DAY_MS,
+    default: ONE_DAY_MS
+  };
+
+  function getReviewIntervalMs(typeOrRecord) {
+    const type =
+      typeof typeOrRecord === "string"
+        ? typeOrRecord
+        : typeOrRecord?.type || typeOrRecord?.recommendationType || "default";
+    return REVIEW_INTERVALS[type] || REVIEW_INTERVALS.default;
+  }
+
+  function createNextReviewSchedule(previous = {}, now = new Date(), typeOrRecord = previous) {
+    const intervalMs = getReviewIntervalMs(typeOrRecord);
     const nowIso = now.toISOString();
-    const nextIso = new Date(now.getTime() + ONE_DAY_MS).toISOString();
+    const nextIso = new Date(now.getTime() + intervalMs).toISOString();
     const previousAttemptCount = typeof previous?.attemptCount === "number" ? previous.attemptCount : 0;
     return {
       attemptCount: previousAttemptCount + 1,
@@ -153,8 +176,14 @@
       updatedAt: nowIso,
       nextReviewAt: nextIso,
       dueAt: nextIso,
-      status: "completed"
+      status: "completed",
+      reviewIntervalMs: intervalMs
     };
+  }
+
+  // 公开 helper：按类型创建复习调度（供验证和后续扩展使用）
+  function createReviewScheduleForType(type, previous = {}, now = new Date()) {
+    return createNextReviewSchedule(previous, now, type);
   }
 
   // 升级旧字符串为对象（兼容老数据）
@@ -475,7 +504,7 @@
 
     // 写入/更新 completed light_review 调度记录
     const taskId = `light_review_${chunkId}`;
-    const schedule = createNextReviewSchedule({ attemptCount: previousAttemptCount });
+    const schedule = createNextReviewSchedule({ attemptCount: previousAttemptCount }, new Date(), "light_review");
     const record = {
       id: taskId,
       type: "light_review",
@@ -557,6 +586,9 @@
     getPendingRescuePacks,
     getWeakChunks,
     getCompletedLessons,
-    getLessonResult
+    getLessonResult,
+    getReviewIntervalMs,
+    createReviewScheduleForType,
+    REVIEW_INTERVALS
   };
 })();

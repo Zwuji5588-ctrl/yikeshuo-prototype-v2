@@ -2018,6 +2018,105 @@ console.log("✅ LearningState weaknesses persistence passed");
 }
 console.log("✅ LearningState completion scheduling updates passed");
 
+// ── 五点六、LearningState 按类型间隔规则 MVP ───────────────────────────────
+// 验证不同类型弱点使用不同复习间隔
+{
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  const TWO_DAYS_MS = 2 * ONE_DAY_MS;
+
+  // 1) getReviewIntervalMs 规则
+  ok(LearningState.getReviewIntervalMs("expression") === ONE_DAY_MS, "iv 1: expression 24h", () => LearningState.getReviewIntervalMs("expression"));
+  ok(LearningState.getReviewIntervalMs("pronunciation") === SIX_HOURS_MS, "iv 1: pronunciation 6h", () => LearningState.getReviewIntervalMs("pronunciation"));
+  ok(LearningState.getReviewIntervalMs("vocabulary") === ONE_DAY_MS, "iv 1: vocabulary 24h", () => LearningState.getReviewIntervalMs("vocabulary"));
+  ok(LearningState.getReviewIntervalMs("grammar") === TWO_DAYS_MS, "iv 1: grammar 48h", () => LearningState.getReviewIntervalMs("grammar"));
+  ok(LearningState.getReviewIntervalMs("rescue_pack") === ONE_DAY_MS, "iv 1: rescue_pack 24h", () => LearningState.getReviewIntervalMs("rescue_pack"));
+  ok(LearningState.getReviewIntervalMs("light_review") === ONE_DAY_MS, "iv 1: light_review 24h", () => LearningState.getReviewIntervalMs("light_review"));
+  ok(LearningState.getReviewIntervalMs("unknown") === ONE_DAY_MS, "iv 1: unknown 24h", () => LearningState.getReviewIntervalMs("unknown"));
+  ok(LearningState.getReviewIntervalMs({ type: "pronunciation" }) === SIX_HOURS_MS, "iv 1: record.type pronunciation 6h", () => LearningState.getReviewIntervalMs({ type: "pronunciation" }));
+  ok(LearningState.getReviewIntervalMs({ recommendationType: "grammar" }) === TWO_DAYS_MS, "iv 1: record.recommendationType grammar 48h", () => LearningState.getReviewIntervalMs({ recommendationType: "grammar" }));
+
+  // 2) createReviewScheduleForType pronunciation（6h）
+  {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const sched = LearningState.createReviewScheduleForType("pronunciation", {}, now);
+    ok(sched.lastPracticedAt === "2026-01-01T00:00:00.000Z", "iv 2: lastPracticedAt", () => sched.lastPracticedAt);
+    ok(sched.nextReviewAt === "2026-01-01T06:00:00.000Z", "iv 2: nextReviewAt 6h later", () => sched.nextReviewAt);
+    ok(sched.dueAt === sched.nextReviewAt, "iv 2: dueAt === nextReviewAt", () => sched.dueAt);
+    ok(sched.reviewIntervalMs === SIX_HOURS_MS, "iv 2: reviewIntervalMs 6h", () => sched.reviewIntervalMs);
+    ok(sched.attemptCount === 1, "iv 2: attemptCount 1", () => sched.attemptCount);
+    ok(sched.status === "completed", "iv 2: status completed", () => sched.status);
+  }
+
+  // 3) createReviewScheduleForType grammar（48h）
+  {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const sched = LearningState.createReviewScheduleForType("grammar", {}, now);
+    ok(sched.nextReviewAt === "2026-01-03T00:00:00.000Z", "iv 3: nextReviewAt 2 days later", () => sched.nextReviewAt);
+    ok(sched.dueAt === sched.nextReviewAt, "iv 3: dueAt === nextReviewAt", () => sched.dueAt);
+    ok(sched.reviewIntervalMs === TWO_DAYS_MS, "iv 3: reviewIntervalMs 48h", () => sched.reviewIntervalMs);
+  }
+
+  // 4) attemptCount 兼容
+  {
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    const sched = LearningState.createReviewScheduleForType("vocabulary", { attemptCount: 2 }, now);
+    ok(sched.attemptCount === 3, "iv 4: attemptCount 3", () => sched.attemptCount);
+    ok(sched.nextReviewAt === "2026-01-02T00:00:00.000Z", "iv 4: nextReviewAt 1 day later", () => sched.nextReviewAt);
+  }
+
+  // 5) completeRescuePack 仍为 1 天后
+  {
+    LearningState.resetLearningState();
+    LearningState.saveLearningState({
+      version: 1,
+      completedLessons: [],
+      lessonResults: {},
+      weakChunks: ["chunk_thank_you"],
+      weakLessons: [],
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", lessonId: "pre-a1-005", chunkIds: ["chunk_thank_you"] }],
+      completedRescuePacks: [],
+      lightReviews: [],
+      weaknesses: [],
+      lastRecommendedLessonId: null,
+      updatedAt: null
+    });
+    const result = LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    ok(result?.reviewIntervalMs === ONE_DAY_MS, "iv 5: rescue_pack reviewIntervalMs 24h", () => result?.reviewIntervalMs);
+    const lastMs = Date.parse(result.lastPracticedAt);
+    const nextMs = Date.parse(result.nextReviewAt);
+    ok(nextMs - lastMs >= ONE_DAY_MS - 1000 && nextMs - lastMs <= ONE_DAY_MS + 1000, "iv 5: rescue_pack ~24h", () => nextMs - lastMs);
+    ok(result.dueAt === result.nextReviewAt, "iv 5: dueAt === nextReviewAt", () => result.dueAt);
+  }
+
+  // 6) resolveWeakChunk / light_review 仍为 1 天后
+  {
+    LearningState.resetLearningState();
+    LearningState.saveLearningState({
+      version: 1,
+      completedLessons: [],
+      lessonResults: {},
+      weakChunks: ["chunk_thank_you"],
+      weakLessons: [],
+      pendingRescuePacks: [],
+      completedRescuePacks: [],
+      lightReviews: [],
+      weaknesses: [],
+      lastRecommendedLessonId: null,
+      updatedAt: null
+    });
+    LearningState.resolveWeakChunk("chunk_thank_you");
+    const after = LearningState.getLearningState();
+    const rec = after.lightReviews.find((t) => t?.id === "light_review_chunk_thank_you");
+    ok(rec?.reviewIntervalMs === ONE_DAY_MS, "iv 6: light_review reviewIntervalMs 24h", () => rec?.reviewIntervalMs);
+    const lastMs = Date.parse(rec.lastPracticedAt);
+    const nextMs = Date.parse(rec.nextReviewAt);
+    ok(nextMs - lastMs >= ONE_DAY_MS - 1000 && nextMs - lastMs <= ONE_DAY_MS + 1000, "iv 6: light_review ~24h", () => nextMs - lastMs);
+    ok(rec.dueAt === rec.nextReviewAt, "iv 6: dueAt === nextReviewAt", () => rec.dueAt);
+  }
+}
+console.log("✅ LearningState review intervals by type passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────
