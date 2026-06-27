@@ -394,60 +394,6 @@
     };
   }
 
-  function buildPronunciationRec() {
-    return {
-      id: "recommend_pronunciation_th",
-      type: "pronunciation",
-      title: "练 thank 的 th 发音",
-      subtitle: "让 Thank you 更清楚",
-      reason: "Thank you 中的 th 会影响清晰度，建议单独练一次。",
-      priority: 60,
-      source: "pronunciation_weakness",
-      actionLabel: "开始练习",
-      targetType: "phonetics",
-      targetId: "phonetics_th",
-      relatedLessonId: null,
-      relatedChunkId: "chunk_thank_you",
-      expectedOutcome: "完成后能让 Thank you 发音更清楚。"
-    };
-  }
-
-  function buildVocabularyRec() {
-    return {
-      id: "recommend_vocabulary_basic_drinks",
-      type: "vocabulary",
-      title: "复习 3 个饮品词",
-      subtitle: "coffee / water / milk",
-      reason: "这些词是 Pre-A1 基础表达中的高频词。",
-      priority: 50,
-      source: "vocabulary_pool",
-      actionLabel: "开始练习",
-      targetType: "vocabulary",
-      targetId: "vocabulary_basic_drinks",
-      relatedLessonId: null,
-      relatedChunkId: null,
-      expectedOutcome: "完成后会巩固本阶段高频词。"
-    };
-  }
-
-  function buildGrammarRec() {
-    return {
-      id: "recommend_grammar_i_want",
-      type: "grammar",
-      title: "练 I want + 名词",
-      subtitle: "表达“我想要……”",
-      reason: "I want 后面可以接名词，用来表达自己想要的东西。",
-      priority: 40,
-      source: "grammar_focus",
-      actionLabel: "开始练习",
-      targetType: "grammar",
-      targetId: "grammar_i_want",
-      relatedLessonId: null,
-      relatedChunkId: "chunk_i_want",
-      expectedOutcome: "完成后能更熟练表达“我想要……”。"
-    };
-  }
-
   function buildDefaultRec() {
     return {
       id: "default_speaking_practice",
@@ -464,6 +410,82 @@
       relatedChunkId: null,
       expectedOutcome: "完成后保持今日练习节奏。"
     };
+  }
+
+  // ── weaknesses → 真实推荐 helper ──
+  // 读取 learningState.weaknesses 中 status !== "resolved" 的弱点
+  // status 缺失视为 active（兼容旧数据）
+  function getActiveWeaknesses(learningState) {
+    const list = Array.isArray(learningState?.weaknesses) ? learningState.weaknesses : [];
+    return list.filter((w) => !w.status || w.status === "active");
+  }
+
+  // 根据 weakness.type 生成 pronunciation / vocabulary / grammar 推荐
+  // expression 类型不在这里生成，保留给 weakChunks → light_review 逻辑
+  function createWeaknessRecommendation(weakness) {
+    if (!weakness) return null;
+    const type = weakness.type;
+    const id = weakness.id;
+    const label = weakness.label || id;
+    const relatedLessonId = weakness.relatedLessonId || null;
+    const relatedChunkId = weakness.relatedChunkId || null;
+
+    if (type === "pronunciation") {
+      return {
+        id: `pronunciation_${id}`,
+        type: "pronunciation",
+        title: `${label}专项`,
+        subtitle: `练一下 ${label}`,
+        reason: `检测到 ${label} 还需要加强。`,
+        priority: 60,
+        source: "weakness",
+        actionLabel: "开始练习",
+        targetType: "pronunciation",
+        targetId: id,
+        relatedLessonId,
+        relatedChunkId,
+        expectedOutcome: `完成后会帮助你改善 ${label}。`
+      };
+    }
+
+    if (type === "vocabulary") {
+      return {
+        id: `vocabulary_${id}`,
+        type: "vocabulary",
+        title: `${label} 单词复习`,
+        subtitle: `复习 ${label} 的意思和用法`,
+        reason: `检测到 ${label} 这个词还需要巩固。`,
+        priority: 50,
+        source: "weakness",
+        actionLabel: "开始复习",
+        targetType: "vocabulary",
+        targetId: id,
+        relatedLessonId,
+        relatedChunkId,
+        expectedOutcome: `完成后会帮助你巩固 ${label} 的理解和使用。`
+      };
+    }
+
+    if (type === "grammar") {
+      return {
+        id: `grammar_${id}`,
+        type: "grammar",
+        title: label,
+        subtitle: `练习 ${label} 的表达结构`,
+        reason: `检测到 ${label} 这个结构还需要巩固。`,
+        priority: 40,
+        source: "weakness",
+        actionLabel: "开始练习",
+        targetType: "grammar",
+        targetId: id,
+        relatedLessonId,
+        relatedChunkId,
+        expectedOutcome: `完成后会帮助你更稳定地使用 ${label}。`
+      };
+    }
+
+    // expression 或未知类型：不生成 typed 推荐
+    return null;
   }
 
   function getRecommendations(learningState) {
@@ -490,22 +512,16 @@
       });
     }
 
-    // 3) pronunciation（仅当无 pending，且 weakChunks 含 chunk_thank_you）
-    if (pending.length === 0 && weak.includes("chunk_thank_you")) {
-      recs.push(buildPronunciationRec());
-    }
-
-    // 4) vocabulary（仅当无 pending）
+    // 3) pronunciation / vocabulary / grammar（来自 active weaknesses，仅当无 pending）
     if (pending.length === 0) {
-      recs.push(buildVocabularyRec());
+      const weaknesses = getActiveWeaknesses(state);
+      weaknesses.forEach((w) => {
+        const rec = createWeaknessRecommendation(w);
+        if (rec) recs.push(rec);
+      });
     }
 
-    // 5) grammar（仅当无 pending）
-    if (pending.length === 0) {
-      recs.push(buildGrammarRec());
-    }
-
-    // 6) default（仅当无 pending 且无 weakChunks，主推荐）
+    // 4) default（仅当无 pending 且无 weakChunks）
     if (pending.length === 0 && weak.length === 0) {
       recs.push(buildDefaultRec());
     }
@@ -513,12 +529,18 @@
     // 按 priority 降序稳定排序
     recs.sort((a, b) => b.priority - a.priority);
 
-    // 无弱点场景：强制 default 排第一，避免 vocabulary/grammar 排在 default 前影响 UI
+    // 无弱点场景：无 pending、无 weakChunks、无 active typed weaknesses 时，强制 default 第一
+    // 有真实 pronunciation/vocabulary/grammar weaknesses 时，它们排在 default 前面
     if (pending.length === 0 && weak.length === 0) {
-      const defaultIdx = recs.findIndex((r) => r.type === "default");
-      if (defaultIdx > 0) {
-        const [defaultRec] = recs.splice(defaultIdx, 1);
-        recs.unshift(defaultRec);
+      const typedWeaknesses = getActiveWeaknesses(state).filter((w) =>
+        w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar"
+      );
+      if (typedWeaknesses.length === 0) {
+        const defaultIdx = recs.findIndex((r) => r.type === "default");
+        if (defaultIdx > 0) {
+          const [defaultRec] = recs.splice(defaultIdx, 1);
+          recs.unshift(defaultRec);
+        }
       }
     }
 
