@@ -140,6 +140,30 @@
     "rescue_pack_pre_a1_005_thank_you": ["chunk_thank_you"]
   };
 
+  // ── 完成调度 helper（MVP：固定 1 天后复习，不做 SM-2 / easeFactor）──
+  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+  function createNextReviewSchedule(previous = {}, now = new Date()) {
+    const nowIso = now.toISOString();
+    const nextIso = new Date(now.getTime() + ONE_DAY_MS).toISOString();
+    const previousAttemptCount = typeof previous?.attemptCount === "number" ? previous.attemptCount : 0;
+    return {
+      attemptCount: previousAttemptCount + 1,
+      lastPracticedAt: nowIso,
+      completedAt: nowIso,
+      updatedAt: nowIso,
+      nextReviewAt: nextIso,
+      dueAt: nextIso,
+      status: "completed"
+    };
+  }
+
+  // 升级旧字符串为对象（兼容老数据）
+  function upgradeToStringlessRecord(item, defaultId) {
+    if (typeof item === "string") return { id: item };
+    if (item && typeof item === "object") return item;
+    return defaultId ? { id: defaultId } : item;
+  }
+
   // ── weaknesses 写入 helper ──
   // 去重规则：type + id + relatedLessonId
   // passed/mastered → 移除 relatedLessonId === lessonId 的弱点（避免旧弱点残留）
@@ -394,21 +418,36 @@
       removed = state.pendingRescuePacks[idx];
       state.pendingRescuePacks.splice(idx, 1);
     }
-    if (findTaskIndex(state.completedRescuePacks, taskId) === -1) {
-      state.completedRescuePacks.push({
-        id: taskId,
-        type: removed?.type || "rescue_pack",
-        lessonId: removed?.lessonId || null,
-        chunkIds: removed?.chunkIds || [],
-        completedAt: new Date().toISOString()
-      });
-    }
+
     // 完成强化/复习后清理对应 weakChunk，避免立刻又推荐同一 light_review
     // pending 里有 chunkIds 时用它；light_review 路由（不在 pending）用 RESCUE_PACK_CHUNKS 兜底
     const chunkIds = (removed?.chunkIds && removed.chunkIds.length) ? removed.chunkIds : (RESCUE_PACK_CHUNKS[taskId] || []);
+
+    // 读取现有 completedRescuePacks 记录（用于 attemptCount 继承 + 旧字符串兼容）
+    // 先把旧字符串升级为对象
+    state.completedRescuePacks = state.completedRescuePacks.map((t) => upgradeToStringlessRecord(t, null));
+    const existingIdx = findTaskIndex(state.completedRescuePacks, taskId);
+    const existing = existingIdx >= 0 ? state.completedRescuePacks[existingIdx] : null;
+    const schedule = createNextReviewSchedule(existing);
+
+    const record = {
+      id: taskId,
+      type: removed?.type || existing?.type || "rescue_pack",
+      lessonId: removed?.lessonId || existing?.lessonId || null,
+      chunkIds: chunkIds.length ? chunkIds : (existing?.chunkIds || []),
+      ...schedule
+    };
+
+    if (existingIdx >= 0) {
+      state.completedRescuePacks[existingIdx] = record;
+    } else {
+      state.completedRescuePacks.push(record);
+    }
+
     if (chunkIds.length) {
       state.weakChunks = state.weakChunks.filter((id) => !chunkIds.includes(id));
-      state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId && chunkIds.includes(t.chunkId)));
+      // 只清理 pending light_review（status !== "completed"），保留 completed 调度记录
+      state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId && chunkIds.includes(t.chunkId) && t.status !== "completed"));
       // 同步清理 weaknesses 中 relatedChunkId 对应的弱点
       state.weaknesses = state.weaknesses.filter((w) => !(w.relatedChunkId && chunkIds.includes(w.relatedChunkId)));
     }
@@ -417,13 +456,42 @@
   }
 
   // 完成 light_review / 强化后清理单个 weakChunk（供 app.js 显式调用）
+  // 同时写入/更新 lightReviews 调度记录（attemptCount +1，nextReviewAt = 1 天后）
   function resolveWeakChunk(chunkId) {
     if (!chunkId) return;
     const state = getLearningState();
+
+    // 读取现有 lightReview 记录（用于 attemptCount 继承 + 旧字符串兼容）
+    state.lightReviews = state.lightReviews.map((t) => upgradeToStringlessRecord(t, null));
+    const existingIdx = state.lightReviews.findIndex((t) => t && t.chunkId === chunkId);
+    const existing = existingIdx >= 0 ? state.lightReviews[existingIdx] : null;
+    const previousAttemptCount = typeof existing?.attemptCount === "number" ? existing.attemptCount : 0;
+
+    // 原有清理逻辑：清理 weakChunks / weaknesses / pending light_reviews
     state.weakChunks = state.weakChunks.filter((id) => id !== chunkId);
-    state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId === chunkId));
-    // 同步清理 weaknesses 中 relatedChunkId 对应的弱点
+    // 只清理 pending light_review（status !== "completed"），保留 completed 调度记录
+    state.lightReviews = state.lightReviews.filter((t) => !(t && t.chunkId === chunkId && t.status !== "completed"));
     state.weaknesses = state.weaknesses.filter((w) => w.relatedChunkId !== chunkId);
+
+    // 写入/更新 completed light_review 调度记录
+    const taskId = `light_review_${chunkId}`;
+    const schedule = createNextReviewSchedule({ attemptCount: previousAttemptCount });
+    const record = {
+      id: taskId,
+      type: "light_review",
+      chunkId,
+      relatedChunkId: chunkId,
+      ...schedule
+    };
+
+    // 重新查找（清理后可能已移除旧记录）
+    const afterIdx = state.lightReviews.findIndex((t) => t && t.id === taskId);
+    if (afterIdx >= 0) {
+      state.lightReviews[afterIdx] = record;
+    } else {
+      state.lightReviews.push(record);
+    }
+
     saveLearningState(state);
   }
 

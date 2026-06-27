@@ -1856,6 +1856,168 @@ console.log("✅ LearningState applyCourseResult passed");
 }
 console.log("✅ LearningState weaknesses persistence passed");
 
+// ── 五点五、LearningState 完成调度更新 MVP ─────────────────────────────────
+// 验证 completeRescuePack / resolveWeakChunk 写入调度记录（attemptCount +1，nextReviewAt = 1 天后）
+{
+  function isISO(v) {
+    if (typeof v !== "string" || v.length === 0) return false;
+    return !Number.isNaN(Date.parse(v));
+  }
+
+  function freshState() {
+    return {
+      version: 1,
+      completedLessons: [],
+      lessonResults: {},
+      weakChunks: ["chunk_thank_you"],
+      weakLessons: [],
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", lessonId: "pre-a1-005", chunkIds: ["chunk_thank_you"] }],
+      completedRescuePacks: [],
+      lightReviews: [],
+      weaknesses: [{ type: "expression", id: "chunk_thank_you", relatedChunkId: "chunk_thank_you", status: "active" }],
+      lastRecommendedLessonId: null,
+      updatedAt: null
+    };
+  }
+
+  // 1) completeRescuePack 写入 completedRescuePacks 调度对象
+  {
+    LearningState.resetLearningState();
+    const state = freshState();
+    LearningState.saveLearningState(state);
+    const result = LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    ok(Boolean(result), "cs 1: completeRescuePack returns record", () => result);
+    ok(result?.id === "rescue_pack_pre_a1_005_thank_you", "cs 1: id", () => result?.id);
+    ok(result?.status === "completed", "cs 1: status completed", () => result?.status);
+    ok(result?.attemptCount === 1, "cs 1: attemptCount 1", () => result?.attemptCount);
+    ok(isISO(result?.lastPracticedAt), "cs 1: lastPracticedAt ISO", () => result?.lastPracticedAt);
+    ok(isISO(result?.completedAt), "cs 1: completedAt ISO", () => result?.completedAt);
+    ok(isISO(result?.updatedAt), "cs 1: updatedAt ISO", () => result?.updatedAt);
+    ok(isISO(result?.nextReviewAt), "cs 1: nextReviewAt ISO", () => result?.nextReviewAt);
+    ok(isISO(result?.dueAt), "cs 1: dueAt ISO", () => result?.dueAt);
+
+    const after = LearningState.getLearningState();
+    ok(!after.pendingRescuePacks.some((t) => (t?.id || t) === "rescue_pack_pre_a1_005_thank_you"), "cs 1: pendingRescuePacks removed", () => after.pendingRescuePacks);
+    ok(!after.weakChunks.includes("chunk_thank_you"), "cs 1: weakChunks cleaned", () => after.weakChunks);
+    ok(!after.weaknesses.some((w) => w.relatedChunkId === "chunk_thank_you"), "cs 1: weaknesses cleaned", () => after.weaknesses.length);
+    ok(after.completedRescuePacks.some((t) => t?.id === "rescue_pack_pre_a1_005_thank_you"), "cs 1: completedRescuePacks has record", () => after.completedRescuePacks);
+  }
+
+  // 2) completeRescuePack 重复完成 attemptCount +1
+  {
+    LearningState.resetLearningState();
+    const state = freshState();
+    LearningState.saveLearningState(state);
+    LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    // 再次完成（模拟同一天或不同天再次完成）
+    const beforeSecond = LearningState.getLearningState();
+    // 重新加到 pending 模拟再次完成
+    beforeSecond.pendingRescuePacks = [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", chunkIds: ["chunk_thank_you"] }];
+    LearningState.saveLearningState(beforeSecond);
+    const result2 = LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    ok(result2?.attemptCount === 2, "cs 2: attemptCount 2", () => result2?.attemptCount);
+    const after2 = LearningState.getLearningState();
+    const records = after2.completedRescuePacks.filter((t) => t?.id === "rescue_pack_pre_a1_005_thank_you");
+    ok(records.length === 1, "cs 2: no duplicate", () => records.length);
+  }
+
+  // 3) completedRescuePacks 旧字符串兼容
+  {
+    LearningState.resetLearningState();
+    LearningState.saveLearningState({
+      ...freshState(),
+      pendingRescuePacks: [],
+      completedRescuePacks: ["rescue_pack_pre_a1_005_thank_you"]
+    });
+    const result = LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    ok(result?.id === "rescue_pack_pre_a1_005_thank_you", "cs 3: string upgraded id", () => result?.id);
+    ok(result?.status === "completed", "cs 3: status completed", () => result?.status);
+    ok(typeof result?.attemptCount === "number" && result.attemptCount >= 1, "cs 3: attemptCount >= 1", () => result?.attemptCount);
+    const after = LearningState.getLearningState();
+    ok(!after.completedRescuePacks.some((t) => typeof t === "string"), "cs 3: no string records", () => after.completedRescuePacks);
+  }
+
+  // 4) resolveWeakChunk 写入 lightReviews 调度对象
+  {
+    LearningState.resetLearningState();
+    const state = {
+      ...freshState(),
+      pendingRescuePacks: [],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: [{ type: "expression", id: "chunk_thank_you", relatedChunkId: "chunk_thank_you", status: "active" }]
+    };
+    LearningState.saveLearningState(state);
+    LearningState.resolveWeakChunk("chunk_thank_you");
+    const after = LearningState.getLearningState();
+    ok(!after.weakChunks.includes("chunk_thank_you"), "cs 4: weakChunks cleaned", () => after.weakChunks);
+    ok(!after.weaknesses.some((w) => w.relatedChunkId === "chunk_thank_you"), "cs 4: weaknesses cleaned", () => after.weaknesses.length);
+    const rec = after.lightReviews.find((t) => t?.id === "light_review_chunk_thank_you");
+    ok(Boolean(rec), "cs 4: lightReviews has record", () => after.lightReviews);
+    ok(rec?.type === "light_review", "cs 4: type light_review", () => rec?.type);
+    ok(rec?.status === "completed", "cs 4: status completed", () => rec?.status);
+    ok(rec?.attemptCount === 1, "cs 4: attemptCount 1", () => rec?.attemptCount);
+    ok(isISO(rec?.lastPracticedAt), "cs 4: lastPracticedAt ISO", () => rec?.lastPracticedAt);
+    ok(isISO(rec?.completedAt), "cs 4: completedAt ISO", () => rec?.completedAt);
+    ok(isISO(rec?.updatedAt), "cs 4: updatedAt ISO", () => rec?.updatedAt);
+    ok(isISO(rec?.nextReviewAt), "cs 4: nextReviewAt ISO", () => rec?.nextReviewAt);
+    ok(isISO(rec?.dueAt), "cs 4: dueAt ISO", () => rec?.dueAt);
+  }
+
+  // 5) resolveWeakChunk 重复完成 attemptCount +1
+  {
+    LearningState.resetLearningState();
+    LearningState.saveLearningState({
+      ...freshState(),
+      pendingRescuePacks: [],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: []
+    });
+    LearningState.resolveWeakChunk("chunk_thank_you");
+    // 再次完成
+    const beforeSecond = LearningState.getLearningState();
+    beforeSecond.weakChunks = ["chunk_thank_you"];
+    LearningState.saveLearningState(beforeSecond);
+    LearningState.resolveWeakChunk("chunk_thank_you");
+    const after = LearningState.getLearningState();
+    const recs = after.lightReviews.filter((t) => t?.id === "light_review_chunk_thank_you");
+    ok(recs.length === 1, "cs 5: no duplicate", () => recs.length);
+    ok(recs[0]?.attemptCount === 2, "cs 5: attemptCount 2", () => recs[0]?.attemptCount);
+  }
+
+  // 6) lightReviews 旧字符串兼容
+  {
+    LearningState.resetLearningState();
+    LearningState.saveLearningState({
+      ...freshState(),
+      pendingRescuePacks: [],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: [],
+      lightReviews: ["light_review_chunk_thank_you"]
+    });
+    LearningState.resolveWeakChunk("chunk_thank_you");
+    const after = LearningState.getLearningState();
+    const rec = after.lightReviews.find((t) => t?.id === "light_review_chunk_thank_you");
+    ok(Boolean(rec), "cs 6: string upgraded to object", () => after.lightReviews);
+    ok(rec?.status === "completed", "cs 6: status completed", () => rec?.status);
+    ok(typeof rec?.attemptCount === "number" && rec.attemptCount >= 1, "cs 6: attemptCount >= 1", () => rec?.attemptCount);
+    ok(!after.lightReviews.some((t) => typeof t === "string"), "cs 6: no string records", () => after.lightReviews);
+  }
+
+  // 7) nextReviewAt / dueAt 时间检查
+  {
+    LearningState.resetLearningState();
+    LearningState.saveLearningState(freshState());
+    const result = LearningState.completeRescuePack("rescue_pack_pre_a1_005_thank_you");
+    const lastMs = Date.parse(result.lastPracticedAt);
+    const nextMs = Date.parse(result.nextReviewAt);
+    const dueMs = Date.parse(result.dueAt);
+    ok(nextMs > lastMs, "cs 7: nextReviewAt > lastPracticedAt", () => ({ last: result.lastPracticedAt, next: result.nextReviewAt }));
+    ok(result.dueAt === result.nextReviewAt, "cs 7: dueAt === nextReviewAt", () => ({ due: result.dueAt, next: result.nextReviewAt }));
+    ok(nextMs - lastMs >= 23 * 60 * 60 * 1000, "cs 7: nextReviewAt ~1 day later", () => nextMs - lastMs);
+  }
+}
+console.log("✅ LearningState completion scheduling updates passed");
+
 // ────────────────────────────────────────────────────────────────────────────
 // 5) 汇总
 // ────────────────────────────────────────────────────────────────────────────
