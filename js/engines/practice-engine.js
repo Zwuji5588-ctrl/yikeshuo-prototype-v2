@@ -313,6 +313,21 @@
   // UI 兼容：有 pending → 第一条 rescue_pack；无 pending 有 weakChunks → 第一条 light_review；
   //         无弱点 → 第一条 default（强制提到最前，避免 vocab/grammar 排在 default 前影响 UI）。
   // 旧字段 taskId / lessonId / chunkId 保留，新字段 targetId / relatedLessonId / relatedChunkId 等补全。
+
+  // ── 调度字段 helper（MVP：不做 SM-2，只识别 dueAt / priority）──
+  // 无 dueAt / 解析失败 → 视为 due（兼容旧数据，避免老任务被错误隐藏）
+  function isDue(item, now = new Date()) {
+    if (!item || !item.dueAt) return true;
+    const time = Date.parse(item.dueAt);
+    if (Number.isNaN(time)) return true;
+    return time <= now.getTime();
+  }
+
+  // priority 读取：任务自身数字优先，否则用 fallback
+  function getSchedulePriority(item, fallbackPriority) {
+    return typeof item?.priority === "number" ? item.priority : fallbackPriority;
+  }
+
   const RESCUE_PACK_META = {
     "rescue_pack_pre_a1_001_im": {
       title: "I'm... 强化", subtitle: "刚才这句还不完整",
@@ -351,13 +366,15 @@
     const meta = RESCUE_PACK_META[taskId] || {};
     const relatedLessonId = meta.lessonId || task?.lessonId || task?.sourceLessonId || null;
     const relatedChunkId = meta.chunkId || (task?.chunkIds?.[0]) || task?.chunkId || null;
+    const due = isDue(task);
+    const priority = getSchedulePriority(task, 100);
     return {
       id: `recommend_${taskId}`,
       type: "rescue_pack",
       title: meta.title || task?.title || "强化任务",
       subtitle: meta.subtitle || "刚才这句还不完整",
       reason: meta.reason || task?.reason || "这个表达需要再练一次。",
-      priority: 100,
+      priority,
       source: "pending_rescue_pack",
       actionLabel: "继续练习",
       targetType: "practice",
@@ -365,6 +382,9 @@
       relatedLessonId,
       relatedChunkId,
       expectedOutcome: meta.expectedOutcome || "完成后会清理该强化任务。",
+      dueAt: task?.dueAt || null,
+      nextReviewAt: task?.nextReviewAt || null,
+      scheduleStatus: due ? "due" : "not_due",
       // 兼容旧字段
       taskId,
       lessonId: relatedLessonId,
@@ -373,13 +393,15 @@
   }
 
   function buildLightReviewRec(task, chunkId) {
+    const due = isDue(task);
+    const priority = getSchedulePriority(task, 80);
     return {
       id: task.id,
       type: "light_review",
       title: task.title,
       subtitle: "巩固刚学过的表达",
       reason: task.reason,
-      priority: 80,
+      priority,
       source: "weak_chunk",
       actionLabel: task.actionLabel || "开始复习",
       targetType: "practice",
@@ -387,6 +409,9 @@
       relatedLessonId: task.lessonId || null,
       relatedChunkId: chunkId,
       expectedOutcome: "完成后会清理该表达的薄弱点。",
+      dueAt: task?.dueAt || null,
+      nextReviewAt: task?.nextReviewAt || null,
+      scheduleStatus: due ? "due" : "not_due",
       // 兼容旧字段
       taskId: task.id,
       lessonId: task.lessonId || null,
@@ -494,26 +519,31 @@
     const weak = Array.isArray(state.weakChunks) ? state.weakChunks : [];
     const recs = [];
 
-    // 1) rescue_pack（最高优先级主推荐；每个 pending 生成一条）
-    pending.forEach((task) => {
-      const taskId = task?.id || task?.taskId;
-      if (!taskId) return;
-      recs.push(buildRescuePackRec(task));
-    });
+    // 1) rescue_pack（最高优先级主推荐；仅 due 的加入推荐）
+    // 兼容字符串 id（老数据无 dueAt，视为 due）和对象（读取 dueAt / priority）
+    const dueRescuePacks = pending
+      .map((task) => (typeof task === "string" ? { id: task } : task))
+      .filter((task) => {
+        const taskId = task?.id || task?.taskId;
+        if (!taskId) return false;
+        return isDue(task);
+      });
+    dueRescuePacks.forEach((task) => recs.push(buildRescuePackRec(task)));
+    const hasDueRescuePack = dueRescuePacks.length > 0;
 
-    // 2) light_review（仅当无 pending；每个 weakChunk 生成一条，主推荐）
-    if (pending.length === 0) {
+    // 2) light_review（仅当无 due rescue_pack；每个 weakChunk 生成一条，仅 due 的加入）
+    if (!hasDueRescuePack) {
       weak.forEach((chunkId) => {
         const task = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
         if (!task) return;
-        // 跳过已被 rescue_pack 覆盖的 chunk（pending 为空时实际不会跳过，保留逻辑防御）
+        if (!isDue(task)) return; // 未到期不加入
         if (recs.some((r) => r.relatedChunkId === chunkId && r.type === "rescue_pack")) return;
         recs.push(buildLightReviewRec(task, chunkId));
       });
     }
 
-    // 3) pronunciation / vocabulary / grammar（来自 active weaknesses，仅当无 pending）
-    if (pending.length === 0) {
+    // 3) pronunciation / vocabulary / grammar（来自 active weaknesses，仅当无 due rescue_pack）
+    if (!hasDueRescuePack) {
       const weaknesses = getActiveWeaknesses(state);
       weaknesses.forEach((w) => {
         const rec = createWeaknessRecommendation(w);
@@ -521,17 +551,17 @@
       });
     }
 
-    // 4) default（仅当无 pending 且无 weakChunks）
-    if (pending.length === 0 && weak.length === 0) {
+    // 4) default（仅当无 due rescue_pack 且无 weakChunks）
+    if (!hasDueRescuePack && weak.length === 0) {
       recs.push(buildDefaultRec());
     }
 
     // 按 priority 降序稳定排序
     recs.sort((a, b) => b.priority - a.priority);
 
-    // 无弱点场景：无 pending、无 weakChunks、无 active typed weaknesses 时，强制 default 第一
+    // 无弱点场景：无 due rescue_pack、无 weakChunks、无 active typed weaknesses 时，强制 default 第一
     // 有真实 pronunciation/vocabulary/grammar weaknesses 时，它们排在 default 前面
-    if (pending.length === 0 && weak.length === 0) {
+    if (!hasDueRescuePack && weak.length === 0) {
       const typedWeaknesses = getActiveWeaknesses(state).filter((w) =>
         w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar"
       );

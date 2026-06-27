@@ -1218,6 +1218,155 @@ console.log("✅ PracticeEngine multi-source recommendations passed");
 }
 console.log("✅ PracticeEngine reads weaknesses passed");
 
+// ── 六点五、PracticeEngine 调度优先级 MVP ──────────────────────────────────
+// 验证 isDue / getSchedulePriority / 未到期任务不抢第一
+{
+  const now = Date.now();
+  const past = new Date(now - 24 * 60 * 60 * 1000).toISOString();
+  const future = new Date(now + 24 * 60 * 60 * 1000).toISOString();
+  const pronunciationWeak = {
+    type: "pronunciation", id: "phonetics_th", label: "th 发音",
+    severity: "low", source: "course_output",
+    relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you",
+    recommendationType: "pronunciation", status: "active"
+  };
+
+  // 1) 旧字符串 rescue_pack 兼容（无 dueAt 视为 due）
+  {
+    const state = {
+      pendingRescuePacks: ["rescue_pack_pre_a1_005_thank_you"],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: []
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "rescue_pack", "sched 1: string rescue_pack due → first", () => recs[0]?.type);
+    ok(recs[0]?.targetId === "rescue_pack_pre_a1_005_thank_you", "sched 1: targetId", () => recs[0]?.targetId);
+  }
+
+  // 2) due rescue_pack 仍第一（对象 dueAt=past）
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", dueAt: past, priority: 100 }],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: [pronunciationWeak]
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "rescue_pack", "sched 2: due rescue_pack first", () => recs[0]?.type);
+    ok(recs[0]?.priority === 100, "sched 2: priority 100", () => recs[0]?.priority);
+    ok(recs[0]?.scheduleStatus === "due", "sched 2: scheduleStatus due", () => recs[0]?.scheduleStatus);
+    ok(recs[0]?.dueAt === past, "sched 2: dueAt preserved", () => recs[0]?.dueAt);
+  }
+
+  // 3) future rescue_pack 不抢第一（让位 typed weakness）
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", dueAt: future, priority: 100 }],
+      weakChunks: [],
+      weaknesses: [pronunciationWeak]
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "pronunciation", "sched 3: future rescue_pack → pronunciation first", () => recs[0]?.type);
+    ok(!recs.some((r) => r.type === "rescue_pack"), "sched 3: no rescue_pack in recs", () => recs.map((r) => r.type));
+  }
+
+  // 4) due light_review 仍高于 typed weaknesses
+  {
+    const state = {
+      pendingRescuePacks: [],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: [pronunciationWeak]
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "light_review", "sched 4: due light_review first", () => recs[0]?.type);
+    ok(recs[0]?.priority === 80, "sched 4: priority 80", () => recs[0]?.priority);
+  }
+
+  // 5) future light_review 不抢第一（mock createLightReviewTask 返回 future dueAt）
+  {
+    const originalCreate = window.ReinforcementEngine.createLightReviewTask;
+    const futureTask = originalCreate({ chunkId: "chunk_thank_you" });
+    futureTask.dueAt = future;
+    window.ReinforcementEngine.createLightReviewTask = () => futureTask;
+    try {
+      const state = {
+        pendingRescuePacks: [],
+        weakChunks: ["chunk_thank_you"],
+        weaknesses: [pronunciationWeak]
+      };
+      const recs = PracticeEngine.getRecommendations(state);
+      ok(recs[0]?.type === "pronunciation", "sched 5: future light_review → pronunciation first", () => recs[0]?.type);
+      ok(!recs.some((r) => r.type === "light_review"), "sched 5: no light_review in recs", () => recs.map((r) => r.type));
+    } finally {
+      window.ReinforcementEngine.createLightReviewTask = originalCreate;
+    }
+  }
+
+  // 6) priority 读取任务自身数字（120）
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", dueAt: past, priority: 120 }],
+      weakChunks: [],
+      weaknesses: []
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.priority === 120, "sched 6: priority from task (120)", () => recs[0]?.priority);
+  }
+
+  // 7) 无 dueAt 兼容（对象无 dueAt 仍推荐）
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", priority: 100 }],
+      weakChunks: [],
+      weaknesses: []
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "rescue_pack", "sched 7: no dueAt → due → rescue_pack first", () => recs[0]?.type);
+  }
+
+  // 8) invalid dueAt 兼容（"bad-date" 视为 due）
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", type: "rescue_pack", dueAt: "bad-date", priority: 100 }],
+      weakChunks: [],
+      weaknesses: []
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "rescue_pack", "sched 8: invalid dueAt → due → rescue_pack first", () => recs[0]?.type);
+    ok(recs[0]?.scheduleStatus === "due", "sched 8: scheduleStatus due", () => recs[0]?.scheduleStatus);
+  }
+
+  // 9) default 兜底
+  {
+    const state = { pendingRescuePacks: [], weakChunks: [], weaknesses: [] };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "default", "sched 9: default first", () => recs[0]?.type);
+  }
+
+  // 10) getTopRecommendation 与 getRecommendations()[0] 一致
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", dueAt: past, priority: 100 }],
+      weakChunks: ["chunk_thank_you"],
+      weaknesses: [pronunciationWeak]
+    };
+    const top = PracticeEngine.getTopRecommendation(state);
+    const first = PracticeEngine.getRecommendations(state)[0];
+    ok(top?.id === first?.id && top?.type === first?.type, "sched 10: getTopRecommendation === getRecommendations()[0]", () => ({ top: top?.id, first: first?.id }));
+  }
+
+  // 11) 所有 rescue_pack 都未到期 + 无 typed weaknesses → default 第一
+  {
+    const state = {
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you", dueAt: future, priority: 100 }],
+      weakChunks: [],
+      weaknesses: []
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    ok(recs[0]?.type === "default", "sched 11: all future → default first", () => recs[0]?.type);
+  }
+}
+console.log("✅ PracticeEngine scheduling priority passed");
+
 // ── 七、light_review MVP 完整流程 ──────────────────────────────────────────
 // 验证：createLightReviewTask 5 个 chunk 都返回 2 步结构；
 // PracticeEngine 能跑通 light_review（lr_recall + lr_output → complete）；
