@@ -1556,6 +1556,138 @@ console.log("✅ light_review MVP paths passed");
 }
 console.log("✅ StageEngine stage progression passed");
 
+// ── 五点八、StageEngine 阶段升级结果 MVP ───────────────────────────────────
+// 验证 getStageAdvanceResult / getNextStagePlaceholder / getNextRecommendation stage_complete
+{
+  // Helper: 5 课全完成的基础 state
+  function fiveLessonsDone(mastery) {
+    return {
+      completedLessons: ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"],
+      lessonResults: {
+        "pre-a1-001": { completionStatus: "passed", mastery },
+        "pre-a1-002": { completionStatus: "passed", mastery },
+        "pre-a1-003": { completionStatus: "passed", mastery },
+        "pre-a1-004": { completionStatus: "passed", mastery },
+        "pre-a1-005": { completionStatus: "passed", mastery }
+      },
+      weakChunks: [],
+      pendingRescuePacks: [],
+      weaknesses: []
+    };
+  }
+
+  // 1) 未完成课程时不能升级
+  {
+    const state = {
+      completedLessons: ["pre-a1-001", "pre-a1-002"],
+      lessonResults: {
+        "pre-a1-001": { completionStatus: "passed", mastery: 0.8 },
+        "pre-a1-002": { completionStatus: "passed", mastery: 0.8 }
+      },
+      weakChunks: [],
+      pendingRescuePacks: [],
+      weaknesses: []
+    };
+    const result = StageEngine.getStageAdvanceResult(state);
+    ok(result.canAdvance === false, "advance 1: canAdvance false", () => result.canAdvance);
+    ok(result.blockingReasons.some((r) => r.type === "incomplete_lessons"), "advance 1: blockingReasons has incomplete_lessons", () => result.blockingReasons);
+    ok(result.completedLessonCount === 2, "advance 1: completedLessonCount 2", () => result.completedLessonCount);
+    ok(result.totalLessonCount === 5, "advance 1: totalLessonCount 5", () => result.totalLessonCount);
+    ok(result.progress === 0.4, "advance 1: progress 0.4", () => result.progress);
+  }
+
+  // 2) 五课完成但 mastery 不足不能升级
+  {
+    const state = fiveLessonsDone(0.6);
+    const result = StageEngine.getStageAdvanceResult(state);
+    ok(result.canAdvance === false, "advance 2: canAdvance false", () => result.canAdvance);
+    ok(result.blockingReasons.some((r) => r.type === "low_mastery"), "advance 2: blockingReasons has low_mastery", () => result.blockingReasons);
+  }
+
+  // 3) 五课完成但有 pendingRescuePacks 不能升级
+  {
+    const state = {
+      ...fiveLessonsDone(0.8),
+      pendingRescuePacks: [{ id: "rescue_pack_pre_a1_005_thank_you" }]
+    };
+    const result = StageEngine.getStageAdvanceResult(state);
+    ok(result.canAdvance === false, "advance 3: canAdvance false", () => result.canAdvance);
+    ok(result.blockingReasons.some((r) => r.type === "pending_rescue"), "advance 3: blockingReasons has pending_rescue", () => result.blockingReasons);
+  }
+
+  // 4) 五课完成但有 weakChunks 不能升级
+  {
+    const state = {
+      ...fiveLessonsDone(0.8),
+      weakChunks: ["chunk_thank_you"]
+    };
+    const result = StageEngine.getStageAdvanceResult(state);
+    ok(result.canAdvance === false, "advance 4: canAdvance false", () => result.canAdvance);
+    ok(result.blockingReasons.some((r) => r.type === "weak_chunks"), "advance 4: blockingReasons has weak_chunks", () => result.blockingReasons);
+  }
+
+  // 5) 五课完成但有 active weaknesses 不能升级
+  {
+    const state = {
+      ...fiveLessonsDone(0.8),
+      weaknesses: [
+        { type: "pronunciation", id: "phonetics_th", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you" }
+      ]
+    };
+    const result = StageEngine.getStageAdvanceResult(state);
+    ok(result.canAdvance === false, "advance 5: canAdvance false", () => result.canAdvance);
+    ok(result.blockingReasons.some((r) => r.type === "active_weaknesses"), "advance 5: blockingReasons has active_weaknesses", () => result.blockingReasons);
+  }
+
+  // 6) 五课完成且 mastery 足够且无弱点，可以升级
+  {
+    const state = fiveLessonsDone(0.85);
+    const result = StageEngine.getStageAdvanceResult(state);
+    ok(result.canAdvance === true, "advance 6: canAdvance true", () => result.canAdvance);
+    ok(result.resultType === "stage_complete", "advance 6: resultType stage_complete", () => result.resultType);
+    ok(result.nextStage?.stageId === "a1", "advance 6: nextStage.stageId a1", () => result.nextStage?.stageId);
+    ok(result.nextStage?.status === "locked_placeholder", "advance 6: nextStage.status locked_placeholder", () => result.nextStage?.status);
+    ok(/Pre-A1/.test(result.title), "advance 6: title contains Pre-A1", () => result.title);
+    ok(typeof result.actionLabel === "string" && result.actionLabel.length > 0, "advance 6: actionLabel exists", () => result.actionLabel);
+  }
+
+  // 7) getNextStagePlaceholder("pre-a1") → a1 placeholder
+  {
+    const placeholder = StageEngine.getNextStagePlaceholder("pre-a1");
+    ok(placeholder?.stageId === "a1", "placeholder 1: stageId a1", () => placeholder?.stageId);
+    ok(placeholder?.stageName === "A1 起步阶段", "placeholder 1: stageName", () => placeholder?.stageName);
+    ok(placeholder?.status === "locked_placeholder", "placeholder 1: status locked_placeholder", () => placeholder?.status);
+    ok(placeholder?.unitId === "daily-basics", "placeholder 1: unitId", () => placeholder?.unitId);
+    ok(placeholder?.unitName === "日常基础表达", "placeholder 1: unitName", () => placeholder?.unitName);
+  }
+
+  // 8) getNextStagePlaceholder("a1") → null (no next stage yet)
+  {
+    const placeholder = StageEngine.getNextStagePlaceholder("a1");
+    ok(placeholder === null, "placeholder 2: a1 → null", () => placeholder);
+  }
+
+  // 9) getNextRecommendation 阶段完成 → stage_complete
+  {
+    const state = fiveLessonsDone(0.85);
+    const rec = StageEngine.getNextRecommendation(state);
+    ok(rec.type === "stage_complete", "rec stage_complete: type", () => rec.type);
+    ok(rec.nextStageId === "a1", "rec stage_complete: nextStageId a1", () => rec.nextStageId);
+    ok(rec.actionLabel === "查看下一阶段", "rec stage_complete: actionLabel", () => rec.actionLabel);
+  }
+
+  // 10) getNextRecommendation 阶段完成但有弱点 → review_needed
+  {
+    const state = {
+      ...fiveLessonsDone(0.8),
+      weakChunks: ["chunk_thank_you"]
+    };
+    const rec = StageEngine.getNextRecommendation(state);
+    ok(rec.type === "review_needed", "rec review_needed: type", () => rec.type);
+  }
+}
+console.log("✅ StageEngine advance result passed");
+
 // ── 五点六、CourseEngine 标准化课程结果 ─────────────────────────────────────
 // 验证 complete() 输出包含标准化字段：completedAt / assessmentResult / statePatch
 // 同时保持老字段兼容：completionStatus / nextRecommendationSignal / assessment

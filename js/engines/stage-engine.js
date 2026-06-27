@@ -204,6 +204,8 @@
     const completed = Array.isArray(ls.completedLessons) ? ls.completedLessons : [];
     const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
     const weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
+    const weaknesses = Array.isArray(ls.weaknesses) ? ls.weaknesses : [];
+    const activeWeaknesses = weaknesses.filter((w) => w && w.status === "active");
     const progress = getStageProgress(ls);
     const reasons = [];
     const allLessonsCompleted = STAGE_LESSONS.every((lesson) => completed.includes(lesson.id));
@@ -211,6 +213,7 @@
     if (pendingRescuePacks.length > 0) reasons.push("还有强化任务需要完成");
     if (weakChunks.length > 0) reasons.push("还有薄弱表达需要复习");
     if (progress.averageMastery < ADVANCE_MASTERY_THRESHOLD) reasons.push("平均掌握度还不够");
+    if (activeWeaknesses.length > 0) reasons.push("还有薄弱点需要处理");
     return { canAdvance: reasons.length === 0, reasons };
   }
 
@@ -259,10 +262,12 @@
     if (advance.canAdvance) {
       return {
         type: "stage_complete",
+        stageId: "pre-a1",
+        nextStageId: "a1",
         lessonId: null,
-        title: "阶段完成",
-        reason: "Pre-A1 基础表达已完成，可以进入下一阶段",
-        actionLabel: "进入下一阶段"
+        title: "Pre-A1 阶段完成",
+        reason: "你已经完成当前阶段，可以查看下一阶段。",
+        actionLabel: "查看下一阶段"
       };
     }
     return {
@@ -271,6 +276,112 @@
       title: "完成复习",
       reason: "完成复习后再进入下一阶段",
       actionLabel: "去复习"
+    };
+  }
+
+  // 下一阶段占位：Pre-A1 之后是 A1 起步阶段（locked_placeholder，不新增真实课程）
+  function getNextStagePlaceholder(currentStageId) {
+    if (currentStageId === "pre-a1") {
+      return {
+        stageId: "a1",
+        stageName: "A1 起步阶段",
+        unitId: "daily-basics",
+        unitName: "日常基础表达",
+        status: "locked_placeholder",
+        reason: "下一阶段内容即将开放"
+      };
+    }
+    return null;
+  }
+
+  // 结构化阶段升级结果：返回 canAdvance / nextStage / blockingReasons / 文案
+  function getStageAdvanceResult(learningState) {
+    const ls = learningState || {};
+    const completed = Array.isArray(ls.completedLessons) ? ls.completedLessons : [];
+    const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    const weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
+    const weaknesses = Array.isArray(ls.weaknesses) ? ls.weaknesses : [];
+    const activeWeaknesses = weaknesses.filter((w) => w && w.status === "active");
+    const progress = getStageProgress(ls);
+    const allLessonsCompleted = STAGE_LESSONS.every((lesson) => completed.includes(lesson.id));
+
+    const currentStage = {
+      stageId: "pre-a1",
+      stageName: "Pre-A1 入门阶段",
+      unitId: "basic-expressions",
+      unitName: "基础表达"
+    };
+    const nextStage = getNextStagePlaceholder("pre-a1");
+
+    const blockingReasons = [];
+    if (!allLessonsCompleted) {
+      blockingReasons.push({
+        type: "incomplete_lessons",
+        message: "还有课程未完成",
+        count: STAGE_TOTAL - progress.completedLessonCount
+      });
+    }
+    if (progress.averageMastery < ADVANCE_MASTERY_THRESHOLD) {
+      blockingReasons.push({
+        type: "low_mastery",
+        message: "平均掌握度还需要提高",
+        current: progress.averageMastery,
+        required: ADVANCE_MASTERY_THRESHOLD
+      });
+    }
+    if (pendingRescuePacks.length > 0) {
+      blockingReasons.push({
+        type: "pending_rescue",
+        message: "还有强化任务未完成",
+        count: pendingRescuePacks.length
+      });
+    }
+    if (weakChunks.length > 0) {
+      blockingReasons.push({
+        type: "weak_chunks",
+        message: "还有薄弱表达需要复习",
+        count: weakChunks.length
+      });
+    }
+    if (activeWeaknesses.length > 0) {
+      blockingReasons.push({
+        type: "active_weaknesses",
+        message: "还有薄弱点需要处理",
+        count: activeWeaknesses.length
+      });
+    }
+
+    const canAdvance = blockingReasons.length === 0;
+    if (canAdvance) {
+      return {
+        canAdvance: true,
+        currentStage,
+        nextStage,
+        completedLessonCount: progress.completedLessonCount,
+        totalLessonCount: progress.totalLessonCount,
+        progress: progress.progress,
+        averageMastery: progress.averageMastery,
+        resultType: "stage_complete",
+        title: "Pre-A1 阶段完成",
+        message: "你已经完成 Pre-A1 入门阶段，可以进入下一阶段。",
+        actionLabel: "查看下一阶段"
+      };
+    }
+
+    const hasReviewIssues = pendingRescuePacks.length > 0 || weakChunks.length > 0 || activeWeaknesses.length > 0;
+    return {
+      canAdvance: false,
+      currentStage,
+      nextStage,
+      completedLessonCount: progress.completedLessonCount,
+      totalLessonCount: progress.totalLessonCount,
+      progress: progress.progress,
+      averageMastery: progress.averageMastery,
+      resultType: hasReviewIssues ? "review_needed" : "in_progress",
+      blockingReasons,
+      title: "继续完成当前阶段",
+      message: "完成剩余课程并清理薄弱点后，可以进入下一阶段。",
+      actionLabel: "继续学习"
     };
   }
 
@@ -305,6 +416,8 @@
     getCurrentStage,
     getStageProgress,
     canAdvanceStage,
-    getNextRecommendation
+    getNextRecommendation,
+    getNextStagePlaceholder,
+    getStageAdvanceResult
   };
 })();
