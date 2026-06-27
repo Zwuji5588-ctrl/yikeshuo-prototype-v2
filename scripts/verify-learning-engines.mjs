@@ -717,6 +717,105 @@ for (const taskId of [
 }
 console.log("✅ ReinforcementEngine paths passed");
 
+// ── 四点五、ReinforcementEngine 调度字段 MVP ──────────────────────────────
+// 验证 rescue_pack / light_review 任务包含 dueAt / nextReviewAt / priority / attemptCount / lastPracticedAt / createdAt / updatedAt
+{
+  const SCHEDULING_FIELDS = ["dueAt", "nextReviewAt", "priority", "attemptCount", "lastPracticedAt", "createdAt", "updatedAt"];
+
+  function checkSchedulingFields(task, label) {
+    for (const f of SCHEDULING_FIELDS) {
+      ok(task && typeof task === "object" && f in task, `${label}: has field ${f}`, () => task?.[f]);
+    }
+  }
+
+  function isISO(v) {
+    if (typeof v !== "string" || v.length === 0) return false;
+    const t = Date.parse(v);
+    return !Number.isNaN(t);
+  }
+
+  // 1) rescue_pack task 字段完整（pre-a1-005 thank_you）
+  {
+    const task = ReinforcementEngine.generateTask({ lessonId: "pre-a1-005", completionStatus: "partial" });
+    ok(Boolean(task), "sched 1: rescue_pack task exists", () => task);
+    ok(task?.type === "rescue_pack", "sched 1: type rescue_pack", () => task?.type);
+    ok(task?.taskId === "rescue_pack_pre_a1_005_thank_you", "sched 1: taskId", () => task?.taskId);
+    checkSchedulingFields(task, "sched 1 rescue_pack");
+    ok(task?.priority === 100, "sched 1: priority 100", () => task?.priority);
+    ok(task?.attemptCount === 0, "sched 1: attemptCount 0", () => task?.attemptCount);
+    ok(task?.lastPracticedAt === null, "sched 1: lastPracticedAt null", () => task?.lastPracticedAt);
+    ok(isISO(task?.dueAt), "sched 1: dueAt ISO", () => task?.dueAt);
+    ok(isISO(task?.nextReviewAt), "sched 1: nextReviewAt ISO", () => task?.nextReviewAt);
+    ok(isISO(task?.createdAt), "sched 1: createdAt ISO", () => task?.createdAt);
+    ok(isISO(task?.updatedAt), "sched 1: updatedAt ISO", () => task?.updatedAt);
+    // 旧字段保留
+    ok(task?.title === "Thank you 强化", "sched 1: title preserved", () => task?.title);
+    ok(Array.isArray(task?.targetChunkIds) && task?.targetChunkIds.includes("chunk_thank_you"), "sched 1: targetChunkIds preserved", () => task?.targetChunkIds);
+    ok(task?.sourceLessonId === "pre-a1-005", "sched 1: sourceLessonId preserved", () => task?.sourceLessonId);
+  }
+
+  // 2) light_review task 字段完整（chunk_thank_you）
+  {
+    const task = ReinforcementEngine.createLightReviewTask({ chunkId: "chunk_thank_you" });
+    ok(Boolean(task), "sched 2: light_review task exists", () => task);
+    ok(task?.type === "light_review", "sched 2: type light_review", () => task?.type);
+    ok(task?.id === "light_review_chunk_thank_you", "sched 2: id", () => task?.id);
+    checkSchedulingFields(task, "sched 2 light_review");
+    ok(task?.priority === 80, "sched 2: priority 80", () => task?.priority);
+    ok(task?.attemptCount === 0, "sched 2: attemptCount 0", () => task?.attemptCount);
+    ok(task?.lastPracticedAt === null, "sched 2: lastPracticedAt null", () => task?.lastPracticedAt);
+    ok(isISO(task?.dueAt), "sched 2: dueAt ISO", () => task?.dueAt);
+    ok(isISO(task?.nextReviewAt), "sched 2: nextReviewAt ISO", () => task?.nextReviewAt);
+    ok(isISO(task?.createdAt), "sched 2: createdAt ISO", () => task?.createdAt);
+    ok(isISO(task?.updatedAt), "sched 2: updatedAt ISO", () => task?.updatedAt);
+    // 2 步流程不变
+    ok(Array.isArray(task?.steps) && task?.steps.length === 2, "sched 2: steps.length 2", () => task?.steps?.length);
+    ok(task?.steps?.[0]?.id === "lr_recall", "sched 2: step1 lr_recall", () => task?.steps?.[0]?.id);
+    ok(task?.steps?.[1]?.id === "lr_output", "sched 2: step2 lr_output", () => task?.steps?.[1]?.id);
+    // 旧字段保留
+    ok(task?.chunkId === "chunk_thank_you", "sched 2: chunkId preserved", () => task?.chunkId);
+    ok(task?.lessonId === "pre-a1-005", "sched 2: lessonId preserved", () => task?.lessonId);
+    ok(task?.title === "Thank you 轻复习", "sched 2: title preserved", () => task?.title);
+    ok(task?.actionLabel === "开始复习", "sched 2: actionLabel preserved", () => task?.actionLabel);
+  }
+
+  // 3) rescue_pack 3 步流程不变（通过 PracticeEngine 跑一遍 pre-a1-005 强化）
+  {
+    const task = MvpLearningData.getTask("rescue_pack_pre_a1_005_thank_you");
+    PracticeEngine.startPractice(task);
+    PracticeEngine.submitStep("fill_thank", { choice: "Thank" });
+    PracticeEngine.submitStep("repeat_phrase", {});
+    PracticeEngine.submitStep("combined_output", { userInputText: "Thank you." });
+    const pr = PracticeEngine.complete();
+    ok(["passed", "reinforced"].includes(pr.status), "sched 3: rescue_pack 3-step flow still works", () => pr.status);
+  }
+
+  // 4) 所有 5 个 rescue_pack 都有调度字段
+  for (const [lessonId, taskId] of [
+    ["pre-a1-001", "rescue_pack_pre_a1_001_im"],
+    ["pre-a1-002", "rescue_pack_pre_a1_002_nice_to_meet_you"],
+    ["pre-a1-003", "rescue_pack_pre_a1_003_i_like"],
+    ["pre-a1-004", "rescue_pack_pre_a1_004_i_want"],
+    ["pre-a1-005", "rescue_pack_pre_a1_005_thank_you"],
+  ]) {
+    const task = ReinforcementEngine.generateTask({ lessonId, completionStatus: "partial" });
+    ok(task?.taskId === taskId, `sched 4: ${lessonId} taskId`, () => task?.taskId);
+    ok(task?.priority === 100, `sched 4: ${lessonId} priority 100`, () => task?.priority);
+    ok(task?.attemptCount === 0, `sched 4: ${lessonId} attemptCount 0`, () => task?.attemptCount);
+    ok(isISO(task?.dueAt), `sched 4: ${lessonId} dueAt ISO`, () => task?.dueAt);
+  }
+
+  // 5) 所有 5 个 light_review 都有调度字段
+  for (const chunkId of ["chunk_im", "chunk_nice_to_meet_you", "chunk_i_like", "chunk_i_want", "chunk_thank_you"]) {
+    const task = ReinforcementEngine.createLightReviewTask({ chunkId });
+    ok(task?.priority === 80, `sched 5: ${chunkId} priority 80`, () => task?.priority);
+    ok(task?.attemptCount === 0, `sched 5: ${chunkId} attemptCount 0`, () => task?.attemptCount);
+    ok(task?.steps?.length === 2, `sched 5: ${chunkId} steps.length 2`, () => task?.steps?.length);
+    ok(isISO(task?.dueAt), `sched 5: ${chunkId} dueAt ISO`, () => task?.dueAt);
+  }
+}
+console.log("✅ ReinforcementEngine scheduling fields passed");
+
 // ── 五、LearningState 路径 ─────────────────────────────────────────────────
 // 用一个 partial 的 pre-a1-003 结果驱动 recordLessonResult。
 {

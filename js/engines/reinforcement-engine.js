@@ -3,6 +3,25 @@
   const read = () => (window.STORE?.getJSON?.(storeKey)) || { pendingTask: null, lightReviews: [], resolvedTasks: [] };
   const write = (state) => window.STORE?.setJSON?.(storeKey, state);
 
+  // ── 调度字段 helper（MVP：不做 SM-2，只提供基础字段）──
+  // rescue_pack: priority=100 / light_review: priority=80
+  // dueAt / nextReviewAt 立即到期（now），attemptCount 初始 0，lastPracticedAt 初始 null
+  function withSchedulingFields(task, type) {
+    if (!task) return task;
+    const now = new Date().toISOString();
+    const schedulingPriority = type === "rescue_pack" ? 100 : type === "light_review" ? 80 : 0;
+    return {
+      ...task,
+      dueAt: now,
+      nextReviewAt: now,
+      priority: schedulingPriority,
+      attemptCount: 0,
+      lastPracticedAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+  }
+
   function generateTask(courseResult = {}) {
     const lessonId = courseResult.lessonId || "pre-a1-001";
     const isPreA1002 = lessonId === "pre-a1-002";
@@ -19,51 +38,49 @@
     }
 
     if (courseResult.completionStatus === "partial") {
+      let task;
       if (isPreA1005) {
-        return {
+        task = {
           taskId: "rescue_pack_pre_a1_005_thank_you",
           type: "rescue_pack",
           title: "Thank you 强化",
           targetChunkIds: ["chunk_thank_you"],
-          sourceLessonId: "pre-a1-005",
-          priority: "high"
+          sourceLessonId: "pre-a1-005"
         };
-      }
-      if (isPreA1004) {
-        return {
+      } else if (isPreA1004) {
+        task = {
           taskId: "rescue_pack_pre_a1_004_i_want",
           type: "rescue_pack",
           title: "I want... 强化",
           targetChunkIds: ["chunk_i_want"],
-          sourceLessonId: "pre-a1-004",
-          priority: "high"
+          sourceLessonId: "pre-a1-004"
         };
-      }
-      if (isPreA1003) {
-        return {
+      } else if (isPreA1003) {
+        task = {
           taskId: "rescue_pack_pre_a1_003_i_like",
           type: "rescue_pack",
           title: "I like... 强化",
           targetChunkIds: ["chunk_i_like"],
-          sourceLessonId: "pre-a1-003",
-          priority: "high"
+          sourceLessonId: "pre-a1-003"
+        };
+      } else if (isPreA1002) {
+        task = {
+          taskId: "rescue_pack_pre_a1_002_nice_to_meet_you",
+          type: "rescue_pack",
+          title: "Nice to meet you. 强化",
+          targetChunkIds: ["chunk_nice_to_meet_you"],
+          sourceLessonId: "pre-a1-002"
+        };
+      } else {
+        task = {
+          taskId: "rescue_pack_pre_a1_001_im",
+          type: "rescue_pack",
+          title: "再练一次 I'm...",
+          targetChunkIds: ["chunk_im"],
+          sourceLessonId: "pre-a1-001"
         };
       }
-      return isPreA1002 ? {
-        taskId: "rescue_pack_pre_a1_002_nice_to_meet_you",
-        type: "rescue_pack",
-        title: "Nice to meet you. 强化",
-        targetChunkIds: ["chunk_nice_to_meet_you"],
-        sourceLessonId: "pre-a1-002",
-        priority: "high"
-      } : {
-        taskId: "rescue_pack_pre_a1_001_im",
-        type: "rescue_pack",
-        title: "再练一次 I'm...",
-        targetChunkIds: ["chunk_im"],
-        sourceLessonId: "pre-a1-001",
-        priority: "high"
-      };
+      return withSchedulingFields(task, "rescue_pack");
     }
 
     if (courseResult.completionStatus === "failed") {
@@ -235,7 +252,7 @@
     if (!chunkId) return null;
     const meta = LIGHT_REVIEW_META[chunkId];
     if (!meta) return null;
-    return {
+    return withSchedulingFields({
       id: `light_review_${chunkId}`,
       type: "light_review",
       lessonId: lessonId || meta.lessonId,
@@ -247,7 +264,7 @@
         { id: "lr_recall", title: "快速识别", body: meta.recall.question, action: "完成选择", inputType: "choice" },
         { id: "lr_output", title: "主动输出", body: meta.output.dialogue.join("\n"), action: "完成复习", inputType: "text" }
       ]
-    };
+    }, "light_review");
   }
 
   // 供 PracticeEngine 内部使用的元数据访问器
