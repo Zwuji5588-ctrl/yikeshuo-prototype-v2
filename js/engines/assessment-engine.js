@@ -277,6 +277,42 @@
     failed: { score: 20, mastery: 0.20 }
   };
 
+  // ── 更细弱点分类 MVP ──
+  // 为每个核心 chunk 预置 expression / pronunciation / vocabulary / grammar 弱点元数据。
+  // partial → expression severity=medium + 附带 low；failed → expression severity=high + 附带 low。
+  // passed/mastered → weaknesses=[]（不为通过结果添加弱点）。
+  const WEAKNESS_META = {
+    chunk_hello: {
+      expression: { id: "chunk_hello", label: "Hello 表达" },
+      pronunciation: { id: "phonetics_h", label: "h 发音" },
+      vocabulary: { id: "word_hello", label: "hello" }
+    },
+    chunk_im: {
+      expression: { id: "chunk_im", label: "I'm... 表达" },
+      pronunciation: { id: "phonetics_im", label: "I'm 发音" },
+      vocabulary: { id: "word_im", label: "I'm" }
+    },
+    chunk_nice_to_meet_you: {
+      expression: { id: "chunk_nice_to_meet_you", label: "Nice to meet you 表达" },
+      pronunciation: { id: "phonetics_nice", label: "nice 发音" },
+      vocabulary: { id: "word_nice", label: "nice" }
+    },
+    chunk_i_like: {
+      expression: { id: "chunk_i_like", label: "I like 表达" },
+      pronunciation: { id: "phonetics_like", label: "like 发音" },
+      vocabulary: { id: "word_like", label: "like" }
+    },
+    chunk_i_want: {
+      expression: { id: "chunk_i_want", label: "I want 表达" },
+      grammar: { id: "grammar_i_want", label: "I want + 名词" }
+    },
+    chunk_thank_you: {
+      expression: { id: "chunk_thank_you", label: "Thank you 表达" },
+      pronunciation: { id: "phonetics_th", label: "th 发音" },
+      vocabulary: { id: "word_thank", label: "thank" }
+    }
+  };
+
   // 根据 status 构造结构化反馈文案
   function buildFeedback(lessonId, status, rawFeedbackText) {
     const meta = LESSON_META[lessonId] || LESSON_META["pre-a1-001"];
@@ -320,12 +356,64 @@
     };
   }
 
+  // 构造更细弱点分类（weaknesses）
+  // 规则：
+  //   passed / mastered → []
+  //   partial → expression severity=medium + 附带 pronunciation/vocabulary/grammar severity=low
+  //   failed  → expression severity=high   + 附带 pronunciation/vocabulary/grammar severity=low
+  // 每条 weakness 含：type / id / label / severity / source / relatedLessonId / relatedChunkId / recommendationType
+  function buildWeaknesses({ lessonId, status, weakChunks = [] }) {
+    if (status === "passed" || status === "mastered") return [];
+    const expressionSeverity = status === "failed" ? "high" : "medium";
+    const secondarySeverity = "low";
+    const chunks = Array.isArray(weakChunks) ? weakChunks : [];
+    const weaknesses = [];
+    chunks.forEach((chunkId) => {
+      const meta = WEAKNESS_META[chunkId];
+      if (!meta) return;
+      if (meta.expression) {
+        weaknesses.push({
+          type: "expression", id: meta.expression.id, label: meta.expression.label,
+          severity: expressionSeverity, source: "course_output",
+          relatedLessonId: lessonId, relatedChunkId: chunkId,
+          recommendationType: "light_review"
+        });
+      }
+      if (meta.pronunciation) {
+        weaknesses.push({
+          type: "pronunciation", id: meta.pronunciation.id, label: meta.pronunciation.label,
+          severity: secondarySeverity, source: "course_output",
+          relatedLessonId: lessonId, relatedChunkId: chunkId,
+          recommendationType: "pronunciation"
+        });
+      }
+      if (meta.vocabulary) {
+        weaknesses.push({
+          type: "vocabulary", id: meta.vocabulary.id, label: meta.vocabulary.label,
+          severity: secondarySeverity, source: "course_output",
+          relatedLessonId: lessonId, relatedChunkId: chunkId,
+          recommendationType: "vocabulary"
+        });
+      }
+      if (meta.grammar) {
+        weaknesses.push({
+          type: "grammar", id: meta.grammar.id, label: meta.grammar.label,
+          severity: secondarySeverity, source: "course_output",
+          relatedLessonId: lessonId, relatedChunkId: chunkId,
+          recommendationType: "grammar"
+        });
+      }
+    });
+    return weaknesses;
+  }
+
   // 把 evaluateRaw 的输出增强为带结构化字段的结果
   // 评估层 status 只会是 passed/partial/failed（mastered 由 CourseEngine 结合提示/跳过判定后注入）
   function enrichResult(raw, lessonId) {
     const status = raw.recallPassed ? "passed" : (raw.coreChunkCoverage > 0 ? "partial" : "failed");
     const structured = buildStructuredFields(lessonId, status, raw.weakChunks, raw.feedbackText);
-    return { ...raw, ...structured };
+    const weaknesses = buildWeaknesses({ lessonId, status, weakChunks: raw.weakChunks });
+    return { ...raw, ...structured, weaknesses };
   }
 
   function evaluate(input = {}) {
@@ -334,5 +422,5 @@
     return enrichResult(raw, lessonId);
   }
 
-  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, LESSON_META };
+  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, buildWeaknesses, LESSON_META, WEAKNESS_META };
 })();

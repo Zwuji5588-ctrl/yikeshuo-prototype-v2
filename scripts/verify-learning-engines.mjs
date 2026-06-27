@@ -521,6 +521,130 @@ console.log("✅ pre-a1-005 paths passed");
 }
 console.log("✅ AssessmentEngine structured result passed");
 
+// ── 三点五、AssessmentEngine 更细弱点分类 MVP ────────────────────────────
+// 验证 weaknesses 结构：passed → []；partial → expression(medium) + 附带(low)；failed → expression(high) + 附带(low)
+// 覆盖 pre-a1-005 (chunk_thank_you: expression/pronunciation/vocabulary) 和 pre-a1-004 (chunk_i_want: expression/grammar)
+{
+  const REQUIRED_WEAKNESS_FIELDS = [
+    "type", "id", "label", "severity",
+    "source", "relatedLessonId", "relatedChunkId", "recommendationType"
+  ];
+
+  function checkWeaknessFields(w, label) {
+    for (const f of REQUIRED_WEAKNESS_FIELDS) {
+      ok(w && typeof w === "object" && f in w, `${label}: has field ${f}`, () => w?.[f]);
+    }
+  }
+
+  function findWeaknessByType(weaknesses, type) {
+    return weaknesses.find((w) => w.type === type);
+  }
+
+  // 1) pre-a1-005 passed → weaknesses = []
+  {
+    const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-005", userInputText: "Thank you." });
+    ok(
+      (result.status === "passed" || result.status === "mastered") && Array.isArray(result.weaknesses) && result.weaknesses.length === 0,
+      "weakness 1: pre-a1-005 passed → weaknesses empty",
+      () => ({ status: result.status, weaknessesLen: result.weaknesses?.length }),
+    );
+    ok(Array.isArray(result.weakChunks) && result.weakChunks.length === 0, "weakness 1: weakChunks still empty (compat)", () => result.weakChunks);
+  }
+
+  // 2) pre-a1-005 partial (输入 "thank") → expression(medium) + pronunciation(low) + vocabulary(low)
+  {
+    const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-005", userInputText: "thank" });
+    ok(result.status === "partial", "weakness 2: pre-a1-005 partial status", () => result.status);
+    ok(Array.isArray(result.weakChunks) && result.weakChunks.includes("chunk_thank_you"), "weakness 2: weakChunks has chunk_thank_you", () => result.weakChunks);
+    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 3, "weakness 2: at least 3 weaknesses", () => result.weaknesses?.length);
+
+    const expr = findWeaknessByType(result.weaknesses, "expression");
+    ok(Boolean(expr), "weakness 2: expression weakness exists", () => result.weaknesses.map((w) => w.type));
+    ok(expr?.id === "chunk_thank_you", "weakness 2: expression id chunk_thank_you", () => expr?.id);
+    ok(expr?.severity === "medium", "weakness 2: expression severity medium", () => expr?.severity);
+    ok(expr?.recommendationType === "light_review", "weakness 2: expression recommendationType light_review", () => expr?.recommendationType);
+    ok(expr?.relatedLessonId === "pre-a1-005", "weakness 2: expression relatedLessonId", () => expr?.relatedLessonId);
+    ok(expr?.relatedChunkId === "chunk_thank_you", "weakness 2: expression relatedChunkId", () => expr?.relatedChunkId);
+    ok(expr?.source === "course_output", "weakness 2: expression source", () => expr?.source);
+    checkWeaknessFields(expr, "weakness 2 expression");
+
+    const pron = findWeaknessByType(result.weaknesses, "pronunciation");
+    ok(Boolean(pron), "weakness 2: pronunciation weakness exists", () => result.weaknesses.map((w) => w.type));
+    ok(pron?.id === "phonetics_th", "weakness 2: pronunciation id phonetics_th", () => pron?.id);
+    ok(pron?.severity === "low", "weakness 2: pronunciation severity low", () => pron?.severity);
+    ok(pron?.recommendationType === "pronunciation", "weakness 2: pronunciation recommendationType", () => pron?.recommendationType);
+    checkWeaknessFields(pron, "weakness 2 pronunciation");
+
+    const vocab = findWeaknessByType(result.weaknesses, "vocabulary");
+    ok(Boolean(vocab), "weakness 2: vocabulary weakness exists", () => result.weaknesses.map((w) => w.type));
+    ok(vocab?.id === "word_thank", "weakness 2: vocabulary id word_thank", () => vocab?.id);
+    ok(vocab?.severity === "low", "weakness 2: vocabulary severity low", () => vocab?.severity);
+    ok(vocab?.recommendationType === "vocabulary", "weakness 2: vocabulary recommendationType", () => vocab?.recommendationType);
+    checkWeaknessFields(vocab, "weakness 2 vocabulary");
+  }
+
+  // 3) pre-a1-004 partial (输入 "want") → expression(medium) + grammar(low)
+  {
+    const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-004", userInputText: "want" });
+    ok(result.status === "partial", "weakness 3: pre-a1-004 partial status", () => result.status);
+    ok(Array.isArray(result.weakChunks) && result.weakChunks.includes("chunk_i_want"), "weakness 3: weakChunks has chunk_i_want", () => result.weakChunks);
+    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 2, "weakness 3: at least 2 weaknesses", () => result.weaknesses?.length);
+
+    const expr = findWeaknessByType(result.weaknesses, "expression");
+    ok(Boolean(expr), "weakness 3: expression weakness exists", () => result.weaknesses.map((w) => w.type));
+    ok(expr?.id === "chunk_i_want", "weakness 3: expression id chunk_i_want", () => expr?.id);
+    ok(expr?.severity === "medium", "weakness 3: expression severity medium", () => expr?.severity);
+    ok(expr?.recommendationType === "light_review", "weakness 3: expression recommendationType light_review", () => expr?.recommendationType);
+    checkWeaknessFields(expr, "weakness 3 expression");
+
+    const gram = findWeaknessByType(result.weaknesses, "grammar");
+    ok(Boolean(gram), "weakness 3: grammar weakness exists", () => result.weaknesses.map((w) => w.type));
+    ok(gram?.id === "grammar_i_want", "weakness 3: grammar id grammar_i_want", () => gram?.id);
+    ok(gram?.severity === "low", "weakness 3: grammar severity low", () => gram?.severity);
+    ok(gram?.recommendationType === "grammar", "weakness 3: grammar recommendationType", () => gram?.recommendationType);
+    checkWeaknessFields(gram, "weakness 3 grammar");
+
+    // pre-a1-004 不应有 pronunciation / vocabulary（chunk_i_want 只有 expression + grammar）
+    ok(!findWeaknessByType(result.weaknesses, "pronunciation"), "weakness 3: no pronunciation for chunk_i_want", () => result.weaknesses.map((w) => w.type));
+    ok(!findWeaknessByType(result.weaknesses, "vocabulary"), "weakness 3: no vocabulary for chunk_i_want", () => result.weaknesses.map((w) => w.type));
+  }
+
+  // 4) failed (输入空) → expression severity=high
+  {
+    const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-005", userInputText: "" });
+    ok(result.status === "failed", "weakness 4: pre-a1-005 failed status", () => result.status);
+    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 1, "weakness 4: at least 1 weakness", () => result.weaknesses?.length);
+
+    const expr = findWeaknessByType(result.weaknesses, "expression");
+    ok(Boolean(expr), "weakness 4: expression weakness exists", () => result.weaknesses.map((w) => w.type));
+    ok(expr?.severity === "high", "weakness 4: expression severity high", () => expr?.severity);
+    ok(expr?.relatedChunkId === "chunk_thank_you", "weakness 4: expression relatedChunkId", () => expr?.relatedChunkId);
+    checkWeaknessFields(expr, "weakness 4 expression");
+  }
+
+  // 5) 老字段兼容：weakChunks / feedback / score / mastery / nextAction / targetLessonId / targetPracticeId 仍存在
+  {
+    const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-005", userInputText: "thank" });
+    ok(typeof result.status === "string", "weakness 5: status exists (compat)", () => result.status);
+    ok(typeof result.score === "number", "weakness 5: score exists (compat)", () => result.score);
+    ok(typeof result.mastery === "number", "weakness 5: mastery exists (compat)", () => result.mastery);
+    ok(Array.isArray(result.weakChunks), "weakness 5: weakChunks exists (compat)", () => result.weakChunks);
+    ok(result.feedback && typeof result.feedback === "object", "weakness 5: feedback exists (compat)", () => result.feedback);
+    ok(typeof result.nextAction === "string", "weakness 5: nextAction exists (compat)", () => result.nextAction);
+    ok("targetLessonId" in result, "weakness 5: targetLessonId exists (compat)", () => result.targetLessonId);
+    ok("targetPracticeId" in result, "weakness 5: targetPracticeId exists (compat)", () => result.targetPracticeId);
+  }
+
+  // 6) buildWeaknesses 独立调用：passed → []
+  {
+    const empty = AssessmentEngine.buildWeaknesses({ lessonId: "pre-a1-005", status: "passed", weakChunks: ["chunk_thank_you"] });
+    ok(Array.isArray(empty) && empty.length === 0, "weakness 6: buildWeaknesses passed → []", () => empty);
+    const mastered = AssessmentEngine.buildWeaknesses({ lessonId: "pre-a1-005", status: "mastered", weakChunks: ["chunk_thank_you"] });
+    ok(Array.isArray(mastered) && mastered.length === 0, "weakness 6: buildWeaknesses mastered → []", () => mastered);
+  }
+}
+console.log("✅ AssessmentEngine weakness classification passed");
+
 // ── 四、强化任务路径 ReinforcementEngine ───────────────────────────────────
 // 验证五个 rescue_pack 都存在并能 complete；第三课强化输入 'I like coffee.'
 // 预期 status passed/reinforced，完成后推荐 pre-a1-004。
