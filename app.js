@@ -472,6 +472,14 @@ function renderTodayRecommendations() {
   const recs = window.PracticeEngine?.getRecommendations?.(learningState) || [];
   const rec = recs[0] || null;
   btn.disabled = false;
+
+  // 清理旧 meta（避免重复堆积）
+  const speakingCopy = hint.parentElement;
+  if (speakingCopy) {
+    const oldMeta = speakingCopy.querySelector(".practice-rec-meta");
+    if (oldMeta) oldMeta.remove();
+  }
+
   if (!rec) { todayRecCurrent = null; return; }
 
   todayRecCurrent = rec;
@@ -489,6 +497,29 @@ function renderTodayRecommendations() {
     if (kicker) kicker.textContent = "今日发音小练习";
     hint.textContent = "练一个重点元音";
     btn.textContent = "开始练习";
+  }
+
+  // 新增：展示推荐原因和完成后预期（来自 PracticeEngine 多来源推荐池）
+  // 只显示首条推荐的 reason / expectedOutcome，不展开后续推荐列表
+  const reasonText = rec.reason || "";
+  // expectedOutcome 已以"完成后"开头，去掉前缀再加"完成后："标签，避免重复
+  const outcomeText = (rec.expectedOutcome || "").replace(/^完成后/, "").trim();
+  if (reasonText || outcomeText) {
+    const meta = document.createElement("div");
+    meta.className = "practice-rec-meta";
+    if (reasonText) {
+      const reasonEl = document.createElement("div");
+      reasonEl.className = "practice-rec-reason";
+      reasonEl.textContent = "推荐原因：" + reasonText;
+      meta.appendChild(reasonEl);
+    }
+    if (outcomeText) {
+      const outcomeEl = document.createElement("div");
+      outcomeEl.className = "practice-rec-outcome";
+      outcomeEl.textContent = "完成后：" + outcomeText;
+      meta.appendChild(outcomeEl);
+    }
+    hint.insertAdjacentElement("afterend", meta);
   }
 }
 

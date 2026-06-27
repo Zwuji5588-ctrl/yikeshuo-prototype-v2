@@ -13043,6 +13043,21 @@ svg {
 }
 .page-practice .speaking-copy p { margin-top: 2px; }
 
+/* ── 今日推荐卡：推荐原因 / 完成后预期（PracticeEngine.reason / expectedOutcome）── */
+.page-practice .practice-rec-meta {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.page-practice .practice-rec-reason,
+.page-practice .practice-rec-outcome {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--clay);
+  word-break: break-word;
+}
+
 /* 鈹€鈹€ 鍙ｈ闄剧粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
   min-height: 157px;
