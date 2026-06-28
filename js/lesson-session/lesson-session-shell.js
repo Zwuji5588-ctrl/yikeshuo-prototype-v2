@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var LESSON_SESSION_SHELL_VERSION = "1.3.0";
+  var LESSON_SESSION_SHELL_VERSION = "1.4.0";
 
   /* ── stepType → 展示内容映射（UX Polish v1） ──
    * 纯静态占位，不访问麦克风 / 音频 / 网络
@@ -661,6 +661,23 @@
     container.appendChild(root);
 
     homeBtn.addEventListener("click", function () {
+      /* 派发 yikeshuo:lesson-completed 事件，让 HomeLearningState 接收 */
+      try {
+        var speechMock = getSpeechMockModule();
+        var speechSummary = null;
+        if (speechMock && currentShellState && currentShellState.speechMockState) {
+          speechSummary = speechMock.getSpeechMockSummary(currentShellState.speechMockState);
+        }
+        var completionResult = (currentShellState && currentShellState.completionResult) || null;
+        if (typeof window !== "undefined" && typeof window.CustomEvent === "function") {
+          window.dispatchEvent(new CustomEvent("yikeshuo:lesson-completed", {
+            detail: {
+              completionResult: completionResult,
+              speechSummary: speechSummary,
+            },
+          }));
+        }
+      } catch (e) {}
       if (typeof options.onComplete === "function") {
         options.onComplete();
       }

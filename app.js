@@ -1141,6 +1141,24 @@ function syncHomeProgress() {
 pageHooks.home = {
   onEnter() {
     syncHomeProgress();
+    /* Home Learning State v1：渲染首页学习状态 */
+    try {
+      if (window.HomeLearningState && typeof window.HomeLearningState.renderHomeLearningState === "function") {
+        var panel = document.getElementById("homeLearningStatePanel");
+        if (!panel) {
+          panel = document.createElement("div");
+          panel.id = "homeLearningStatePanel";
+          var heroCard = document.querySelector(".hero-card");
+          if (heroCard && heroCard.parentNode) {
+            heroCard.parentNode.insertBefore(panel, heroCard.nextSibling);
+          } else {
+            var homePage = document.querySelector(".page-home");
+            if (homePage) homePage.appendChild(panel);
+          }
+        }
+        window.HomeLearningState.renderHomeLearningState(panel, window.HomeLearningState.getCurrentHomeLearningState());
+      }
+    } catch (e) {}
   },
   onLeave() {
     // 清理首页的状态
@@ -13693,3 +13711,18 @@ document.addEventListener("click", function (event) {
   event.stopPropagation();
   showLessonSessionShell(entry.getAttribute("data-lesson-session") || "pre-a1-001");
 }, true);
+
+/* Home Learning State v1：监听课程完成事件，更新首页 memory state */
+document.addEventListener("yikeshuo:lesson-completed", function (event) {
+  try {
+    var detail = (event && event.detail) || {};
+    var HomeLearningState = window.HomeLearningState;
+    if (!HomeLearningState || typeof HomeLearningState.applyLessonCompletionToHomeState !== "function") return;
+    var state = HomeLearningState.getCurrentHomeLearningState();
+    HomeLearningState.applyLessonCompletionToHomeState({
+      state: state,
+      completionResult: detail.completionResult || null,
+      speechSummary: detail.speechSummary || null,
+    });
+  } catch (e) {}
+});

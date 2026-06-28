@@ -18813,3 +18813,102 @@ svg {
   line-height: 1.5;
   margin-top: 2px;
 }
+
+/* ══════════════════════════════════════════
+   Home Learning State v1
+   首页学习状态：今日学习 / 当前课程 / 最近完成 / 下一课占位 / mock growth
+   ══════════════════════════════════════════ */
+.home-learning-state {
+  margin: 12px 16px 20px;
+  padding: 0;
+}
+
+.home-learning-state__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .home-learning-state__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.home-learning-state__card {
+  background: var(--bg-card, #FFFFFF);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--border-1, #EEF1F6);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home-learning-state__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2, #4A5878);
+  letter-spacing: 0.3px;
+  margin-bottom: 2px;
+}
+
+.home-learning-state__value {
+  font-size: 14px;
+  color: var(--text-1, #1F2A44);
+  line-height: 1.5;
+}
+
+.home-learning-state__hint {
+  font-size: 12px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.4;
+}
+
+.home-learning-state__recent {
+  grid-column: 1 / -1;
+}
+
+.home-learning-state__recent-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1, #1F2A44);
+  margin-bottom: 4px;
+}
+
+.home-learning-state__recent-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border-1, #EEF1F6);
+}
+
+.home-learning-state__recent-meta:last-child {
+  border-bottom: none;
+}
+
+.home-learning-state__next {
+  background: linear-gradient(135deg, #F8FAFF 0%, #EEF4FF 100%);
+  border: 1px dashed #C7D7F5;
+}
+
+.home-learning-state__badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4A6FA5;
+  background: #E3EDFF;
+  padding: 2px 8px;
+  border-radius: 8px;
+  align-self: flex-start;
+}
+
+.home-learning-state__updated {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-3, #6B7A99);
+  text-align: right;
+}

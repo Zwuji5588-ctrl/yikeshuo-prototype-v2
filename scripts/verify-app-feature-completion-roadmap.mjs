@@ -158,30 +158,28 @@ function contains(haystack, needle) {
   check(72, !newFont, "no new font files");
   check(73, !newBizJs, "no new business JS files");
 
-  /* ── 15. 只新增 2 个文件 ── */
-  const expectedNew = [
-    "docs/app-feature-completion-roadmap-v1.md",
-    "scripts/verify-app-feature-completion-roadmap.mjs",
-  ];
-  const newPaths = newFiles.map((l) => l.replace(/^\?\?\s+/, "").replace(/^A\s+/, "").trim());
-  const onlyExpected = expectedNew.every((p) => newPaths.some((np) => np.endsWith(p))) &&
-    newPaths.every((np) => expectedNew.some((ep) => np.endsWith(ep)));
-  /* commit 后工作区可能为空，补充检查：工作区无非预期文件 + 预期文件存在于文件系统或最新 commit */
-  const nonExpectedInStatus = lines.filter((l) => {
-    const p = l.replace(/^\?\?\s+/, "").replace(/^A\s+/, "").replace(/^.{1,2}\s+/, "").trim();
-    return p && !expectedNew.some((ep) => p.endsWith(ep));
-  });
-  let commitFiles = [];
+  /* ── 15. Roadmap 文档与验证脚本存在且被 git 跟踪（跨任务兼容） ──
+   * 后续任务（Home Learning State / Practice / Reading 等）会持续新增文件，
+   * 不再用“工作区只新增 roadmap 两个文件”作为验证条件，
+   * 改为检查 roadmap 文档与验证脚本本身仍存在并被 git 跟踪。
+   */
+  const roadmapDoc = "docs/app-feature-completion-roadmap-v1.md";
+  const roadmapScript = "scripts/verify-app-feature-completion-roadmap.mjs";
+  let roadmapDocTracked = false;
+  let roadmapScriptTracked = false;
   try {
-    const out = execFileSync("git", ["diff", "--name-only", "HEAD~1", "HEAD"], { cwd: ROOT, encoding: "utf8" });
-    commitFiles = out.split("\n").map((s) => s.trim()).filter(Boolean);
+    const docOut = execFileSync("git", ["ls-files", roadmapDoc], { cwd: ROOT, encoding: "utf8" }).trim();
+    roadmapDocTracked = docOut === roadmapDoc;
   } catch (e) {
-    commitFiles = [];
+    roadmapDocTracked = false;
   }
-  const commitOnlyExpected = commitFiles.length === 0 ||
-    (expectedNew.every((p) => commitFiles.some((cp) => cp === p)) &&
-      commitFiles.every((cp) => expectedNew.some((ep) => ep === cp)));
-  check(74, onlyExpected || (nonExpectedInStatus.length === 0 && commitOnlyExpected), "only docs/app-feature-completion-roadmap-v1.md and verify script added");
+  try {
+    const scriptOut = execFileSync("git", ["ls-files", roadmapScript], { cwd: ROOT, encoding: "utf8" }).trim();
+    roadmapScriptTracked = scriptOut === roadmapScript;
+  } catch (e) {
+    roadmapScriptTracked = false;
+  }
+  check(74, fileExists(roadmapDoc) && fileExists(roadmapScript) && roadmapDocTracked && roadmapScriptTracked, "Roadmap v1 doc and verify script exist and are git-tracked");
 
   /* ── 16. 无业务文件被修改（排除允许修改的 Roadmap 文档与验证脚本） ── */
   const allowedModified = [
