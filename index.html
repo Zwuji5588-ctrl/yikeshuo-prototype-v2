@@ -54,7 +54,7 @@
                   </div>
                   <span class="hero-progress-label" id="heroProgressText">今日进度 18%</span>
                 </div>
-                <button class="hero-cta" type="button" data-target="lesson" data-mvp-entry="stage">继续学习</button>
+                <button class="hero-cta" type="button" data-target="lesson" data-lesson-session="pre-a1-001">继续学习</button>
               </div>
             </section>
 
@@ -3662,7 +3662,9 @@
     (function(){try{var ok=STORE.get(STORE.KEYS.ONBOARDING_COMPLETE)==="true";var s=STORE.getJSON(STORE.KEYS.STREAK),w=STORE.getJSON(STORE.KEYS.WORDS);var h=(s&&s.days>0)||(w&&Object.keys(w).length>0);if(ok||h){if(h&&!ok)STORE.set(STORE.KEYS.ONBOARDING_COMPLETE,"true");document.querySelector(".onboarding-flow")?.classList.add("hidden");document.querySelector(".screen")?.classList.remove("onboarding-open")}}catch(e){}})();
     </script>
     <!-- 主应用逻辑 -->
-    <script src="./app.js?v=297"></script>
+    <script src="./app.js?v=298"></script>
+    <!-- Lesson Session Shell v1 -->
+    <script src="./js/lesson-session/lesson-session-shell.js?v=1"></script>
     <!-- 功能模块（依赖 app.js）-->
     <script src="./data/speak-rhythm.js?v=5"></script>
     <script src="./data/reader-enhance.js?v=7"></script>

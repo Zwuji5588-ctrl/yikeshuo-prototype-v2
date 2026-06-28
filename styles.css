@@ -18355,3 +18355,184 @@ svg {
   min-height: 48px;
   margin-top: 8px;
 }
+
+/* ══════════════════════════════════════════
+   Lesson Session Shell v1
+   课程会话外壳：一屏一个任务，顶部进度条 + 中间任务卡 + 底部主按钮
+   ══════════════════════════════════════════ */
+.lesson-session-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg, #F7FAFB);
+  display: flex;
+  flex-direction: column;
+  animation: lesson-session-fade-in 0.2s ease;
+}
+
+@keyframes lesson-session-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lesson-session {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 顶部进度条 */
+.lesson-session__topbar {
+  flex-shrink: 0;
+  padding: 16px 20px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lesson-session__back {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: var(--surface, #FFFFFF);
+  color: var(--text-2, #475569);
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+  transition: opacity 0.2s ease;
+}
+
+.lesson-session__back--disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.lesson-session__step-count {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-2, #475569);
+  letter-spacing: 0.02em;
+}
+
+.lesson-session__progress {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2, #F3F7F8);
+  overflow: hidden;
+}
+
+.lesson-session__progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary, #28C7B7), var(--primary-light, #35D0C4));
+  transition: width 0.3s ease;
+}
+
+/* 中间任务卡 */
+.lesson-session__body {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow-y: auto;
+}
+
+.lesson-session__card {
+  background: var(--surface, #FFFFFF);
+  border-radius: 28px;
+  padding: 28px 24px;
+  box-shadow: 0 4px 24px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lesson-session__step-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--text, #0F172A);
+  line-height: 1.3;
+}
+
+.lesson-session__step-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-3, #6B7A99);
+  font-weight: 600;
+}
+
+.lesson-session__primary-text {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--primary, #28C7B7);
+  line-height: 1.5;
+  padding: 16px;
+  background: var(--primary-tint, #E6FAF8);
+  border-radius: 18px;
+  word-break: break-word;
+}
+
+.lesson-session__secondary-text {
+  font-size: 15px;
+  color: var(--text-2, #475569);
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.lesson-session__helper {
+  font-size: 13px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.5;
+  padding: 10px 14px;
+  background: var(--surface-2, #F3F7F8);
+  border-radius: 14px;
+}
+
+/* 底部主按钮 */
+.lesson-session__actions {
+  flex-shrink: 0;
+  padding: 12px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lesson-session__primary-button {
+  width: 100%;
+  height: 56px;
+  border: none;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--primary, #28C7B7), var(--primary-light, #35D0C4));
+  color: #FFFFFF;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(40, 199, 183, 0.3);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.lesson-session__primary-button:active {
+  transform: scale(0.98);
+  box-shadow: 0 2px 8px rgba(40, 199, 183, 0.25);
+}
+
+.lesson-session__secondary-button {
+  width: 100%;
+  height: 44px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-3, #6B7A99);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}

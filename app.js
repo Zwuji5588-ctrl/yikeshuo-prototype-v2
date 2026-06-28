@@ -13639,3 +13639,57 @@ window.updateMemberCenterCard = updateMemberCenterCard;
 
   window.MvpLearningLoop = { enterMvpRecommendation, openMvpCourse, openMvpPractice };
 })();
+
+/* ══════════════════════════════════════════
+   Lesson Session Shell v1
+   课程会话外壳：使用 Seven-Step Lesson Runner 展示 7 步流程
+   只做 shell，不写入 LearningState / UserData / Growth
+   ══════════════════════════════════════════ */
+function showLessonSessionShell(lessonId) {
+  var shell = window.LessonSessionShell;
+  if (!shell) {
+    console.warn("LessonSessionShell not loaded");
+    return;
+  }
+  /* 销毁已有外壳 */
+  try { shell.destroyLessonSessionShell(); } catch (e) {}
+
+  /* 创建全屏覆盖容器 */
+  var overlay = document.createElement("div");
+  overlay.className = "lesson-session-overlay";
+  overlay.setAttribute("aria-label", "课程会话");
+  var screen = document.querySelector(".screen");
+  if (screen) {
+    screen.appendChild(overlay);
+  } else {
+    document.body.appendChild(overlay);
+  }
+
+  shell.renderLessonSessionShell(overlay, {
+    lessonId: lessonId || "pre-a1-001",
+    onComplete: function () {
+      /* 第 7 步完成：显示占位反馈后返回首页 */
+      try { shell.destroyLessonSessionShell(); } catch (e) {}
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      try { switchPage("home"); } catch (e) {}
+    },
+  });
+
+  /* 返回按钮（顶部 topbar 的返回）由 shell 内部处理步骤回退；
+   * 这里提供长按 / 键盘 ESC 退出整个会话的兜底 */
+  overlay.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      try { shell.destroyLessonSessionShell(); } catch (err) {}
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }
+  });
+}
+
+/* Lesson Session Shell 入口：首页"继续学习"按钮 */
+document.addEventListener("click", function (event) {
+  var entry = event.target.closest("[data-lesson-session]");
+  if (!entry) return;
+  event.preventDefault();
+  event.stopPropagation();
+  showLessonSessionShell(entry.getAttribute("data-lesson-session") || "pre-a1-001");
+}, true);
