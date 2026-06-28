@@ -18668,3 +18668,50 @@ svg {
   border-radius: 14px;
   margin-top: 8px;
 }
+
+/* ── Completion Pipeline v1 完成结果样式 ── */
+
+.lesson-session__completion-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-2, #F3F7F8);
+  border-radius: 18px;
+  margin-top: 8px;
+}
+
+.lesson-session__completion-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lesson-session__completion-label {
+  font-size: 14px;
+  color: var(--text-3, #6B7A99);
+  font-weight: 600;
+}
+
+.lesson-session__completion-value {
+  font-size: 16px;
+  color: var(--text, #0F172A);
+  font-weight: 700;
+}
+
+.lesson-session__completion-xp {
+  color: var(--primary, #28C7B7);
+}
+
+.lesson-session__completion-record {
+  font-size: 13px;
+  color: var(--primary, #28C7B7);
+  font-weight: 600;
+}
+
+.lesson-session__completion-next {
+  font-size: 13px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.5;
+  margin-top: 8px;
+}

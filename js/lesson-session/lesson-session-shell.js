@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var LESSON_SESSION_SHELL_VERSION = "1.1.0";
+  var LESSON_SESSION_SHELL_VERSION = "1.2.0";
 
   /* ── stepType → 展示内容映射（UX Polish v1） ──
    * 纯静态占位，不访问麦克风 / 音频 / 网络
@@ -95,7 +95,7 @@
       stepTitle: "本节复盘",
       stepSubtitle: "你已经完成了一次完整表达练习",
       taskLabel: "复盘",
-      microHint: "这一版先不写入成长数据，只显示完成占位。",
+      microHint: "完成后会生成 mock 完成记录和 mock 成长事件。",
       primaryText: "完成占位反馈",
       secondaryText: "",
       helperText: "本节复盘只做展示，不写入任何状态",
@@ -111,10 +111,24 @@
   var COMPLETED_VIEW = {
     stepTitle: "本节完成",
     stepSubtitle: "你已经走完一次完整的听懂 → 模仿 → 输出流程",
-    noteText: "完成记录将在后续 Lesson Completion Pipeline v1 接入",
+    noteText: "真实进度保存将在后续 Pipeline 接入",
     actionLabel: "回到首页",
     visualType: "completed",
   };
+
+  function getPipelineModule() {
+    if (typeof window !== "undefined" && window.LessonCompletionPipeline) {
+      return window.LessonCompletionPipeline;
+    }
+    if (typeof require !== "undefined") {
+      try {
+        return require("./lesson-completion-pipeline.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
 
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -231,6 +245,7 @@
       lesson: lesson,
       runnerState: resolvedRunnerState,
       completed: false,
+      completionResult: null,
     };
   }
 
@@ -440,7 +455,20 @@
         currentShellState.runnerState
       );
       if (isLast) {
-        /* 显示完成占位页，不写入任何状态 */
+        /* 调用 Lesson Completion Pipeline 生成完成结果 */
+        var pipeline = getPipelineModule();
+        if (pipeline && typeof pipeline.runLessonCompletionPipeline === "function") {
+          try {
+            currentShellState.completionResult = pipeline.runLessonCompletionPipeline({
+              runtime: (currentOptions && currentOptions.runtime) || null,
+              lesson: currentShellState.lesson,
+              runnerState: currentShellState.runnerState,
+              userId: (currentOptions && currentOptions.userId) || "mock-user",
+            });
+          } catch (e) {
+            currentShellState.completionResult = null;
+          }
+        }
         currentShellState.completed = true;
         rerender();
         return;
@@ -457,14 +485,50 @@
     var root = el("div", "lesson-session lesson-session--completed");
     root.setAttribute("data-visual-type", "completed");
 
+    var result = (currentShellState && currentShellState.completionResult) || null;
+    var summary = (result && result.summary) || null;
+    var event = (result && result.event) || null;
+    var lessonTitle = event ? event.lessonTitle : (currentShellState && currentShellState.lesson ? currentShellState.lesson.title : "");
+    var completedStepCount = summary ? summary.completedStepCount : 7;
+    var totalStepCount = event ? event.totalStepCount : 7;
+    var xpDelta = summary ? summary.xpDelta : 10;
+    var recordStatus = (result && result.userDataResult && result.userDataResult.status) || "mock_recorded";
+    var growthStatus = (result && result.growthResult && result.growthResult.status) || "mock_growth_event_created";
+
     var body = el("div", "lesson-session__body");
     var card = el("div", "lesson-session__card lesson-session__completed");
 
     var icon = el("div", "lesson-session__completed-icon", "✓");
     card.appendChild(icon);
     card.appendChild(el("h2", "lesson-session__completed-title", COMPLETED_VIEW.stepTitle));
-    card.appendChild(el("p", "lesson-session__step-subtitle", COMPLETED_VIEW.stepSubtitle));
-    card.appendChild(el("div", "lesson-session__completed-text", COMPLETED_VIEW.stepSubtitle));
+    if (lessonTitle) {
+      card.appendChild(el("p", "lesson-session__step-subtitle", lessonTitle));
+    }
+
+    /* 完成结果摘要 */
+    var summaryDiv = el("div", "lesson-session__completion-summary");
+
+    var row1 = el("div", "lesson-session__completion-row");
+    row1.appendChild(el("span", "lesson-session__completion-label", "学习动作"));
+    row1.appendChild(el("span", "lesson-session__completion-value", completedStepCount + "/" + totalStepCount));
+    summaryDiv.appendChild(row1);
+
+    var row2 = el("div", "lesson-session__completion-row");
+    row2.appendChild(el("span", "lesson-session__completion-label", "本次 XP"));
+    var xpSpan = el("span", "lesson-session__completion-value lesson-session__completion-xp", "+" + xpDelta);
+    row2.appendChild(xpSpan);
+    summaryDiv.appendChild(row2);
+
+    var row3 = el("div", "lesson-session__completion-row");
+    row3.appendChild(el("span", "lesson-session__completion-label", "完成记录"));
+    var recordSpan = el("span", "lesson-session__completion-value lesson-session__completion-record", "已写入 mock memory");
+    row3.appendChild(recordSpan);
+    summaryDiv.appendChild(row3);
+
+    card.appendChild(summaryDiv);
+
+    card.appendChild(el("div", "lesson-session__completed-text", "你已经完成 " + completedStepCount + "/" + totalStepCount + " 个学习动作"));
+    card.appendChild(el("div", "lesson-session__completion-next", "真实进度保存将在后续接入"));
     card.appendChild(el("div", "lesson-session__completed-note", COMPLETED_VIEW.noteText));
     body.appendChild(card);
     root.appendChild(body);
