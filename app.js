@@ -766,6 +766,21 @@ const pageHooks = {
       // 今日推荐强化：由 PracticeEngine.getRecommendations(learningState) 驱动
       // 必须最后调用，覆盖 #aiBuddyHint / #aiBuddyBtn 的旧静态音标/单词文案
       renderTodayRecommendations();
+      // Practice Module Framework v1：在练习页顶部插入轻量 framework 摘要
+      try {
+        const framework = window.PracticeModuleFramework;
+        if (framework && typeof framework.renderPracticeModuleFramework === "function") {
+          const practicePage = document.querySelector('.page-practice');
+          if (practicePage) {
+            const existing = practicePage.querySelector('.practice-framework');
+            if (existing) existing.remove();
+            const container = document.createElement("div");
+            container.className = "practice-framework-container";
+            practicePage.insertBefore(container, practicePage.firstChild.nextSibling);
+            framework.renderPracticeModuleFramework(container, framework.getCurrentPracticeModuleFrameworkState());
+          }
+        }
+      } catch (e) {}
     },
   },
   lesson: {

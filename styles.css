@@ -18912,3 +18912,92 @@ svg {
   color: var(--text-3, #6B7A99);
   text-align: right;
 }
+
+/* ── Practice Module Framework v1 ── */
+.practice-framework-container {
+  margin: 12px 16px 0;
+}
+
+.practice-framework {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--bg-2, #F6F8FB);
+  border-radius: 12px;
+  border: 1px solid var(--line-1, #E6ECF5);
+}
+
+.practice-framework__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.practice-framework__card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: var(--bg-1, #FFFFFF);
+  border-radius: 8px;
+  border: 1px solid var(--line-1, #E6ECF5);
+}
+
+.practice-framework__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1, #1F2A44);
+}
+
+.practice-framework__hint {
+  font-size: 12px;
+  color: var(--text-2, #4A5773);
+  line-height: 1.4;
+}
+
+.practice-framework__modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.practice-framework__module {
+  font-size: 11px;
+  padding: 2px 8px;
+  background: var(--bg-3, #EEF2F8);
+  border-radius: 10px;
+  color: var(--text-2, #4A5773);
+}
+
+.practice-framework__badge {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 10px;
+  padding: 1px 6px;
+  background: var(--accent-1, #FFE3D5);
+  color: var(--accent-1-text, #C45A2A);
+  border-radius: 6px;
+  margin-top: 2px;
+}
+
+.practice-framework__meta {
+  font-size: 11px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.4;
+}
+
+.practice-framework__recommendation {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: linear-gradient(135deg, #FFF7F0 0%, #F0F7FF 100%);
+  border-radius: 8px;
+  border: 1px solid var(--line-1, #E6ECF5);
+}
+
+.practice-framework__links {
+  background: var(--bg-3, #EEF2F8);
+}
