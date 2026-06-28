@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var LESSON_SESSION_SHELL_VERSION = "1.2.0";
+  var LESSON_SESSION_SHELL_VERSION = "1.3.0";
 
   /* ── stepType → 展示内容映射（UX Polish v1） ──
    * 纯静态占位，不访问麦克风 / 音频 / 网络
@@ -130,6 +130,20 @@
     return null;
   }
 
+  function getSpeechMockModule() {
+    if (typeof window !== "undefined" && window.LessonSpeechMock) {
+      return window.LessonSpeechMock;
+    }
+    if (typeof require !== "undefined") {
+      try {
+        return require("./lesson-speech-mock.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
@@ -246,6 +260,7 @@
       runnerState: resolvedRunnerState,
       completed: false,
       completionResult: null,
+      speechMockState: null,
     };
   }
 
@@ -346,11 +361,106 @@
     container.appendChild(chipWrap);
   }
 
-  function renderPlaceholderAction(container, placeholderAction) {
+  function renderPlaceholderAction(container, placeholderAction, stepType, stepIndex) {
     if (!placeholderAction) return;
     var wrap = el("div", "lesson-session__placeholder-action");
-    var mockControl = el("div", "lesson-session__mock-control", placeholderAction);
-    wrap.appendChild(mockControl);
+
+    /* 检查是否已有 mock 结果 */
+    var speechMock = getSpeechMockModule();
+    var existingResult = null;
+    if (speechMock && currentShellState && currentShellState.speechMockState && stepType) {
+      existingResult = speechMock.getSpeechMockResultForStep({
+        state: currentShellState.speechMockState,
+        stepType: stepType,
+      });
+    }
+
+    if (existingResult) {
+      /* 已有 mock 结果，显示结果 */
+      renderSpeechMockResult(wrap, existingResult);
+    } else if (stepType === "listening_input" || stepType === "imitation" || stepType === "speaking_output") {
+      /* 可交互 mock 按钮 */
+      var mockBtn = el("button", "lesson-session__speech-mock-button", placeholderAction);
+      mockBtn.type = "button";
+      mockBtn.setAttribute("data-speech-mock", stepType);
+      wrap.appendChild(mockBtn);
+      mockBtn.addEventListener("click", function () {
+        handleSpeechMockClick(stepType, stepIndex);
+      });
+    } else {
+      /* 静态占位 */
+      var mockControl = el("div", "lesson-session__mock-control", placeholderAction);
+      wrap.appendChild(mockControl);
+    }
+
+    container.appendChild(wrap);
+  }
+
+  function renderSpeechMockResult(container, result) {
+    var statusDiv = el("div", "lesson-session__speech-mock-status");
+    statusDiv.appendChild(el("span", "lesson-session__speech-mock-label", result.label));
+    if (typeof result.score === "number") {
+      statusDiv.appendChild(el("span", "lesson-session__speech-mock-score", result.score + " 分"));
+    }
+    statusDiv.appendChild(el("div", "lesson-session__speech-mock-message", result.message));
+    container.appendChild(statusDiv);
+  }
+
+  function handleSpeechMockClick(stepType, stepIndex) {
+    var speechMock = getSpeechMockModule();
+    if (!speechMock || !currentShellState) return;
+    if (!currentShellState.speechMockState) {
+      currentShellState.speechMockState = speechMock.createLessonSpeechMockState();
+    }
+    var lesson = currentShellState.lesson;
+    var step = null;
+    if (lesson && Array.isArray(lesson.steps)) {
+      step = lesson.steps[stepIndex] || null;
+    }
+    var result;
+    if (stepType === "listening_input") {
+      result = speechMock.createMockPlaybackResult({ lesson: lesson, step: step, stepIndex: stepIndex });
+    } else if (stepType === "imitation") {
+      result = speechMock.createMockImitationResult({ lesson: lesson, step: step, stepIndex: stepIndex });
+    } else if (stepType === "speaking_output") {
+      result = speechMock.createMockSpeakingResult({ lesson: lesson, step: step, stepIndex: stepIndex });
+    } else {
+      return;
+    }
+    speechMock.recordSpeechMockResult({ state: currentShellState.speechMockState, result: result });
+    rerender();
+  }
+
+  function renderSpeechSummary(container, state) {
+    var speechMock = getSpeechMockModule();
+    if (!speechMock || !state) return;
+    var summary = speechMock.getSpeechMockSummary(state);
+    if (!summary) return;
+    var wrap = el("div", "lesson-session__speech-summary");
+
+    var row1 = el("div", "lesson-session__speech-summary-row");
+    row1.appendChild(el("span", "lesson-session__completion-label", "标准音"));
+    row1.appendChild(el("span", "lesson-session__speech-mock-label", summary.playbackCompleted ? "已完成" : "未完成"));
+    wrap.appendChild(row1);
+
+    var row2 = el("div", "lesson-session__speech-summary-row");
+    row2.appendChild(el("span", "lesson-session__completion-label", "跟读"));
+    row2.appendChild(el("span", "lesson-session__speech-mock-label", summary.imitationCompleted ? "已完成" : "未完成"));
+    wrap.appendChild(row2);
+
+    var row3 = el("div", "lesson-session__speech-summary-row");
+    row3.appendChild(el("span", "lesson-session__completion-label", "开口输出"));
+    row3.appendChild(el("span", "lesson-session__speech-mock-label", summary.speakingCompleted ? "已完成" : "未完成"));
+    wrap.appendChild(row3);
+
+    if (summary.completedCount > 0 && summary.averageScore > 0) {
+      var row4 = el("div", "lesson-session__speech-summary-row");
+      row4.appendChild(el("span", "lesson-session__completion-label", "平均分"));
+      row4.appendChild(el("span", "lesson-session__speech-summary-score", summary.averageScore + " 分"));
+      wrap.appendChild(row4);
+    }
+
+    wrap.appendChild(el("div", "lesson-session__speech-summary-note", summary.suggestion));
     container.appendChild(wrap);
   }
 
@@ -398,12 +508,16 @@
     if (viewModel.secondaryText) {
       card.appendChild(el("div", "lesson-session__secondary-text", viewModel.secondaryText));
     }
-    renderPlaceholderAction(card, viewModel.placeholderAction);
+    renderPlaceholderAction(card, viewModel.placeholderAction, viewModel.stepType, viewModel.currentStepIndex);
     if (viewModel.helperText) {
       card.appendChild(el("div", "lesson-session__helper", viewModel.helperText));
     }
     if (viewModel.microHint) {
       card.appendChild(el("div", "lesson-session__micro-hint", viewModel.microHint));
+    }
+    /* feedback_review 显示 mock speech summary */
+    if (viewModel.stepType === "feedback_review" && currentShellState && currentShellState.speechMockState) {
+      renderSpeechSummary(card, currentShellState.speechMockState);
     }
     body.appendChild(card);
     root.appendChild(body);
@@ -526,6 +640,11 @@
     summaryDiv.appendChild(row3);
 
     card.appendChild(summaryDiv);
+
+    /* 完成页显示 mock speech summary */
+    if (currentShellState && currentShellState.speechMockState) {
+      renderSpeechSummary(card, currentShellState.speechMockState);
+    }
 
     card.appendChild(el("div", "lesson-session__completed-text", "你已经完成 " + completedStepCount + "/" + totalStepCount + " 个学习动作"));
     card.appendChild(el("div", "lesson-session__completion-next", "真实进度保存将在后续接入"));

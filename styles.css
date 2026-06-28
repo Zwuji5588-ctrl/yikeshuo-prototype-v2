@@ -18715,3 +18715,101 @@ svg {
   line-height: 1.5;
   margin-top: 8px;
 }
+
+/* ── Speech Mock in Lesson v1 语音 mock 样式 ── */
+
+.lesson-session__speech-mock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.lesson-session__speech-mock-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 20px;
+  border: 1.5px dashed var(--primary, #28C7B7);
+  border-radius: 14px;
+  background: var(--surface-2, #F3F7F8);
+  color: var(--primary, #28C7B7);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lesson-session__speech-mock-button:hover {
+  background: var(--surface-3, #E6F4F2);
+}
+
+.lesson-session__speech-mock-button:active {
+  background: var(--surface-3, #E6F4F2);
+  transform: scale(0.98);
+}
+
+.lesson-session__speech-mock-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--surface-2, #F3F7F8);
+  border-radius: 14px;
+  border: 1px solid var(--border, #E2E8F0);
+}
+
+.lesson-session__speech-mock-label {
+  font-size: 14px;
+  color: var(--text, #0F172A);
+  font-weight: 600;
+}
+
+.lesson-session__speech-mock-score {
+  font-size: 15px;
+  color: var(--primary, #28C7B7);
+  font-weight: 700;
+  padding: 2px 8px;
+  background: var(--surface-3, #E6F4F2);
+  border-radius: 8px;
+}
+
+.lesson-session__speech-mock-message {
+  width: 100%;
+  font-size: 13px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.5;
+  margin-top: 2px;
+}
+
+.lesson-session__speech-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--surface-2, #F3F7F8);
+  border-radius: 16px;
+  margin-top: 8px;
+}
+
+.lesson-session__speech-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lesson-session__speech-summary-score {
+  font-size: 15px;
+  color: var(--primary, #28C7B7);
+  font-weight: 700;
+}
+
+.lesson-session__speech-summary-note {
+  font-size: 13px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.5;
+  margin-top: 2px;
+}
