@@ -1,68 +1,119 @@
 (function () {
   "use strict";
 
-  var LESSON_SESSION_SHELL_VERSION = "1.0.0";
+  var LESSON_SESSION_SHELL_VERSION = "1.1.0";
 
-  /* ── stepType → 展示内容映射 ──
+  /* ── stepType → 展示内容映射（UX Polish v1） ──
    * 纯静态占位，不访问麦克风 / 音频 / 网络
    */
   var STEP_SHELL_MAP = {
     scene_intro: {
-      stepTitle: "进入场景",
-      stepSubtitle: "先看看今天要学的场景",
+      stepTitle: "今天学会一句真实表达",
+      stepSubtitle: "先进入场景，知道什么时候用这句话",
+      taskLabel: "场景",
+      microHint: "不用背，先理解这句话在什么场景出现。",
       primaryText: "",
       secondaryText: "",
       helperText: "放松，看一下场景说明就好",
-      actionLabel: "开始",
+      actionLabel: "进入学习",
+      secondaryActionLabel: "",
+      visualType: "scene",
+      chips: ["今日表达"],
+      placeholderAction: "",
     },
     listening_input: {
-      stepTitle: "先听一句",
-      stepSubtitle: "先听懂这句话",
+      stepTitle: "先听懂这一句",
+      stepSubtitle: "像真实对话一样，先听一遍完整表达",
+      taskLabel: "听懂",
+      microHint: "这一版只展示标准音占位，不播放真实音频。",
       primaryText: "",
-      secondaryText: "播放标准音（占位）",
-      helperText: "这里只显示占位，不会播放真实音频",
+      secondaryText: "",
+      helperText: "先听懂意思，不急着说",
       actionLabel: "我听懂了",
+      secondaryActionLabel: "",
+      visualType: "listening",
+      chips: ["标准音占位"],
+      placeholderAction: "播放标准音占位",
     },
     key_breakdown: {
-      stepTitle: "重点表达",
-      stepSubtitle: "拆解核心表达",
+      stepTitle: "抓住关键表达",
+      stepSubtitle: "只看最重要的一点，不讲复杂语法",
+      taskLabel: "理解",
+      microHint: "今天先记住这一种说法就够了。",
       primaryText: "",
       secondaryText: "",
       helperText: "看一下中文意思和使用场景",
-      actionLabel: "继续",
+      actionLabel: "继续练",
+      secondaryActionLabel: "",
+      visualType: "breakdown",
+      chips: ["核心表达"],
+      placeholderAction: "",
     },
     imitation: {
-      stepTitle: "跟读模仿",
-      stepSubtitle: "跟着读一遍",
+      stepTitle: "跟着模仿一遍",
+      stepSubtitle: "先模仿语气和节奏，不追求完美",
+      taskLabel: "跟读",
+      microHint: "这里是录音占位，不会打开麦克风。",
       primaryText: "",
-      secondaryText: "录音占位",
-      helperText: "这里只显示占位，不会访问麦克风",
+      secondaryText: "",
+      helperText: "大胆跟读，发音不准也没关系",
       actionLabel: "我说完了",
+      secondaryActionLabel: "",
+      visualType: "imitation",
+      chips: ["录音占位", "无需录音"],
+      placeholderAction: "录音按钮占位",
     },
     substitution: {
-      stepTitle: "换一种说法",
-      stepSubtitle: "试试替换表达",
+      stepTitle: "换个词也会说",
+      stepSubtitle: "把同一个句型换成自己的内容",
+      taskLabel: "替换",
+      microHint: "会替换，才是真的会用。",
       primaryText: "",
       secondaryText: "",
       helperText: "静态展示，不需要输入",
       actionLabel: "继续",
+      secondaryActionLabel: "",
+      visualType: "substitution",
+      chips: ["替换表达"],
+      placeholderAction: "",
     },
     speaking_output: {
-      stepTitle: "自己说出来",
-      stepSubtitle: "开口输出",
+      stepTitle: "现在自己说出来",
+      stepSubtitle: "看中文/场景提示，自己组织英文",
+      taskLabel: "输出",
+      microHint: "先敢说出来，再慢慢说准确。",
       primaryText: "",
-      secondaryText: "开口输出占位",
-      helperText: "这里只显示占位，不会访问麦克风",
+      secondaryText: "",
+      helperText: "说错也没关系，先开口",
       actionLabel: "完成表达",
+      secondaryActionLabel: "",
+      visualType: "speaking",
+      chips: ["开口输出占位"],
+      placeholderAction: "开口输出占位",
     },
     feedback_review: {
       stepTitle: "本节复盘",
-      stepSubtitle: "回顾一下",
+      stepSubtitle: "你已经完成了一次完整表达练习",
+      taskLabel: "复盘",
+      microHint: "这一版先不写入成长数据，只显示完成占位。",
       primaryText: "完成占位反馈",
       secondaryText: "",
       helperText: "本节复盘只做展示，不写入任何状态",
-      actionLabel: "完成",
+      actionLabel: "完成本节",
+      secondaryActionLabel: "",
+      visualType: "review",
+      chips: ["复盘"],
+      placeholderAction: "",
     },
+  };
+
+  /* 完成占位视图文案 */
+  var COMPLETED_VIEW = {
+    stepTitle: "本节完成",
+    stepSubtitle: "你已经走完一次完整的听懂 → 模仿 → 输出流程",
+    noteText: "完成记录将在后续 Lesson Completion Pipeline v1 接入",
+    actionLabel: "回到首页",
+    visualType: "completed",
   };
 
   function isPlainObject(value) {
@@ -152,10 +203,16 @@
     return {
       stepTitle: base.stepTitle,
       stepSubtitle: base.stepSubtitle,
+      taskLabel: base.taskLabel,
       primaryText: extracted.primaryText || base.primaryText,
       secondaryText: extracted.secondaryText || base.secondaryText,
       helperText: base.helperText,
+      microHint: base.microHint,
       actionLabel: base.actionLabel,
+      secondaryActionLabel: base.secondaryActionLabel,
+      visualType: base.visualType,
+      chips: base.chips,
+      placeholderAction: base.placeholderAction,
     };
   }
 
@@ -173,6 +230,7 @@
       lessonId: lesson && lesson.lessonId ? lesson.lessonId : null,
       lesson: lesson,
       runnerState: resolvedRunnerState,
+      completed: false,
     };
   }
 
@@ -206,10 +264,16 @@
       mapped = {
         stepTitle: "",
         stepSubtitle: "",
+        taskLabel: "",
         primaryText: "",
         secondaryText: "",
         helperText: "",
+        microHint: "",
         actionLabel: "继续",
+        secondaryActionLabel: "",
+        visualType: "",
+        chips: [],
+        placeholderAction: "",
       };
     }
     var progress = getLessonSessionProgress({ lesson: lesson, runnerState: runnerState });
@@ -221,13 +285,19 @@
       stepType: snapshot.currentStepType,
       stepTitle: mapped.stepTitle,
       stepSubtitle: mapped.stepSubtitle,
+      taskLabel: mapped.taskLabel,
       primaryText: mapped.primaryText,
       secondaryText: mapped.secondaryText,
       helperText: mapped.helperText,
+      microHint: mapped.microHint,
       actionLabel: mapped.actionLabel,
+      secondaryActionLabel: mapped.secondaryActionLabel,
       canGoBack: !snapshot.isFirstStep,
       isLastStep: snapshot.isLastStep,
       progressPercent: progress.progressPercent,
+      visualType: mapped.visualType,
+      chips: mapped.chips,
+      placeholderAction: mapped.placeholderAction,
     };
   }
 
@@ -252,11 +322,27 @@
     return node;
   }
 
-  function renderViewModel(container, viewModel, shellState, options) {
-    clearContainer(container);
+  function renderChips(container, chips) {
+    if (!chips || !chips.length) return;
+    var chipWrap = el("div", "lesson-session__chips");
+    for (var i = 0; i < chips.length; i++) {
+      chipWrap.appendChild(el("span", "lesson-session__chip", chips[i]));
+    }
+    container.appendChild(chipWrap);
+  }
 
+  function renderPlaceholderAction(container, placeholderAction) {
+    if (!placeholderAction) return;
+    var wrap = el("div", "lesson-session__placeholder-action");
+    var mockControl = el("div", "lesson-session__mock-control", placeholderAction);
+    wrap.appendChild(mockControl);
+    container.appendChild(wrap);
+  }
+
+  function renderStepView(container, viewModel, options) {
     var root = el("div", "lesson-session");
     root.setAttribute("data-lesson-id", viewModel.lessonId || "");
+    root.setAttribute("data-visual-type", viewModel.visualType || "");
 
     /* 顶部进度条 */
     var topbar = el("div", "lesson-session__topbar");
@@ -266,6 +352,7 @@
     if (!viewModel.canGoBack) {
       backBtn.classList.add("lesson-session__back--disabled");
     }
+    var courseTitle = el("span", "lesson-session__course-title", viewModel.lessonTitle || "课程");
     var stepCount = el("span", "lesson-session__step-count",
       (viewModel.currentStepIndex + 1) + "/" + viewModel.totalSteps);
     var progress = el("div", "lesson-session__progress");
@@ -273,6 +360,7 @@
     progressFill.style.width = viewModel.progressPercent + "%";
     progress.appendChild(progressFill);
     topbar.appendChild(backBtn);
+    topbar.appendChild(courseTitle);
     topbar.appendChild(stepCount);
     topbar.appendChild(progress);
     root.appendChild(topbar);
@@ -281,24 +369,47 @@
     var body = el("div", "lesson-session__body");
     var card = el("div", "lesson-session__card");
 
+    if (viewModel.taskLabel) {
+      card.appendChild(el("span", "lesson-session__task-label", viewModel.taskLabel));
+    }
     card.appendChild(el("h2", "lesson-session__step-title", viewModel.stepTitle));
     if (viewModel.stepSubtitle) {
       card.appendChild(el("p", "lesson-session__step-subtitle", viewModel.stepSubtitle));
     }
+    renderChips(card, viewModel.chips);
     if (viewModel.primaryText) {
       card.appendChild(el("div", "lesson-session__primary-text", viewModel.primaryText));
     }
     if (viewModel.secondaryText) {
       card.appendChild(el("div", "lesson-session__secondary-text", viewModel.secondaryText));
     }
+    renderPlaceholderAction(card, viewModel.placeholderAction);
     if (viewModel.helperText) {
       card.appendChild(el("div", "lesson-session__helper", viewModel.helperText));
+    }
+    if (viewModel.microHint) {
+      card.appendChild(el("div", "lesson-session__micro-hint", viewModel.microHint));
     }
     body.appendChild(card);
     root.appendChild(body);
 
     /* 底部主按钮 */
     var actions = el("div", "lesson-session__actions");
+    if (viewModel.canGoBack) {
+      var secondaryBtn = el("button", "lesson-session__secondary-button", "上一步");
+      secondaryBtn.type = "button";
+      actions.appendChild(secondaryBtn);
+      secondaryBtn.addEventListener("click", function () {
+        if (!currentShellState) return;
+        var runner = getRunnerModule();
+        if (!runner) return;
+        currentShellState.runnerState = runner.goToPreviousStep(
+          currentShellState.lesson,
+          currentShellState.runnerState
+        );
+        rerender();
+      });
+    }
     var primaryBtn = el("button", "lesson-session__primary-button", viewModel.actionLabel);
     primaryBtn.type = "button";
     actions.appendChild(primaryBtn);
@@ -310,6 +421,7 @@
     var runner = getRunnerModule();
     backBtn.addEventListener("click", function () {
       if (!currentShellState || !runner) return;
+      if (!viewModel.canGoBack) return;
       currentShellState.runnerState = runner.goToPreviousStep(
         currentShellState.lesson,
         currentShellState.runnerState
@@ -328,9 +440,9 @@
         currentShellState.runnerState
       );
       if (isLast) {
-        if (typeof options.onComplete === "function") {
-          options.onComplete();
-        }
+        /* 显示完成占位页，不写入任何状态 */
+        currentShellState.completed = true;
+        rerender();
         return;
       }
       currentShellState.runnerState = runner.goToNextStep(
@@ -341,13 +453,49 @@
     });
   }
 
+  function renderCompletedView(container, options) {
+    var root = el("div", "lesson-session lesson-session--completed");
+    root.setAttribute("data-visual-type", "completed");
+
+    var body = el("div", "lesson-session__body");
+    var card = el("div", "lesson-session__card lesson-session__completed");
+
+    var icon = el("div", "lesson-session__completed-icon", "✓");
+    card.appendChild(icon);
+    card.appendChild(el("h2", "lesson-session__completed-title", COMPLETED_VIEW.stepTitle));
+    card.appendChild(el("p", "lesson-session__step-subtitle", COMPLETED_VIEW.stepSubtitle));
+    card.appendChild(el("div", "lesson-session__completed-text", COMPLETED_VIEW.stepSubtitle));
+    card.appendChild(el("div", "lesson-session__completed-note", COMPLETED_VIEW.noteText));
+    body.appendChild(card);
+    root.appendChild(body);
+
+    var actions = el("div", "lesson-session__actions");
+    var homeBtn = el("button", "lesson-session__primary-button", COMPLETED_VIEW.actionLabel);
+    homeBtn.type = "button";
+    actions.appendChild(homeBtn);
+    root.appendChild(actions);
+
+    container.appendChild(root);
+
+    homeBtn.addEventListener("click", function () {
+      if (typeof options.onComplete === "function") {
+        options.onComplete();
+      }
+    });
+  }
+
   function rerender() {
     if (!currentContainer || !currentShellState) return;
+    clearContainer(currentContainer);
+    if (currentShellState.completed) {
+      renderCompletedView(currentContainer, currentOptions || {});
+      return;
+    }
     var vm = getLessonSessionStepViewModel({
       lesson: currentShellState.lesson,
       runnerState: currentShellState.runnerState,
     });
-    renderViewModel(currentContainer, vm, currentShellState, currentOptions || {});
+    renderStepView(currentContainer, vm, currentOptions || {});
   }
 
   function renderLessonSessionShell(container, options) {
@@ -379,7 +527,7 @@
       lesson: lesson,
       runnerState: runnerState,
     });
-    renderViewModel(container, vm, currentShellState, opts);
+    renderStepView(container, vm, currentShellState, opts);
     return currentShellState;
   }
 
@@ -395,6 +543,7 @@
   var api = {
     LESSON_SESSION_SHELL_VERSION: LESSON_SESSION_SHELL_VERSION,
     STEP_SHELL_MAP: STEP_SHELL_MAP,
+    COMPLETED_VIEW: COMPLETED_VIEW,
     createLessonSessionShellState: createLessonSessionShellState,
     getLessonSessionStepViewModel: getLessonSessionStepViewModel,
     getLessonSessionProgress: getLessonSessionProgress,

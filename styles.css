@@ -18536,3 +18536,135 @@ svg {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* ── UX Polish v1 新增样式 ── */
+
+/* 顶部课程标题 */
+.lesson-session__course-title {
+  flex-shrink: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text, #0F172A);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 任务类型小标签 */
+.lesson-session__task-label {
+  align-self: flex-start;
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--primary-tint, #E6FAF8);
+  color: var(--primary, #28C7B7);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+/* 心理提示语 */
+.lesson-session__micro-hint {
+  font-size: 13px;
+  color: var(--primary, #28C7B7);
+  line-height: 1.5;
+  padding: 10px 14px;
+  background: var(--primary-tint, #E6FAF8);
+  border-radius: 14px;
+  border-left: 3px solid var(--primary, #28C7B7);
+}
+
+/* 短标签 chips */
+.lesson-session__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lesson-session__chip {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2, #F3F7F8);
+  color: var(--text-3, #6B7A99);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* mock 占位动作区 */
+.lesson-session__placeholder-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--surface-2, #F3F7F8);
+  border: 1.5px dashed var(--surface-3, #E2E8F0);
+}
+
+.lesson-session__mock-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-3, #6B7A99);
+}
+
+.lesson-session__mock-control::before {
+  content: "▶";
+  font-size: 12px;
+  color: var(--primary, #28C7B7);
+}
+
+/* 完成占位页 */
+.lesson-session--completed {
+  justify-content: center;
+}
+
+.lesson-session__completed {
+  align-items: center;
+  text-align: center;
+  padding: 36px 24px;
+}
+
+.lesson-session__completed-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary, #28C7B7), var(--primary-light, #35D0C4));
+  color: #FFFFFF;
+  font-size: 32px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  box-shadow: 0 4px 16px rgba(40, 199, 183, 0.3);
+}
+
+.lesson-session__completed-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text, #0F172A);
+}
+
+.lesson-session__completed-text {
+  font-size: 15px;
+  color: var(--text-2, #475569);
+  line-height: 1.6;
+  margin-top: 4px;
+}
+
+.lesson-session__completed-note {
+  font-size: 13px;
+  color: var(--text-3, #6B7A99);
+  line-height: 1.5;
+  padding: 10px 14px;
+  background: var(--surface-2, #F3F7F8);
+  border-radius: 14px;
+  margin-top: 8px;
+}
