@@ -1519,6 +1519,45 @@ pageHooks.profile = {
     syncProfileStats();
     syncGrowthRecord();
     loadUserAvatar();
+    try {
+      const growthSummary = window.ProfileGrowthSummary;
+      if (growthSummary && typeof growthSummary.renderProfileGrowthSummary === "function") {
+        const profilePage = document.querySelector(".page-profile");
+        let container = document.getElementById("profileGrowthSummaryPanel");
+        if (!container && profilePage) {
+          container = document.createElement("div");
+          container.id = "profileGrowthSummaryPanel";
+          container.className = "profile-growth-container";
+          const hero = profilePage.querySelector(".profile-hero");
+          if (hero && hero.parentNode) hero.parentNode.insertBefore(container, hero.nextSibling);
+          else profilePage.insertBefore(container, profilePage.firstChild);
+        }
+
+        let homeState = null;
+        let practiceSummary = null;
+        let readingSummary = null;
+        if (window.HomeLearningState && typeof window.HomeLearningState.getCurrentHomeLearningState === "function") {
+          homeState = window.HomeLearningState.getCurrentHomeLearningState();
+        }
+        if (window.PracticeModuleFramework && typeof window.PracticeModuleFramework.getCurrentPracticeModuleFrameworkState === "function") {
+          practiceSummary = window.PracticeModuleFramework.getCurrentPracticeModuleFrameworkState();
+        }
+        if (window.ReadingModuleFramework && typeof window.ReadingModuleFramework.getCurrentReadingModuleFrameworkState === "function") {
+          readingSummary = window.ReadingModuleFramework.getCurrentReadingModuleFrameworkState();
+        }
+
+        const snapshot = growthSummary.createProfileGrowthSnapshot({
+          state: growthSummary.getCurrentProfileGrowthSummaryState(),
+          homeState,
+          practiceSummary,
+          readingSummary,
+        });
+        growthSummary.updateProfileGrowthSummaryState(snapshot);
+        if (container) growthSummary.renderProfileGrowthSummary(container, snapshot);
+      }
+    } catch (e) {
+      console.warn("ProfileGrowthSummary unavailable", e);
+    }
   },
 };
 
