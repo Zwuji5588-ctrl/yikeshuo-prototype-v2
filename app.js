@@ -1558,6 +1558,39 @@ pageHooks.profile = {
     } catch (e) {
       console.warn("ProfileGrowthSummary unavailable", e);
     }
+    try {
+      const vocabularyReview = window.VocabularyReviewFramework;
+      if (vocabularyReview && typeof vocabularyReview.renderVocabularyReviewFramework === "function") {
+        const profilePage = document.querySelector(".page-profile");
+        let container = document.getElementById("vocabularyReviewPanel");
+        if (!container && profilePage) {
+          container = document.createElement("div");
+          container.id = "vocabularyReviewPanel";
+          container.className = "vocabulary-review-container";
+          const growthPanel = document.getElementById("profileGrowthSummaryPanel");
+          if (growthPanel && growthPanel.parentNode) growthPanel.parentNode.insertBefore(container, growthPanel.nextSibling);
+          else {
+            const hero = profilePage.querySelector(".profile-hero");
+            if (hero && hero.parentNode) hero.parentNode.insertBefore(container, hero.nextSibling);
+          }
+        }
+
+        let state = vocabularyReview.getCurrentVocabularyReviewState();
+        if (window.ReadingModuleFramework && typeof window.ReadingModuleFramework.getCurrentReadingModuleFrameworkState === "function") {
+          state = vocabularyReview.mergeReadingVocabularyLinks(state, window.ReadingModuleFramework.getCurrentReadingModuleFrameworkState());
+        }
+        if (window.PracticeModuleFramework && typeof window.PracticeModuleFramework.getCurrentPracticeModuleFrameworkState === "function") {
+          state = vocabularyReview.mergePracticeReviewLinks(state, window.PracticeModuleFramework.getCurrentPracticeModuleFrameworkState());
+        }
+        if (window.ProfileGrowthSummary && typeof window.ProfileGrowthSummary.getCurrentProfileGrowthSummaryState === "function") {
+          state = vocabularyReview.mergeProfileGrowthLinks(state, window.ProfileGrowthSummary.getCurrentProfileGrowthSummaryState());
+        }
+        vocabularyReview.updateVocabularyReviewState(state);
+        if (container) vocabularyReview.renderVocabularyReviewFramework(container, state);
+      }
+    } catch (e) {
+      console.warn("VocabularyReviewFramework unavailable", e);
+    }
   },
 };
 

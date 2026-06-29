@@ -19221,3 +19221,91 @@ svg {
   align-items: center;
   gap: 8px;
 }
+
+/* Vocabulary & Review Framework v1 */
+.vocabulary-review-container {
+  margin: 4px 20px 14px;
+}
+
+.vocabulary-review,
+.vocabulary-review__card {
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.08);
+}
+
+.vocabulary-review__summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vocabulary-review__title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.vocabulary-review__hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.vocabulary-review__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 12px;
+}
+
+.vocabulary-review__stat {
+  min-width: 0;
+  text-align: center;
+  border-right: 1px solid rgba(var(--ink-rgb), 0.08);
+}
+
+.vocabulary-review__stat:last-child {
+  border-right: 0;
+}
+
+.vocabulary-review__stat strong,
+.vocabulary-review__stat span {
+  display: block;
+}
+
+.vocabulary-review__stat strong {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.2;
+}
+
+.vocabulary-review__stat span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.vocabulary-review__words,
+.vocabulary-review__queue,
+.vocabulary-review__mistakes,
+.vocabulary-review__weaknesses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.vocabulary-review__word,
+.vocabulary-review__review,
+.vocabulary-review__mistake,
+.vocabulary-review__weakness {
+  padding: 5px 8px;
+  border: 1px solid rgba(var(--moss-500-rgb), 0.16);
+  border-radius: 8px;
+  background: rgba(var(--moss-100-rgb), 0.42);
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.2;
+}
