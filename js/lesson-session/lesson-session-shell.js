@@ -474,7 +474,8 @@
     var backBtn = el("button", "lesson-session__back", "返回");
     backBtn.type = "button";
     backBtn.setAttribute("aria-label", "返回");
-    if (!viewModel.canGoBack) {
+    var canExitLesson = options && typeof options.onExit === "function";
+    if (!viewModel.canGoBack && !canExitLesson) {
       backBtn.classList.add("lesson-session__back--disabled");
     }
     var courseTitle = el("span", "lesson-session__course-title", viewModel.lessonTitle || "课程");
@@ -550,7 +551,13 @@
     var runner = getRunnerModule();
     backBtn.addEventListener("click", function () {
       if (!currentShellState || !runner) return;
-      if (!viewModel.canGoBack) return;
+      if (canExitLesson) {
+        options.onExit();
+        return;
+      }
+      if (!viewModel.canGoBack) {
+        return;
+      }
       currentShellState.runnerState = runner.goToPreviousStep(
         currentShellState.lesson,
         currentShellState.runnerState
@@ -727,7 +734,7 @@
       lesson: lesson,
       runnerState: runnerState,
     });
-    renderStepView(container, vm, currentShellState, opts);
+    renderStepView(container, vm, opts);
     return currentShellState;
   }
 

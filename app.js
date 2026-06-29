@@ -13718,6 +13718,11 @@ function showLessonSessionShell(lessonId) {
 
   shell.renderLessonSessionShell(overlay, {
     lessonId: lessonId || "pre-a1-001",
+    onExit: function () {
+      try { shell.destroyLessonSessionShell(); } catch (e) {}
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      try { switchPage("home"); } catch (e) {}
+    },
     onComplete: function () {
       /* 第 7 步完成：显示占位反馈后返回首页 */
       try { shell.destroyLessonSessionShell(); } catch (e) {}
