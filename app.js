@@ -746,7 +746,6 @@ const pageHooks = {
   },
   practice: {
     onEnter() {
-      // 音标推荐数据（供音标专项导航与默认练习入口使用，不作为推荐文案）
       const weakRecommendation = getPhonemeWeakRecommendation();
       if (weakRecommendation) {
         recommendedPhonemes = weakRecommendation.phonemes;
@@ -761,12 +760,8 @@ const pageHooks = {
         const todayIdx = Math.floor(Date.now() / 86400000) % texts.length;
         recommendedPhonemes = texts[todayIdx].phonemes;
       }
-      // 训练徽章数字（updateTrainingBadges 会写入旧静态文案，随后被覆盖）
       try { updateTrainingBadges(); } catch {}
-      // 今日推荐强化：由 PracticeEngine.getRecommendations(learningState) 驱动
-      // 必须最后调用，覆盖 #aiBuddyHint / #aiBuddyBtn 的旧静态音标/单词文案
       renderTodayRecommendations();
-      // Practice Module Framework v1：在练习页顶部插入轻量 framework 摘要
       try {
         const framework = window.PracticeModuleFramework;
         if (framework && typeof framework.renderPracticeModuleFramework === "function") {
@@ -778,6 +773,29 @@ const pageHooks = {
             container.className = "practice-framework-container";
             practicePage.insertBefore(container, practicePage.firstChild.nextSibling);
             framework.renderPracticeModuleFramework(container, framework.getCurrentPracticeModuleFrameworkState());
+          }
+        }
+      } catch (e) {}
+    },
+  },
+  reading: {
+    onEnter() {
+      try {
+        const framework = window.ReadingModuleFramework;
+        if (framework && typeof framework.renderReadingModuleFramework === "function") {
+          const readingPage = document.querySelector('.page-reading');
+          if (readingPage) {
+            const existing = readingPage.querySelector('.reading-framework');
+            if (existing) existing.remove();
+            const container = document.createElement("div");
+            container.className = "reading-framework-container";
+            const articleList = readingPage.querySelector('#articleListContainer');
+            if (articleList) {
+              articleList.parentNode.insertBefore(container, articleList);
+            } else {
+              readingPage.insertBefore(container, readingPage.firstChild.nextSibling);
+            }
+            framework.renderReadingModuleFramework(container, framework.getCurrentReadingModuleFrameworkState());
           }
         }
       } catch (e) {}
