@@ -123,15 +123,15 @@
     reviewStatus: "draft_for_user_review"
   };
 
-  /* ── Reading 1: A Quiet Morning (A1, ~61 words) ── */
+  /* ── Reading 1: A Quiet Morning (A1, ~64 words) ── */
   var reading1 = {
     id: "seed-reading-001",
     title: "A Quiet Morning",
     level: "A1",
     topic: "morning routine",
-    wordCount: 61,
-    text: "It is seven in the morning. The room is bright. I get up and drink some water. I say hello to my mom. She smiles. Bread and an egg are on the table. I eat slowly. The morning is quiet. I like it. Then I go out. I take the bus. I look out the window. It is a good morning.",
-    keyVocabulary: ["seed-vocab-001", "seed-vocab-011", "seed-vocab-012"],
+    wordCount: 64,
+    text: "It is seven. The light comes from the window. The room is warm. I drink some water and say hello to my mom. She smiles. 'Good morning,' she says. Bread and an egg are on the table. I eat slowly. The morning is quiet and nice. I like it. Outside, the bus is waiting. I look out the window. It is a good morning.",
+    keyVocabulary: ["seed-vocab-001", "seed-vocab-003", "seed-vocab-004", "seed-vocab-005", "seed-vocab-011", "seed-vocab-012"],
     comprehensionChecks: [
       { question: "What time does the person get up?", answer: "Seven." },
       { question: "What does the person drink?", answer: "Water." },
@@ -142,15 +142,15 @@
     reviewStatus: "draft_for_user_review"
   };
 
-  /* ── Reading 2: A Small Coffee Order (A1, ~58 words) ── */
+  /* ── Reading 2: A Small Coffee Order (A1, ~68 words) ── */
   var reading2 = {
     id: "seed-reading-002",
     title: "A Small Coffee Order",
     level: "A1",
     topic: "coffee order",
-    wordCount: 58,
-    text: "I walk into a coffee shop. It is small and warm. I want a coffee. I say, 'Hi, can I have a coffee, please?' The man smiles. 'Sure. Big or small?' he asks. 'Small, please,' I say. He makes it slowly. The coffee smells good. I take a sip. 'Thank you,' I say. It is a good morning.",
-    keyVocabulary: ["seed-vocab-006", "seed-vocab-007", "seed-vocab-008", "seed-vocab-010"],
+    wordCount: 68,
+    text: "I walk into a coffee shop. It is small and warm. I want a coffee. I say, 'Hi, can I have a coffee, please?' The man smiles. 'Sure. Big or small?' he asks. 'Small, please,' I say. He makes it slowly. The coffee smells good. 'How much is it?' I ask. 'Three dollars,' he says. I take a sip. 'Thank you,' I say. It is a good morning.",
+    keyVocabulary: ["seed-vocab-006", "seed-vocab-007", "seed-vocab-008", "seed-vocab-009", "seed-vocab-010"],
     comprehensionChecks: [
       { question: "What does the person want?", answer: "A coffee." },
       { question: "Big or small?", answer: "Small." },
@@ -165,13 +165,13 @@
   var vocabularyItems = [
     { id: "seed-vocab-001", word: "hello", wordType: "word", level: "A0", meaningZh: "你好", example: "Hello! How are you?", exampleZh: "你好！你好吗？", pronunciationHint: "heh-LOH", usageNote: "见面打招呼常用，轻松说一句就行", sourceType: "course_seed", reviewTags: ["greeting", "A0"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: ["seed-reading-001"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-002", word: "name", wordType: "word", level: "A0", meaningZh: "名字", example: "My name is Alex.", exampleZh: "我的名字叫 Alex。", pronunciationHint: "NAYM", usageNote: "介绍自己时用，口语也常说 I'm Alex", sourceType: "course_seed", reviewTags: ["intro", "A0"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: [], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-vocab-003", word: "from", wordType: "word", level: "A0", meaningZh: "来自", example: "I'm from China.", exampleZh: "我来自中国。", pronunciationHint: "FRUHM", usageNote: "说家乡或国家时用，跟在 I'm 后面", sourceType: "course_seed", reviewTags: ["intro", "A0"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: [], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-vocab-004", word: "nice", wordType: "word", level: "A0", meaningZh: "（见面用语）高兴、友好", example: "Nice to meet you.", exampleZh: "很高兴认识你。", pronunciationHint: "NYSS", usageNote: "Nice to meet you. 相当于'很高兴认识你'，见面客套话", sourceType: "course_seed", reviewTags: ["greeting", "A0"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: [], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-vocab-005", word: "like", wordType: "word", level: "A1", meaningZh: "喜欢", example: "I like music.", exampleZh: "我喜欢音乐。", pronunciationHint: "LYK", usageNote: "I like... 就是'我喜欢...'，说爱好时常用", sourceType: "course_seed", reviewTags: ["preference", "A1"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: [], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-vocab-003", word: "from", wordType: "word", level: "A0", meaningZh: "来自", example: "I'm from China.", exampleZh: "我来自中国。", pronunciationHint: "FRUHM", usageNote: "说家乡或国家时用，跟在 I'm 后面", sourceType: "course_seed", reviewTags: ["intro", "A0"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: ["seed-reading-001"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-vocab-004", word: "nice", wordType: "word", level: "A0", meaningZh: "（见面用语）高兴、友好", example: "Nice to meet you.", exampleZh: "很高兴认识你。", pronunciationHint: "NYSS", usageNote: "Nice to meet you. 相当于'很高兴认识你'，见面客套话", sourceType: "course_seed", reviewTags: ["greeting", "A0"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: ["seed-reading-001"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-vocab-005", word: "like", wordType: "word", level: "A1", meaningZh: "喜欢", example: "I like music.", exampleZh: "我喜欢音乐。", pronunciationHint: "LYK", usageNote: "I like... 就是'我喜欢...'，说爱好时常用", sourceType: "course_seed", reviewTags: ["preference", "A1"], linkedCourseIds: ["seed-course-001"], linkedReadingIds: ["seed-reading-001"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-006", word: "coffee", wordType: "word", level: "A1", meaningZh: "咖啡", example: "Can I have a coffee?", exampleZh: "可以要一杯咖啡吗？", pronunciationHint: "KAW-fee", usageNote: "点单时常用，也可以换说 a tea / a water", sourceType: "course_seed", reviewTags: ["food", "A1"], linkedCourseIds: ["seed-course-002"], linkedReadingIds: ["seed-reading-002"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-007", word: "please", wordType: "word", level: "A0", meaningZh: "请", example: "A coffee, please.", exampleZh: "请来一杯咖啡。", pronunciationHint: "PLEEZ", usageNote: "加在句尾让请求更礼貌，开口点单必备", sourceType: "course_seed", reviewTags: ["polite", "A0"], linkedCourseIds: ["seed-course-002"], linkedReadingIds: ["seed-reading-002"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-008", word: "want", wordType: "word", level: "A1", meaningZh: "想要", example: "I want a coffee.", exampleZh: "我想要一杯咖啡。", pronunciationHint: "WAHNT", usageNote: "I want... 就是'我想要...'，直接说需求", sourceType: "course_seed", reviewTags: ["desire", "A1"], linkedCourseIds: ["seed-course-002"], linkedReadingIds: ["seed-reading-002"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-vocab-009", word: "how much", wordType: "expression", level: "A1", meaningZh: "多少钱", example: "How much is it?", exampleZh: "多少钱？", pronunciationHint: "HOW MUHCH", usageNote: "问价格用的短语，整个一起记，不要拆开", sourceType: "course_seed", reviewTags: ["shopping", "A1"], linkedCourseIds: ["seed-course-002"], linkedReadingIds: [], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-vocab-009", word: "how much", wordType: "expression", level: "A1", meaningZh: "多少钱", example: "How much is it?", exampleZh: "多少钱？", pronunciationHint: "HOW MUHCH", usageNote: "问价格用的短语，整个一起记，不要拆开", sourceType: "course_seed", reviewTags: ["shopping", "A1"], linkedCourseIds: ["seed-course-002"], linkedReadingIds: ["seed-reading-002"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-010", word: "thank you", wordType: "expression", level: "A0", meaningZh: "谢谢你", example: "Thank you.", exampleZh: "谢谢你。", pronunciationHint: "THANGK yoo", usageNote: "整句一起说更自然，比单独说 thank 更礼貌", sourceType: "course_seed", reviewTags: ["polite", "A0"], linkedCourseIds: ["seed-course-002"], linkedReadingIds: ["seed-reading-002"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-011", word: "morning", wordType: "word", level: "A0", meaningZh: "早上", example: "Good morning.", exampleZh: "早上好。", pronunciationHint: "MOR-ning", usageNote: "说一天时段用，Good morning 是早上打招呼", sourceType: "reading_seed", reviewTags: ["time", "A0"], linkedCourseIds: [], linkedReadingIds: ["seed-reading-001"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-vocab-012", word: "water", wordType: "word", level: "A1", meaningZh: "水", example: "I drink water.", exampleZh: "我喝水。", pronunciationHint: "WAH-ter", usageNote: "日常饮食用，点单时也可以说 a water", sourceType: "reading_seed", reviewTags: ["food", "A1"], linkedCourseIds: [], linkedReadingIds: ["seed-reading-001"], styleCompliance: { short: true, natural: true }, reviewStatus: "draft_for_user_review" }
@@ -182,25 +182,36 @@
     { id: "seed-practice-001", type: "listening", level: "A1", skill: "listening", prompt: "听一听：他说了哪一句？", options: ["Hi, I'm Alex.", "Hi, I'm Amy.", "Hi, I'm Andy."], answer: "Hi, I'm Alex.", explanation: "注意听名字那个词", feedback: "seed-feedback-001", linkedContentType: "course", linkedContentId: "seed-course-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-practice-002", type: "speaking", level: "A1", skill: "speaking", prompt: "开口说：Hi, I'm …", options: [], answer: "Hi, I'm [your name].", explanation: "把你的名字填进去说出来", feedback: "seed-feedback-002", linkedContentType: "course", linkedContentId: "seed-course-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-practice-003", type: "pronunciation", level: "A0", skill: "pronunciation", prompt: "跟读一遍：Nice to meet you.", options: [], answer: "Nice to meet you.", explanation: "meet 和 you 可以连起来读", feedback: "seed-feedback-003", linkedContentType: "course", linkedContentId: "seed-course-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-practice-004", type: "vocabulary", level: "A1", skill: "vocabulary", prompt: "用一用：like 是哪个意思？", options: ["喜欢", "讨厌", "需要", "忘记"], answer: "喜欢", explanation: "I like... 就是'我喜欢...'", feedback: "seed-feedback-001", linkedContentType: "course", linkedContentId: "seed-course-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-practice-004", type: "speaking", level: "A1", skill: "speaking", prompt: "开口说：用 I like ___ 说一个你喜欢的东西", options: [], answer: "I like [something you like].", explanation: "I like... 就是'我喜欢...'，填一个你真的喜欢的", feedback: "seed-feedback-002", linkedContentType: "course", linkedContentId: "seed-course-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-practice-005", type: "reading", level: "A1", skill: "reading", prompt: "读一读：他几点起床？", options: ["Six.", "Seven.", "Eight."], answer: "Seven.", explanation: "文里说了 seven", feedback: "seed-feedback-001", linkedContentType: "reading", linkedContentId: "seed-reading-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-practice-006", type: "vocabulary", level: "A1", skill: "vocabulary", prompt: "用一用：coffee 是哪个意思？", options: ["茶", "咖啡", "牛奶", "果汁"], answer: "咖啡", explanation: "coffee 就是咖啡", feedback: "seed-feedback-001", linkedContentType: "reading", linkedContentId: "seed-reading-002", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-practice-006", type: "speaking", level: "A1", skill: "speaking", prompt: "场景表达：用 I want a ___ 点一杯你想喝的", options: [], answer: "I want a [your drink].", explanation: "I want a... 就是'我想要一杯...'，开口点单", feedback: "seed-feedback-002", linkedContentType: "reading", linkedContentId: "seed-reading-002", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-practice-007", type: "listening", level: "A1", skill: "listening", prompt: "听一听：她点了什么？", options: ["Can I have a coffee?", "Can I have a tea?", "Can I have a water?"], answer: "Can I have a coffee?", explanation: "注意听饮料那个词", feedback: "seed-feedback-001", linkedContentType: "course", linkedContentId: "seed-course-002", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-practice-008", type: "speaking", level: "A1", skill: "speaking", prompt: "开口说：Can I have a …, please?", options: [], answer: "Can I have a [your drink], please?", explanation: "填你想喝的，加上 please", feedback: "seed-feedback-002", linkedContentType: "course", linkedContentId: "seed-course-002", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-practice-009", type: "review", level: "A1", skill: "vocabulary", prompt: "复习一下：哪个意思是'你好'？", options: ["hello", "name", "from", "nice"], answer: "hello", explanation: "hello 就是'你好'", feedback: "seed-feedback-006", linkedContentType: "vocabulary", linkedContentId: "seed-vocab-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-practice-009", type: "pronunciation", level: "A0", skill: "pronunciation", prompt: "复习一下：大声说 Hello!", options: [], answer: "Hello!", explanation: "把 hello 大声清楚地说一遍", feedback: "seed-feedback-003", linkedContentType: "vocabulary", linkedContentId: "seed-vocab-001", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" },
     { id: "seed-practice-010", type: "pronunciation", level: "A0", skill: "pronunciation", prompt: "跟读一遍：A coffee, please.", options: [], answer: "A coffee, please.", explanation: "coffee 和 please 多读几次会更顺", feedback: "seed-feedback-003", linkedContentType: "course", linkedContentId: "seed-course-002", styleCompliance: { short: true, notExamLike: true }, reviewStatus: "draft_for_user_review" }
+  ];
+
+  /* ── Forbidden words (unified seed feedback guardrail) ──
+   * 每条 feedback copy 显式携带 avoidWords，
+   * message / nextAction 必须通过 avoidWords 校验。
+   * 校验逻辑大小写不敏感，支持多词短语。
+   */
+  var FEEDBACK_AVOID_WORDS = [
+    "wrong", "failed", "bad", "incorrect",
+    "score too low", "grammar mistake",
+    "stupid", "terrible", "poor", "failure"
   ];
 
   /* ── Feedback (8 items, 中文鼓励 + 短英文动作提示) ── */
   var feedbackItems = [
-    { id: "seed-feedback-001", feedbackType: "correct", tone: "encouraging", trigger: "答对时", message: "很好，这句已经能开口了。Try it once more.", nextAction: "再说一次，更自然一点。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-002", feedbackType: "almost", tone: "encouraging", trigger: "接近正确时", message: "差一点点，慢一点再说一遍。Slowly, you can do it.", nextAction: "听一遍，再跟着说。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-003", feedbackType: "pronunciation_hint", tone: "gentle", trigger: "发音需要调整时", message: "这个音差一点点，再试一次。Listen and repeat slowly.", nextAction: "重点练那个音。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-004", feedbackType: "try_again", tone: "encouraging", trigger: "需要重试时", message: "没关系，再来一次。You can do this.", nextAction: "深呼吸，再说一遍。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-005", feedbackType: "streak_encouragement", tone: "cheerful", trigger: "连续学习时", message: "你已经连续学了好几天，继续保持。Keep going.", nextAction: "明天回来继续。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-006", feedbackType: "review_reminder", tone: "gentle", trigger: "复习时间到", message: "复习一下昨天的词，很快就好。Quick and easy.", nextAction: "先复习 3 个词。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-007", feedbackType: "seed_review_note", tone: "friendly", trigger: "查看样例内容时", message: "这是样例内容，看看感觉对不对。Tell us what you think.", nextAction: "把你的感受告诉我们。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
-    { id: "seed-feedback-008", feedbackType: "gentle_correction", tone: "encouraging", trigger: "可以更自然时", message: "这样说会更自然，再试一次。Try saying it this way.", nextAction: "听一遍，跟着说一次。", styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" }
+    { id: "seed-feedback-001", feedbackType: "correct", tone: "encouraging", trigger: "答对时", message: "很好，这句已经能开口了。Try it once more.", nextAction: "再说一次，更自然一点。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-002", feedbackType: "almost", tone: "encouraging", trigger: "接近正确时", message: "差一点点，慢一点再说一遍。Slowly, you can do it.", nextAction: "听一遍，再跟着说。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-003", feedbackType: "pronunciation_hint", tone: "gentle", trigger: "发音需要调整时", message: "这个音差一点点，再试一次。Listen and repeat slowly.", nextAction: "重点练那个音。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-004", feedbackType: "try_again", tone: "encouraging", trigger: "需要重试时", message: "没关系，再来一次。You can do this.", nextAction: "深呼吸，再说一遍。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-005", feedbackType: "streak_encouragement", tone: "cheerful", trigger: "连续学习时", message: "你已经连续学了好几天，继续保持。Keep going.", nextAction: "明天回来继续。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-006", feedbackType: "review_reminder", tone: "gentle", trigger: "复习时间到", message: "复习一下昨天的词，很快就好。Quick and easy.", nextAction: "先复习 3 个词。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-007", feedbackType: "seed_review_note", tone: "friendly", trigger: "查看样例内容时", message: "这是样例内容，看看感觉对不对。Tell us what you think.", nextAction: "把你的感受告诉我们。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" },
+    { id: "seed-feedback-008", feedbackType: "gentle_correction", tone: "encouraging", trigger: "可以更自然时", message: "这样说会更自然，再试一次。Try saying it this way.", nextAction: "听一遍，跟着说一次。", avoidWords: FEEDBACK_AVOID_WORDS.slice(), styleCompliance: { short: true, warm: true, chineseFirst: true }, reviewStatus: "draft_for_user_review" }
   ];
 
   /* ═══════════════════════════════════════════════
@@ -291,6 +302,7 @@
     if (!safeString(item.feedbackType, "")) return false;
     if (!safeString(item.message, "")) return false;
     if (!safeString(item.nextAction, "")) return false;
+    if (!Array.isArray(item.avoidWords) || item.avoidWords.length === 0) return false;
     return true;
   }
 

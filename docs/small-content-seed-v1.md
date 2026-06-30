@@ -124,6 +124,10 @@ realContentEnabled 可以是 true，因为本轮确实生成少量真实内容�
 14. feedback 不出现 wrong / failed / bad / incorrect / score too low / grammar mistake 等机械训斥词。
 15. 练习标题行动导向（听一听 / 开口说 / 跟读一遍 / 用一用 / 读一读 / 复习一下）。
 16. 单词围绕课程和阅读形成小闭环，phrase/expression 要标注 wordType。
+17. 每条 feedback copy 必须显式携带 `avoidWords` 字段（反馈文案的 guardrail 元数据）。
+18. `message` / `nextAction` 必须通过 `avoidWords` 校验（大小写不敏感，支持多词短语）。
+19. 未来扩展 feedback copy 时必须继承该禁词校验。
+20. 正式 practice item 中 options-based 选择题不超过 3 个，开口/跟读/场景表达类不少于 6 个，reading 类型选择题不超过 1 个。
 
 ## 9. 用户人工验收清单
 
@@ -164,6 +168,14 @@ realContentEnabled 可以是 true，因为本轮确实生成少量真实内容�
 8. **gentle_correction**: "这样说会更自然，再试一次。Try saying it this way."
 
 不出现 wrong / failed / bad / incorrect / score too low / grammar mistake 等机械训斥词。
+
+### avoidWords Guardrail（v1.1）
+
+每条 feedback copy 都显式携带 `avoidWords` 字段，作为反馈文案的 guardrail 元数据：
+
+- `avoidWords` 是统一的 seed feedback 禁词表，至少包含：`wrong` / `failed` / `bad` / `incorrect` / `score too low` / `grammar mistake` / `stupid` / `terrible` / `poor` / `failure`。
+- `message` / `nextAction` 必须通过 `avoidWords` 校验（大小写不敏感，支持多词短语如 `score too low`）。
+- 未来扩展 feedback copy 时必须继承该禁词校验，不能只加字段不校验，也不能只校验通用禁词而不使用字段。
 
 ## 11. 负责范围
 

@@ -259,13 +259,26 @@ function unchangedViaGit(rel) {
   const hasChinese = (s) => /[\u4e00-\u9fff]/.test(s || "");
   check(98, pack.feedback.every((f) => hasChinese(f.message)), "feedback message contains Chinese");
 
-  /* ── 31. 质量优化：feedback message/nextAction 无禁止词 ── */
-  const forbiddenWords = ["wrong", "failed", "bad", "incorrect", "score too low", "grammar mistake"];
-  check(99, pack.feedback.every((f) => {
+  /* ── 31. avoidWords guardrail：每条 feedback 都有 avoidWords ── */
+  check(99, pack.feedback.every((f) => Array.isArray(f.avoidWords)), "every feedback has avoidWords array");
+
+  /* ── 31b. avoidWords 是非空数组 ── */
+  check(103, pack.feedback.every((f) => Array.isArray(f.avoidWords) && f.avoidWords.length > 0), "avoidWords is non-empty array");
+
+  /* ── 31c. avoidWords 包含核心禁词 ── */
+  const coreAvoidWords = ["wrong", "failed", "bad", "incorrect", "score too low", "grammar mistake"];
+  check(104, pack.feedback.every((f) => {
+    const lower = (f.avoidWords || []).map((w) => String(w).toLowerCase());
+    return coreAvoidWords.every((cw) => lower.includes(cw));
+  }), "avoidWords includes core forbidden words");
+
+  /* ── 31d. message/nextAction 不含 avoidWords 中的词（大小写不敏感，支持多词短语） ── */
+  check(105, pack.feedback.every((f) => {
     const msg = (f.message || "").toLowerCase();
     const action = (f.nextAction || "").toLowerCase();
-    return forbiddenWords.every((w) => !msg.includes(w) && !action.includes(w));
-  }), "no forbidden words in feedback message/nextAction");
+    const words = (f.avoidWords || []).map((w) => String(w).toLowerCase());
+    return words.every((w) => !msg.includes(w) && !action.includes(w));
+  }), "message/nextAction free of avoidWords (case-insensitive, phrase-aware)");
 
   /* ── 32. 质量优化：vocabulary 包含 thank you（phrase） ── */
   check(100, pack.vocabulary.some((v) => v.word === "thank you"), "vocabulary includes 'thank you' expression");
@@ -279,6 +292,32 @@ function unchangedViaGit(rel) {
     const instructions = c.steps.map((s) => s.instruction || "").join("|");
     return flowLabels.every((l) => instructions.includes(l));
   }), "course steps show 听懂→模仿→表达→反馈→应用 flow");
+
+  /* ── 35. 正式 practice options-based 选择题 <= 3 ── */
+  const optionsBasedCount = pack.practice.filter((p) => Array.isArray(p.options) && p.options.length > 0).length;
+  check(106, optionsBasedCount <= 3, `practice options-based count <= 3 (actual: ${optionsBasedCount})`);
+
+  /* ── 36. 正式 practice 开口/跟读/听后模仿/场景表达类 >= 6 ── */
+  const openPracticeCount = pack.practice.filter((p) => !Array.isArray(p.options) || p.options.length === 0).length;
+  check(107, openPracticeCount >= 6, `practice open count >= 6 (actual: ${openPracticeCount})`);
+
+  /* ── 37. reading 类型正式 practice 选择题 <= 1 ── */
+  const readingOptionsCount = pack.practice.filter((p) => p.type === "reading" && Array.isArray(p.options) && p.options.length > 0).length;
+  check(108, readingOptionsCount <= 1, `reading type practice options <= 1 (actual: ${readingOptionsCount})`);
+
+  /* ── 38. reading comprehensionChecks 保留且不计入正式 practice 选择题比例 ── */
+  check(109, pack.readings.every((r) => Array.isArray(r.comprehensionChecks) && r.comprehensionChecks.length > 0), "reading comprehensionChecks preserved (not counted as practice options)");
+
+  /* ── 39. 5 词小闭环：from/nice/like → reading-001, how much → reading-002 ── */
+  const findVocab = (word) => pack.vocabulary.find((v) => v.word === word);
+  const fromV = findVocab("from");
+  const niceV = findVocab("nice");
+  const likeV = findVocab("like");
+  const howMuchV = findVocab("how much");
+  check(110, fromV && Array.isArray(fromV.linkedReadingIds) && fromV.linkedReadingIds.includes("seed-reading-001"), "from linked to reading-001");
+  check(111, niceV && Array.isArray(niceV.linkedReadingIds) && niceV.linkedReadingIds.includes("seed-reading-001"), "nice linked to reading-001");
+  check(112, likeV && Array.isArray(likeV.linkedReadingIds) && likeV.linkedReadingIds.includes("seed-reading-001"), "like linked to reading-001");
+  check(113, howMuchV && Array.isArray(howMuchV.linkedReadingIds) && howMuchV.linkedReadingIds.includes("seed-reading-002"), "how much linked to reading-002");
 
   /* ── 输出 ── */
   passed.forEach((l) => console.log(l));
