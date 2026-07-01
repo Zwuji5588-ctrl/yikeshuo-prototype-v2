@@ -1,12 +1,13 @@
 /* ── 全局学习状态层 LearningState ──
  * 五个学习引擎（Stage/Course/Assessment/Reinforcement/Practice）共用的最小数据层。
- * - localStorage 持久化（key: yikeshow_learning_state_v1）
+ * - localStorage 持久化（key: yikeshuo_learning_state_v1，legacy key: yikeshow_learning_state_v1）
  * - localStorage 不可用时降级为内存状态，不报错
  * - 不依赖后端、不依赖登录用户
  * - 只做数据记录，不做算法，不影响 StageEngine 推荐规则
  */
 (function () {
-  const STORAGE_KEY = "yikeshow_learning_state_v1";
+  const STORAGE_KEY = "yikeshuo_learning_state_v1";
+  const LEGACY_STORAGE_KEY = "yikeshow_learning_state_v1";
 
   const DEFAULT_LEARNING_STATE = {
     version: 1,
@@ -39,24 +40,44 @@
     return localStorageChecked;
   }
 
-  function readStorage() {
+  function readStorageValue(key) {
     if (!localStorageAvailable()) return null;
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
+      const raw = window.localStorage.getItem(key);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
   }
 
-  function writeStorage(state) {
+  function writeStorageValue(key, value) {
     if (!localStorageAvailable()) return false;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      window.localStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch {
       return false;
     }
+  }
+
+  // legacy key 安全迁移：新 key 无数据但旧 key 有数据时，复制到新 key，不删除旧 key
+  function migrateLegacyStateIfNeeded() {
+    const newData = readStorageValue(STORAGE_KEY);
+    if (newData) return; // 新 key 有数据，不覆盖
+    const legacyData = readStorageValue(LEGACY_STORAGE_KEY);
+    if (legacyData) {
+      writeStorageValue(STORAGE_KEY, legacyData); // 复制旧数据到新 key，不删除旧 key
+    }
+  }
+
+  function readStorage() {
+    if (!localStorageAvailable()) return null;
+    migrateLegacyStateIfNeeded();
+    return readStorageValue(STORAGE_KEY);
+  }
+
+  function writeStorage(state) {
+    return writeStorageValue(STORAGE_KEY, state);
   }
 
   // 合并缺失字段，避免旧数据结构不完整
@@ -566,6 +587,7 @@
 
   window.LearningState = {
     STORAGE_KEY,
+    LEGACY_STORAGE_KEY,
     DEFAULT_LEARNING_STATE,
     getLearningState,
     saveLearningState,
