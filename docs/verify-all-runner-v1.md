@@ -6,31 +6,34 @@
 
 ## 执行范围
 
-当前固定执行 21 个脚本：
+当前固定执行 22 个脚本：
 
 1. verify-verify-all-runner
 2. verify-legacy-naming-audit-guard
-3. verify-storage-key-compatibility-migration
-4. verify-learning-engines
-5. verify-full-app-feature-completion-plan
-6. verify-flutter-migration-blueprint
-7. verify-flutter-readiness-remaining-feature-plan
-8. verify-app-development-status-audit
-9. verify-profile-runtime-wiring
-10. verify-lesson-runtime-wiring
-11. verify-vocabulary-runtime-wiring
-12. verify-reading-runtime-wiring
-13. verify-practice-runtime-wiring
-14. verify-home-runtime-wiring
-15. verify-page-runtime-data-binding
-16. verify-content-runtime-binding
-17. verify-small-content-seed-v1
-18. verify-content-pack-registry
-19. verify-small-content-seed-framework
-20. verify-content-style-schema-standard
-21. verify-app-feature-completion-roadmap
+3. verify-runtime-usage-boundary-audit
+4. verify-storage-key-compatibility-migration
+5. verify-learning-engines
+6. verify-full-app-feature-completion-plan
+7. verify-flutter-migration-blueprint
+8. verify-flutter-readiness-remaining-feature-plan
+9. verify-app-development-status-audit
+10. verify-profile-runtime-wiring
+11. verify-lesson-runtime-wiring
+12. verify-vocabulary-runtime-wiring
+13. verify-reading-runtime-wiring
+14. verify-practice-runtime-wiring
+15. verify-home-runtime-wiring
+16. verify-page-runtime-data-binding
+17. verify-content-runtime-binding
+18. verify-small-content-seed-v1
+19. verify-content-pack-registry
+20. verify-small-content-seed-framework
+21. verify-content-style-schema-standard
+22. verify-app-feature-completion-roadmap
 
 Legacy Naming Audit & Guard 会拦截不在明确 allowlist 中的旧命名，避免旧品牌名重新进入代码库。
+
+Runtime Usage Boundary Audit 会持续检查 Web 实际运行线与 Runtime / ViewModel 迁移资产线的边界文档，并保护 UI、业务源码、runtime wiring 和 content seed 不被审计任务误改。
 
 ## 运行规则
 

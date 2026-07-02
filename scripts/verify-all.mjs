@@ -13,6 +13,7 @@ const ROOT = process.cwd();
 const SCRIPTS = [
   "scripts/verify-verify-all-runner.mjs",
   "scripts/verify-legacy-naming-audit-guard.mjs",
+  "scripts/verify-runtime-usage-boundary-audit.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",
   "scripts/verify-full-app-feature-completion-plan.mjs",
