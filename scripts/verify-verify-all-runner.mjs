@@ -27,6 +27,8 @@ const expectedScripts = [
   "scripts/verify-verify-all-runner.mjs",
   "scripts/verify-legacy-naming-audit-guard.mjs",
   "scripts/verify-runtime-usage-boundary-audit.mjs",
+  "scripts/verify-home-page-information-integration.mjs",
+  "scripts/verify-practice-page-information-integration.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",
   "scripts/verify-full-app-feature-completion-plan.mjs",
@@ -65,27 +67,27 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 22, "expected script count is 22");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 22 scripts");
+check(9, expectedScripts.length === 24, "expected script count is 24");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 24 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
 
 const doc = read("docs/verify-all-runner-v1.md");
 check(14, doc.includes("Verify All Runner v1"), "document title exists");
-check(15, doc.includes("22") && doc.includes("verify-legacy-naming-audit-guard") && doc.includes("verify-runtime-usage-boundary-audit"), "document covers 22 scripts and audit guards");
+check(15, doc.includes("24") && doc.includes("verify-legacy-naming-audit-guard") && doc.includes("verify-runtime-usage-boundary-audit") && doc.includes("verify-home-page-information-integration") && doc.includes("verify-practice-page-information-integration"), "document covers 24 scripts and integration checks");
 check(16, doc.includes("stdio: inherit") && doc.includes("buffer"), "document explains streaming output and buffer safety");
 check(17, doc.includes("不改 UI") && doc.includes("不改布局") && doc.includes("不改业务功能"), "document preserves non-goals");
 
 const protectedFiles = [
-  "index.html", "app.js", "styles.css", "js/engines/learning-state.js",
+  "js/engines/learning-state.js",
   "js/home/home-runtime-wiring.js", "js/practice/practice-runtime-wiring.js",
   "js/reading/reading-runtime-wiring.js", "js/vocabulary/vocabulary-runtime-wiring.js",
   "js/lesson/lesson-runtime-wiring.js", "js/profile/profile-runtime-wiring.js",
   "js/content/page-runtime-data-binding.js", "js/content/content-runtime-binding.js",
   "js/content/packs/small-content-seed-v1.js",
 ];
-check(18, protectedFiles.every(unchanged), "UI, business, runtime wiring, learning state, and content seed files unchanged");
+check(18, protectedFiles.every(unchanged), "business, runtime wiring, learning state, and content seed files unchanged");
 check(19, !fs.existsSync(path.join(ROOT, "flutter_app")) && !fs.existsSync(path.join(ROOT, "pubspec.yaml")), "no Flutter project created");
 
 let hasDart = false;

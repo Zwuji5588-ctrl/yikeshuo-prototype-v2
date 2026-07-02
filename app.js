@@ -527,6 +527,67 @@ function renderTodayRecommendations() {
  * 当 Pre-A1 五课完成、mastery 足够、无弱点时，直接替换首页 hero-card 内容为阶段完成信息。
  * canAdvance === false 时恢复 hero-card 原始内容。
  */
+function integratePracticeInformation() {
+  const eyebrow = document.querySelector(".page-practice .speaking-eyebrow");
+  if (eyebrow) eyebrow.textContent = "今日强化推荐";
+  const practiceHeader = document.querySelector(".page-practice .practice-top > div");
+  let subtitle = document.querySelector(".page-practice .practice-subtitle");
+  if (!subtitle && practiceHeader) {
+    subtitle = document.createElement("p");
+    subtitle.className = "practice-subtitle";
+    practiceHeader.appendChild(subtitle);
+  }
+  if (subtitle) subtitle.textContent = "今天练 1 个小任务就够了";
+
+  const kicker = document.getElementById("aiBuddyKicker");
+  const hint = document.getElementById("aiBuddyHint");
+  const speakingCopy = kicker?.closest(".speaking-copy");
+  let focus = document.getElementById("practiceFocus");
+  let todayState = document.getElementById("practiceTodayState");
+  if (!focus && speakingCopy) {
+    focus = document.createElement("p");
+    focus.id = "practiceFocus";
+    focus.className = "practice-focus";
+    speakingCopy.appendChild(focus);
+  }
+  if (!todayState && speakingCopy) {
+    todayState = document.createElement("p");
+    todayState.id = "practiceTodayState";
+    todayState.className = "practice-today-state";
+    speakingCopy.appendChild(todayState);
+  }
+
+  let frameworkState = null;
+  try {
+    frameworkState = window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null;
+  } catch (e) {}
+
+  const rec = todayRecCurrent;
+  const completedCount = Number(frameworkState?.today?.completedPracticeCount || 0);
+  const practiceMinutes = Number(frameworkState?.today?.practiceMinutes || 0);
+  const recommendationTitle = rec?.title || "I'm... 自我介绍表达";
+  const recommendationReason = rec?.reason || "表达还不够完整，建议再练一次";
+  const focusText = rec?.type === "rescue_pack" ? "表达 · 发音" : "发音 · 听力";
+
+  if (kicker) kicker.textContent = "继续强化：" + recommendationTitle;
+  if (hint) hint.textContent = "推荐原因：" + recommendationReason;
+  if (focus) focus.textContent = "重点强化：" + focusText;
+  if (todayState) todayState.textContent = `今日已练 ${completedCount} 个 · ${practiceMinutes} 分钟`;
+
+  const button = document.getElementById("aiBuddyBtn");
+  if (button) {
+    button.textContent = "继续练习";
+    button.disabled = false;
+  }
+
+  const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
+  if (sectionTitles[0]) sectionTitles[0].textContent = "核心五项训练";
+  if (sectionTitles[1]) sectionTitles[1].textContent = "六项趣味训练";
+
+  document.querySelector(".page-practice .practice-rec-meta")?.remove();
+  document.querySelector(".page-practice .practice-framework-container")?.remove();
+}
+
 let stageAdvanceView = null; // null | "complete" | "placeholder"
 let stageAdvanceResult = null;
 let heroBodyOriginalHTML = null;
@@ -762,20 +823,7 @@ const pageHooks = {
       }
       try { updateTrainingBadges(); } catch {}
       renderTodayRecommendations();
-      try {
-        const framework = window.PracticeModuleFramework;
-        if (framework && typeof framework.renderPracticeModuleFramework === "function") {
-          const practicePage = document.querySelector('.page-practice');
-          if (practicePage) {
-            const existing = practicePage.querySelector('.practice-framework');
-            if (existing) existing.remove();
-            const container = document.createElement("div");
-            container.className = "practice-framework-container";
-            practicePage.insertBefore(container, practicePage.firstChild.nextSibling);
-            framework.renderPracticeModuleFramework(container, framework.getCurrentPracticeModuleFrameworkState());
-          }
-        }
-      } catch (e) {}
+      integratePracticeInformation();
     },
   },
   reading: {
@@ -1111,7 +1159,7 @@ function syncHomeProgress() {
     Object.values(store).forEach(w => {
       if (w.lastSeen > today) todayMins += 0.5;
     });
-    todayMins = Math.max(1, Math.round(todayMins));
+    todayMins = Math.max(0, Math.round(todayMins));
   } catch {}
   const mpMins = document.getElementById("mpMins");
   if (mpMins) mpMins.textContent = todayMins;
@@ -1171,27 +1219,64 @@ function syncHomeProgress() {
 }
 
 /* 进入首页时刷新数据 */
+function integrateHomeLearningInformation() {
+  var subtitle = document.getElementById("homeLearningSubtitle");
+  var currentStepText = document.getElementById("heroCurrentStep");
+  var recentText = document.getElementById("heroRecentLesson");
+  var state = null;
+
+  try {
+    if (window.HomeLearningState && typeof window.HomeLearningState.getCurrentHomeLearningState === "function") {
+      state = window.HomeLearningState.getCurrentHomeLearningState();
+    }
+  } catch (e) {}
+
+  var todayMinutes = Number(state?.today?.studyMinutes || document.getElementById("mpMins")?.textContent || 0);
+  var homeStepLabels = ["建立信心", "形成表达", "真实场景", "情景确认"];
+  homeStepLabels.forEach(function (label, index) {
+    var stepLabel = document.querySelector(`#homeStep${index + 1} .sf-step-label`);
+    if (stepLabel) stepLabel.textContent = label;
+  });
+  var currentStep = document.querySelector(".step-flow .sf-step-current .sf-step-label")?.textContent?.trim() || "建立信心";
+  var course = state?.currentCourse || {};
+  var recent = Array.isArray(state?.recentCompletedLessons) ? state.recentCompletedLessons[0] : null;
+
+  if (subtitle) {
+    subtitle.textContent = todayMinutes > 0
+      ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程`
+      : "今天还没开始 · 先完成第 1 步";
+  }
+
+  if (course.lessonTitle) {
+    var heroTitle = document.getElementById("heroTitle");
+    if (heroTitle) heroTitle.textContent = "今日课程：" + course.lessonTitle;
+  }
+  if (currentStepText) currentStepText.textContent = "当前步骤：" + currentStep;
+
+  if (course.status === "ready" && Number(state?.today?.completedLessonCount || 0) === 0) {
+    var progressFill = document.getElementById("heroProgressFill");
+    var progressText = document.getElementById("heroProgressText");
+    if (progressFill) progressFill.style.width = "0%";
+    if (progressText) progressText.textContent = "今日进度 0%";
+  }
+
+  if (recentText) {
+    if (recent && (recent.lessonTitle || recent.lessonId)) {
+      recentText.textContent = "最近完成：" + (recent.lessonTitle || recent.lessonId);
+      recentText.hidden = false;
+    } else {
+      recentText.textContent = "";
+      recentText.hidden = true;
+    }
+  }
+
+  document.getElementById("homeLearningStatePanel")?.remove();
+}
+
 pageHooks.home = {
   onEnter() {
     syncHomeProgress();
-    /* Home Learning State v1：渲染首页学习状态 */
-    try {
-      if (window.HomeLearningState && typeof window.HomeLearningState.renderHomeLearningState === "function") {
-        var panel = document.getElementById("homeLearningStatePanel");
-        if (!panel) {
-          panel = document.createElement("div");
-          panel.id = "homeLearningStatePanel";
-          var heroCard = document.querySelector(".hero-card");
-          if (heroCard && heroCard.parentNode) {
-            heroCard.parentNode.insertBefore(panel, heroCard.nextSibling);
-          } else {
-            var homePage = document.querySelector(".page-home");
-            if (homePage) homePage.appendChild(panel);
-          }
-        }
-        window.HomeLearningState.renderHomeLearningState(panel, window.HomeLearningState.getCurrentHomeLearningState());
-      }
-    } catch (e) {}
+    integrateHomeLearningInformation();
   },
   onLeave() {
     // 清理首页的状态

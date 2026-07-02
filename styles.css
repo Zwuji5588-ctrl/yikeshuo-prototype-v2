@@ -403,6 +403,13 @@ button {
   margin-bottom: 20px;
 }
 
+.practice-subtitle {
+  margin: 3px 0 0;
+  color: var(--clay);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* 鈹€鈹€ 棣栭�?header (72px, 24px padding) 鈹€鈹€ */
 .home-header {
   display: flex;
@@ -632,6 +639,31 @@ svg {
   color: var(--clay);
   font-size: 14px;
   line-height: 20px;
+}
+
+.hero-current-step,
+.hero-recent {
+  margin: 7px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.hero-current-step {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hero-recent {
+  color: var(--clay);
+}
+
+.hero-recent[hidden] {
+  display: none;
+}
+
+.page-home .hero-title {
+  font-size: 25px;
+  line-height: 32px;
 }
 
 .hero-progress {
@@ -13043,6 +13075,22 @@ svg {
 }
 .page-practice .speaking-copy p { margin-top: 2px; }
 
+.page-practice .practice-focus,
+.page-practice .practice-today-state {
+  margin: 5px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.page-practice .practice-focus {
+  color: var(--moss-700);
+  font-weight: 600;
+}
+
+.page-practice .practice-today-state {
+  color: var(--clay);
+}
+
 /* ── 今日推荐卡：推荐原因 / 完成后预期（PracticeEngine.reason / expectedOutcome）── */
 .page-practice .practice-rec-meta {
   margin-top: 6px;
@@ -13060,7 +13108,9 @@ svg {
 
 /* 鈹€鈹€ 鍙ｈ闄剧粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
-  min-height: 157px;
+  min-height: 200px;
+  grid-template-columns: 48px 1fr;
+  align-items: start;
   background:
     radial-gradient(circle at 88% 16%, rgba(var(--wheat-rgb), 0.18), transparent 25%),
     linear-gradient(135deg, rgba(var(--paper-rgb), 0.98), rgba(var(--moss-100-rgb), 0.78)),
@@ -15001,7 +15051,11 @@ svg {
 }
 
 .page-home .hero-title {
-  min-height: 76px;
+  min-height: 32px;
+}
+.page-practice .light-action {
+  grid-column: 1 / -1;
+  width: 100%;
 }
 /* Stable home hero for large font setting */
 .screen[data-font-size="large"] .page-home .hero-card {
@@ -18408,6 +18462,10 @@ svg {
 .lesson-session__back--disabled {
   opacity: 0.35;
   pointer-events: none;
+}
+
+.page-home .bird-note {
+  display: none;
 }
 
 .lesson-session__step-count {

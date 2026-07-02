@@ -6,34 +6,40 @@
 
 ## 执行范围
 
-当前固定执行 22 个脚本：
+当前固定执行 24 个脚本：
 
 1. verify-verify-all-runner
 2. verify-legacy-naming-audit-guard
 3. verify-runtime-usage-boundary-audit
-4. verify-storage-key-compatibility-migration
-5. verify-learning-engines
-6. verify-full-app-feature-completion-plan
-7. verify-flutter-migration-blueprint
-8. verify-flutter-readiness-remaining-feature-plan
-9. verify-app-development-status-audit
-10. verify-profile-runtime-wiring
-11. verify-lesson-runtime-wiring
-12. verify-vocabulary-runtime-wiring
-13. verify-reading-runtime-wiring
-14. verify-practice-runtime-wiring
-15. verify-home-runtime-wiring
-16. verify-page-runtime-data-binding
-17. verify-content-runtime-binding
-18. verify-small-content-seed-v1
-19. verify-content-pack-registry
-20. verify-small-content-seed-framework
-21. verify-content-style-schema-standard
-22. verify-app-feature-completion-roadmap
+4. verify-home-page-information-integration
+5. verify-practice-page-information-integration
+6. verify-storage-key-compatibility-migration
+7. verify-learning-engines
+8. verify-full-app-feature-completion-plan
+9. verify-flutter-migration-blueprint
+10. verify-flutter-readiness-remaining-feature-plan
+11. verify-app-development-status-audit
+12. verify-profile-runtime-wiring
+13. verify-lesson-runtime-wiring
+14. verify-vocabulary-runtime-wiring
+15. verify-reading-runtime-wiring
+16. verify-practice-runtime-wiring
+17. verify-home-runtime-wiring
+18. verify-page-runtime-data-binding
+19. verify-content-runtime-binding
+20. verify-small-content-seed-v1
+21. verify-content-pack-registry
+22. verify-small-content-seed-framework
+23. verify-content-style-schema-standard
+24. verify-app-feature-completion-roadmap
 
 Legacy Naming Audit & Guard 会拦截不在明确 allowlist 中的旧命名，避免旧品牌名重新进入代码库。
 
 Runtime Usage Boundary Audit 会持续检查 Web 实际运行线与 Runtime / ViewModel 迁移资产线的边界文档，并保护 UI、业务源码、runtime wiring 和 content seed 不被审计任务误改。
+
+Home Page Information Integration 会检查首页信息仍聚焦今日下一步，并防止调试状态、mock 或课程占位重新进入首页用户界面。
+
+Practice Page Information Integration 会检查练习页保持今日强化推荐、核心五项训练和六项趣味训练三层结构，并防止模块统计、弱点占位或复习联动占位重新进入用户界面。
 
 ## 运行规则
 
