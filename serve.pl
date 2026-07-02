@@ -1,9 +1,10 @@
 use strict;
 use warnings;
 use IO::Socket::INET;
+use FindBin qw($Bin);
 $| = 1;
 
-my $root = "C:/Users/13/Downloads/yikeshow-prototype";
+my $root = $Bin;
 my %mime = (
   ".html" => "text/html; charset=utf-8",
   ".css"  => "text/css; charset=utf-8",
