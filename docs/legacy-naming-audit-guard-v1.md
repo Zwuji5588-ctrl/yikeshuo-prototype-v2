@@ -24,7 +24,6 @@ Guard 递归扫描仓库文本文件，并跳过 `.git`、`node_modules`、`dist
 - 含有禁止旧命名断言的验证脚本、审计文档和迁移规划文档。
 - `styles.css` 中既有的历史设计注释，仅按已审计行允许；本任务不修改样式文件。
 - `js/runtime/app-runtime.js` 中既有公开兼容标识 `YikeshowAppRuntime`，仅按已审计行隔离允许；本任务不改 runtime wiring。
-- `push_output.txt` 历史命令输出日志。
 - 本 guard 的文档与脚本自身，因其必须描述并匹配旧命名。
 
 ## 实际审计结果
@@ -32,7 +31,7 @@ Guard 递归扫描仓库文本文件，并跳过 `.git`、`node_modules`、`dist
 - 发现并保留了历史学习状态兼容键及对应迁移验证资料。
 - 发现的多数旧命名位于负向策略断言、历史审计和验证脚本中，均有明确用途。
 - 历史样式注释和 Runtime 兼容标识采用行级 allowlist，没有扩大业务源文件豁免范围。
-- `push_output.txt` 仅作为历史日志保留。
+- `push_output.txt` 已作为临时推送日志清理，不再作为 legacy naming allowlist 文件。
 - `serve.pl` 原有旧项目绝对路径已安全改为以脚本目录 `$Bin` 作为服务根目录。
 - 未修改任何 UI、业务逻辑、课程内容、学习状态结构或 runtime wiring。
 

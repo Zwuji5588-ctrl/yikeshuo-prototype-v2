@@ -19,7 +19,6 @@ const FULL_FILE_ALLOWLIST = new Set([
   "docs/profile-runtime-wiring-v1.md",
   "docs/practice-runtime-wiring-v1.md",
   "docs/practice-module-framework-v1.md",
-  "push_output.txt",
 ]);
 
 const LINE_ALLOWLIST = {
