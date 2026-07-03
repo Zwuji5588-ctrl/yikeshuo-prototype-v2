@@ -1613,8 +1613,8 @@ pageHooks.profile = {
           container = document.createElement("div");
           container.id = "profileGrowthSummaryPanel";
           container.className = "profile-growth-container";
-          const hero = profilePage.querySelector(".profile-hero");
-          if (hero && hero.parentNode) hero.parentNode.insertBefore(container, hero.nextSibling);
+          const memberCard = profilePage.querySelector(".member-center-card");
+          if (memberCard && memberCard.parentNode) memberCard.parentNode.insertBefore(container, memberCard.nextSibling);
           else profilePage.insertBefore(container, profilePage.firstChild);
         }
 
@@ -1643,39 +1643,7 @@ pageHooks.profile = {
     } catch (e) {
       console.warn("ProfileGrowthSummary unavailable", e);
     }
-    try {
-      const vocabularyReview = window.VocabularyReviewFramework;
-      if (vocabularyReview && typeof vocabularyReview.renderVocabularyReviewFramework === "function") {
-        const profilePage = document.querySelector(".page-profile");
-        let container = document.getElementById("vocabularyReviewPanel");
-        if (!container && profilePage) {
-          container = document.createElement("div");
-          container.id = "vocabularyReviewPanel";
-          container.className = "vocabulary-review-container";
-          const growthPanel = document.getElementById("profileGrowthSummaryPanel");
-          if (growthPanel && growthPanel.parentNode) growthPanel.parentNode.insertBefore(container, growthPanel.nextSibling);
-          else {
-            const hero = profilePage.querySelector(".profile-hero");
-            if (hero && hero.parentNode) hero.parentNode.insertBefore(container, hero.nextSibling);
-          }
-        }
-
-        let state = vocabularyReview.getCurrentVocabularyReviewState();
-        if (window.ReadingModuleFramework && typeof window.ReadingModuleFramework.getCurrentReadingModuleFrameworkState === "function") {
-          state = vocabularyReview.mergeReadingVocabularyLinks(state, window.ReadingModuleFramework.getCurrentReadingModuleFrameworkState());
-        }
-        if (window.PracticeModuleFramework && typeof window.PracticeModuleFramework.getCurrentPracticeModuleFrameworkState === "function") {
-          state = vocabularyReview.mergePracticeReviewLinks(state, window.PracticeModuleFramework.getCurrentPracticeModuleFrameworkState());
-        }
-        if (window.ProfileGrowthSummary && typeof window.ProfileGrowthSummary.getCurrentProfileGrowthSummaryState === "function") {
-          state = vocabularyReview.mergeProfileGrowthLinks(state, window.ProfileGrowthSummary.getCurrentProfileGrowthSummaryState());
-        }
-        vocabularyReview.updateVocabularyReviewState(state);
-        if (container) vocabularyReview.renderVocabularyReviewFramework(container, state);
-      }
-    } catch (e) {
-      console.warn("VocabularyReviewFramework unavailable", e);
-    }
+    document.getElementById("vocabularyReviewPanel")?.remove();
   },
 };
 
@@ -13338,6 +13306,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
 (function () {
   let mvpMode = null;
   let hintPending = false;
+  let practiceHintTimer = null;
   let practiceResultPending = null;
   let courseResultPending = null;
 
@@ -13381,6 +13350,10 @@ window.updateMemberCenterCard = updateMemberCenterCard;
   }
 
   function setShell({ title, subtitle, progress, energy, cardClass = "", cardBody, primary, hint }) {
+    if (practiceHintTimer) {
+      clearTimeout(practiceHintTimer);
+      practiceHintTimer = null;
+    }
     lessonPage()?.setAttribute("data-mvp-active", mvpMode || "course");
     setText(".page-lesson-detail #lessonTitle", title || "Hello, I'm...");
     setText(".page-lesson-detail .lesson-copy p", subtitle || "Pre-A1 MVP");
@@ -13496,78 +13469,78 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     rescue_pack_pre_a1_001_im: {
       title: "\u518d\u7ec3\u4e00\u6b21 I'm...",
       steps: {
-        fill_im: { label: "\u8865\u5168 I'm ___", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u62e9\u4e00\u4e2a\u540d\u5b57", kicker: "Practice", sentence: "I'm ___", trans: "\u8865\u4e0a\u540d\u5b57\u3002", nameChoices: true },
-        repeat_im: { label: "\u8ddf\u8bfb I'm Zhang", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", kicker: "Repeat", sentence: "I'm Zhang.", trans: "I'm... / \u4ecb\u7ecd\u81ea\u5df1" },
-        combined_output: { label: "\u5408\u6210\u8f93\u51fa", primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", kicker: "Output", sentence: "Hello, I'm Zhang.", smallSentence: true, placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang." }
+        fill_im: { label: "\u8865\u5168 I'm ___", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u62e9\u4e00\u4e2a\u540d\u5b57", kicker: "", sentence: "I'm ___", trans: "\u8865\u4e0a\u540d\u5b57\u3002", nameChoices: true },
+        repeat_im: { label: "\u8ddf\u8bfb I'm Zhang", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", kicker: "", sentence: "I'm Zhang.", trans: "I'm... / \u4ecb\u7ecd\u81ea\u5df1" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, sentence: "Hello, I'm Zhang.", smallSentence: true, hintExample: "可以说：Hello, I'm Zhang.", spokenAnswer: "Hello, I'm Zhang." }
       }
     },
     rescue_pack_pre_a1_002_nice_to_meet_you: {
       steps: {
-        select_meaning: { label: "\u9009\u62e9\u542b\u4e49", primary: "\u5b8c\u6210\u9009\u62e9", hint: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", kicker: "Meaning", sentence: "Nice to meet you.", trans: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", choices: meaningChoices },
-        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "Repeat", sentence: "Nice to meet you.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
-        combined_output: { label: "\u5408\u6210\u8f93\u51fa", primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", kicker: "Output", dialogue: ["A: Hello, I'm Zhang.", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aNice to meet you." }
+        select_meaning: { label: "\u9009\u62e9\u542b\u4e49", primary: "\u5b8c\u6210\u9009\u62e9", hint: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", kicker: "", sentence: "Nice to meet you.", trans: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", choices: meaningChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "Nice to meet you.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Hello, I'm Zhang.", "B: ________"], hintExample: "可以说：Nice to meet you.", spokenAnswer: "Nice to meet you." }
       }
     },
     rescue_pack_pre_a1_003_i_like: {
       steps: {
-        fill_like: { label: "\u8865\u5168 I like...", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "Fill", sentence: "I ___ coffee.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillLikeChoices },
-        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "Repeat", sentence: "I like coffee.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
-        combined_output: { label: "\u5408\u6210\u8f93\u51fa", primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", kicker: "Output", dialogue: ["A: What do you like?", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI like coffee." }
+        fill_like: { label: "\u8865\u5168 I like...", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "", sentence: "I ___ coffee.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillLikeChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "I like coffee.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you like?", "B: ________"], hintExample: "可以说：I like coffee.", spokenAnswer: "I like coffee." }
       }
     },
     rescue_pack_pre_a1_004_i_want: {
       steps: {
-        fill_want: { label: "\u8865\u5168 I want...", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "Fill", sentence: "I ___ coffee.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillWantChoices },
-        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "Repeat", sentence: "I want coffee.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
-        combined_output: { label: "\u5408\u6210\u8f93\u51fa", primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", kicker: "Output", dialogue: ["A: What do you want?", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI want coffee." }
+        fill_want: { label: "\u8865\u5168 I want...", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "", sentence: "I ___ coffee.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillWantChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "I want coffee.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you want?", "B: ________"], hintExample: "可以说：I want coffee.", spokenAnswer: "I want coffee." }
       }
     },
     rescue_pack_pre_a1_005_thank_you: {
       steps: {
-        fill_thank: { label: "\u8865\u5168 Thank you", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "Fill", sentence: "____ you.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillThankChoices },
-        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "Repeat", sentence: "Thank you.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
-        combined_output: { label: "\u5408\u6210\u8f93\u51fa", primary: "\u5b8c\u6210\u5f3a\u5316", hint: "\u8bf4\u51fa\u5b8c\u6574\u53e5\u5b50", kicker: "Output", dialogue: ["A: Here you are.", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aThank you." }
+        fill_thank: { label: "\u8865\u5168 Thank you", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "", sentence: "____ you.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillThankChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "Thank you.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Here you are.", "B: ________"], hintExample: "可以说：Thank you.", spokenAnswer: "Thank you." }
       }
     }
   };
 
   // ── light_review MVP UI 配置（与 rescue_pack 区分：2 步，文案统一为“轻复习”）──
   // step1 lr_recall：看中文选英文表达（choice）
-  // step2 lr_output：主动输出核心表达（dialogue + textarea）
+  // step2 lr_output：主动输出核心表达（口语回答优先）
   const LIGHT_REVIEW_UI = {
     "light_review_chunk_im": {
       title: "Hello, I'm... 轻复习",
       steps: {
-        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "你好，我是张。", trans: "选择对应的英文表达。", choices: ["Hello, I'm Zhang.", "Nice to meet you.", "Thank you."] },
-        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: Hi!", "B: ________"], placeholder: "输入你的回答，例如：Hello, I'm Zhang." }
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "你好，我是张。", trans: "选择对应的英文表达。", choices: ["Hello, I'm Zhang.", "Nice to meet you.", "Thank you."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Hi!", "B: ________"], hintExample: "可以说：Hello, I'm Zhang.", spokenAnswer: "Hello, I'm Zhang." }
       }
     },
     "light_review_chunk_nice_to_meet_you": {
       title: "Nice to meet you 轻复习",
       steps: {
-        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "很高兴认识你。", trans: "选择对应的英文表达。", choices: ["Nice to meet you.", "Hello.", "See you."] },
-        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: Hello, I'm Zhang.", "B: ________"], placeholder: "输入你的回答，例如：Nice to meet you." }
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "很高兴认识你。", trans: "选择对应的英文表达。", choices: ["Nice to meet you.", "Hello.", "See you."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Hello, I'm Zhang.", "B: ________"], hintExample: "可以说：Nice to meet you.", spokenAnswer: "Nice to meet you." }
       }
     },
     "light_review_chunk_i_like": {
       title: "I like... 轻复习",
       steps: {
-        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "我喜欢咖啡。", trans: "选择对应的英文表达。", choices: ["I like coffee.", "I want coffee.", "I have coffee."] },
-        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: What do you like?", "B: ________"], placeholder: "输入你的回答，例如：I like coffee." }
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "我喜欢咖啡。", trans: "选择对应的英文表达。", choices: ["I like coffee.", "I want coffee.", "I have coffee."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you like?", "B: ________"], hintExample: "可以说：I like coffee.", spokenAnswer: "I like coffee." }
       }
     },
     "light_review_chunk_i_want": {
       title: "I want... 轻复习",
       steps: {
-        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "我想要咖啡。", trans: "选择对应的英文表达。", choices: ["I want coffee.", "I like coffee.", "I have coffee."] },
-        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: What do you want?", "B: ________"], placeholder: "输入你的回答，例如：I want coffee." }
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "我想要咖啡。", trans: "选择对应的英文表达。", choices: ["I want coffee.", "I like coffee.", "I have coffee."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you want?", "B: ________"], hintExample: "可以说：I want coffee.", spokenAnswer: "I want coffee." }
       }
     },
     "light_review_chunk_thank_you": {
       title: "Thank you 轻复习",
       steps: {
-        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "Recall", sentence: "谢谢你。", trans: "选择对应的英文表达。", choices: ["Thank you.", "Sorry.", "Hello."] },
-        lr_output: { label: "主动输出", primary: "完成复习", hint: "输入核心表达", kicker: "Output", dialogue: ["A: Here you are.", "B: ________"], placeholder: "输入你的回答，例如：Thank you." }
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "谢谢你。", trans: "选择对应的英文表达。", choices: ["Thank you.", "Sorry.", "Hello."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Here you are.", "B: ________"], hintExample: "可以说：Thank you.", spokenAnswer: "Thank you." }
       }
     }
   };
@@ -13614,7 +13587,8 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const needsDivider = config.kicker === "Goal" || (config.kicker === "Practice" && (config.dialogue || config.repeat));
     const divider = needsDivider ? `<div class="ls-card-divider"></div>` : "";
     const trans = config.trans ? `<div class="ls-card-trans">${config.trans}</div>` : "";
-    return `<div class="mvp-shell-kicker">${config.kicker}</div>${main}${divider}${trans}${extra}`;
+    const kicker = config.kicker ? '<div class="mvp-shell-kicker">' + config.kicker + '</div>' : "";
+    return kicker + main + divider + trans + extra;
   }
 
   function renderWarmupStep(step, ui, base) {
@@ -13659,7 +13633,7 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const weakLabels = mode === "failed" ? readableWeakChunks(ui.failChunks) : readableWeakChunks(step.assessment?.weakChunks);
     const weakHtml = weakLabels.length ? `<div class="mvp-weak-list"><span>\u9700\u8981\u5f3a\u5316\uff1a</span>${weakLabels.map((label) => `<strong>${label}</strong>`).join("")}</div>` : "";
     const tpl = ui.result[mode];
-    return { title: ui.title, subtitle: `7 / ${step.total} \u00b7 \u53cd\u9988\u7ed3\u7b97`, progress: 100, energy: mode === "failed" ? 1 : 3, primary: tpl.action, hint: "\u53cd\u9988\u7ed3\u7b97", cardClass: mode, cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${tpl.title}</div><div class="ls-card-divider"></div><div class="ls-card-trans">${tpl.body}</div>${weakHtml}` };
+    return { title: ui.title, subtitle: `7 / ${step.total} \u00b7 \u53cd\u9988\u7ed3\u7b97`, progress: 100, energy: mode === "failed" ? 1 : 3, primary: tpl.action, hint: "\u53cd\u9988\u7ed3\u7b97", cardClass: mode, cardBody: `<div class="ls-card-sentence">${tpl.title}</div><div class="ls-card-divider"></div><div class="ls-card-trans">${tpl.body}</div>${weakHtml}` };
   }
 
   function renderLessonStep(step) {
@@ -13691,10 +13665,13 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     let extra = "";
     if (config.nameChoices) extra = renderNameChips(step.selectedName || "Zhang");
     if (config.choices) extra = renderChipOptions(config.choices, step.selectedChoice, "data-mvp-choice", "meaning");
-    if (config.dialogue) extra += renderOutputInput(config.placeholder);
-    if (!config.dialogue && step.id === "combined_output") extra += renderOutputInput(config.placeholder);
+    if (config.dialogue && !config.spokenOutput) extra += renderOutputInput(config.placeholder);
+    if (!config.dialogue && step.id === "combined_output" && !config.spokenOutput) extra += renderOutputInput(config.placeholder);
+    if (config.spokenOutput && config.hintExample) {
+      extra += '<div class="mvp-spoken-hint" data-mvp-spoken-hint hidden>' + config.hintExample + '</div>';
+    }
     const cardBody = renderCommonCard(config, extra);
-    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody };
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardClass: config.spokenOutput ? "spoken-output" : "", cardBody };
   }
 
   function renderPracticeStep() { setShell(renderRescueStep(window.PracticeEngine.getCurrentStep())); }
@@ -13704,9 +13681,9 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     // light_review 与 rescue_pack 区分：文案统一为“轻复习”，不显示“强化”
     const isLightReview = result.type === "light_review" || (result.practiceId && String(result.practiceId).startsWith("light_review_"));
     if (isLightReview) {
-      return { title: "\u8f7b\u590d\u4e60\u7ed3\u679c", subtitle: "\u8f7b\u590d\u4e60\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u56de\u5230\u7ec3\u4e60", hint: "\u8f7b\u590d\u4e60\u5b8c\u6210\u540e\u56de\u5230\u7ec3\u4e60\u9875", cardClass: result.status === "passed" ? "passed" : "failed", cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${result.status === "passed" ? "\u4eca\u65e5\u8f7b\u590d\u4e60\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u590d\u4e60\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
+      return { title: "\u8f7b\u590d\u4e60\u7ed3\u679c", subtitle: "\u8f7b\u590d\u4e60\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u56de\u5230\u7ec3\u4e60", hint: "\u8f7b\u590d\u4e60\u5b8c\u6210\u540e\u56de\u5230\u7ec3\u4e60\u9875", cardClass: result.status === "passed" ? "passed" : "failed", cardBody: `<div class="ls-card-sentence">${result.status === "passed" ? "\u4eca\u65e5\u8f7b\u590d\u4e60\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u590d\u4e60\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
     }
-    return { title: "\u5f3a\u5316\u7ed3\u679c", subtitle: "\u5f3a\u5316\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u67e5\u770b\u4e0b\u4e00\u6b65", hint: "\u5f3a\u5316\u5b8c\u6210\u540e\u56de\u5230\u9636\u6bb5\u5f15\u64ce", cardClass: "passed", cardBody: `<div class="mvp-shell-kicker">Result</div><div class="ls-card-sentence">${["passed", "reinforced"].includes(result.status) ? "\u4eca\u65e5\u5f3a\u5316\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u5f3a\u5316\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
+    return { title: "\u5f3a\u5316\u7ed3\u679c", subtitle: "\u5f3a\u5316\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u67e5\u770b\u4e0b\u4e00\u6b65", hint: "\u5f3a\u5316\u5b8c\u6210\u540e\u56de\u5230\u9636\u6bb5\u5f15\u64ce", cardClass: "passed", cardBody: `<div class="ls-card-sentence">${["passed", "reinforced"].includes(result.status) ? "\u4eca\u65e5\u5f3a\u5316\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u5f3a\u5316\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
   }
 
   function renderPracticeResult(result) {
@@ -13767,7 +13744,12 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     }
     const step = window.PracticeEngine.getCurrentStep();
     const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like" || step.id === "fill_want" || step.id === "fill_thank" || step.id === "lr_recall";
-    const payload = isChoiceStep ? { choice: activeChoice() } : { name: activeName(), userInputText: textInputValue() };
+    const taskId = step.task?.id || step.task?.taskId;
+    const practiceUi = rescueUi(taskId);
+    const practiceConfig = practiceUi.steps[step.id] || practiceUi.steps.combined_output;
+    const payload = isChoiceStep
+      ? { choice: activeChoice() }
+      : { name: activeName(), userInputText: practiceConfig.spokenOutput ? practiceConfig.spokenAnswer : textInputValue() };
     window.PracticeEngine.submitStep(step.id, payload);
     // lr_output 是 light_review 的最后一步；combined_output 是 rescue_pack 的最后一步
     if (step.id === "combined_output" || step.id === "lr_output") {
@@ -13806,7 +13788,31 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     const choiceButton = event.target.closest("[data-mvp-choice]");
     if (choiceButton) { event.preventDefault(); event.stopPropagation(); choiceButton.parentElement?.querySelectorAll(".mvp-shell-chip").forEach((button) => button.classList.remove("active")); choiceButton.classList.add("active"); return; }
     const actionButton = event.target.closest(".ls-act-btn");
-    if (actionButton) { event.preventDefault(); event.stopPropagation(); actionButton.classList.add("active"); setTimeout(() => actionButton.classList.remove("active"), 260); if (actionButton.classList.contains("ls-follow")) { hintPending = true; const input = document.getElementById("mvpTextInput"); if (input && !input.value) input.value = "Hello, I'm Zhang"; } return; }
+    if (actionButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      actionButton.classList.add("active");
+      setTimeout(() => actionButton.classList.remove("active"), 260);
+      if (actionButton.classList.contains("ls-follow")) {
+        hintPending = true;
+        const spokenHint = document.querySelector(".page-lesson-detail [data-mvp-spoken-hint]");
+        if (spokenHint) {
+          const shouldShow = spokenHint.hidden;
+          spokenHint.hidden = !shouldShow;
+          if (practiceHintTimer) clearTimeout(practiceHintTimer);
+          if (shouldShow) {
+            practiceHintTimer = setTimeout(() => {
+              spokenHint.hidden = true;
+              practiceHintTimer = null;
+            }, 1800);
+          }
+          return;
+        }
+        const input = document.getElementById("mvpTextInput");
+        if (input && !input.value) input.value = "Hello, I'm Zhang";
+      }
+      return;
+    }
     const primary = event.target.closest(".ls-mic[data-mvp-primary]");
     if (primary) { event.preventDefault(); event.stopPropagation(); if (mvpMode === "course") submitCourseStep(); if (mvpMode === "practice") submitPracticeStep(); }
   }, true);

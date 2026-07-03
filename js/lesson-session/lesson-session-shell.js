@@ -116,6 +116,144 @@
     visualType: "completed",
   };
 
+  var SINGLE_ACTION_STEP_COPY = {
+    scene_intro: {
+      stepTitle: "在咖啡店开口",
+      stepSubtitle: "在咖啡店开口",
+      taskLabel: "",
+      primaryText: "在咖啡店开口",
+      secondaryText: "",
+      microHint: "",
+      sentenceParts: [
+        { text: "Hi", translation: "你好", suffix: ", " },
+        { text: "I'm", translation: "我是", suffix: " " },
+        { text: "Coco", translation: "可可", suffix: "." },
+      ],
+      actionLabel: "开始听",
+      feedbackLabel: "正在播放",
+      visualType: "scene",
+      chips: [],
+      placeholderAction: "",
+    },
+    listening_input: {
+      stepTitle: "听懂这一句",
+      stepSubtitle: "听懂这一句",
+      taskLabel: "",
+      primaryText: "听懂这一句",
+      secondaryText: "",
+      microHint: "",
+      sentenceParts: [
+        { text: "Hi", translation: "你好", suffix: ", " },
+        { text: "I'm", translation: "我是", suffix: " " },
+        { text: "Coco", translation: "可可", suffix: "." },
+      ],
+      actionLabel: "听完了，继续",
+      feedbackLabel: "听懂了",
+      visualType: "listening",
+      chips: [],
+      placeholderAction: "播放标准音",
+    },
+    key_breakdown: {
+      stepTitle: "看懂这一句",
+      stepSubtitle: "看懂这一句",
+      taskLabel: "",
+      primaryText: "看懂这一句",
+      secondaryText: "",
+      microHint: "",
+      sentenceParts: [
+        { text: "Hi", translation: "你好", suffix: ", " },
+        { text: "I'm", translation: "我是", suffix: " " },
+        { text: "Coco", translation: "可可", suffix: "." },
+      ],
+      actionLabel: "开始模仿",
+      feedbackLabel: "明白了",
+      visualType: "breakdown",
+      chips: [],
+      placeholderAction: "",
+    },
+    imitation: {
+      stepTitle: "跟着说",
+      stepSubtitle: "跟着说",
+      taskLabel: "",
+      primaryText: "跟着说",
+      secondaryText: "",
+      microHint: "",
+      sentenceParts: [
+        { text: "Hi", translation: "你好", suffix: ", " },
+        { text: "I'm", translation: "我是", suffix: " " },
+        { text: "Coco", translation: "可可", suffix: "." },
+      ],
+      actionLabel: "按住跟读",
+      feedbackLabel: "不错，继续",
+      visualType: "imitation",
+      chips: [],
+      placeholderAction: "录音跟读",
+    },
+    substitution: {
+      stepTitle: "换成你的名字",
+      stepSubtitle: "换成你的名字",
+      taskLabel: "",
+      primaryText: "换成你的名字",
+      secondaryText: "",
+      microHint: "",
+      sentenceParts: [
+        { text: "Hi", translation: "你好", suffix: ", " },
+        { text: "I'm", translation: "我是", suffix: " " },
+        { text: "张同学", translation: "你的名字", suffix: "." },
+      ],
+      actionLabel: "换我试试",
+      feedbackLabel: "换得很好",
+      visualType: "substitution",
+      chips: [],
+      placeholderAction: "",
+    },
+    speaking_output: {
+      stepTitle: "完整说出来",
+      stepSubtitle: "完整说出来",
+      taskLabel: "",
+      primaryText: "完整说出来",
+      secondaryText: "",
+      microHint: "",
+      sentenceParts: [
+        { text: "Hi", translation: "你好", suffix: ", " },
+        { text: "I'm", translation: "我是", suffix: " " },
+        { text: "Coco", translation: "可可", suffix: ". " },
+        { text: "Nice to meet you", translation: "很高兴认识你", suffix: "." },
+      ],
+      actionLabel: "按住说话",
+      feedbackLabel: "已完成，查看结果",
+      visualType: "speaking",
+      chips: [],
+      placeholderAction: "开口说话",
+    },
+    feedback_review: {
+      stepTitle: "本课完成",
+      stepSubtitle: "本课完成",
+      taskLabel: "",
+      primaryText: "本课完成",
+      secondaryText: "你已经会介绍自己了。",
+      microHint: "",
+      sentenceParts: [],
+      actionLabel: "完成本课",
+      feedbackLabel: "完成",
+      visualType: "review",
+      chips: [],
+      placeholderAction: "",
+    },
+  };
+
+  Object.keys(SINGLE_ACTION_STEP_COPY).forEach(function (stepType) {
+    STEP_SHELL_MAP[stepType] = SINGLE_ACTION_STEP_COPY[stepType];
+  });
+
+  COMPLETED_VIEW = {
+    stepTitle: "本节完成",
+    stepSubtitle: "你已经会介绍自己了。",
+    noteText: "完成记录已生成",
+    actionLabel: "完成本课",
+    visualType: "completed",
+  };
+
   function getPipelineModule() {
     if (typeof window !== "undefined" && window.LessonCompletionPipeline) {
       return window.LessonCompletionPipeline;
@@ -232,11 +370,21 @@
       stepTitle: base.stepTitle,
       stepSubtitle: base.stepSubtitle,
       taskLabel: base.taskLabel,
-      primaryText: extracted.primaryText || base.primaryText,
-      secondaryText: extracted.secondaryText || base.secondaryText,
+      primaryText: base.primaryText || extracted.primaryText,
+      secondaryText: Object.prototype.hasOwnProperty.call(base, "secondaryText")
+        ? base.secondaryText
+        : extracted.secondaryText,
       helperText: base.helperText,
       microHint: base.microHint,
+      sentenceParts: Array.isArray(base.sentenceParts) ? base.sentenceParts.map(function (part) {
+        return {
+          text: part.text,
+          translation: part.translation,
+          suffix: part.suffix || "",
+        };
+      }) : [],
       actionLabel: base.actionLabel,
+      feedbackLabel: base.feedbackLabel || "继续",
       secondaryActionLabel: base.secondaryActionLabel,
       visualType: base.visualType,
       chips: base.chips,
@@ -299,6 +447,7 @@
         secondaryText: "",
         helperText: "",
         microHint: "",
+        sentenceParts: [],
         actionLabel: "继续",
         secondaryActionLabel: "",
         visualType: "",
@@ -320,7 +469,9 @@
       secondaryText: mapped.secondaryText,
       helperText: mapped.helperText,
       microHint: mapped.microHint,
+      sentenceParts: mapped.sentenceParts,
       actionLabel: mapped.actionLabel,
+      feedbackLabel: mapped.feedbackLabel,
       secondaryActionLabel: mapped.secondaryActionLabel,
       canGoBack: !snapshot.isFirstStep,
       isLastStep: snapshot.isLastStep,
@@ -350,6 +501,108 @@
     if (className) node.className = className;
     if (text != null) node.textContent = text;
     return node;
+  }
+
+  function svgIcon(paths) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    for (var i = 0; i < paths.length; i++) {
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", paths[i]);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+
+  function renderPracticeShellIllustration(container) {
+    var scene = el("div", "ls-bird lesson-session__illustration");
+    scene.setAttribute("aria-hidden", "true");
+    scene.appendChild(el("span", "", "🙂"));
+    scene.appendChild(el("div", "lesson-sun"));
+    scene.appendChild(el("div", "lesson-cloud lesson-cloud-a"));
+    scene.appendChild(el("div", "lesson-cloud lesson-cloud-b"));
+    scene.appendChild(el("div", "lesson-spark lesson-spark-a"));
+    scene.appendChild(el("div", "lesson-spark lesson-spark-b"));
+
+    var kid = el("div", "lesson-kid");
+    kid.appendChild(el("div", "kid-hair kid-hair-a"));
+    kid.appendChild(el("div", "kid-hair kid-hair-b"));
+    var head = el("div", "kid-head");
+    head.appendChild(el("i", "kid-ear kid-ear-left"));
+    head.appendChild(el("i", "kid-ear kid-ear-right"));
+    head.appendChild(el("i", "kid-eye kid-eye-left"));
+    head.appendChild(el("i", "kid-eye kid-eye-right"));
+    head.appendChild(el("i", "kid-mouth"));
+    kid.appendChild(head);
+    kid.appendChild(el("div", "kid-arm kid-arm-left"));
+    kid.appendChild(el("div", "kid-arm kid-arm-right"));
+    kid.appendChild(el("div", "kid-body"));
+    kid.appendChild(el("div", "kid-leg kid-leg-left"));
+    kid.appendChild(el("div", "kid-leg kid-leg-right"));
+    kid.appendChild(el("div", "kid-shoe kid-shoe-left"));
+    kid.appendChild(el("div", "kid-shoe kid-shoe-right"));
+    scene.appendChild(kid);
+    scene.appendChild(el("div", "lesson-ground"));
+    scene.appendChild(el("div", "lesson-shrub lesson-shrub-left"));
+    scene.appendChild(el("div", "lesson-shrub lesson-shrub-right"));
+    container.appendChild(scene);
+  }
+
+  function createLessonHelperButton(className, label, paths) {
+    var button = el("button", "ls-act-btn " + className);
+    button.type = "button";
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", "false");
+    button.appendChild(svgIcon(paths));
+    button.appendChild(el("span", "", label));
+    button.addEventListener("click", function () {
+      var active = !button.classList.contains("active");
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    return button;
+  }
+
+  function renderInteractiveSentence(container, sentenceParts) {
+    if (!Array.isArray(sentenceParts) || !sentenceParts.length) return;
+    var sentence = el("div", "lesson-session__sentence");
+    var fullSentence = sentenceParts.map(function (part) {
+      return (part.text || "") + (part.suffix || "");
+    }).join("");
+    sentence.setAttribute("aria-label", fullSentence);
+
+    var activeBubble = null;
+    var activeToken = null;
+    var hideTimer = null;
+    sentenceParts.forEach(function (part) {
+      var token = el("button", "lesson-session__sentence-token");
+      token.type = "button";
+      token.setAttribute("data-translation", part.translation || "");
+      token.setAttribute("aria-label", part.text + "，点击查看中文");
+      token.appendChild(el("span", "lesson-session__sentence-token-text", part.text));
+      var bubble = el("span", "lesson-session__translation-bubble", part.translation || "");
+      bubble.hidden = true;
+      token.appendChild(bubble);
+      token.addEventListener("click", function () {
+        if (activeBubble && activeBubble !== bubble) activeBubble.hidden = true;
+        if (activeToken && activeToken !== token) activeToken.classList.remove("active");
+        if (hideTimer) clearTimeout(hideTimer);
+        bubble.hidden = false;
+        token.classList.add("active");
+        activeBubble = bubble;
+        activeToken = token;
+        hideTimer = setTimeout(function () {
+          bubble.hidden = true;
+          token.classList.remove("active");
+          if (activeBubble === bubble) activeBubble = null;
+          if (activeToken === token) activeToken = null;
+        }, 1100);
+      });
+      sentence.appendChild(token);
+      if (part.suffix) sentence.appendChild(document.createTextNode(part.suffix));
+    });
+    container.appendChild(sentence);
   }
 
   function renderChips(container, chips) {
@@ -465,85 +718,70 @@
   }
 
   function renderStepView(container, viewModel, options) {
-    var root = el("div", "lesson-session");
+    var root = el("div", "lesson-session lesson-session--practice-shell lesson-shell");
     root.setAttribute("data-lesson-id", viewModel.lessonId || "");
     root.setAttribute("data-visual-type", viewModel.visualType || "");
 
     /* 顶部进度条 */
-    var topbar = el("div", "lesson-session__topbar");
-    var backBtn = el("button", "lesson-session__back", "返回");
+    var topbar = el("div", "lesson-session__topbar ls-topbar");
+    var backBtn = el("button", "lesson-session__back ls-close");
     backBtn.type = "button";
-    backBtn.setAttribute("aria-label", "返回");
+    backBtn.setAttribute("aria-label", "关闭课程");
+    backBtn.appendChild(svgIcon(["M18.3 5.7 5.7 18.3", "M5.7 5.7l12.6 12.6"]));
     var canExitLesson = options && typeof options.onExit === "function";
     if (!viewModel.canGoBack && !canExitLesson) {
       backBtn.classList.add("lesson-session__back--disabled");
     }
-    var courseTitle = el("span", "lesson-session__course-title", viewModel.lessonTitle || "课程");
-    var stepCount = el("span", "lesson-session__step-count",
-      (viewModel.currentStepIndex + 1) + "/" + viewModel.totalSteps);
-    var progress = el("div", "lesson-session__progress");
-    var progressFill = el("div", "lesson-session__progress-fill");
+    var progress = el("div", "lesson-session__progress ls-progress");
+    progress.appendChild(el("div", "lesson-session__progress-track ls-progress-track"));
+    var progressFill = el("div", "lesson-session__progress-fill ls-progress-fill");
     progressFill.style.width = viewModel.progressPercent + "%";
+    progress.setAttribute("aria-label", "课程进度 " + (viewModel.currentStepIndex + 1) + "/" + viewModel.totalSteps);
     progress.appendChild(progressFill);
+    var energy = el("div", "lesson-session__xp ls-energy");
+    energy.setAttribute("aria-label", "剩余爱心 3");
+    energy.appendChild(svgIcon(["M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"]));
+    energy.appendChild(el("span", "lesson-session__energy-count", "3"));
     topbar.appendChild(backBtn);
-    topbar.appendChild(courseTitle);
-    topbar.appendChild(stepCount);
     topbar.appendChild(progress);
+    topbar.appendChild(energy);
     root.appendChild(topbar);
 
-    /* 中间任务卡 */
-    var body = el("div", "lesson-session__body");
-    var card = el("div", "lesson-session__card");
+    var courseCopy = el("section", "lesson-session__course-copy lesson-copy");
+    courseCopy.appendChild(el("h1", "lesson-session__course-title", viewModel.lessonTitle || "课程"));
+    root.appendChild(courseCopy);
 
-    if (viewModel.taskLabel) {
-      card.appendChild(el("span", "lesson-session__task-label", viewModel.taskLabel));
-    }
-    card.appendChild(el("h2", "lesson-session__step-title", viewModel.stepTitle));
-    if (viewModel.stepSubtitle) {
-      card.appendChild(el("p", "lesson-session__step-subtitle", viewModel.stepSubtitle));
-    }
-    renderChips(card, viewModel.chips);
-    if (viewModel.primaryText) {
-      card.appendChild(el("div", "lesson-session__primary-text", viewModel.primaryText));
-    }
+    /* 中间任务卡 */
+    var body = el("section", "lesson-session__body lesson-visual");
+    var card = el("div", "lesson-session__card lesson-session__focus ls-card");
+
+    card.appendChild(el("h2", "lesson-session__step-title lesson-session__primary-text", viewModel.primaryText || viewModel.stepTitle));
+    renderInteractiveSentence(card, viewModel.sentenceParts);
     if (viewModel.secondaryText) {
       card.appendChild(el("div", "lesson-session__secondary-text", viewModel.secondaryText));
-    }
-    renderPlaceholderAction(card, viewModel.placeholderAction, viewModel.stepType, viewModel.currentStepIndex);
-    if (viewModel.helperText) {
-      card.appendChild(el("div", "lesson-session__helper", viewModel.helperText));
     }
     if (viewModel.microHint) {
       card.appendChild(el("div", "lesson-session__micro-hint", viewModel.microHint));
     }
-    /* feedback_review 显示 mock speech summary */
-    if (viewModel.stepType === "feedback_review" && currentShellState && currentShellState.speechMockState) {
-      renderSpeechSummary(card, currentShellState.speechMockState);
-    }
     body.appendChild(card);
+    renderPracticeShellIllustration(body);
     root.appendChild(body);
 
-    /* 底部主按钮 */
+    /* 复用继续练习页的底部辅助入口与主按钮布局。 */
+    var bottom = el("div", "lesson-session__bottom ls-bottom");
+    var helpers = el("section", "lesson-session__helpers ls-actions");
+    helpers.setAttribute("aria-label", "课程辅助操作");
+    helpers.appendChild(createLessonHelperButton("ls-listen", "慢速", ["M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z", "M12 8v4l3 2", "M7 4 5 2M17 4l2-2"]));
+    helpers.appendChild(createLessonHelperButton("ls-follow", "提示", ["M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z", "M9 22h6", "M10 18h4", "M9.5 10.5h5", "M12 8v5"]));
+    helpers.appendChild(createLessonHelperButton("ls-replay", "收藏", ["M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"]));
+    bottom.appendChild(helpers);
+
     var actions = el("div", "lesson-session__actions");
-    if (viewModel.canGoBack) {
-      var secondaryBtn = el("button", "lesson-session__secondary-button", "上一步");
-      secondaryBtn.type = "button";
-      actions.appendChild(secondaryBtn);
-      secondaryBtn.addEventListener("click", function () {
-        if (!currentShellState) return;
-        var runner = getRunnerModule();
-        if (!runner) return;
-        currentShellState.runnerState = runner.goToPreviousStep(
-          currentShellState.lesson,
-          currentShellState.runnerState
-        );
-        rerender();
-      });
-    }
-    var primaryBtn = el("button", "lesson-session__primary-button", viewModel.actionLabel);
+    var primaryBtn = el("button", "lesson-session__primary-button ls-mic", viewModel.actionLabel);
     primaryBtn.type = "button";
     actions.appendChild(primaryBtn);
-    root.appendChild(actions);
+    bottom.appendChild(actions);
+    root.appendChild(bottom);
 
     container.appendChild(root);
 
@@ -571,34 +809,45 @@
         currentShellState.lesson,
         currentShellState.runnerState
       ).isLastStep;
-      currentShellState.runnerState = runner.completeCurrentStep(
-        currentShellState.lesson,
-        currentShellState.runnerState
-      );
-      if (isLast) {
-        /* 调用 Lesson Completion Pipeline 生成完成结果 */
-        var pipeline = getPipelineModule();
-        if (pipeline && typeof pipeline.runLessonCompletionPipeline === "function") {
-          try {
-            currentShellState.completionResult = pipeline.runLessonCompletionPipeline({
-              runtime: (currentOptions && currentOptions.runtime) || null,
-              lesson: currentShellState.lesson,
-              runnerState: currentShellState.runnerState,
-              userId: (currentOptions && currentOptions.userId) || "mock-user",
-            });
-          } catch (e) {
-            currentShellState.completionResult = null;
+      primaryBtn.textContent = viewModel.feedbackLabel || "继续";
+      primaryBtn.disabled = true;
+      setTimeout(function () {
+        if (!currentShellState) return;
+        currentShellState.runnerState = runner.completeCurrentStep(
+          currentShellState.lesson,
+          currentShellState.runnerState
+        );
+        if (isLast) {
+          var pipeline = getPipelineModule();
+          if (pipeline && typeof pipeline.runLessonCompletionPipeline === "function") {
+            try {
+              currentShellState.completionResult = pipeline.runLessonCompletionPipeline({
+                runtime: (currentOptions && currentOptions.runtime) || null,
+                lesson: currentShellState.lesson,
+                runnerState: currentShellState.runnerState,
+                userId: (currentOptions && currentOptions.userId) || "lesson-user",
+              });
+            } catch (e) {
+              currentShellState.completionResult = null;
+            }
           }
+          currentShellState.completed = true;
+          try {
+            if (typeof window !== "undefined" && typeof window.CustomEvent === "function") {
+              window.dispatchEvent(new CustomEvent("yikeshuo:lesson-completed", {
+                detail: { completionResult: currentShellState.completionResult, speechSummary: null },
+              }));
+            }
+          } catch (e) {}
+          if (options && typeof options.onComplete === "function") options.onComplete();
+          return;
         }
-        currentShellState.completed = true;
+        currentShellState.runnerState = runner.goToNextStep(
+          currentShellState.lesson,
+          currentShellState.runnerState
+        );
         rerender();
-        return;
-      }
-      currentShellState.runnerState = runner.goToNextStep(
-        currentShellState.lesson,
-        currentShellState.runnerState
-      );
-      rerender();
+      }, 240);
     });
   }
 
@@ -613,8 +862,6 @@
     var completedStepCount = summary ? summary.completedStepCount : 7;
     var totalStepCount = event ? event.totalStepCount : 7;
     var xpDelta = summary ? summary.xpDelta : 10;
-    var recordStatus = (result && result.userDataResult && result.userDataResult.status) || "mock_recorded";
-    var growthStatus = (result && result.growthResult && result.growthResult.status) || "mock_growth_event_created";
 
     var body = el("div", "lesson-session__body");
     var card = el("div", "lesson-session__card lesson-session__completed");
@@ -642,7 +889,7 @@
 
     var row3 = el("div", "lesson-session__completion-row");
     row3.appendChild(el("span", "lesson-session__completion-label", "完成记录"));
-    var recordSpan = el("span", "lesson-session__completion-value lesson-session__completion-record", "已写入 mock memory");
+    var recordSpan = el("span", "lesson-session__completion-value lesson-session__completion-record", "已完成");
     row3.appendChild(recordSpan);
     summaryDiv.appendChild(row3);
 
@@ -654,7 +901,7 @@
     }
 
     card.appendChild(el("div", "lesson-session__completed-text", "你已经完成 " + completedStepCount + "/" + totalStepCount + " 个学习动作"));
-    card.appendChild(el("div", "lesson-session__completion-next", "真实进度保存将在后续接入"));
+    card.appendChild(el("div", "lesson-session__completion-next", "继续保持今天的学习节奏。"));
     card.appendChild(el("div", "lesson-session__completed-note", COMPLETED_VIEW.noteText));
     body.appendChild(card);
     root.appendChild(body);

@@ -16,6 +16,8 @@ const SCRIPTS = [
   "scripts/verify-runtime-usage-boundary-audit.mjs",
   "scripts/verify-home-page-information-integration.mjs",
   "scripts/verify-practice-page-information-integration.mjs",
+  "scripts/verify-lesson-page-single-action-layout.mjs",
+  "scripts/verify-continue-practice-interaction-cleanup.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",
   "scripts/verify-full-app-feature-completion-plan.mjs",

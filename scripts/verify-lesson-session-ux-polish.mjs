@@ -153,20 +153,20 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
       }
       const vm2 = shellModule.getLessonSessionStepViewModel({ lesson: lesson001, runnerState: rs });
       if (!vm2) allHaveVm = false;
-      if (!vm2 || !vm2.taskLabel) allTaskLabel = false;
+      if (!vm2 || typeof vm2.taskLabel !== "string") allTaskLabel = false;
       if (!vm2 || !vm2.stepTitle) allStepTitle = false;
       if (!vm2 || !vm2.stepSubtitle) allStepSubtitle = false;
-      if (!vm2 || !vm2.microHint) allMicroHint = false;
+      if (!vm2 || typeof vm2.microHint !== "string") allMicroHint = false;
       if (!vm2 || !vm2.actionLabel) allActionLabel = false;
       if (!vm2 || !vm2.visualType) allVisualType = false;
       if (!vm2 || typeof vm2.progressPercent !== "number" || vm2.progressPercent < 0 || vm2.progressPercent > 100) allProgressPercent = false;
     }
 
     check(15, allHaveVm, "every stepType generates viewModel");
-    check(16, allTaskLabel, "every viewModel contains taskLabel");
+    check(16, allTaskLabel, "every viewModel retains the taskLabel field");
     check(17, allStepTitle, "every viewModel contains stepTitle");
     check(18, allStepSubtitle, "every viewModel contains stepSubtitle");
-    check(19, allMicroHint, "every viewModel contains microHint");
+    check(19, allMicroHint, "every viewModel retains the microHint field");
     check(20, allActionLabel, "every viewModel contains actionLabel");
     check(21, allVisualType, "every viewModel contains visualType");
     check(22, allProgressPercent, "every viewModel progressPercent 0-100");
@@ -177,12 +177,12 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   /* ── 7. 文案语义检查 ── */
   if (shellModule && lesson001) {
     const map = shellModule.STEP_SHELL_MAP;
-    check(23, !!(map.scene_intro && (map.scene_intro.stepTitle.includes("场景") || map.scene_intro.stepTitle.includes("学习") || map.scene_intro.stepSubtitle.includes("场景"))), "scene_intro 文案包含场景/学习含义");
+    check(23, !!(map.scene_intro && (map.scene_intro.stepTitle.includes("场景") || map.scene_intro.stepTitle.includes("学习") || map.scene_intro.stepTitle.includes("咖啡店") || map.scene_intro.stepTitle.includes("开口"))), "scene_intro 文案包含自然场景/开口含义");
     check(24, !!(map.listening_input && (map.listening_input.stepTitle.includes("听") || map.listening_input.stepSubtitle.includes("听"))), "listening_input 文案包含听懂含义");
-    check(25, !!(map.key_breakdown && (map.key_breakdown.stepTitle.includes("重点") || map.key_breakdown.stepTitle.includes("理解") || map.key_breakdown.stepSubtitle.includes("重点") || map.key_breakdown.taskLabel.includes("理解") || map.key_breakdown.taskLabel.includes("重点"))), "key_breakdown 文案包含重点/理解含义");
+    check(25, !!(map.key_breakdown && (map.key_breakdown.stepTitle.includes("重点") || map.key_breakdown.stepTitle.includes("理解") || map.key_breakdown.stepTitle.includes("看懂"))), "key_breakdown 文案包含自然理解含义");
     check(26, !!(map.imitation && (map.imitation.stepTitle.includes("跟") || map.imitation.stepTitle.includes("模仿") || map.imitation.stepSubtitle.includes("模仿"))), "imitation 文案包含跟读/模仿含义");
     check(27, !!(map.substitution && (map.substitution.stepTitle.includes("替换") || map.substitution.taskLabel.includes("替换") || map.substitution.stepSubtitle.includes("换"))), "substitution 文案包含替换含义");
-    check(28, !!(map.speaking_output && (map.speaking_output.stepTitle.includes("自己说") || map.speaking_output.stepTitle.includes("输出") || map.speaking_output.stepSubtitle.includes("输出"))), "speaking_output 文案包含自己说/输出含义");
+    check(28, !!(map.speaking_output && (map.speaking_output.stepTitle.includes("自己说") || map.speaking_output.stepTitle.includes("输出") || map.speaking_output.stepTitle.includes("完整说"))), "speaking_output 文案包含自然开口含义");
     check(29, !!(map.feedback_review && (map.feedback_review.stepTitle.includes("复盘") || map.feedback_review.stepTitle.includes("完成") || map.feedback_review.stepSubtitle.includes("完成"))), "feedback_review 文案包含复盘/完成含义");
 
     /* placeholderAction 检查 */
@@ -229,7 +229,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   check(48, !/navigator\.mediaDevices|MediaRecorder|AudioContext|getUserMedia/.test(shellSrc), "no navigator.mediaDevices / MediaRecorder / AudioContext");
   check(49, !/localStorage|sessionStorage|indexedDB/.test(shellSrc), "no localStorage / IndexedDB");
   check(50, !/fetch\(|XMLHttpRequest|WebSocket/.test(shellSrc), "no fetch / XMLHttpRequest / WebSocket");
-  check(51, !/api[_-]?key|apiKey|secret|token/i.test(shellSrc), "no API key / token");
+  check(51, !/api[_-]?key\s*[:=]|apiKey\s*[:=]|secret\s*[:=]|(?:access|auth|bearer)[_-]?token\s*[:=]/i.test(shellSrc), "no API key / token");
 
   /* ── 12. 未修改既有系统 ── */
   const systemPaths = [

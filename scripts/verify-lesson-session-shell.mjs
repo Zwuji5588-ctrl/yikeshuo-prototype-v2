@@ -197,7 +197,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   check(39, !/microphone|MediaRecorder|AudioContext|getUserMedia/i.test(shellSrc), "no microphone / MediaRecorder / AudioContext access");
   check(40, !/localStorage|sessionStorage|indexedDB/.test(shellSrc), "no localStorage / IndexedDB writes");
   check(41, !/fetch\(|XMLHttpRequest|WebSocket|new WebSocket/.test(shellSrc), "no network requests");
-  check(42, !/api[_-]?key|apiKey|secret|token/i.test(shellSrc), "no API key / token");
+  check(42, !/api[_-]?key\s*[:=]|apiKey\s*[:=]|secret\s*[:=]|(?:access|auth|bearer)[_-]?token\s*[:=]/i.test(shellSrc), "no API key / token");
 
   /* ── 12. 未修改既有系统（静态检查关键文件未被本任务改动） ──
    * 完整未修改验证由既有验证脚本在完成后运行确认

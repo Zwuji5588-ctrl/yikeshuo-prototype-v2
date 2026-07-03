@@ -29,6 +29,8 @@ const expectedScripts = [
   "scripts/verify-runtime-usage-boundary-audit.mjs",
   "scripts/verify-home-page-information-integration.mjs",
   "scripts/verify-practice-page-information-integration.mjs",
+  "scripts/verify-lesson-page-single-action-layout.mjs",
+  "scripts/verify-continue-practice-interaction-cleanup.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",
   "scripts/verify-full-app-feature-completion-plan.mjs",
@@ -67,15 +69,15 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 24, "expected script count is 24");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 24 scripts");
+check(9, expectedScripts.length === 26, "expected script count is 26");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 26 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
 
 const doc = read("docs/verify-all-runner-v1.md");
 check(14, doc.includes("Verify All Runner v1"), "document title exists");
-check(15, doc.includes("24") && doc.includes("verify-legacy-naming-audit-guard") && doc.includes("verify-runtime-usage-boundary-audit") && doc.includes("verify-home-page-information-integration") && doc.includes("verify-practice-page-information-integration"), "document covers 24 scripts and integration checks");
+check(15, doc.includes("26") && doc.includes("verify-legacy-naming-audit-guard") && doc.includes("verify-runtime-usage-boundary-audit") && doc.includes("verify-home-page-information-integration") && doc.includes("verify-practice-page-information-integration") && doc.includes("verify-lesson-page-single-action-layout") && doc.includes("verify-continue-practice-interaction-cleanup"), "document covers 26 scripts and integration checks");
 check(16, doc.includes("stdio: inherit") && doc.includes("buffer"), "document explains streaming output and buffer safety");
 check(17, doc.includes("不改 UI") && doc.includes("不改布局") && doc.includes("不改业务功能"), "document preserves non-goals");
 
