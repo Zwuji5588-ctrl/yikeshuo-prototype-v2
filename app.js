@@ -499,28 +499,6 @@ function renderTodayRecommendations() {
     btn.textContent = "开始练习";
   }
 
-  // 新增：展示推荐原因和完成后预期（来自 PracticeEngine 多来源推荐池）
-  // 只显示首条推荐的 reason / expectedOutcome，不展开后续推荐列表
-  const reasonText = rec.reason || "";
-  // expectedOutcome 已以"完成后"开头，去掉前缀再加"完成后："标签，避免重复
-  const outcomeText = (rec.expectedOutcome || "").replace(/^完成后/, "").trim();
-  if (reasonText || outcomeText) {
-    const meta = document.createElement("div");
-    meta.className = "practice-rec-meta";
-    if (reasonText) {
-      const reasonEl = document.createElement("div");
-      reasonEl.className = "practice-rec-reason";
-      reasonEl.textContent = "推荐原因：" + reasonText;
-      meta.appendChild(reasonEl);
-    }
-    if (outcomeText) {
-      const outcomeEl = document.createElement("div");
-      outcomeEl.className = "practice-rec-outcome";
-      outcomeEl.textContent = "完成后：" + outcomeText;
-      meta.appendChild(outcomeEl);
-    }
-    hint.insertAdjacentElement("afterend", meta);
-  }
 }
 
 /* ── 阶段完成：接入 StageEngine.getStageAdvanceResult(learningState) ──
@@ -530,49 +508,29 @@ function renderTodayRecommendations() {
 function integratePracticeInformation() {
   const eyebrow = document.querySelector(".page-practice .speaking-eyebrow");
   if (eyebrow) eyebrow.textContent = "今日强化推荐";
-  const practiceHeader = document.querySelector(".page-practice .practice-top > div");
-  let subtitle = document.querySelector(".page-practice .practice-subtitle");
-  if (!subtitle && practiceHeader) {
-    subtitle = document.createElement("p");
-    subtitle.className = "practice-subtitle";
-    practiceHeader.appendChild(subtitle);
-  }
-  if (subtitle) subtitle.textContent = "今天练 1 个小任务就够了";
+  document.querySelector(".page-practice .practice-subtitle")?.remove();
 
   const kicker = document.getElementById("aiBuddyKicker");
   const hint = document.getElementById("aiBuddyHint");
   const speakingCopy = kicker?.closest(".speaking-copy");
   let focus = document.getElementById("practiceFocus");
-  let todayState = document.getElementById("practiceTodayState");
+  document.getElementById("practiceTodayState")?.remove();
   if (!focus && speakingCopy) {
     focus = document.createElement("p");
     focus.id = "practiceFocus";
     focus.className = "practice-focus";
     speakingCopy.appendChild(focus);
   }
-  if (!todayState && speakingCopy) {
-    todayState = document.createElement("p");
-    todayState.id = "practiceTodayState";
-    todayState.className = "practice-today-state";
-    speakingCopy.appendChild(todayState);
-  }
-
-  let frameworkState = null;
-  try {
-    frameworkState = window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null;
-  } catch (e) {}
-
   const rec = todayRecCurrent;
-  const completedCount = Number(frameworkState?.today?.completedPracticeCount || 0);
-  const practiceMinutes = Number(frameworkState?.today?.practiceMinutes || 0);
   const recommendationTitle = rec?.title || "I'm... 自我介绍表达";
-  const recommendationReason = rec?.reason || "表达还不够完整，建议再练一次";
   const focusText = rec?.type === "rescue_pack" ? "表达 · 发音" : "发音 · 听力";
 
   if (kicker) kicker.textContent = "继续强化：" + recommendationTitle;
-  if (hint) hint.textContent = "推荐原因：" + recommendationReason;
+  if (hint) {
+    hint.textContent = "";
+    hint.hidden = true;
+  }
   if (focus) focus.textContent = "重点强化：" + focusText;
-  if (todayState) todayState.textContent = `今日已练 ${completedCount} 个 · ${practiceMinutes} 分钟`;
 
   const button = document.getElementById("aiBuddyBtn");
   if (button) {
@@ -581,8 +539,8 @@ function integratePracticeInformation() {
   }
 
   const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
-  if (sectionTitles[0]) sectionTitles[0].textContent = "核心五项训练";
-  if (sectionTitles[1]) sectionTitles[1].textContent = "六项趣味训练";
+  if (sectionTitles[0]) sectionTitles[0].textContent = "核心训练";
+  if (sectionTitles[1]) sectionTitles[1].textContent = "趣味训练";
 
   document.querySelector(".page-practice .practice-rec-meta")?.remove();
   document.querySelector(".page-practice .practice-framework-container")?.remove();
@@ -1244,7 +1202,7 @@ function integrateHomeLearningInformation() {
   if (subtitle) {
     subtitle.textContent = todayMinutes > 0
       ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程`
-      : "今天还没开始 · 先完成第 1 步";
+      : "今天又是进步的一天";
   }
 
   if (course.lessonTitle) {

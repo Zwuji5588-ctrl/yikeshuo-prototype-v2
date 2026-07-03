@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>亦可说 首页高保真原型</title>
-    <link rel="stylesheet" href="./styles.css?v=306" />
+    <link rel="stylesheet" href="./styles.css?v=316" />
   </head>
   <body>
     <main class="stage" aria-label="亦可说首页高保真原型">
@@ -24,7 +24,7 @@
             <header class="home-header">
               <div class="home-header-left">
                 <h1 class="home-greeting" id="greeting">晚上好</h1>
-                <p class="home-sub" id="homeLearningSubtitle">今天还没开始 · 先完成第 1 步</p>
+                <p class="home-sub" id="homeLearningSubtitle">今天又是进步的一天</p>
               </div>
               <button class="home-search-btn" type="button" aria-label="查词" data-sheet="dictionary-search">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -157,6 +157,7 @@
                 <span class="sound-wave wave-a"></span>
                 <span class="sound-wave wave-b"></span>
               </div>
+              <span class="speaking-eyebrow">今日强化推荐</span>
               <div class="speaking-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24">
                   <path d="M12 2a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z" />
@@ -166,7 +167,6 @@
                 </svg>
               </div>
               <div class="speaking-copy">
-                <span class="speaking-eyebrow">今日推荐强化</span>
                 <span class="speaking-kicker" id="aiBuddyKicker">今日发音小练习</span>
                 <p id="aiBuddyHint">练一个重点元音</p>
               </div>
@@ -426,6 +426,11 @@
                   <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.04.04a2 2 0 0 1-2.83 2.83l-.04-.04A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 0 1-4 0v-.05A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.04.04a2 2 0 0 1-2.83-2.83l.04-.04A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 0 1 0-4h.05A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.04-.04a2 2 0 0 1 2.83-2.83l.04.04A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 0 1 4 0v.05A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.04-.04a2 2 0 0 1 2.83 2.83l-.04.04A1.7 1.7 0 0 0 19.4 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 0 1 0 4h-.05A1.7 1.7 0 0 0 19.4 15Z" />
                 </svg>
               </button>
+              <div class="profile-heading">
+                <h1 id="greetingProfile">晚上好</h1>
+                <p class="profile-page-subtitle">今天又是进步的一天</p>
+              </div>
+              <div class="profile-info-card">
               <div class="profile-avatar" aria-hidden="true">
                 <img class="user-avatar-small" id="profileUserAvatar" src="" alt="用户头像" hidden>
                 <span class="bird bird-profile" id="profileDefaultAvatar">
@@ -440,8 +445,6 @@
                 </span>
               </div>
               <div class="profile-copy">
-                <h1 id="greetingProfile">晚上好</h1>
-                <p class="profile-page-subtitle">今天又是进步的一天</p>
                 <p class="profile-username" id="profileUsername">可可</p>
                 <div class="profile-badges">
                   <span id="profileBadge">新手</span>
@@ -456,6 +459,7 @@
                   </div>
                   <p id="profileNextLevel">还差 320 经验值升到学徒</p>
                 </button>
+              </div>
               </div>
             </section>
 
@@ -474,27 +478,6 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M9 18l6-6-6-6"/>
                 </svg>
-              </div>
-            </section>
-
-            <!-- ═══ 连续打卡 Milestone ═══ -->
-            <section class="streak-card" aria-label="连续打卡">
-              <div class="streak-flame" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 21c4-3 6-7 6-11a6 6 0 0 0-12 0c0 4 2 8 6 11Z"/><path d="M12 21V11"/><path d="M12 11c-2-2-3-4-3-6a3 3 0 0 1 6 0c0 2-1 4-3 6Z"/></svg>
-              </div>
-              <div class="streak-body">
-                <strong>已连续开口 3 天</strong>
-                <span>保持下去，再坚持 4 天解锁 7 天徽章</span>
-              </div>
-              <div class="streak-dots" aria-hidden="true">
-                <span class="done">3</span>
-                <span class="next">7</span>
-                <span>14</span>
-                <span>30</span>
-              </div>
-              <div class="streak-missed" hidden>
-                <span>昨天漏签了</span>
-                <button type="button" class="streak-makeup-btn" id="streakMakeupBtn">补签</button>
               </div>
             </section>
 
@@ -3703,7 +3686,7 @@
     <!-- Profile Runtime Wiring v1 -->
     <script src="./js/profile/profile-runtime-wiring.js?v=1"></script>
     <!-- 主应用逻辑 -->
-    <script src="./app.js?v=303"></script>
+    <script src="./app.js?v=306"></script>
     <!-- Lesson Completion Pipeline v1 -->
     <script src="./js/lesson-session/lesson-completion-pipeline.js?v=1"></script>
     <!-- Speech Mock in Lesson v1 -->

@@ -44,13 +44,13 @@ const practiceUi = index.slice(practiceStart, practiceEnd) + app.slice(integrati
   "弱点占位融入推荐原因和重点强化标签",
   "复习联动占位融入今日强化推荐的推荐来源",
   "不新增学习管理 / 复习联动区域",
-  "今日强化推荐", "核心五项训练", "六项趣味训练",
+  "今日强化推荐", "核心训练", "趣味训练",
   "音标专项", "单词训练", "听力训练", "语法训练", "错题本",
   "每日挑战", "单词消消乐", "表达闯关", "词根速记", "情境急说", "口音挑战",
 ].forEach((text, index) => check(index + 4, doc.includes(text), `document contains ${text}`));
 
 [
-  "今日强化推荐", "继续练习", "核心五项训练", "六项趣味训练",
+  "今日强化推荐", "继续练习", "核心训练", "趣味训练",
   "音标专项", "单词训练", "听力训练", "语法训练", "错题本",
   "每日挑战", "单词消消乐", "表达闯关", "词根速记", "情境急说", "口音挑战",
 ].forEach((text, index) => check(index + 25, practiceUi.includes(text), `practice UI contains ${text}`));

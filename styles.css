@@ -8549,7 +8549,7 @@ svg {
 .search-preview .search-result-examples span {
   color: var(--clay);
   font-size: 12px;
-  padding-left: 40px;
+  padding-left: 0;
 }
 
 .search-preview .search-word-row {
@@ -13060,10 +13060,16 @@ svg {
 /* 鈹€鈹€ 浠婃棩鎺ㄨ崘寮哄寲锛堝彛璇崱鐢盤racticeEngine 椹卞姩锛?鈹€鈹€ */
 .page-practice .speaking-eyebrow {
   display: block;
-  font-size: 11px;
-  font-weight: 600;
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  left: 18px;
+  right: 18px;
+  text-align: center;
+  font-size: 16.5px;
+  font-weight: 700;
   color: var(--moss-600);
-  line-height: 16px;
+  line-height: 24px;
 }
 .page-practice .speaking-kicker {
   display: block;
@@ -13108,9 +13114,10 @@ svg {
 
 /* 鈹€鈹€ 鍙ｈ闄剧粌澶у崱 鈹€鈹€ */
 .page-practice .speaking-card {
-  min-height: 200px;
+  min-height: 185px;
   grid-template-columns: 48px 1fr;
   align-items: start;
+  padding-top: 48px;
   background:
     radial-gradient(circle at 88% 16%, rgba(var(--wheat-rgb), 0.18), transparent 25%),
     linear-gradient(135deg, rgba(var(--paper-rgb), 0.98), rgba(var(--moss-100-rgb), 0.78)),
@@ -13131,12 +13138,17 @@ svg {
   background: var(--moss-100);
   color: var(--moss-600);
 }
+.page-practice .speaking-icon,
+.page-practice .speaking-copy {
+  transform: translateY(14px);
+}
 .page-practice .speaking-copy h2 { color: var(--ink); }
 .page-practice .speaking-copy p { color: var(--clay); }
 .page-practice .light-action {
   background: var(--moss-600);
   color: var(--paper);
   box-shadow: 0 10px 20px rgba(var(--primary-rgb), 0.18);
+  transform: translateY(7px);
 }
 
 /* 鈹€鈹€ 涓€у寲鎺ㄨ崘鍗?鈹€鈹€ */
@@ -13385,21 +13397,28 @@ svg {
 /* 鈹€鈹€ 椤堕儴娓愬彉�?鈹€鈹€ */
 .page-profile .profile-hero {
   margin-top: 8px;
-  min-height: 250px;
-  padding: 76px 4px 20px;
+  min-height: 258px;
+  display: block;
+  padding: 76px 0 4px;
   overflow: visible;
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
-.page-profile .profile-copy {
-  position: static;
+.page-profile .profile-heading {
+  position: absolute;
+  inset: 0 0 auto;
 }
-.page-profile .profile-copy #greetingProfile {
+.page-profile .profile-copy {
+  min-width: 0;
+  padding-right: 24px;
+}
+.page-profile .profile-heading #greetingProfile {
   position: absolute;
   top: 7px;
   left: 0;
+  margin: 0;
 }
 .page-profile .profile-page-subtitle {
   position: absolute;
@@ -13413,6 +13432,22 @@ svg {
 }
 .page-profile .profile-hero::after {
   display: none;
+}
+.page-profile .profile-info-card {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+  min-height: 174px;
+  padding: 20px;
+  border: 1px solid rgba(var(--border-rgb), 0.68);
+  border-radius: 24px;
+  background:
+    linear-gradient(135deg, rgba(var(--paper-rgb), 0.94), rgba(var(--moss-100-rgb), 0.74) 62%, rgba(var(--wheat-rgb), 0.12));
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.045);
+}
+.page-profile .profile-info-card .profile-username {
+  margin-top: 0;
 }
 .page-profile .settings-button {
   top: 8px;
@@ -13433,6 +13468,7 @@ svg {
 
 /* 鈹€鈹€ 浼氳涓績鍗�?鈹€鈹€ */
 .page-profile .member-center-card {
+  margin-top: 8px;
   border-width: 1px;
   border-style: solid;
 }
