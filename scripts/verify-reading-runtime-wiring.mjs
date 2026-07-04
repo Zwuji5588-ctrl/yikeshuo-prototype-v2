@@ -64,6 +64,7 @@ function isPlainObject(value) {
   const doc = readFile("docs/reading-runtime-wiring-v1.md");
   const js = readFile("js/reading/reading-runtime-wiring.js");
   const indexHtml = readFile("index.html");
+  const appJs = readFile("app.js");
 
   /* ── 4. 文档关键词 ── */
   check(5, contains(doc, "Reading Runtime Wiring v1"), "doc contains Reading Runtime Wiring v1");
@@ -291,6 +292,16 @@ function isPlainObject(value) {
     check(80, !contains(js, "document.querySelector") && !contains(js, "document.getElementById") && !contains(js, "document.getElementsByTagName"), "no document.querySelector");
     check(81, !contains(js, "innerHTML"), "no innerHTML");
     check(82, !contains(js, "style.") && !contains(js, "className"), "no reading layout change");
+    check(83, typeof mod.getReadingPageViewModel === "function", "getReadingPageViewModel exists");
+    check(84, contains(js, "categories") && contains(js, "levels") && contains(js, "articleCards"), "reading page view model includes tabs and article cards");
+    check(85, contains(js, "progressRecords") && contains(js, "favorites"), "reading page view model includes progress and favorites");
+    check(86, contains(js, "detailEntry") && contains(js, "detailTarget"), "reading detail entry is explicit");
+    check(87, contains(js, "mock_dictionary_fallback") && contains(js, "realDictionaryApiConnected: false"), "long-press dictionary remains an explicit mock boundary");
+    check(88, contains(appJs, "buildReadingViewModel"), "app.js builds a unified reading view model");
+    check(89, contains(appJs, "getReadingPageViewModel"), "app.js consumes ReadingRuntimeWiring");
+    check(90, contains(appJs, "renderReadingViewModel"), "app.js renders reading data through the view model");
+    check(91, contains(appJs, "renderArticleCards(container, viewModel.articleCards)"), "article cards consume reading view model data");
+    check(92, tabCount === 4 && contains(indexHtml, "data-lesson-session=\"pre-a1-001\""), "four tabs and home lesson entry remain");
   }
 
   /* ── 输出 ── */

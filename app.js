@@ -811,23 +811,21 @@ const pageHooks = {
     onEnter() {
       try {
         const framework = window.ReadingModuleFramework;
-        if (framework && typeof framework.renderReadingModuleFramework === "function") {
-          const readingPage = document.querySelector('.page-reading');
-          if (readingPage) {
-            const existing = readingPage.querySelector('.reading-framework');
-            if (existing) existing.remove();
-            const container = document.createElement("div");
-            container.className = "reading-framework-container";
-            const articleList = readingPage.querySelector('#articleListContainer');
-            if (articleList) {
-              articleList.parentNode.insertBefore(container, articleList);
-            } else {
-              readingPage.insertBefore(container, readingPage.firstChild.nextSibling);
-            }
-            framework.renderReadingModuleFramework(container, framework.getCurrentReadingModuleFrameworkState());
-          }
+        const viewModel = buildReadingViewModel();
+        const readingPage = document.querySelector(".page-reading");
+        if (framework && typeof framework.renderReadingModuleFramework === "function" && readingPage) {
+          readingPage.querySelector(".reading-framework-container")?.remove();
+          const container = document.createElement("div");
+          container.className = "reading-framework-container";
+          const articleListContainer = readingPage.querySelector("#articleListContainer");
+          if (articleListContainer) articleListContainer.parentNode.insertBefore(container, articleListContainer);
+          else readingPage.insertBefore(container, readingPage.firstChild.nextSibling);
+          framework.renderReadingModuleFramework(container, viewModel.frameworkState || framework.getCurrentReadingModuleFrameworkState());
         }
-      } catch (e) {}
+        renderReadingViewModel(viewModel);
+      } catch (e) {
+        console.warn("Reading view model unavailable", e);
+      }
     },
   },
   lesson: {
@@ -5693,6 +5691,97 @@ scenarioList?.addEventListener("click", (e) => {
 /* ── 继续阅读卡片：记住最近阅读的文章 ── */
 const lastReadArticle = { title: "A cup of coffee, please", progress: 42 };
 
+function buildReadingViewModel() {
+  const runtime = window.ReadingRuntimeWiring;
+  let viewModel = runtime?.getReadingPageViewModel?.(READER_ARTICLES) || null;
+  if (!viewModel) {
+    viewModel = {
+      pageName: "reading",
+      source: "display_fallback",
+      fallbackUsed: true,
+      frameworkState: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
+      categories: [],
+      levels: [],
+      articleCards: READER_ARTICLES.map((item, index) => ({
+        ...item,
+        description: item.desc,
+        category: item.cat,
+        categoryLabel: item.sub,
+        vocabulary: item.vocab || [],
+        isRead: !!item.read,
+        isFavorite: false,
+        progress: 0,
+        detailTarget: "reader",
+        source: "display_fallback",
+        originalIndex: index,
+      })),
+      dictionaryBoundary: { longPressEnabled: true, source: "mock_dictionary_fallback", realDictionaryApiConnected: false },
+    };
+  }
+
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const knownWords = new Set(Object.keys(wordStore).map((word) => word.toLowerCase()));
+  const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
+  const storedFavorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+  const favoriteKeys = new Set(storedFavorites.filter((item) => item.category === "article").flatMap((item) => [item.term, item.source, item.articleId]).filter(Boolean));
+
+  viewModel.articleCards = (viewModel.articleCards || []).map((item, index) => {
+    const vocabulary = item.vocabulary || item.vocab || [];
+    const progress = Number(storedProgress[item.title] ?? item.progress ?? 0);
+    return {
+      ...item,
+      description: item.description || item.desc || "",
+      category: item.category || item.cat || "all",
+      categoryLabel: item.categoryLabel || item.sub || "",
+      vocabulary,
+      newWordCount: vocabulary.filter((word) => !knownWords.has(String(word).toLowerCase())).length,
+      readMinutes: calcReadingTime(item.wordCount || 0),
+      progress,
+      isRead: !!item.isRead || !!item.read || progress >= 100,
+      isFavorite: !!item.isFavorite || favoriteKeys.has(item.id) || favoriteKeys.has(item.title),
+      detailTarget: "reader",
+      originalIndex: Number(item.originalIndex ?? index),
+    };
+  });
+
+  const inProgress = viewModel.articleCards.find((item) => item.progress > 0 && item.progress < 100);
+  viewModel.continueReading = inProgress || viewModel.continueReading || viewModel.articleCards[0] || null;
+  if (viewModel.continueReading && storedProgress[viewModel.continueReading.title] != null) {
+    viewModel.continueReading.progress = Number(storedProgress[viewModel.continueReading.title]);
+  }
+  const readCount = viewModel.articleCards.filter((item) => item.isRead).length;
+  viewModel.summary = {
+    progressPercent: viewModel.articleCards.length ? Math.round((readCount / viewModel.articleCards.length) * 100) : 0,
+    newWordCount: viewModel.articleCards.reduce((sum, item) => sum + item.newWordCount, 0),
+    estimatedMinutes: viewModel.articleCards.reduce((sum, item) => sum + item.readMinutes, 0),
+    favoriteCount: viewModel.articleCards.filter((item) => item.isFavorite).length,
+  };
+  return viewModel;
+}
+
+function renderReadingViewModel(viewModel) {
+  if (!viewModel) return;
+  const container = getArticleList();
+  if (container) {
+    renderArticleCards(container, viewModel.articleCards);
+    articleList = container;
+  }
+  const continueItem = viewModel.continueReading;
+  const title = document.querySelector(".continue-reading .cr-body h2");
+  const progress = document.querySelector(".continue-reading .cr-progress");
+  if (title && continueItem) title.textContent = continueItem.title;
+  if (progress && continueItem) progress.textContent = `读到 ${Number(continueItem.progress || 0)}%`;
+
+  const progressStat = document.getElementById("readingStatProgress");
+  const newWordsStat = document.getElementById("readingStatNewWords");
+  const timeStat = document.getElementById("readingStatTime");
+  if (progressStat) progressStat.textContent = viewModel.summary.progressPercent + "%";
+  if (newWordsStat) newWordsStat.textContent = viewModel.summary.newWordCount;
+  if (timeStat) timeStat.textContent = viewModel.summary.estimatedMinutes + "m";
+}
+
+
+
 const updateContinueReading = () => {
   const titleEl = document.querySelector(".continue-reading .cr-body h2");
   const progressEl = document.querySelector(".continue-reading .cr-progress");
@@ -6065,17 +6154,18 @@ function calcReadingTime(wordCount) {
   return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
 }
 
-function renderArticleCards(container) {
+function renderArticleCards(container, articles = READER_ARTICLES) {
   if (!container) return;
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
 
-  container.innerHTML = READER_ARTICLES.map((a, i) => {
-    const newWordCount = a.vocab.filter(w => !knownWords.has(w.toLowerCase())).length;
-    const readTime = calcReadingTime(a.wordCount);
-    const isRead = a.read;
+  container.innerHTML = articles.map((a, i) => {
+    const vocabulary = a.vocabulary || a.vocab || [];
+    const newWordCount = a.newWordCount ?? vocabulary.filter(w => !knownWords.has(String(w).toLowerCase())).length;
+    const readTime = a.readMinutes ?? calcReadingTime(a.wordCount);
+    const isRead = a.isRead ?? a.read;
     return `
-      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.cat}" data-article-id="${a.id}" data-article-index="${i}">
+      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.category || a.cat}" data-article-id="${a.id}" data-article-index="${i}">
         <div class="article-cover cover-${a.cover}" aria-hidden="true">
           <span class="cover-${a.cover === 'cafe' ? 'cup' : a.cover === 'home' ? 'lamp' : 'road'}"></span>
           <span class="cover-${a.cover === 'cafe' ? 'window' : a.cover === 'home' ? 'book' : 'sign'}"></span>
@@ -6083,10 +6173,10 @@ function renderArticleCards(container) {
         <div class="article-copy">
           <div class="article-tags">
             <span>${a.level}</span>
-            <span>${a.sub}</span>
+            <span>${a.categoryLabel || a.sub}</span>
           </div>
           <h2>${a.title}</h2>
-          <p>${a.desc}</p>
+          <p>${a.description || a.desc}</p>
           <div class="article-meta">
             <span>${isRead ? '已读' : readTime + ' 分钟'}</span>
             <span>${newWordCount} 个生词</span>
@@ -13146,11 +13236,7 @@ window.refreshArticleCard = refreshArticleCard;
 /* 初始渲染文章卡片 */
 (function initArticleCards() {
   const container = getArticleList();
-  if (container) {
-    renderArticleCards(container);
-    articleList = container;
-  }
-  updateReadingStats();
+  if (container) renderReadingViewModel(buildReadingViewModel());
 })();
 window.showUpgradeModal = showUpgradeModal;
 window.onLessonComplete = onLessonComplete;

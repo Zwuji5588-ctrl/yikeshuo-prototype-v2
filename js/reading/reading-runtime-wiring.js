@@ -245,6 +245,70 @@
 
   /* ── fallback ── */
 
+  function getReadingPageViewModel(displayFallbackArticles) {
+    var runtimeViewModel = mapReadingRuntimeToViewModel();
+    var framework = typeof window !== "undefined" ? window.ReadingModuleFramework : null;
+    var frameworkState = framework && typeof framework.getCurrentReadingModuleFrameworkState === "function"
+      ? framework.getCurrentReadingModuleFrameworkState()
+      : null;
+    var fallbackArticles = safeArray(displayFallbackArticles);
+    var frameworkItems = frameworkState && isPlainObject(frameworkState.registry)
+      ? Object.keys(frameworkState.registry).map(function (id) { return frameworkState.registry[id]; })
+      : [];
+    var sourceItems = fallbackArticles.length > 0
+      ? fallbackArticles
+      : (frameworkItems.length > 0 ? frameworkItems : runtimeViewModel.readingCards);
+
+    var progressRecords = frameworkState ? safeArray(frameworkState.progress) : [];
+    var favorites = frameworkState ? safeArray(frameworkState.favorites) : [];
+    var articleCards = sourceItems.map(function (item, index) {
+      var id = safeString(item.id, "");
+      var progressRecord = progressRecords.find(function (record) { return record && record.itemId === id; });
+      var progress = safeNumber(item.progress, safeNumber(progressRecord && progressRecord.progress, 0));
+      return {
+        id: id,
+        title: safeString(item.title, ""),
+        description: safeString(item.desc, safeString(item.description, safeString(item.textPreview, ""))),
+        level: safeString(item.level, ""),
+        category: safeString(item.cat, safeString(item.category, "all")),
+        categoryLabel: safeString(item.sub, safeString(item.topic, "")),
+        cover: safeString(item.cover, "cafe"),
+        vocabulary: safeArray(item.vocab).slice(),
+        wordCount: safeNumber(item.wordCount, 0),
+        progress: progress,
+        isRead: !!item.read || !!item.isCompleted || progress >= 100,
+        isFavorite: favorites.indexOf(id) >= 0,
+        detailTarget: "reader",
+        source: fallbackArticles.length > 0 ? "display_fallback" : "reading_framework",
+        originalIndex: index
+      };
+    });
+
+    var continueReading = articleCards.find(function (item) { return item.progress > 0 && item.progress < 100; })
+      || articleCards[0]
+      || null;
+    return {
+      pageName: "reading",
+      source: fallbackArticles.length > 0 ? "display_fallback" : "reading_runtime",
+      fallbackUsed: fallbackArticles.length > 0 || !!runtimeViewModel.fallbackUsed,
+      runtimeViewModel: runtimeViewModel,
+      frameworkState: frameworkState,
+      categories: frameworkState ? safeArray(frameworkState.categories).map(shallowClone) : [],
+      levels: frameworkState ? safeArray(frameworkState.levels).map(shallowClone) : [],
+      articleCards: articleCards,
+      continueReading: continueReading,
+      progressRecords: progressRecords.map(shallowClone),
+      favorites: favorites.slice(),
+      stats: frameworkState && isPlainObject(frameworkState.stats) ? shallowClone(frameworkState.stats) : runtimeViewModel.stats,
+      detailEntry: { target: "reader", enabled: articleCards.length > 0 },
+      dictionaryBoundary: {
+        longPressEnabled: true,
+        source: "mock_dictionary_fallback",
+        realDictionaryApiConnected: false
+      }
+    };
+  }
+
   function getReadingFallbackData() {
     var approvalState = getReadingApprovalState();
     return {
@@ -435,6 +499,7 @@
     getReadingSpeakingPrompt: getReadingSpeakingPrompt,
     getReadingLevelSummary: getReadingLevelSummary,
     getReadingStats: getReadingStats,
+    getReadingPageViewModel: getReadingPageViewModel,
     getReadingApprovalState: getReadingApprovalState,
     getReadingFallbackData: getReadingFallbackData,
     mapReadingRuntimeToViewModel: mapReadingRuntimeToViewModel,
