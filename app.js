@@ -459,30 +459,58 @@ function goCurrentReinforcementTask() {
  * 仅展示 PracticeEngine 结果，不在 app.js 重新写推荐逻辑
  */
 let todayRecCurrent = null;
+let todayPracticeRecommendationViewModel = null;
+
+function buildPracticeRecommendationsViewModel() {
+  const runtimeViewModel = window.PracticeRuntimeWiring?.getPracticeRecommendationViewModel?.();
+  if (runtimeViewModel && !runtimeViewModel.fallbackUsed) return runtimeViewModel;
+
+  // Explicit display fallback for older cached runtimes; it is not a backend or AI recommendation.
+  const learningState = window.LearningState?.getLearningState?.() || {
+    pendingRescuePacks: [],
+    weakChunks: [],
+    completedRescuePacks: [],
+    lightReviews: [],
+  };
+  const recommendations = window.PracticeEngine?.getRecommendations?.(learningState) || [];
+  const topRecommendation = recommendations[0] || null;
+  return {
+    source: "display_fallback",
+    fallbackUsed: true,
+    recommendations,
+    topRecommendation,
+    continueTask: topRecommendation ? {
+      taskId: topRecommendation.taskId || topRecommendation.practiceId || "",
+      type: topRecommendation.type || "default",
+      actionLabel: topRecommendation.actionLabel || "",
+      canStart: true,
+    } : null,
+    pendingRescuePacks: learningState.pendingRescuePacks || [],
+    weakChunks: learningState.weakChunks || [],
+    reviewHistory: [...(learningState.completedRescuePacks || []), ...(learningState.lightReviews || [])],
+    pendingTask: window.ReinforcementEngine?.getPendingTask?.() || null,
+    cleanupPolicy: {
+      rescuePack: "ReinforcementEngine.resolveTask + LearningState.completeRescuePack",
+      lightReview: "ReinforcementEngine.resolveTask + LearningState.resolveWeakChunk",
+    },
+  };
+}
 
 function renderTodayRecommendations() {
-  // 今日推荐强化：唯一由 PracticeEngine.getRecommendations(learningState) 驱动的推荐入口
-  // 覆盖旧静态音标/单词文案（renderReinforcementCard 写入的 #aiBuddyHint）
   const kicker = document.getElementById("aiBuddyKicker");
   const hint = document.getElementById("aiBuddyHint");
   const btn = document.getElementById("aiBuddyBtn");
   if (!hint || !btn) return;
 
-  const learningState = window.LearningState?.getLearningState?.() || { pendingRescuePacks: [], weakChunks: [] };
-  const recs = window.PracticeEngine?.getRecommendations?.(learningState) || [];
-  const rec = recs[0] || null;
+  const viewModel = buildPracticeRecommendationsViewModel();
+  const rec = viewModel.topRecommendation;
+  todayPracticeRecommendationViewModel = viewModel;
+  todayRecCurrent = rec || null;
   btn.disabled = false;
 
-  // 清理旧 meta（避免重复堆积）
   const speakingCopy = hint.parentElement;
-  if (speakingCopy) {
-    const oldMeta = speakingCopy.querySelector(".practice-rec-meta");
-    if (oldMeta) oldMeta.remove();
-  }
-
-  if (!rec) { todayRecCurrent = null; return; }
-
-  todayRecCurrent = rec;
+  speakingCopy?.querySelector(".practice-rec-meta")?.remove();
+  if (!rec) return;
 
   if (rec.type === "rescue_pack") {
     if (kicker) kicker.textContent = "继续强化";
@@ -493,12 +521,10 @@ function renderTodayRecommendations() {
     hint.textContent = rec.title || "轻复习";
     btn.textContent = "开始复习";
   } else {
-    // default_speaking_practice 复用旧默认入口（音标专项），文案与之对齐避免跳错感
     if (kicker) kicker.textContent = "今日发音小练习";
     hint.textContent = "练一个重点元音";
     btn.textContent = "开始练习";
   }
-
 }
 
 /* ── 阶段完成：接入 StageEngine.getStageAdvanceResult(learningState) ──
@@ -624,18 +650,15 @@ function paintStageAdvanceCard() {
 }
 
 function goTodayRecommendation() {
-  const rec = todayRecCurrent;
+  const rec = todayPracticeRecommendationViewModel?.topRecommendation || todayRecCurrent;
+  const continueTask = todayPracticeRecommendationViewModel?.continueTask;
+  const taskId = continueTask?.taskId || rec?.taskId || rec?.practiceId || "";
   if (!rec) { goCurrentReinforcementTask(); return; }
-  if (rec.type === "rescue_pack" && rec.taskId) {
-    window.MvpLearningLoop?.openMvpPractice?.(rec.taskId);
+  if ((rec.type === "rescue_pack" || rec.type === "light_review") && taskId) {
+    window.MvpLearningLoop?.openMvpPractice?.(taskId);
     return;
   }
-  if (rec.type === "light_review") {
-    // 直接打开 light_review 流程（不再伪装成 rescue_pack）
-    // rec.taskId 形如 "light_review_chunk_thank_you"，PracticeEngine.startPractice 会识别并建任务
-    if (rec.taskId) { window.MvpLearningLoop?.openMvpPractice?.(rec.taskId); return; }
-  }
-  // default 或兜底：进入现有默认练习入口
+  // default 或明确的展示 fallback 继续使用现有训练入口
   goCurrentReinforcementTask();
 }
 

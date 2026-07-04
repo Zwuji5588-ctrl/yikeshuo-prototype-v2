@@ -241,6 +241,51 @@
 
   /* ── fallback ── */
 
+  function getPracticeRecommendationViewModel() {
+    var learningStateApi = typeof window !== "undefined" ? window.LearningState : null;
+    var practiceEngine = typeof window !== "undefined" ? window.PracticeEngine : null;
+    var reinforcementEngine = typeof window !== "undefined" ? window.ReinforcementEngine : null;
+    var state = learningStateApi && typeof learningStateApi.getLearningState === "function"
+      ? learningStateApi.getLearningState()
+      : null;
+    var fallbackState = state || {
+      pendingRescuePacks: [],
+      weakChunks: [],
+      completedRescuePacks: [],
+      lightReviews: []
+    };
+    var recommendations = practiceEngine && typeof practiceEngine.getRecommendations === "function"
+      ? practiceEngine.getRecommendations(fallbackState)
+      : [];
+    var topRecommendation = recommendations[0] || null;
+    var reviewHistory = safeArray(fallbackState.completedRescuePacks)
+      .concat(safeArray(fallbackState.lightReviews))
+      .map(shallowClone);
+
+    return {
+      source: state && practiceEngine ? "learning_state_practice_engine" : "display_fallback",
+      fallbackUsed: !(state && practiceEngine),
+      recommendations: recommendations.map(shallowClone),
+      topRecommendation: topRecommendation ? shallowClone(topRecommendation) : null,
+      continueTask: topRecommendation ? {
+        taskId: safeString(topRecommendation.taskId, safeString(topRecommendation.practiceId, "")),
+        type: safeString(topRecommendation.type, "default"),
+        actionLabel: safeString(topRecommendation.actionLabel, ""),
+        canStart: !!(topRecommendation.taskId || topRecommendation.practiceId || topRecommendation.type)
+      } : null,
+      pendingRescuePacks: safeArray(fallbackState.pendingRescuePacks).map(shallowClone),
+      weakChunks: safeArray(fallbackState.weakChunks).slice(),
+      reviewHistory: reviewHistory,
+      pendingTask: reinforcementEngine && typeof reinforcementEngine.getPendingTask === "function"
+        ? reinforcementEngine.getPendingTask()
+        : null,
+      cleanupPolicy: {
+        rescuePack: "ReinforcementEngine.resolveTask + LearningState.completeRescuePack",
+        lightReview: "ReinforcementEngine.resolveTask + LearningState.resolveWeakChunk"
+      }
+    };
+  }
+
   function getPracticeFallbackData() {
     var approvalState = getPracticeApprovalState();
     return {
@@ -439,6 +484,7 @@
     getRecommendedPracticeCard: getRecommendedPracticeCard,
     getPracticeCardById: getPracticeCardById,
     getPracticeStats: getPracticeStats,
+    getPracticeRecommendationViewModel: getPracticeRecommendationViewModel,
     getPracticeApprovalState: getPracticeApprovalState,
     getPracticeFallbackData: getPracticeFallbackData,
     mapPracticeRuntimeToViewModel: mapPracticeRuntimeToViewModel,

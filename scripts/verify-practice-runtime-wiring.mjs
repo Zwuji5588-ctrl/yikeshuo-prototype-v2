@@ -64,6 +64,7 @@ function isPlainObject(value) {
   const doc = readFile("docs/practice-runtime-wiring-v1.md");
   const js = readFile("js/practice/practice-runtime-wiring.js");
   const indexHtml = readFile("index.html");
+  const appJs = readFile("app.js");
 
   /* ── 4. 文档关键词 ── */
   check(5, contains(doc, "Practice Runtime Wiring v1"), "doc contains Practice Runtime Wiring v1");
@@ -291,6 +292,14 @@ function isPlainObject(value) {
     check(86, !contains(js, "document.querySelector") && !contains(js, "document.getElementById") && !contains(js, "document.getElementsByTagName"), "no document.querySelector");
     check(87, !contains(js, "innerHTML"), "no innerHTML");
     check(88, !contains(js, "style.") && !contains(js, "className"), "no practice layout change");
+    check(89, typeof mod.getPracticeRecommendationViewModel === "function", "getPracticeRecommendationViewModel exists");
+    check(90, contains(js, "pendingRescuePacks") && contains(js, "weakChunks"), "recommendation view model includes pending rescue packs and weak chunks");
+    check(91, contains(js, "reviewHistory") && contains(js, "lightReviews"), "recommendation view model includes review history");
+    check(92, contains(js, "completeRescuePack") && contains(js, "resolveWeakChunk"), "recommendation view model documents completion cleanup");
+    check(93, contains(appJs, "buildPracticeRecommendationsViewModel"), "app.js builds a unified practice recommendation view model");
+    check(94, contains(appJs, "getPracticeRecommendationViewModel"), "app.js consumes PracticeRuntimeWiring recommendations");
+    check(95, contains(appJs, "todayPracticeRecommendationViewModel?.continueTask"), "continue practice uses the unified task source");
+    check(96, tabCount === 4 && contains(indexHtml, "data-lesson-session=\"pre-a1-001\""), "four tabs and home lesson entry remain");
   }
 
   /* ── 输出 ── */
