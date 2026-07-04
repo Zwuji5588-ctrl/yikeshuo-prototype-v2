@@ -60,6 +60,7 @@ function unchangedViaGit(rel) {
   const doc = readFile("docs/home-runtime-wiring-v1.md");
   const js = readFile("js/home/home-runtime-wiring.js");
   const indexHtml = readFile("index.html");
+  const appJs = readFile("app.js");
 
   /* ── 4. 文档关键词 ── */
   check(5, contains(doc, "Home Runtime Wiring v1"), "doc contains Home Runtime Wiring v1");
@@ -230,6 +231,11 @@ function unchangedViaGit(rel) {
     check(72, !contains(js, "document.querySelector") && !contains(js, "document.getElementById") && !contains(js, "document.getElementsByTagName"), "no document.querySelector");
     check(73, !contains(js, "innerHTML"), "no innerHTML");
     check(74, !contains(js, "style.") && !contains(js, "className"), "no home layout change");
+    check(75, contains(appJs, "buildHomeViewModel"), "app.js builds a unified home view model");
+    check(76, contains(appJs, "HomeRuntimeWiring") && contains(appJs, "mapHomeRuntimeToViewModel"), "app.js consumes HomeRuntimeWiring");
+    check(77, contains(appJs, "renderHomeViewModel"), "app.js renders home data through the view model");
+    check(78, tabCount === 4, "home view model keeps four-tab navigation");
+    check(79, contains(indexHtml, "data-lesson-session=\"pre-a1-001\""), "home continue-learning lesson entry remains");
   }
 
   /* ── 输出 ── */

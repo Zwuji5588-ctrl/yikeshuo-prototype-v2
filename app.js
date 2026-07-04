@@ -1177,58 +1177,128 @@ function syncHomeProgress() {
 }
 
 /* 进入首页时刷新数据 */
-function integrateHomeLearningInformation() {
-  var subtitle = document.getElementById("homeLearningSubtitle");
-  var currentStepText = document.getElementById("heroCurrentStep");
-  var recentText = document.getElementById("heroRecentLesson");
-  var state = null;
-
+function buildHomeViewModel() {
+  const runtime = window.HomeRuntimeWiring;
+  const homeStateApi = window.HomeLearningState;
+  let base = {};
   try {
-    if (window.HomeLearningState && typeof window.HomeLearningState.getCurrentHomeLearningState === "function") {
-      state = window.HomeLearningState.getCurrentHomeLearningState();
-    }
+    base = runtime?.mapHomeRuntimeToViewModel?.() || runtime?.getHomeFallbackData?.() || {};
+  } catch (e) {
+    console.warn("HomeRuntimeWiring unavailable", e);
+  }
+
+  const homeState = homeStateApi?.getCurrentHomeLearningState?.() || {};
+  const learningState = window.LearningState?.getLearningState?.() || {};
+  const userState = UserState.build();
+  const levelConfig = levelContentMap[userState.level] || levelContentMap["Pre-A1"];
+  const plan = typeof LearningPathStore !== "undefined"
+    ? LearningPathStore.build({ level: userState.level, levelConfig, state: userState })
+    : null;
+
+  const phaseStepMap = {
+    word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
+    sentence: 1, guided: 1, swap: 1, prompted: 1, key_expression: 1, understand: 1, extract: 1, multi_view: 1,
+    dialogue: 2, semi_free: 2, exchange: 2, choose_view: 2, expand_view: 2, free: 2, structure: 2, rebuttal: 2, stance: 2, impromptu: 2,
+    full: 3, natural: 3, discuss: 3, meeting: 3, debate: 3, complete: 3, long_answer: 3, deep_followup: 3,
+  };
+  const phase = STORE.get(STORE.KEYS.PHASE) || "";
+  const currentStepIndex = phaseStepMap[phase] ?? 0;
+  const stepLabels = ["建立信心", "形成表达", "真实场景", "情景确认"];
+  const course = homeState.currentCourse || {};
+  const runtimeCourse = base.continueLearningCard || {};
+  const recent = Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null;
+  const storedProgress = STORE.getJSON(STORE.KEYS.THEME_PROGRESS, {});
+  const isReady = course.status === "ready" && Number(homeState.today?.completedLessonCount || 0) === 0;
+  const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? 0);
+  const todayMinutes = Number(homeState.today?.studyMinutes || document.getElementById("mpMins")?.textContent || 0);
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+
+  let nextSuggestion = null;
+  try {
+    nextSuggestion = window.StageEngine?.recommendNext?.() || null;
   } catch (e) {}
 
-  var todayMinutes = Number(state?.today?.studyMinutes || document.getElementById("mpMins")?.textContent || 0);
-  var homeStepLabels = ["建立信心", "形成表达", "真实场景", "情景确认"];
-  homeStepLabels.forEach(function (label, index) {
-    var stepLabel = document.querySelector(`#homeStep${index + 1} .sf-step-label`);
-    if (stepLabel) stepLabel.textContent = label;
-  });
-  var currentStep = document.querySelector(".step-flow .sf-step-current .sf-step-label")?.textContent?.trim() || "建立信心";
-  var course = state?.currentCourse || {};
-  var recent = Array.isArray(state?.recentCompletedLessons) ? state.recentCompletedLessons[0] : null;
+  return {
+    ...base,
+    greeting: (() => { const hour = new Date().getHours(); return hour >= 5 && hour < 12 ? "\u65e9\u4e0a\u597d" : hour >= 12 && hour < 18 ? "\u4e0b\u5348\u597d" : "\u665a\u4e0a\u597d"; })(),
+    displayName: (STORE.getJSON("yks_user_profile", {}) || {}).nickname || "\u53ef\u53ef",
+    subtitle: todayMinutes > 0 ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程` : "今天又是进步的一天",
+    today: {
+      minutes: todayMinutes,
+      streakDays: Math.max(getStreak(), Number(base.progressSnapshot?.streakDays || 0)),
+      vocabularyCount: Object.keys(wordStore).length,
+      xp: Number(homeState.today?.xp || userState.xp || 0),
+    },
+    continueLearningCard: {
+      ...runtimeCourse,
+      title: course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle,
+      subtitle: plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle,
+      courseId: course.lessonId || runtimeCourse.courseId || "pre-a1-001",
+      canStart: true,
+      progress,
+      progressLabel: `今日进度 ${progress}%`,
+      levelLabel: levelConfig.heroLevel,
+      dayLabel: userState.streak > 0 ? `第 ${userState.streak} 天` : levelConfig.heroDay,
+    },
+    currentStep: { index: currentStepIndex, label: stepLabels[currentStepIndex], labels: stepLabels },
+    recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
+    nextSuggestion,
+    learningStateSummary: {
+      completedLessons: Array.isArray(learningState.completedLessons) ? learningState.completedLessons.length : 0,
+      weakChunkCount: Array.isArray(learningState.weakChunks) ? learningState.weakChunks.length : 0,
+    },
+  };
+}
 
-  if (subtitle) {
-    subtitle.textContent = todayMinutes > 0
-      ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程`
-      : "今天又是进步的一天";
-  }
+function renderHomeViewModel(viewModel) {
+  if (!viewModel) return;
+  const setText = (id, value) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  };
 
-  if (course.lessonTitle) {
-    var heroTitle = document.getElementById("heroTitle");
-    if (heroTitle) heroTitle.textContent = "今日课程：" + course.lessonTitle;
-  }
-  if (currentStepText) currentStepText.textContent = "当前步骤：" + currentStep;
+  setText("greeting", viewModel.greeting);
+  setText("homeLearningSubtitle", viewModel.subtitle);
+  setText("heroLevel", viewModel.continueLearningCard.levelLabel);
+  setText("heroDay", viewModel.continueLearningCard.dayLabel);
+  setText("heroTitle", "今日课程：" + viewModel.continueLearningCard.title);
+  setText("heroDesc", viewModel.continueLearningCard.subtitle);
+  setText("heroCurrentStep", "当前步骤：" + viewModel.currentStep.label);
+  setText("heroProgressText", viewModel.continueLearningCard.progressLabel);
+  setText("mpStreak", viewModel.today.streakDays);
+  setText("mpWords", viewModel.today.vocabularyCount);
+  setText("mpMins", viewModel.today.minutes);
 
-  if (course.status === "ready" && Number(state?.today?.completedLessonCount || 0) === 0) {
-    var progressFill = document.getElementById("heroProgressFill");
-    var progressText = document.getElementById("heroProgressText");
-    if (progressFill) progressFill.style.width = "0%";
-    if (progressText) progressText.textContent = "今日进度 0%";
-  }
+  const progress = document.getElementById("heroProgressFill");
+  if (progress) progress.style.width = viewModel.continueLearningCard.progress + "%";
+  progress?.closest(".hero-progress")?.setAttribute("aria-label", viewModel.continueLearningCard.progressLabel);
 
+  const recentText = document.getElementById("heroRecentLesson");
   if (recentText) {
-    if (recent && (recent.lessonTitle || recent.lessonId)) {
-      recentText.textContent = "最近完成：" + (recent.lessonTitle || recent.lessonId);
-      recentText.hidden = false;
-    } else {
-      recentText.textContent = "";
-      recentText.hidden = true;
-    }
+    recentText.textContent = viewModel.recentLearning ? "最近完成：" + viewModel.recentLearning.title : "";
+    recentText.hidden = !viewModel.recentLearning;
   }
+
+  const heroCta = document.querySelector(".hero-cta");
+  if (heroCta) {
+    heroCta.dataset.target = "lesson";
+    heroCta.dataset.lessonSession = viewModel.continueLearningCard.courseId || "pre-a1-001";
+  }
+
+  viewModel.currentStep.labels.forEach((label, index) => {
+    const step = document.getElementById("homeStep" + (index + 1));
+    if (!step) return;
+    const text = step.querySelector(".sf-step-label");
+    if (text) text.textContent = label;
+    step.classList.toggle("sf-step-done", index < viewModel.currentStep.index);
+    step.classList.toggle("sf-step-current", index === viewModel.currentStep.index);
+  });
 
   document.getElementById("homeLearningStatePanel")?.remove();
+}
+
+function integrateHomeLearningInformation() {
+  renderHomeViewModel(buildHomeViewModel());
 }
 
 pageHooks.home = {
