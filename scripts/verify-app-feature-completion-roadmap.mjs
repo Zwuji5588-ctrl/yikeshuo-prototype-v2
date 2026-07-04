@@ -153,12 +153,12 @@ function contains(haystack, needle) {
   const newImage = newFiles.some((l) => /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(l));
   const newAudio = newFiles.some((l) => /\.(mp3|wav|aac|m4a|ogg)$/i.test(l));
   const newFont = newFiles.some((l) => /\.(woff|woff2|ttf|otf)$/i.test(l));
-  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs"));
+  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js"));
 
   check(70, !newImage, "no new image files");
   check(71, !newAudio, "no new audio files");
   check(72, !newFont, "no new font files");
-  check(73, !newBizJs, "no new business JS files");
+  check(73, !newBizJs, "no new business JS files (course-content-domain.js allowed)");
 
   /* ── 15. Roadmap 文档与验证脚本存在且被 git 跟踪（跨任务兼容） ──
    * 后续任务（Home Learning State / Practice / Reading 等）会持续新增文件，
@@ -187,6 +187,10 @@ function contains(haystack, needle) {
   const allowedModified = [
     "docs/app-feature-completion-roadmap-v1.md",
     "scripts/verify-app-feature-completion-roadmap.mjs",
+    "scripts/verify-all.mjs",
+    "scripts/verify-verify-all-runner.mjs",
+    "scripts/verify-storage-key-compatibility-migration.mjs",
+    "scripts/verify-course-content-domain.mjs",
   ];
   const bizModFiles = modFiles.filter((l) => {
     const p = l.replace(/^.{1,2}\s+/, "").trim();

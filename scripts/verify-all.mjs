@@ -39,6 +39,7 @@ const SCRIPTS = [
   "scripts/verify-learning-evidence-event-pipeline.mjs",
   "scripts/verify-app-feature-completion-roadmap.mjs",
   "scripts/verify-architecture-verification-guard.mjs",
+  "scripts/verify-course-content-domain.mjs",
 ];
 
 const passed = [];
