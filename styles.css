@@ -556,11 +556,14 @@ svg {
 }
 
 .hero-meta {
+  position: absolute;
+  top: 29px;
+  left: 24px;
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-xs);
-  margin-bottom: 6px;
-  transform: translateY(-15px);
+  margin: 0;
 }
 
 .hero-meta-level,
@@ -19699,4 +19702,64 @@ svg {
   color: var(--ink-2);
   font-size: 11px;
   line-height: 1.2;
+}
+
+
+/* Lesson Task Model Engineering v1: scoped microtask structure */
+.lesson-session--microtasks .lesson-session__dialogue-line {
+  width: 100%;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.55;
+  text-align: left;
+}
+.lesson-session--microtasks .lesson-session__micro-target {
+  width: 100%;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+}
+.lesson-session--microtasks .lesson-session__micro-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+.lesson-session--microtasks .lesson-session__micro-option {
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid rgba(40, 199, 183, 0.3);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.lesson-session--microtasks .lesson-session__micro-option.active {
+  border-color: var(--primary, #28c7b7);
+  background: rgba(40, 199, 183, 0.1);
+}
+.lesson-session--microtasks .lesson-session__round-label,
+.lesson-session--microtasks .lesson-session__micro-feedback,
+.lesson-session--microtasks .lesson-session__micro-evidence,
+.lesson-session--microtasks .lesson-session__transfer-text {
+  width: 100%;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.lesson-session--microtasks .lesson-session__micro-feedback {
+  color: var(--primary, #28c7b7);
+  font-weight: 600;
+}
+.lesson-session--microtasks .lesson-session__micro-evidence {
+  padding-top: 10px;
+  border-top: 1px solid rgba(18, 34, 57, 0.08);
+  color: var(--muted, #64748b);
+}
+.lesson-session--microtasks .lesson-session__tap-sentence {
+  text-align: center;
 }

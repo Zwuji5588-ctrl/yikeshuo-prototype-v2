@@ -717,6 +717,288 @@
     container.appendChild(wrap);
   }
 
+
+  function createMicroTaskLessonState(lesson) {
+    return {
+      currentTaskIndex: 0,
+      completedTaskIds: [],
+      taskProgress: {},
+      speechCompletedTaskIds: [],
+      selectedOptionByTask: {},
+      feedback: ""
+    };
+  }
+
+  function getCurrentMicroTask(lesson, state) {
+    if (!lesson || !Array.isArray(lesson.microTasks) || !state) return null;
+    return lesson.microTasks[state.currentTaskIndex] || null;
+  }
+
+  function getMicroTaskEvidence(lesson, state) {
+    var completed = state && Array.isArray(state.completedTaskIds) ? state.completedTaskIds : [];
+    var speech = state && Array.isArray(state.speechCompletedTaskIds) ? state.speechCompletedTaskIds : [];
+    return {
+      speechTaskCount: speech.length,
+      listeningRounds: state && state.taskProgress.listen_choice ? state.taskProgress.listen_choice.correctRounds || 0 : 0,
+      substitutions: ["substitution_one", "substitution_two"].filter(function (id) { return completed.indexOf(id) >= 0; }).length,
+      scenarioOutputs: ["scenario_fixed", "scenario_choice"].filter(function (id) { return completed.indexOf(id) >= 0; }).length
+    };
+  }
+
+  function getMicroTaskViewModel(lesson, state) {
+    var task = getCurrentMicroTask(lesson, state);
+    var total = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks.length : 0;
+    return task ? {
+      lessonId: lesson.lessonId,
+      lessonTitle: lesson.title,
+      task: task,
+      currentTaskIndex: state.currentTaskIndex,
+      totalTasks: total,
+      progressPercent: total ? Math.round((state.currentTaskIndex / total) * 100) : 0,
+      canGoBack: state.currentTaskIndex > 0,
+      feedback: state.feedback || "",
+      evidence: getMicroTaskEvidence(lesson, state)
+    } : null;
+  }
+
+  function completeLegacyRunnerForPipeline(lesson) {
+    var runner = getRunnerModule();
+    var state = runner.createLessonRunState(lesson);
+    for (var i = 0; i < runner.STEP_TYPES.length; i++) {
+      state = runner.completeCurrentStep(lesson, state);
+      if (i < runner.STEP_TYPES.length - 1) state = runner.goToNextStep(lesson, state);
+    }
+    return state;
+  }
+
+  function finishMicroTaskLesson(options) {
+    var pipeline = getPipelineModule();
+    currentShellState.runnerState = completeLegacyRunnerForPipeline(currentShellState.lesson);
+    if (pipeline && typeof pipeline.runLessonCompletionPipeline === "function") {
+      try {
+        currentShellState.completionResult = pipeline.runLessonCompletionPipeline({
+          runtime: (currentOptions && currentOptions.runtime) || null,
+          lesson: currentShellState.lesson,
+          runnerState: currentShellState.runnerState,
+          userId: (currentOptions && currentOptions.userId) || "lesson-user"
+        });
+      } catch (e) {
+        currentShellState.completionResult = null;
+      }
+    }
+    currentShellState.completed = true;
+    try {
+      if (typeof window !== "undefined" && typeof window.CustomEvent === "function") {
+        window.dispatchEvent(new CustomEvent("yikeshuo:lesson-completed", {
+          detail: { completionResult: currentShellState.completionResult, speechSummary: getMicroTaskEvidence(currentShellState.lesson, currentShellState.microTaskState) }
+        }));
+      }
+    } catch (e) {}
+    if (options && typeof options.onComplete === "function") options.onComplete();
+  }
+
+  function advanceMicroTask(options) {
+    var lesson = currentShellState.lesson;
+    var state = currentShellState.microTaskState;
+    var task = getCurrentMicroTask(lesson, state);
+    if (!task) return;
+    if (state.completedTaskIds.indexOf(task.id) < 0) state.completedTaskIds.push(task.id);
+    state.feedback = "";
+    if (state.currentTaskIndex >= lesson.microTasks.length - 1) {
+      finishMicroTaskLesson(options);
+      return;
+    }
+    state.currentTaskIndex += 1;
+    rerender();
+  }
+
+  function renderMicroTaskOptions(card, task, state, onReady) {
+    var options = Array.isArray(task.options) ? task.options : [];
+    if (!options.length) return;
+    var wrap = el("div", "lesson-session__micro-options");
+    options.forEach(function (option) {
+      var value = typeof option === "string" ? option : option.targetText;
+      var label = typeof option === "string" ? option : option.label;
+      var button = el("button", "lesson-session__micro-option", label);
+      button.type = "button";
+      if (state.selectedOptionByTask[task.id] === value) button.classList.add("active");
+      button.addEventListener("click", function () {
+        state.selectedOptionByTask[task.id] = value;
+        if (task.type === "politeness_choice") {
+          if (value !== task.correctAnswer) {
+            state.feedback = "差一点，再试一次";
+            rerender();
+            return;
+          }
+          state.feedback = task.successMessage || "很好";
+        }
+        onReady(value);
+        rerender();
+      });
+      wrap.appendChild(button);
+    });
+    card.appendChild(wrap);
+  }
+
+  function renderListeningChoice(card, task, state, onReady) {
+    var progress = state.taskProgress[task.id] || { roundIndex: 0, correctRounds: 0, ready: false };
+    state.taskProgress[task.id] = progress;
+    var round = task.rounds[progress.roundIndex] || task.rounds[task.rounds.length - 1];
+    card.appendChild(el("div", "lesson-session__round-label", "听辨 " + (progress.roundIndex + 1) + "/" + task.rounds.length));
+    var wrap = el("div", "lesson-session__micro-options");
+    round.options.forEach(function (option, index) {
+      var button = el("button", "lesson-session__micro-option", String.fromCharCode(65 + index) + ". " + option);
+      button.type = "button";
+      button.addEventListener("click", function () {
+        if (option !== round.correctAnswer) {
+          state.feedback = "再听一遍";
+          rerender();
+          return;
+        }
+        progress.correctRounds += 1;
+        state.feedback = "很好";
+        if (progress.correctRounds >= task.rounds.length) {
+          progress.ready = true;
+          onReady();
+        } else {
+          progress.roundIndex += 1;
+        }
+        rerender();
+      });
+      wrap.appendChild(button);
+    });
+    card.appendChild(wrap);
+  }
+
+  function renderTapUnderstanding(card, task, state, onReady) {
+    var progress = state.taskProgress[task.id] || { tapped: [] };
+    state.taskProgress[task.id] = progress;
+    var sentence = el("div", "lesson-session__sentence lesson-session__tap-sentence");
+    var source = task.targetText;
+    var cursor = 0;
+    task.tapTargets.forEach(function (target) {
+      var index = source.indexOf(target.text, cursor);
+      if (index > cursor) sentence.appendChild(document.createTextNode(source.slice(cursor, index)));
+      var token = el("button", "lesson-session__sentence-token", target.text);
+      token.type = "button";
+      var bubble = el("span", "lesson-session__translation-bubble", target.translation);
+      bubble.hidden = true;
+      token.appendChild(bubble);
+      token.addEventListener("click", function () {
+        if (progress.tapped.indexOf(target.text) < 0) progress.tapped.push(target.text);
+        bubble.hidden = false;
+        token.classList.add("active");
+        setTimeout(function () { bubble.hidden = true; token.classList.remove("active"); }, 1100);
+        if (progress.tapped.length === task.tapTargets.length) { onReady(); rerender(); }
+      });
+      sentence.appendChild(token);
+      cursor = index + target.text.length;
+    });
+    if (cursor < source.length) sentence.appendChild(document.createTextNode(source.slice(cursor)));
+    card.appendChild(sentence);
+  }
+
+  function renderMicroTaskView(container, viewModel, options) {
+    var task = viewModel.task;
+    var state = currentShellState.microTaskState;
+    var root = el("div", "lesson-session lesson-session--practice-shell lesson-shell lesson-session--microtasks");
+    root.setAttribute("data-lesson-id", viewModel.lessonId);
+    root.setAttribute("data-task-type", task.type);
+
+    var topbar = el("div", "lesson-session__topbar ls-topbar");
+    var closeBtn = el("button", "lesson-session__back ls-close");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "关闭课程");
+    closeBtn.appendChild(svgIcon(["M18.3 5.7 5.7 18.3", "M5.7 5.7l12.6 12.6"]));
+    var progress = el("div", "lesson-session__progress ls-progress");
+    progress.appendChild(el("div", "lesson-session__progress-track ls-progress-track"));
+    var fill = el("div", "lesson-session__progress-fill ls-progress-fill");
+    fill.style.width = viewModel.progressPercent + "%";
+    progress.setAttribute("aria-label", "课程进度 " + (viewModel.currentTaskIndex + 1) + "/" + viewModel.totalTasks);
+    progress.appendChild(fill);
+    var energy = el("div", "lesson-session__xp ls-energy");
+    energy.setAttribute("aria-label", "剩余爱心 3");
+    energy.appendChild(svgIcon(["M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"]));
+    energy.appendChild(el("span", "lesson-session__energy-count", "3"));
+    topbar.appendChild(closeBtn); topbar.appendChild(progress); topbar.appendChild(energy); root.appendChild(topbar);
+
+    var courseCopy = el("section", "lesson-session__course-copy lesson-copy");
+    courseCopy.appendChild(el("h1", "lesson-session__course-title", viewModel.lessonTitle));
+    root.appendChild(courseCopy);
+
+    var body = el("section", "lesson-session__body lesson-visual");
+    var card = el("div", "lesson-session__card lesson-session__focus ls-card");
+    card.appendChild(el("h2", "lesson-session__step-title lesson-session__primary-text", task.prompt));
+    if (task.dialogue) task.dialogue.forEach(function (line) { card.appendChild(el("div", "lesson-session__dialogue-line", line)); });
+    if (task.targetText) card.appendChild(el("div", "lesson-session__micro-target", task.targetText));
+
+    var ready = ["intro", "scene", "listen", "completion_summary"].indexOf(task.type) >= 0;
+    var markReady = function () { ready = true; state.taskProgress[task.id] = Object.assign({}, state.taskProgress[task.id], { ready: true }); };
+    if (state.taskProgress[task.id] && state.taskProgress[task.id].ready) ready = true;
+
+    if (task.type === "listen_choice") renderListeningChoice(card, task, state, markReady);
+    if (task.type === "tap_to_understand") renderTapUnderstanding(card, task, state, markReady);
+    if (task.type === "politeness_choice" || task.type === "substitution" || (task.type === "scenario_output" && task.options.length)) {
+      renderMicroTaskOptions(card, task, state, function (value) {
+        markReady();
+        if (task.type !== "politeness_choice") state.taskProgress[task.id].displayedSentence = value;
+      });
+    }
+    var displayedSentence = state.taskProgress[task.id] && state.taskProgress[task.id].displayedSentence;
+    if (displayedSentence) card.appendChild(el("div", "lesson-session__micro-target lesson-session__selected-sentence", displayedSentence));
+
+    if (task.type === "completion_summary") {
+      var evidence = viewModel.evidence;
+      card.appendChild(el("div", "lesson-session__completion-label", "今天掌握："));
+      card.appendChild(el("div", "lesson-session__micro-target", task.masteredText));
+      card.appendChild(el("div", "lesson-session__completion-label", "你还能说："));
+      task.transferTexts.forEach(function (line) { card.appendChild(el("div", "lesson-session__transfer-text", line)); });
+      card.appendChild(el("div", "lesson-session__micro-evidence", "开口次数：" + evidence.speechTaskCount + " 次 · 听辨：" + evidence.listeningRounds + " 轮 · 替换：" + evidence.substitutions + " 次 · 场景回答：" + evidence.scenarioOutputs + " 次"));
+      card.appendChild(el("div", "lesson-session__micro-hint", task.migrationHint));
+    }
+    if (state.feedback) card.appendChild(el("div", "lesson-session__micro-feedback", state.feedback));
+    body.appendChild(card); renderPracticeShellIllustration(body); root.appendChild(body);
+
+    var bottom = el("div", "lesson-session__bottom ls-bottom");
+    var helpers = el("section", "lesson-session__helpers ls-actions");
+    var slow = createLessonHelperButton("ls-listen", "慢速", ["M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z", "M12 8v4l3 2"]);
+    var hint = createLessonHelperButton("ls-follow", "提示", ["M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z", "M9 22h6"]);
+    var favorite = createLessonHelperButton("ls-replay", "收藏", ["M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"]);
+    if (task.hintText) hint.addEventListener("click", function () {
+      state.feedback = task.hintText;
+      rerender();
+      setTimeout(function () { if (currentShellState && currentShellState.microTaskState) { currentShellState.microTaskState.feedback = ""; rerender(); } }, 1800);
+    });
+    helpers.appendChild(slow); helpers.appendChild(hint); helpers.appendChild(favorite); bottom.appendChild(helpers);
+    var actions = el("div", "lesson-session__actions");
+    var primary = el("button", "lesson-session__primary-button ls-mic", task.buttonLabel);
+    primary.type = "button";
+    if (!task.requiresSpeechMock && !ready) primary.disabled = true;
+    if (task.requiresSpeechMock && task.options.length && !ready) primary.disabled = true;
+    actions.appendChild(primary); bottom.appendChild(actions); root.appendChild(bottom); container.appendChild(root);
+
+    closeBtn.addEventListener("click", function () { if (options && typeof options.onExit === "function") options.onExit(); });
+    if (task.requiresSpeechMock) {
+      var holdStartedAt = 0;
+      primary.addEventListener("pointerdown", function (event) { event.preventDefault(); holdStartedAt = Date.now(); primary.textContent = "正在听你说…"; primary.setPointerCapture && primary.setPointerCapture(event.pointerId); });
+      primary.addEventListener("pointerup", function (event) {
+        event.preventDefault();
+        var duration = Date.now() - holdStartedAt;
+        if (duration < (task.minimumSpeechDurationMs || 1000)) {
+          state.feedback = "差一点，再试一次";
+          primary.textContent = task.buttonLabel;
+          rerender();
+          return;
+        }
+        if (state.speechCompletedTaskIds.indexOf(task.id) < 0) state.speechCompletedTaskIds.push(task.id);
+        state.feedback = "很好";
+        advanceMicroTask(options);
+      });
+    } else {
+      primary.addEventListener("click", function () { if (ready) advanceMicroTask(options); });
+    }
+  }
+
   function renderStepView(container, viewModel, options) {
     var root = el("div", "lesson-session lesson-session--practice-shell lesson-shell");
     root.setAttribute("data-lesson-id", viewModel.lessonId || "");
@@ -941,6 +1223,10 @@
   function rerender() {
     if (!currentContainer || !currentShellState) return;
     clearContainer(currentContainer);
+    if (currentShellState.microTaskState && !currentShellState.completed) {
+      renderMicroTaskView(currentContainer, getMicroTaskViewModel(currentShellState.lesson, currentShellState.microTaskState), currentOptions || {});
+      return;
+    }
     if (currentShellState.completed) {
       renderCompletedView(currentContainer, currentOptions || {});
       return;
@@ -964,7 +1250,27 @@
       lesson = findLessonById(courseContent, lessonId);
     }
     if (!lesson) {
-      throw new Error("Lesson Session Shell: lesson not found");
+      // This task model currently ships one engineered sample lesson only.
+      // Keep stale/local recommendations from leaving an empty overlay.
+      lesson = findLessonById(getCourseContentModule(), "pre-a1-001");
+    }
+    if (!lesson) {
+      throw new Error("Lesson Session Shell: sample lesson not found");
+    }
+    if (Array.isArray(lesson.microTasks) && lesson.microTasks.length) {
+      currentContainer = container;
+      currentOptions = opts;
+      currentShellState = {
+        lessonId: lesson.lessonId,
+        lesson: lesson,
+        runnerState: null,
+        microTaskState: createMicroTaskLessonState(lesson),
+        completed: false,
+        completionResult: null,
+        speechMockState: null
+      };
+      renderMicroTaskView(container, getMicroTaskViewModel(lesson, currentShellState.microTaskState), opts);
+      return currentShellState;
     }
     var runner = getRunnerModule();
     if (!runner) {
@@ -1004,6 +1310,9 @@
     renderLessonSessionShell: renderLessonSessionShell,
     destroyLessonSessionShell: destroyLessonSessionShell,
     mapStepTypeToShellContent: mapStepTypeToShellContent,
+    createMicroTaskLessonState: createMicroTaskLessonState,
+    getMicroTaskViewModel: getMicroTaskViewModel,
+    getMicroTaskEvidence: getMicroTaskEvidence,
   };
 
   if (typeof module !== "undefined" && module.exports) {
