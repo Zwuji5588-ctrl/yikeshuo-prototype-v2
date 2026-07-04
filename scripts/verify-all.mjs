@@ -38,6 +38,7 @@ const SCRIPTS = [
   "scripts/verify-content-style-schema-standard.mjs",
   "scripts/verify-learning-evidence-event-pipeline.mjs",
   "scripts/verify-app-feature-completion-roadmap.mjs",
+  "scripts/verify-architecture-verification-guard.mjs",
 ];
 
 const passed = [];
