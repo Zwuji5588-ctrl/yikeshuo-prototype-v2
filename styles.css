@@ -466,43 +466,6 @@ button {
   stroke-width: 2;
 }
 
-.learn-notify-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 999px;
-  background: rgba(var(--paper-rgb), 0.7);
-  color: var(--ink);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.learn-notify-btn:active { transform: scale(0.96); }
-.learn-notify-btn svg {
-  width: 17px;
-  height: 17px;
-  stroke-width: 1.8;
-  fill: none;
-  stroke: currentColor;
-}
-.page-learn .learn-notify-btn {
-  background: var(--paper);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
-}
-.notify-dot {
-  position: absolute;
-  top: 6px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #EF4444;
-  border: 1.5px solid #FFFFFF;
-}
-
 .eyebrow {
   margin: 0 0 5px;
   color: var(--clay);
@@ -12970,7 +12933,6 @@ svg {
 
 /* 鈹€鈹€ 鍏ㄥ眬瀹瑰櫒锛堟墍鏈夐〉闈級 鈹€鈹€ */
 .page-home.active ~ .tab-bar,
-.page-learn.active ~ .tab-bar,
 .page-practice.active ~ .tab-bar,
 .page-reading.active ~ .tab-bar,
 .page-reader.active ~ .tab-bar,
@@ -13049,11 +13011,6 @@ svg {
 }
 
 /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   瀛︿範椤?Tab 婵€娲绘�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
-
-.page-learn.active ~ .tab-bar .tab.active {
-  color: var(--moss-600);
-  background: rgba(var(--moss-100-rgb), 0.9);
-}
 
 /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   缁冧範椤?Falou Teal Editorial 閰嶈�?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 

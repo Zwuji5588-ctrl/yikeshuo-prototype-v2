@@ -103,8 +103,8 @@
 
 | 文件/代码 | 问题 | 状态 |
 |-----------|------|------|
-| `styles.css` 中 `.page-learn` 样式 | 旧 5 Tab 结构残留 | 样式残留 |
-| `styles.css` 中 `.page-learn.active ~ .tab-bar` | 旧学习页导航逻辑 | 样式残留 |
+| `styles.css` 中 `.page-learn` 样式 | 旧 5 Tab 结构残留 | 已在 Cleanup Legacy Learn Residue v1 清理 |
+| `styles.css` 中 `.page-learn.active ~ .tab-bar` | 旧学习页导航逻辑 | 已在 Cleanup Legacy Learn Residue v1 清理 |
 
 ## 模块接入状态表
 
@@ -227,7 +227,7 @@ openMvpPractice(task)
 | **七步可见课程流程** | 当前作为用户可见页面，不适合直接迁移 Flutter，应转为隐藏学习逻辑 | 重构为后台学习流程，重建为"场景系列 + 5 分钟微任务流"，UI 重新设计 |
 | **Mock Speech** | 浏览器 speechSynthesis API | 使用 Flutter 语音 SDK 替代 |
 | **临时 Placeholder** | 仅为占位，无实际逻辑 | 删除或实现真实功能 |
-| **过期页面残留** | styles.css 中的 .page-learn | 删除清理 |
+| **过期页面残留** | styles.css 中的 .page-learn | 已删除；保持当前 4 Tab 架构 |
 | **AssessmentEngine** | 间接接入（被 CourseEngine/PracticeEngine 内部调用），接口需重新设计 | 重新设计评估逻辑 |
 
 ### 迁移优先级
@@ -238,7 +238,7 @@ openMvpPractice(task)
 
 ## 下一步推荐任务
 
-1. **架构清理**：清理 styles.css 中 `.page-learn` 等旧逻辑残留
+1. **架构清理（已完成）**：已清理 styles.css 中 `.page-learn` 导航残留
 2. **AssessmentEngine 接入**：将评估引擎集成到课程流程中
 3. **七步流程重构**：将七步课程从用户可见页面重构为后台学习逻辑，重建为"场景系列 + 5 分钟微任务流"
 4. **Mock 服务替换**：逐步将 mock services 替换为真实实现（语音、支付、云同步）
@@ -250,4 +250,4 @@ openMvpPractice(task)
 2. **AssessmentEngine 间接接入**：评估逻辑已被 CourseEngine/PracticeEngine 内部调用，但接口设计需重新梳理
 3. **七步流程可见性**：七步课程作为用户可见页面，不适合直接迁移 Flutter，与产品定位不符，需重构为隐藏学习逻辑，后续重建为"场景系列 + 5 分钟微任务流"
 4. **旧命名残留**：历史项目命名已大部分清理，但仍需持续监控
-5. **样式残留**：`styles.css` 中 `.page-learn` 相关样式需清理
+5. **样式残留**：`styles.css` 中 `.page-learn` 导航残留已清理；不恢复学习 Tab

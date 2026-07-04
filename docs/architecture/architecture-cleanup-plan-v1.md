@@ -18,9 +18,9 @@
 
 | 残留项 | 位置 | 处理方式 |
 |--------|------|----------|
-| `.page-learn` 样式 | `styles.css` | 删除清理 |
-| `.page-learn.active ~ .tab-bar` | `styles.css` | 删除清理 |
-| 旧学习 Tab 路由逻辑 | `app.js` | 标记为废弃，保留但不激活 |
+| `.page-learn` 样式 | `styles.css` | 已在 Cleanup Legacy Learn Residue v1 删除 |
+| `.page-learn.active ~ .tab-bar` | `styles.css` | 已在 Cleanup Legacy Learn Residue v1 删除 |
+| 旧学习 Tab 路由逻辑 | `app.js` | 审计未发现独立 `learn` 路由，无需修改 |
 
 **稳定边界确认**：
 
@@ -65,8 +65,8 @@
 
 | 项目 | 位置 | 状态 |
 |------|------|------|
-| `.page-learn` 样式 | `styles.css` | 待清理 |
-| 旧学习页路由 | `app.js` | 待清理 |
+| `.page-learn` 样式 | `styles.css` | 已清理 |
+| 旧学习页路由 | `app.js` | 未发现独立路由；当前由首页进入课程页 |
 | 过期数据格式 | `js/data/` | 标记兼容层 |
 
 ### Phase 3：稳定页面工程化

@@ -27,7 +27,7 @@
 | 3 | 我的页面 - 个人资料头像区 | ~60 x 60 px | ~56 x 54 px | scale(0.94) | `.bird-profile` |
 | 4 | 个人资料详情 - 大头像 | 55 x 55 px | ~88 x 85 px | scale(1.6) | `.bird-profile.large` |
 | 5 | 新手引导页 | ~80 x 80 px | ~96 x 92 px | scale(1.2) | `.onboarding-bird` |
-| 6 | 学习路径页 | ~60 x 60 px | ~63 x 60 px | scale(1.05) | `.bird-learn-path` |
+| 6 | 历史学习路径页（非底部 Tab） | ~60 x 60 px | ~63 x 60 px | scale(1.05) | `.bird-learn-path` 历史样式，待独立审计 |
 | 7 | 分享卡片标题行 | ~45 x 43 px | ~34 x 32 px | scale(0.75) | `.share-title-row .bird` |
 
 > **小鸟原始设计尺寸**（CSS 各部件累加）：约 55 x 42 px（不含腿）
