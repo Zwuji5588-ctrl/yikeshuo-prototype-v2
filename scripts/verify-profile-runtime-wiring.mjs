@@ -64,6 +64,7 @@ function isPlainObject(value) {
   const doc = readFile("docs/profile-runtime-wiring-v1.md");
   const js = readFile("js/profile/profile-runtime-wiring.js");
   const indexHtml = readFile("index.html");
+  const appJs = readFile("app.js");
 
   /* ── 4. 文档关键词 ── */
   check(5, contains(doc, "Profile Runtime Wiring v1"), "doc contains Profile Runtime Wiring v1");
@@ -266,6 +267,11 @@ function isPlainObject(value) {
     check(106, !contains(js, "document.querySelector") && !contains(js, "document.getElementById") && !contains(js, "document.getElementsByTagName"), "no document.querySelector");
     check(107, !contains(js, "innerHTML"), "no innerHTML");
     check(108, !contains(js, "style.") && !contains(js, "className"), "no profile layout change");
+    check(109, contains(appJs, "buildProfileViewModel"), "app.js builds a unified profile view model");
+    check(110, contains(appJs, "ProfileRuntimeWiring") && contains(appJs, "mapProfileRuntimeToViewModel"), "app.js consumes ProfileRuntimeWiring");
+    check(111, contains(appJs, "renderProfileViewModel"), "app.js renders profile data through the view model");
+    check(112, tabCount === 4, "profile view model keeps four-tab navigation");
+    check(113, contains(indexHtml, "data-lesson-session=\"pre-a1-001\""), "home continue-learning lesson entry remains");
   }
 
   /* ── 输出 ── */
