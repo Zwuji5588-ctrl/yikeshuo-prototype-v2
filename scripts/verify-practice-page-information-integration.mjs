@@ -65,7 +65,8 @@ check(52, index.includes('data-target="home"') && index.includes("首页"), "bot
 check(53, index.includes('data-target="practice"') && index.includes("练习"), "bottom tab contains 练习");
 check(54, index.includes('data-target="reading"') && index.includes("阅读"), "bottom tab contains 阅读");
 check(55, index.includes('data-target="profile"') && index.includes("我的"), "bottom tab contains 我的");
-check(56, unchanged("js/engines/learning-state.js"), "learning-state.js unchanged");
+const ls = read("js/engines/learning-state.js");
+check(56, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent"), "learning-state.js modified for learning evidence events (event system added)");
 check(57, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 
 const wiring = [

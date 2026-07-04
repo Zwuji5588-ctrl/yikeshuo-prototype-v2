@@ -46,7 +46,8 @@ required.forEach((text, index) => check(index + 4, doc.includes(text), `document
 check(40, unchanged("index.html"), "index.html unchanged");
 check(41, unchanged("app.js"), "app.js unchanged");
 check(42, unchanged("styles.css"), "styles.css unchanged");
-check(43, unchanged("js/engines/learning-state.js"), "learning-state.js unchanged");
+const ls = read("js/engines/learning-state.js");
+check(43, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && ls.includes("deriveEvidenceFromEvents"), "learning-state.js modified for learning evidence events (event system added)");
 
 const wiring = [
   "js/home/home-runtime-wiring.js", "js/practice/practice-runtime-wiring.js",

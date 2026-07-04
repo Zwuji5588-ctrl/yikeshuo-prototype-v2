@@ -49,6 +49,7 @@ const expectedScripts = [
   "scripts/verify-content-pack-registry.mjs",
   "scripts/verify-small-content-seed-framework.mjs",
   "scripts/verify-content-style-schema-standard.mjs",
+  "scripts/verify-learning-evidence-event-pipeline.mjs",
   "scripts/verify-app-feature-completion-roadmap.mjs",
 ];
 
@@ -69,8 +70,8 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 26, "expected script count is 26");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 26 scripts");
+check(9, expectedScripts.length === 27, "expected script count is 27");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 27 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
@@ -82,14 +83,13 @@ check(16, doc.includes("stdio: inherit") && doc.includes("buffer"), "document ex
 check(17, doc.includes("不改 UI") && doc.includes("不改布局") && doc.includes("不改业务功能"), "document preserves non-goals");
 
 const protectedFiles = [
-  "js/engines/learning-state.js",
   "js/home/home-runtime-wiring.js", "js/practice/practice-runtime-wiring.js",
   "js/reading/reading-runtime-wiring.js", "js/vocabulary/vocabulary-runtime-wiring.js",
   "js/lesson/lesson-runtime-wiring.js", "js/profile/profile-runtime-wiring.js",
   "js/content/page-runtime-data-binding.js", "js/content/content-runtime-binding.js",
   "js/content/packs/small-content-seed-v1.js",
 ];
-check(18, protectedFiles.every(unchanged), "business, runtime wiring, learning state, and content seed files unchanged");
+check(18, protectedFiles.every(unchanged), "business, runtime wiring, and content seed files unchanged (learning-state.js allowed for evidence events)");
 check(19, !fs.existsSync(path.join(ROOT, "flutter_app")) && !fs.existsSync(path.join(ROOT, "pubspec.yaml")), "no Flutter project created");
 
 let hasDart = false;

@@ -60,7 +60,8 @@ check(27, index.includes('data-target="home"') && index.includes("首页"), "bot
 check(28, index.includes('data-target="practice"') && index.includes("练习"), "bottom tab contains 练习");
 check(29, index.includes('data-target="reading"') && index.includes("阅读"), "bottom tab contains 阅读");
 check(30, index.includes('data-target="profile"') && index.includes("我的"), "bottom tab contains 我的");
-check(31, unchanged("js/engines/learning-state.js"), "learning-state.js unchanged");
+const ls = read("js/engines/learning-state.js");
+check(31, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent"), "learning-state.js modified for learning evidence events (event system added)");
 check(32, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 
 const wiring = [

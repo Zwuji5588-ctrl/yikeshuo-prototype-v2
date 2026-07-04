@@ -20,6 +20,7 @@
     lightReviews: [],
     reviewHistory: [],
     weaknesses: [],
+    learningEvidenceEvents: [],
     lastRecommendedLessonId: null,
     updatedAt: null
   };
@@ -95,6 +96,7 @@
       lightReviews: Array.isArray(src.lightReviews) ? [...src.lightReviews] : [],
       reviewHistory: Array.isArray(src.reviewHistory) ? src.reviewHistory.map((item) => ({ ...item })) : [],
       weaknesses: Array.isArray(src.weaknesses) ? src.weaknesses.map((w) => ({ ...w })) : [],
+      learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? src.learningEvidenceEvents.map((e) => ({ ...e })) : [],
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
       updatedAt: src.updatedAt ?? null
     };
@@ -603,6 +605,106 @@
     saveLearningState(state);
   }
 
+  // ── Learning Evidence Events ──
+  function recordLearningEvidenceEvent(event) {
+    if (!event || typeof event.type !== "string") return null;
+    const state = getLearningState();
+    const now = new Date().toISOString();
+    const newEvent = {
+      id: event.id || `evt-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      type: event.type,
+      timestamp: event.timestamp || now,
+      source: event.source || "learning_state",
+      lessonId: event.lessonId || null,
+      taskId: event.taskId || null,
+      taskType: event.taskType || null,
+      targetText: event.targetText || null,
+      learningObjective: event.learningObjective || null,
+      internalLearningPhase: event.internalLearningPhase || null,
+      result: event.result || null,
+      metadata: event.metadata || null,
+      createdAt: now
+    };
+    state.learningEvidenceEvents.push(newEvent);
+    saveLearningState(state);
+    return newEvent;
+  }
+
+  function getLearningEvidenceEvents() {
+    return getLearningState().learningEvidenceEvents;
+  }
+
+  function getLearningEvidenceEventsByType(type) {
+    const events = getLearningEvidenceEvents();
+    return events.filter((e) => e.type === type);
+  }
+
+  function getLearningEvidenceEventsForLesson(lessonId) {
+    const events = getLearningEvidenceEvents();
+    return events.filter((e) => e.lessonId === lessonId);
+  }
+
+  function deriveEvidenceFromEvents(lessonId) {
+    const events = lessonId ? getLearningEvidenceEventsForLesson(lessonId) : getLearningEvidenceEvents();
+    const evidence = {
+      speechCompletedCount: 0,
+      listenChoiceCorrectCount: 0,
+      listenChoiceWrongCount: 0,
+      tapUnderstandingCompletedCount: 0,
+      politenessChoiceCompletedCount: 0,
+      substitutionCompletedCount: 0,
+      scenarioCompletedCount: 0,
+      lessonStartedCount: 0,
+      lessonCompletedCount: 0,
+      taskCompletedCount: 0,
+      tasks: {}
+    };
+
+    events.forEach((event) => {
+      switch (event.type) {
+        case "lesson_started":
+          evidence.lessonStartedCount++;
+          break;
+        case "lesson_completed":
+          evidence.lessonCompletedCount++;
+          break;
+        case "task_completed":
+          evidence.taskCompletedCount++;
+          break;
+        case "listen_choice_correct":
+          evidence.listenChoiceCorrectCount++;
+          break;
+        case "listen_choice_wrong":
+          evidence.listenChoiceWrongCount++;
+          break;
+        case "tap_understanding_completed":
+          evidence.tapUnderstandingCompletedCount++;
+          break;
+        case "politeness_choice_completed":
+          evidence.politenessChoiceCompletedCount++;
+          break;
+        case "speech_completed":
+          evidence.speechCompletedCount++;
+          break;
+        case "substitution_completed":
+          evidence.substitutionCompletedCount++;
+          break;
+        case "scenario_completed":
+          evidence.scenarioCompletedCount++;
+          break;
+      }
+      if (event.taskId) {
+        evidence.tasks[event.taskId] = evidence.tasks[event.taskId] || { events: [], completed: false };
+        evidence.tasks[event.taskId].events.push(event);
+        if (event.type === "task_completed" || event.type === "speech_completed") {
+          evidence.tasks[event.taskId].completed = true;
+        }
+      }
+    });
+
+    return evidence;
+  }
+
   // ── 只读访问器 ──
   function getPendingRescuePacks() { return getLearningState().pendingRescuePacks; }
   function getWeakChunks() { return getLearningState().weakChunks; }
@@ -637,6 +739,11 @@
     getCompletedLessons,
     getReviewHistory,
     getLessonResult,
+    recordLearningEvidenceEvent,
+    getLearningEvidenceEvents,
+    getLearningEvidenceEventsByType,
+    getLearningEvidenceEventsForLesson,
+    deriveEvidenceFromEvents,
     getReviewIntervalMs,
     createReviewScheduleForType,
     REVIEW_INTERVALS

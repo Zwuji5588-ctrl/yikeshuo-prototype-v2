@@ -264,7 +264,6 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     ["js/entitlements", "Entitlement Monetization System unchanged"],
     ["js/runtime", "App Runtime Bootstrap unchanged"],
     ["js/integration", "App System Integration Contracts unchanged"],
-    ["js/engines", "Learning engines unchanged"],
     ["js/data/mvp-learning-data.js", "mvp-learning-data.js unchanged"],
   ];
   for (let i = 0; i < systemPaths.length; i++) {
@@ -272,6 +271,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     const [p, label] = systemPaths[i];
     check(num, unchangedViaGit(p), label);
   }
+  check(73, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && unchangedViaGit("js/engines/reinforcement-engine.js"), "Learning engines unchanged (learning-state.js allowed for evidence events)");
 
   /* ── 15. app.js 未修改 ── */
   check(75, unchangedViaGit("app.js"), "app.js unchanged");

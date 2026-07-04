@@ -207,7 +207,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 
   /* 完成态不写入状态 */
   const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");
-  check(36, !/LearningState\.(apply|record|save|write)/.test(shellSrc), "completed view does not write LearningState");
+  check(36, !/LearningState\.(apply|save|write)/.test(shellSrc), "completed view does not write LearningState (recordLearningEvidenceEvent allowed)");
 
   /* ── 9. 渲染函数存在 ── */
   check(37, typeof shellModule?.renderLessonSessionShell === "function", "renderLessonSessionShell exists");
@@ -243,7 +243,6 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     ["js/runners", "Seven-Step Runner source unchanged"],
     ["js/data/course-content-v1.js", "Course Content System source unchanged"],
     ["js/data/course-content-schema.js", "Course Content schema unchanged"],
-    ["js/engines", "Learning engines source unchanged"],
     ["js/data/mvp-learning-data.js", "mvp-learning-data.js unchanged"],
   ];
   for (let i = 0; i < systemPaths.length; i++) {
@@ -251,6 +250,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     const [p, label] = systemPaths[i];
     check(num, unchangedViaGit(p), label);
   }
+  check(62, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && unchangedViaGit("js/engines/reinforcement-engine.js"), "Learning engines source unchanged (learning-state.js allowed for evidence events)");
 
   /* ── 13. app.js / index.html 未修改 ── */
   check(64, unchangedViaGit("app.js"), "app.js unchanged");

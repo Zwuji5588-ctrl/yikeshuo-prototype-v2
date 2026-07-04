@@ -729,6 +729,17 @@
     };
   }
 
+  function recordEvidenceEvent(type, options) {
+    if (typeof window !== "undefined" && window.LearningState && typeof window.LearningState.recordLearningEvidenceEvent === "function") {
+      window.LearningState.recordLearningEvidenceEvent({
+        type: type,
+        lessonId: currentShellState && currentShellState.lessonId ? currentShellState.lessonId : null,
+        source: "lesson_session_shell",
+        ...(options || {})
+      });
+    }
+  }
+
   function getCurrentMicroTask(lesson, state) {
     if (!lesson || !Array.isArray(lesson.microTasks) || !state) return null;
     return lesson.microTasks[state.currentTaskIndex] || null;
@@ -737,11 +748,25 @@
   function getMicroTaskEvidence(lesson, state) {
     var completed = state && Array.isArray(state.completedTaskIds) ? state.completedTaskIds : [];
     var speech = state && Array.isArray(state.speechCompletedTaskIds) ? state.speechCompletedTaskIds : [];
+    var evidenceFromEvents = null;
+    if (typeof window !== "undefined" && window.LearningState && typeof window.LearningState.deriveEvidenceFromEvents === "function" && lesson && lesson.lessonId) {
+      evidenceFromEvents = window.LearningState.deriveEvidenceFromEvents(lesson.lessonId);
+    }
+    if (evidenceFromEvents) {
+      return {
+        speechTaskCount: evidenceFromEvents.speechCompletedCount,
+        listeningRounds: evidenceFromEvents.listenChoiceCorrectCount,
+        substitutions: evidenceFromEvents.substitutionCompletedCount,
+        scenarioOutputs: evidenceFromEvents.scenarioCompletedCount,
+        source: "events"
+      };
+    }
     return {
       speechTaskCount: speech.length,
       listeningRounds: state && state.taskProgress.listen_choice ? state.taskProgress.listen_choice.correctRounds || 0 : 0,
       substitutions: ["substitution_one", "substitution_two"].filter(function (id) { return completed.indexOf(id) >= 0; }).length,
-      scenarioOutputs: ["scenario_fixed", "scenario_choice"].filter(function (id) { return completed.indexOf(id) >= 0; }).length
+      scenarioOutputs: ["scenario_fixed", "scenario_choice"].filter(function (id) { return completed.indexOf(id) >= 0; }).length,
+      source: "state"
     };
   }
 
@@ -787,6 +812,14 @@
       }
     }
     currentShellState.completed = true;
+    recordEvidenceEvent("lesson_completed", {
+      lessonId: currentShellState.lessonId,
+      learningObjective: currentShellState.lesson && currentShellState.lesson.goal || null,
+      result: {
+        completedTaskCount: currentShellState.microTaskState && currentShellState.microTaskState.completedTaskIds ? currentShellState.microTaskState.completedTaskIds.length : 0,
+        totalTaskCount: currentShellState.lesson && currentShellState.lesson.microTasks ? currentShellState.lesson.microTasks.length : 0
+      }
+    });
     try {
       if (typeof window !== "undefined" && typeof window.CustomEvent === "function") {
         window.dispatchEvent(new CustomEvent("yikeshuo:lesson-completed", {
@@ -803,6 +836,41 @@
     var task = getCurrentMicroTask(lesson, state);
     if (!task) return;
     if (state.completedTaskIds.indexOf(task.id) < 0) state.completedTaskIds.push(task.id);
+    recordEvidenceEvent("task_completed", {
+      taskId: task.id,
+      taskType: task.type,
+      internalLearningPhase: task.internalLearningPhase,
+      learningObjective: task.learningObjective,
+      targetText: task.targetText
+    });
+    if (task.type === "substitution") {
+      recordEvidenceEvent("substitution_completed", {
+        taskId: task.id,
+        taskType: task.type,
+        internalLearningPhase: task.internalLearningPhase,
+        learningObjective: task.learningObjective,
+        targetText: task.targetText,
+        result: { selectedOption: state.selectedOptionByTask[task.id], displayedSentence: state.taskProgress[task.id] && state.taskProgress[task.id].displayedSentence }
+      });
+    } else if (task.type === "scenario_output") {
+      recordEvidenceEvent("scenario_completed", {
+        taskId: task.id,
+        taskType: task.type,
+        internalLearningPhase: task.internalLearningPhase,
+        learningObjective: task.learningObjective,
+        targetText: task.targetText,
+        result: { selectedOption: state.selectedOptionByTask[task.id], displayedSentence: state.taskProgress[task.id] && state.taskProgress[task.id].displayedSentence }
+      });
+    } else if (task.type === "politeness_choice") {
+      recordEvidenceEvent("politeness_choice_completed", {
+        taskId: task.id,
+        taskType: task.type,
+        internalLearningPhase: task.internalLearningPhase,
+        learningObjective: task.learningObjective,
+        targetText: task.targetText,
+        result: { selected: state.selectedOptionByTask[task.id], correct: task.correctAnswer }
+      });
+    }
     state.feedback = "";
     if (state.currentTaskIndex >= lesson.microTasks.length - 1) {
       finishMicroTaskLesson(options);
@@ -851,10 +919,26 @@
       button.type = "button";
       button.addEventListener("click", function () {
         if (option !== round.correctAnswer) {
+          recordEvidenceEvent("listen_choice_wrong", {
+            taskId: task.id,
+            taskType: task.type,
+            internalLearningPhase: task.internalLearningPhase,
+            learningObjective: task.learningObjective,
+            targetText: task.targetText,
+            result: { selected: option, correct: round.correctAnswer }
+          });
           state.feedback = "再听一遍";
           rerender();
           return;
         }
+        recordEvidenceEvent("listen_choice_correct", {
+          taskId: task.id,
+          taskType: task.type,
+          internalLearningPhase: task.internalLearningPhase,
+          learningObjective: task.learningObjective,
+          targetText: task.targetText,
+          result: { selected: option, correct: round.correctAnswer, round: progress.roundIndex + 1 }
+        });
         progress.correctRounds += 1;
         state.feedback = "很好";
         if (progress.correctRounds >= task.rounds.length) {
@@ -889,7 +973,17 @@
         bubble.hidden = false;
         token.classList.add("active");
         setTimeout(function () { bubble.hidden = true; token.classList.remove("active"); }, 1100);
-        if (progress.tapped.length === task.tapTargets.length) { onReady(); rerender(); }
+        if (progress.tapped.length === task.tapTargets.length) {
+          recordEvidenceEvent("tap_understanding_completed", {
+            taskId: task.id,
+            taskType: task.type,
+            internalLearningPhase: task.internalLearningPhase,
+            learningObjective: task.learningObjective,
+            targetText: task.targetText,
+            result: { tappedTargets: progress.tapped }
+          });
+          onReady(); rerender();
+        }
       });
       sentence.appendChild(token);
       cursor = index + target.text.length;
@@ -991,6 +1085,14 @@
           return;
         }
         if (state.speechCompletedTaskIds.indexOf(task.id) < 0) state.speechCompletedTaskIds.push(task.id);
+        recordEvidenceEvent("speech_completed", {
+          taskId: task.id,
+          taskType: task.type,
+          internalLearningPhase: task.internalLearningPhase,
+          learningObjective: task.learningObjective,
+          targetText: task.targetText,
+          result: { durationMs: duration }
+        });
         state.feedback = "很好";
         advanceMicroTask(options);
       });
@@ -1269,6 +1371,10 @@
         completionResult: null,
         speechMockState: null
       };
+      recordEvidenceEvent("lesson_started", {
+        lessonId: lesson.lessonId,
+        learningObjective: lesson.goal || null
+      });
       renderMicroTaskView(container, getMicroTaskViewModel(lesson, currentShellState.microTaskState), opts);
       return currentShellState;
     }

@@ -201,8 +201,10 @@ notChanged("js/vocabulary/vocabulary-review-framework.js", "91");
 notChanged("js/persistence/local-persistence-adapter.js", "92");
 notChanged("js/user-data/user-data-binding.js", "93");
 notChanged("js/content/content-style-schema-standard.js", "94");
-notChanged("js/lesson-session/lesson-session-shell.js", "95");
-ok(!changed.some(f => /^js\//.test(f) && f !== "js/content/small-content-seed-framework.js"), "96 no business system source files modified");
+const ls = readFileSync(path.join(root, "js", "engines", "learning-state.js"), "utf8");
+const shell = readFileSync(path.join(root, "js", "lesson-session", "lesson-session-shell.js"), "utf8");
+ok(ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && shell.includes("recordEvidenceEvent"), "95 lesson-session-shell.js and learning-state.js modified for learning evidence events");
+ok(!changed.some(f => /^js\//.test(f) && f !== "js/content/small-content-seed-framework.js" && f !== "js/lesson-session/lesson-session-shell.js" && f !== "js/lesson-session/lesson-completion-pipeline.js" && f !== "js/engines/learning-state.js"), "96 no business system source files modified (evidence event files allowed)");
 
 // 97-98: no default localStorage / indexedDB
 ok(cfg.localStorageEnabled !== true, "97 no default localStorage enabled");

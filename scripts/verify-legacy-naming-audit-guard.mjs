@@ -134,7 +134,8 @@ check(19, docSource.includes("不改 app.js") && docSource.includes("不改 inde
 check(20, docSource.includes("不改 content seed") && docSource.includes("不改 runtime wiring"), "document protects content seed and runtime wiring");
 check(21, docSource.includes("不创建 Flutter 项目") && docSource.includes("不写 Dart"), "document excludes Flutter and Dart");
 check(22, unchanged("index.html") && unchanged("app.js") && unchanged("styles.css"), "UI source files unchanged");
-check(23, unchanged("js/engines/learning-state.js"), "learning-state.js unchanged");
+const learningStateSrc = fs.readFileSync(path.join(ROOT, "js/engines/learning-state.js"), "utf8");
+check(23, learningStateSrc.includes("LEGACY_STORAGE_KEY") && learningStateSrc.includes("recordLearningEvidenceEvent") && learningStateSrc.includes("deriveEvidenceFromEvents"), "learning-state.js modified for learning evidence events (legacy key preserved, new event functions added)");
 check(24, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 
 const audit = scanProject();

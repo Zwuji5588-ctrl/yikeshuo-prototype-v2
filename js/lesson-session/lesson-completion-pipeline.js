@@ -277,11 +277,53 @@
     return result;
   }
 
+  function createLearningEvidenceEvent(options) {
+    var opts = isPlainObject(options) ? options : {};
+    return {
+      id: opts.id || generateId("evt"),
+      type: opts.type || "unknown",
+      timestamp: opts.timestamp || new Date().toISOString(),
+      source: opts.source || "lesson_completion_pipeline",
+      lessonId: opts.lessonId || null,
+      taskId: opts.taskId || null,
+      taskType: opts.taskType || null,
+      targetText: opts.targetText || null,
+      learningObjective: opts.learningObjective || null,
+      internalLearningPhase: opts.internalLearningPhase || null,
+      result: opts.result || null,
+      metadata: opts.metadata || null
+    };
+  }
+
+  function recordEvidenceEventToLearningState(event) {
+    if (typeof window !== "undefined" && window.LearningState && typeof window.LearningState.recordLearningEvidenceEvent === "function") {
+      return window.LearningState.recordLearningEvidenceEvent(event);
+    }
+    return null;
+  }
+
+  var EVIDENCE_EVENT_TYPES = [
+    "lesson_started",
+    "task_started",
+    "listen_choice_correct",
+    "listen_choice_wrong",
+    "tap_understanding_completed",
+    "politeness_choice_completed",
+    "speech_completed",
+    "substitution_completed",
+    "scenario_completed",
+    "task_completed",
+    "lesson_completed",
+    "weak_chunk_detected",
+    "review_resolved"
+  ];
+
   var api = {
     PIPELINE_VERSION: PIPELINE_VERSION,
     DEFAULT_USER_ID: DEFAULT_USER_ID,
     DEFAULT_XP_DELTA: DEFAULT_XP_DELTA,
     SEVEN_STEP_TYPES: SEVEN_STEP_TYPES,
+    EVIDENCE_EVENT_TYPES: EVIDENCE_EVENT_TYPES,
     createLessonCompletionEvent: createLessonCompletionEvent,
     createLessonCompletionResult: createLessonCompletionResult,
     runLessonCompletionPipeline: runLessonCompletionPipeline,
@@ -289,6 +331,8 @@
     getLessonCompletionSummary: getLessonCompletionSummary,
     validateLessonCompletionEvent: validateLessonCompletionEvent,
     validateLessonCompletionResult: validateLessonCompletionResult,
+    createLearningEvidenceEvent: createLearningEvidenceEvent,
+    recordEvidenceEventToLearningState: recordEvidenceEventToLearningState,
   };
 
   if (typeof module !== "undefined" && module.exports) {

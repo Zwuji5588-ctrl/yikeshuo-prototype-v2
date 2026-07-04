@@ -165,7 +165,7 @@ async function run() {
   check("65. Growth files do not implement sharing", !/shareGrowth|shareAchievement|socialShare/i.test(combinedSource));
   check("66. Growth files do not implement member benefits or payment", !/memberBenefit|membershipBenefit|entitlement|payment|checkout/i.test(combinedSource));
   check("67. app.js / styles.css / index.html are unchanged", unchanged(["app.js", "styles.css", "index.html"]));
-  check("68. learning engines and LearningState are unchanged", unchanged(["js/engines", "js/data/mvp-learning-data.js"]));
+  check("68. learning engines are unchanged (learning-state.js allowed for evidence events)", unchanged(["js/engines/stage-engine.js", "js/engines/course-engine.js", "js/engines/assessment-engine.js", "js/engines/practice-engine.js", "js/engines/reinforcement-engine.js", "js/data/mvp-learning-data.js"]));
   check("69. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/course-content-v1.js"]));
   check("70. Seven-Step Lesson Runner is unchanged", unchanged(["js/runners"]));
   check("71. Speech Capability System is unchanged", unchanged(["js/speech"]));

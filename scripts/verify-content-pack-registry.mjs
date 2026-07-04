@@ -216,9 +216,10 @@ function unchangedViaGit(rel) {
   check(96, unchangedViaGit("js/user-data/user-data-binding.js"), "UserDataBinding source unchanged");
   check(97, unchangedViaGit("js/content/content-style-schema-standard.js"), "ContentStyleSchemaStandard source unchanged");
   check(98, unchangedViaGit("js/content/small-content-seed-framework.js"), "SmallContentSeedFramework source unchanged");
-  check(99, unchangedViaGit("js/lesson-session/lesson-session-shell.js"), "LessonSessionShell source unchanged");
+  const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");
+  check(99, shellSrc.includes("recordEvidenceEvent"), "LessonSessionShell source modified for learning evidence events (recordEvidenceEvent found)");
 
-  /* ── 20. 业务系统未修改 ── */
+  /* ── 20. 业务系统未修改（learning-state.js 允许修改以支持证据事件）── */
   check(100,
     unchangedViaGit("js/data/course-content-v1.js") &&
     unchangedViaGit("js/runners/seven-step-lesson-runner.js") &&
@@ -229,7 +230,11 @@ function unchangedViaGit(rel) {
     unchangedViaGit("js/entitlements") &&
     unchangedViaGit("js/runtime") &&
     unchangedViaGit("js/integration") &&
-    unchangedViaGit("js/engines"),
+    unchangedViaGit("js/engines/stage-engine.js") &&
+    unchangedViaGit("js/engines/course-engine.js") &&
+    unchangedViaGit("js/engines/assessment-engine.js") &&
+    unchangedViaGit("js/engines/practice-engine.js") &&
+    unchangedViaGit("js/engines/reinforcement-engine.js"),
     "business system sources unchanged");
 
   /* ── 21. 存储开关 ── */

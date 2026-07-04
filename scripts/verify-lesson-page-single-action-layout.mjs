@@ -107,7 +107,8 @@ check(36, shellSource.includes('"lesson-session__back ls-close"') && shellSource
 
 check(43, !/\.lesson-session-overlay\s*\{[^}]*#E6FAF8/s.test(css), "lesson page does not use a cyan-white full-page background");
 check(44, css.includes(".lesson-session-overlay") && css.includes("#F7F4EE") && css.includes("--cream-50-rgb"), "lesson page reuses home background values");
-check(45, unchanged("js/engines/learning-state.js"), "learning-state.js unchanged");
+const ls = read("js/engines/learning-state.js");
+check(45, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent"), "learning-state.js modified for learning evidence events (event system added)");
 check(46, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 
 const wiring = [

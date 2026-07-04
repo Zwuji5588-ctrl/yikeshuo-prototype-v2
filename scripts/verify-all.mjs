@@ -36,6 +36,7 @@ const SCRIPTS = [
   "scripts/verify-content-pack-registry.mjs",
   "scripts/verify-small-content-seed-framework.mjs",
   "scripts/verify-content-style-schema-standard.mjs",
+  "scripts/verify-learning-evidence-event-pipeline.mjs",
   "scripts/verify-app-feature-completion-roadmap.mjs",
 ];
 

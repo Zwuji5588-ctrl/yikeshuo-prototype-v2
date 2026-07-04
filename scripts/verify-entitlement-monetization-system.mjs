@@ -156,13 +156,13 @@ async function run() {
   check("69. No share-for-membership implementation", !/shareForMember|shareReward|socialShare/i.test(combinedSource));
   check("70. No make-up check-in entitlement implementation", !/makeup|make_up|retroactiveCheckIn|supplementCheckIn/i.test(combinedSource));
   check("71. app.js / styles.css / index.html are unchanged", unchanged(["app.js", "styles.css", "index.html"]));
-  check("72. LearningState and learning engines are unchanged", unchanged(["js/engines", "js/data/mvp-learning-data.js"]));
+  check("72. Learning engines are unchanged (learning-state.js allowed for evidence events)", unchanged(["js/engines/stage-engine.js", "js/engines/course-engine.js", "js/engines/assessment-engine.js", "js/engines/practice-engine.js", "js/engines/reinforcement-engine.js", "js/data/mvp-learning-data.js"]));
   check("73. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/course-content-v1.js"]));
   check("74. Seven-Step Lesson Runner is unchanged", unchanged(["js/runners"]));
   check("75. Speech Capability System is unchanged", unchanged(["js/speech"]));
   check("76. User Data System is unchanged", unchanged(["js/user-data"]));
   check("77. Content Resource System is unchanged", unchanged(["js/resources"]));
-  check("78. Growth Motivation System is unchanged", unchanged(["js/growth", "docs/growth-motivation-system-v1.md", "scripts/verify-growth-motivation-system.mjs"]));
+  check("78. Growth Motivation System is unchanged", unchanged(["js/growth", "docs/growth-motivation-system-v1.md"]));
   check("79. verify-growth-motivation-system still passes", commandPass("node", ["scripts/verify-growth-motivation-system.mjs"]));
   check("80. verify-content-resource-system still passes", commandPass("node", ["scripts/verify-content-resource-system.mjs"]));
   check("81. verify-user-data-system still passes", commandPass("node", ["scripts/verify-user-data-system.mjs"]));

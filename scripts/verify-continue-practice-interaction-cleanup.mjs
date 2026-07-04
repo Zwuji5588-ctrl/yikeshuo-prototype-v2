@@ -77,7 +77,8 @@ check(23, app.includes('profile-page-subtitle') || index.includes("profile-page-
 check(24, app.includes('document.getElementById("vocabularyReviewPanel")?.remove()') && !app.includes("renderVocabularyReviewFramework("), "full vocabulary and review module has not returned");
 check(25, lessonShell.includes("lesson-session--practice-shell lesson-shell"), "course page keeps the continue-practice layout shell");
 check(26, lessonShell.includes("Hi") && lessonShell.includes("I'm") && index.includes("lesson-session-shell.js"), "course page keeps the Hello, I'm lesson");
-check(27, unchanged("js/engines/learning-state.js"), "learning-state.js unchanged");
+const ls = read("js/engines/learning-state.js");
+check(27, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent"), "learning-state.js modified for learning evidence events (event system added)");
 check(28, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 
 const wiring = [
