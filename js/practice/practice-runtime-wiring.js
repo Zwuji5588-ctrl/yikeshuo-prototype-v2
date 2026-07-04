@@ -258,9 +258,11 @@
       ? practiceEngine.getRecommendations(fallbackState)
       : [];
     var topRecommendation = recommendations[0] || null;
-    var reviewHistory = safeArray(fallbackState.completedRescuePacks)
-      .concat(safeArray(fallbackState.lightReviews))
-      .map(shallowClone);
+    var reviewHistory = safeArray(fallbackState.reviewHistory).length
+      ? safeArray(fallbackState.reviewHistory).map(shallowClone)
+      : safeArray(fallbackState.completedRescuePacks)
+        .concat(safeArray(fallbackState.lightReviews))
+        .map(shallowClone);
 
     return {
       source: state && practiceEngine ? "learning_state_practice_engine" : "display_fallback",

@@ -18,6 +18,7 @@
     pendingRescuePacks: [],
     completedRescuePacks: [],
     lightReviews: [],
+    reviewHistory: [],
     weaknesses: [],
     lastRecommendedLessonId: null,
     updatedAt: null
@@ -92,6 +93,7 @@
       pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? [...src.pendingRescuePacks] : [],
       completedRescuePacks: Array.isArray(src.completedRescuePacks) ? [...src.completedRescuePacks] : [],
       lightReviews: Array.isArray(src.lightReviews) ? [...src.lightReviews] : [],
+      reviewHistory: Array.isArray(src.reviewHistory) ? src.reviewHistory.map((item) => ({ ...item })) : [],
       weaknesses: Array.isArray(src.weaknesses) ? src.weaknesses.map((w) => ({ ...w })) : [],
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
       updatedAt: src.updatedAt ?? null
@@ -351,6 +353,8 @@
     const completedAt = lr.completedAt || courseResult.completedAt || new Date().toISOString();
     const isPass = status === "passed" || status === "mastered";
     const patchWeakChunks = Array.isArray(patch.weakChunks) ? [...patch.weakChunks] : [];
+    const previousResult = state.lessonResults[lessonId] || null;
+    const previousWeakChunks = Array.isArray(previousResult?.weakChunks) ? previousResult.weakChunks : [];
 
     // lessonResults[lessonId] 记录标准化字段 + 老字段兼容（scoreLevel / rescueTaskId / nextLessonId）
     const lessonResult = {
@@ -374,10 +378,9 @@
       uniqPushString(state.completedLessons, lessonId);
       state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
       const rescueMap = getRescuePackForLesson(lessonId);
-      if (rescueMap) {
-        state.weakChunks = state.weakChunks.filter((id) => id !== rescueMap.chunkId);
-        state.pendingRescuePacks = state.pendingRescuePacks.filter((t) => t.lessonId !== lessonId);
-      }
+      const resolvedChunkIds = new Set([...previousWeakChunks, ...patchWeakChunks, rescueMap?.chunkId].filter(Boolean));
+      state.weakChunks = state.weakChunks.filter((id) => !resolvedChunkIds.has(id));
+      state.pendingRescuePacks = state.pendingRescuePacks.filter((task) => task?.lessonId !== lessonId);
     } else {
       // partial / failed：不完成课程，记录弱点 + 强化任务（去重）
       uniqPushString(state.weakLessons, lessonId);
@@ -494,6 +497,13 @@
       state.completedRescuePacks.push(record);
     }
 
+    // A completed rescue pack settles the partial source lesson so StageEngine
+    // can recommend the following lesson from the same LearningState snapshot.
+    if (record.lessonId) {
+      uniqPushString(state.completedLessons, record.lessonId);
+      state.weakLessons = state.weakLessons.filter((id) => id !== record.lessonId);
+    }
+
     if (chunkIds.length) {
       state.weakChunks = state.weakChunks.filter((id) => !chunkIds.includes(id));
       // 只清理 pending light_review（status !== "completed"），保留 completed 调度记录
@@ -501,6 +511,14 @@
       // 同步清理 weaknesses 中 relatedChunkId 对应的弱点
       state.weaknesses = state.weaknesses.filter((w) => !(w.relatedChunkId && chunkIds.includes(w.relatedChunkId)));
     }
+    state.reviewHistory.push({
+      id: `${taskId}_${Date.now()}`,
+      practiceId: taskId,
+      type: "rescue_pack",
+      status: "completed",
+      resolvedWeakChunks: [...chunkIds],
+      completedAt: new Date().toISOString()
+    });
     saveLearningState(state);
     return state.completedRescuePacks.find((t) => t && (t.id === taskId || t.taskId === taskId));
   }
@@ -542,6 +560,14 @@
       state.lightReviews.push(record);
     }
 
+    state.reviewHistory.push({
+      id: `${taskId}_${Date.now()}`,
+      practiceId: taskId,
+      type: "light_review",
+      status: "completed",
+      resolvedWeakChunks: [chunkId],
+      completedAt: new Date().toISOString()
+    });
     saveLearningState(state);
   }
 
@@ -581,6 +607,7 @@
   function getPendingRescuePacks() { return getLearningState().pendingRescuePacks; }
   function getWeakChunks() { return getLearningState().weakChunks; }
   function getCompletedLessons() { return getLearningState().completedLessons; }
+  function getReviewHistory() { return getLearningState().reviewHistory; }
   function getLessonResult(lessonId) {
     return getLearningState().lessonResults[lessonId] || null;
   }
@@ -608,6 +635,7 @@
     getPendingRescuePacks,
     getWeakChunks,
     getCompletedLessons,
+    getReviewHistory,
     getLessonResult,
     getReviewIntervalMs,
     createReviewScheduleForType,

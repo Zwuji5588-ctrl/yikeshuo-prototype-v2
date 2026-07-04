@@ -234,12 +234,51 @@
     return next;
   }
 
+  function mergeLearningState(state, learningState) {
+    var next = createProfileGrowthSummaryState(state);
+    if (!isPlainObject(learningState)) return next;
+    var completedLessons = safeArray(learningState.completedLessons);
+    var lessonResults = isPlainObject(learningState.lessonResults) ? learningState.lessonResults : {};
+    var completedReviews = safeArray(learningState.reviewHistory).filter(function (item) {
+      return item && item.status === "completed";
+    });
+    var activityDates = Object.keys(lessonResults).map(function (id) { return lessonResults[id] && lessonResults[id].completedAt; })
+      .concat(completedReviews.map(function (item) { return item.completedAt; }))
+      .filter(Boolean)
+      .map(function (value) { return String(value).slice(0, 10); });
+    var uniqueDates = Array.from(new Set(activityDates));
+    var today = new Date();
+    var streakDays = 0;
+    for (var dayOffset = 0; dayOffset <= uniqueDates.length; dayOffset += 1) {
+      var expected = new Date(today.getFullYear(), today.getMonth(), today.getDate() - dayOffset).toISOString().slice(0, 10);
+      if (uniqueDates.indexOf(expected) >= 0) streakDays += 1;
+      else if (dayOffset > 0 || uniqueDates.indexOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).toISOString().slice(0, 10)) < 0) break;
+    }
+    var derivedMockXp = (completedLessons.length * 10) + (completedReviews.length * 5);
+    next.today.completedLessons = Math.max(next.today.completedLessons, completedLessons.length);
+    next.today.practiceCount = Math.max(next.today.practiceCount, completedReviews.length);
+    next.today.mockXp = Math.max(next.today.mockXp, derivedMockXp);
+    next.streak.currentDays = Math.max(next.streak.currentDays, streakDays);
+    next.streak.bestDays = Math.max(next.streak.bestDays, next.streak.currentDays);
+    next.growthStats.totalMockXp = Math.max(next.growthStats.totalMockXp, derivedMockXp);
+    next.growthStats.totalCompletedLessons = Math.max(next.growthStats.totalCompletedLessons, completedLessons.length);
+    next.growthStats.totalPracticeCount = Math.max(next.growthStats.totalPracticeCount, completedReviews.length);
+    next.weekly.completedLessons = Math.max(next.weekly.completedLessons, completedLessons.length);
+    next.weekly.practiceCount = Math.max(next.weekly.practiceCount, completedReviews.length);
+    updateBadgeProgress(next, "lesson-starter", next.growthStats.totalCompletedLessons);
+    updateBadgeProgress(next, "speaking-starter", next.growthStats.totalPracticeCount);
+    updateBadgeProgress(next, "streak-7", next.streak.currentDays);
+    next.lastUpdatedAt = nowISO();
+    return next;
+  }
+
   function createProfileGrowthSnapshot(context) {
     var value = isPlainObject(context) ? context : {};
     var state = createProfileGrowthSummaryState(value.state);
     state = mergeHomeLearningState(state, value.homeState);
     state = mergePracticeSummary(state, value.practiceSummary);
     state = mergeReadingSummary(state, value.readingSummary);
+    state = mergeLearningState(state, value.learningState);
     return state;
   }
 
@@ -356,6 +395,7 @@
     mergeHomeLearningState: mergeHomeLearningState,
     mergePracticeSummary: mergePracticeSummary,
     mergeReadingSummary: mergeReadingSummary,
+    mergeLearningState: mergeLearningState,
     getProfileGrowthSummary: getProfileGrowthSummary,
     validateProfileGrowthState: validateProfileGrowthState,
     renderProfileGrowthSummary: renderProfileGrowthSummary,

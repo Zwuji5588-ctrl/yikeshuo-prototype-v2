@@ -487,7 +487,9 @@ function buildPracticeRecommendationsViewModel() {
     } : null,
     pendingRescuePacks: learningState.pendingRescuePacks || [],
     weakChunks: learningState.weakChunks || [],
-    reviewHistory: [...(learningState.completedRescuePacks || []), ...(learningState.lightReviews || [])],
+    reviewHistory: learningState.reviewHistory?.length
+      ? [...learningState.reviewHistory]
+      : [...(learningState.completedRescuePacks || []), ...(learningState.lightReviews || [])],
     pendingTask: window.ReinforcementEngine?.getPendingTask?.() || null,
     cleanupPolicy: {
       rescuePack: "ReinforcementEngine.resolveTask + LearningState.completeRescuePack",
@@ -1227,7 +1229,11 @@ function buildHomeViewModel() {
   const stepLabels = ["建立信心", "形成表达", "真实场景", "情景确认"];
   const course = homeState.currentCourse || {};
   const runtimeCourse = base.continueLearningCard || {};
-  const recent = Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null;
+  const learningResults = Object.values(learningState.lessonResults || {})
+    .filter((result) => result && ["passed", "mastered"].includes(result.status || result.completionStatus))
+    .sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || "")));
+  const recent = learningResults[0]
+    || (Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null);
   const storedProgress = STORE.getJSON(STORE.KEYS.THEME_PROGRESS, {});
   const isReady = course.status === "ready" && Number(homeState.today?.completedLessonCount || 0) === 0;
   const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? 0);
@@ -1236,7 +1242,9 @@ function buildHomeViewModel() {
 
   let nextSuggestion = null;
   try {
-    nextSuggestion = window.StageEngine?.recommendNext?.() || null;
+    nextSuggestion = window.StageEngine?.recommendFromLearningState?.(learningState)
+      || window.StageEngine?.getNextRecommendation?.(learningState)
+      || null;
   } catch (e) {}
 
   return {
@@ -1252,9 +1260,14 @@ function buildHomeViewModel() {
     },
     continueLearningCard: {
       ...runtimeCourse,
-      title: course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle,
+      title: nextSuggestion?.type === "next_lesson"
+        ? (nextSuggestion.title || course.lessonTitle)
+        : (course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle),
       subtitle: plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle,
-      courseId: course.lessonId || runtimeCourse.courseId || "pre-a1-001",
+      courseId: nextSuggestion?.type === "next_lesson"
+        ? nextSuggestion.lessonId
+        : (course.lessonId || runtimeCourse.courseId || "pre-a1-001"),
+      actionTarget: ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson",
       canStart: true,
       progress,
       progressLabel: `今日进度 ${progress}%`,
@@ -1302,7 +1315,7 @@ function renderHomeViewModel(viewModel) {
 
   const heroCta = document.querySelector(".hero-cta");
   if (heroCta) {
-    heroCta.dataset.target = "lesson";
+    heroCta.dataset.target = viewModel.continueLearningCard.actionTarget || "lesson";
     heroCta.dataset.lessonSession = viewModel.continueLearningCard.courseId || "pre-a1-001";
   }
 
@@ -1665,6 +1678,7 @@ function buildProfileViewModel() {
       homeState: window.HomeLearningState?.getCurrentHomeLearningState?.() || null,
       practiceSummary: window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null,
       readingSummary: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
+      learningState: window.LearningState?.getLearningState?.() || null,
     }) || null;
     if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
   } catch (e) {
@@ -1677,6 +1691,12 @@ function buildProfileViewModel() {
   const displayName = savedProfile.nickname || document.getElementById("profileUsername")?.textContent?.trim() || base.profileHeader?.displayName || "可可";
   const streakDays = Math.max(getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
   const xp = UserState.getXpBarData(levelConfig);
+  const learningXp = Number(growthState?.growthStats?.totalMockXp || 0);
+  if (learningXp > xp.xpCurrent) {
+    xp.xpCurrent = learningXp;
+    xp.xpPercent = Math.min(Math.round((learningXp / xp.xpMax) * 100), 100);
+    xp.gap = Math.max(0, xp.xpMax - learningXp);
+  }
 
   let membershipDisplay = { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
   if (typeof Membership !== "undefined" && Membership.isMember()) {
@@ -13856,7 +13876,14 @@ window.updateMemberCenterCard = updateMemberCenterCard;
 
   function openMvpCourse(lessonId) { mvpMode = "course"; practiceResultPending = null; courseResultPending = null; hintPending = false; window.CourseEngine.startLesson(lessonId || "pre-a1-001"); switchPage("lesson"); renderCourseStep(); }
   function openMvpPractice(task) { mvpMode = "practice"; practiceResultPending = null; courseResultPending = null; hintPending = false; window.PracticeEngine.startPractice(task || "rescue_pack_pre_a1_001_im"); switchPage("lesson"); renderPracticeStep(); }
-  function enterMvpRecommendation() { const recommendation = window.StageEngine.recommendNext(); if (recommendation.type === "practice") { openMvpPractice(recommendation.task || recommendation.practiceId); return; } openMvpCourse(recommendation.lessonId || "pre-a1-001"); }
+  function enterMvpRecommendation() {
+    const learningState = window.LearningState?.getLearningState?.() || {};
+    const recommendation = window.StageEngine?.recommendFromLearningState?.(learningState)
+      || window.StageEngine?.getNextRecommendation?.(learningState)
+      || window.StageEngine?.recommendNext?.();
+    if (recommendation.type === "practice") { openMvpPractice(recommendation.task || recommendation.taskId || recommendation.practiceId); return; }
+    openMvpCourse(recommendation.lessonId || "pre-a1-001");
+  }
   function activeName() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active")?.dataset.mvpName; }
   function activeChoice() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active[data-mvp-choice]")?.dataset.mvpChoice; }
   function textInputValue() { return document.getElementById("mvpTextInput")?.value || ""; }
@@ -13878,14 +13905,14 @@ window.updateMemberCenterCard = updateMemberCenterCard;
     // 这样 Result 页面出现时 weakChunks / pendingRescuePacks / completedLessons 已就绪
     if (step.id === "scene_output") {
       const result = window.CourseEngine.complete();
-      window.ReinforcementEngine.handleCourseResult(result);
-      window.StageEngine.handleCourseResult(result);
       const ls = window.LearningState;
       if (ls && typeof ls.applyCourseResult === "function" && result && result.statePatch) {
         ls.applyCourseResult(result);
       } else {
         ls?.recordLessonResult?.(result);
       }
+      window.ReinforcementEngine.handleCourseResult(result);
+      window.StageEngine.handleCourseResult(result);
       courseResultPending = result;
     }
     window.CourseEngine.advance();

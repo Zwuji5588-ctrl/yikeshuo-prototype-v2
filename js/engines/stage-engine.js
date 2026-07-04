@@ -134,6 +134,23 @@
     return setRecommendation(state, { type: "lesson", lessonId: "pre-a1-001", variant: "simple_retry", reason: "lesson_failed_retry_simple", priority: "high" });
   }
 
+  // Page consumers use LearningState as the current source of truth.
+  function recommendFromLearningState(learningState) {
+    const state = learningState || window.LearningState?.getLearningState?.() || {};
+    const recommendation = getNextRecommendation(state);
+    if (recommendation.type !== "review_needed") return recommendation;
+    const practice = window.PracticeEngine?.getTopRecommendation?.(state);
+    if (!practice || practice.type === "default") return recommendation;
+    return {
+      ...recommendation,
+      type: "practice",
+      practiceId: practice.taskId || practice.targetId || practice.id,
+      taskId: practice.taskId || practice.targetId || practice.id,
+      task: practice,
+      practiceType: practice.type
+    };
+  }
+
   function handleCourseResult(courseResult = {}) {
     const state = read();
     state.lessonResults = { ...(state.lessonResults || {}), [courseResult.lessonId]: courseResult };
@@ -411,6 +428,7 @@
 
   window.StageEngine = {
     recommendNext,
+    recommendFromLearningState,
     handleCourseResult,
     handlePracticeResult,
     getCurrentStage,
