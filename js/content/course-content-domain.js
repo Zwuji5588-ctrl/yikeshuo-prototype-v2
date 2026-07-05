@@ -20,23 +20,39 @@
   var DOMAIN_VERSION = "1.0.0";
 
   /* ── 模型字段规范（仅用于文档与校验，不强制运行时检查） ──
-   * Course:        courseId / title / description / level / unitIds
-   * Unit:          unitId / courseId / title / order / lessonIds / scenarioId?
-   * Lesson:        lessonId / unitId / title / order / level / goal /
-   *                taskIds / sentenceIds / wordIds / phonemeFocusIds /
-   *                practiceItemIds / readingItemIds?
-   * LessonTask:    taskId / lessonId / taskType / title / instruction /
-   *                expectedAction / completionRule / evidenceRule / order
-   * Sentence:      sentenceId / text / translation / audioKey? /
-   *                phonemeFocusIds? / wordIds?
-   * Word:          wordId / text / translation / partOfSpeech? / level? /
-   *                exampleSentenceIds?
-   * PhonemeFocus:  phonemeId / symbol / label / examples
-   * DialogueLine:  lineId / speaker / text / translation / sentenceId?
-   * PracticeItem:  practiceItemId / lessonId / practiceType / prompt / answer /
-   *                choices? / evidenceRule?
-   * ReadingItem:   readingItemId / title / level / text /
-   *                linkedLessonIds? / wordIds?
+   * Course:          courseId / title / description / level / unitIds
+   * Unit:            unitId / courseId / title / order / lessonIds / scenarioId?
+   * Lesson:          lessonId / unitId / title / order / level / goal /
+   *                  taskIds / sentenceIds / wordIds / phonemeFocusIds /
+   *                  practiceItemIds / readingItemIds?
+   *                  --- Scenario Series Metadata (v1.1) ---
+   *                  seriesId? / seriesOrder? / scenarioId? /
+   *                  coreExpressionIds? / prerequisiteLessonIds? /
+   *                  unlocksLessonIds? / reviewHookIds? / reusedChunkIds?
+   * LessonTask:      taskId / lessonId / taskType / title / instruction /
+   *                  expectedAction / completionRule / evidenceRule / order
+   * Sentence:        sentenceId / text / translation / audioKey? /
+   *                  phonemeFocusIds? / wordIds?
+   * Word:            wordId / text / translation / partOfSpeech? / level? /
+   *                  exampleSentenceIds?
+   * PhonemeFocus:    phonemeId / symbol / label / examples
+   * DialogueLine:    lineId / speaker / text / translation / sentenceId?
+   * PracticeItem:    practiceItemId / lessonId / practiceType / prompt / answer /
+   *                  choices? / evidenceRule?
+   * ReadingItem:     readingItemId / title / level / text /
+   *                  linkedLessonIds? / wordIds?
+   * --- Scenario Series v1.1 ---
+   * ScenarioSeries:  seriesId / title / description / scenarioId / cefrLevel /
+   *                  lessonIds / coreExpressionIds / targetOutcome /
+   *                  estimatedTotalMinutes / order / metadata?
+   * Scenario:        scenarioId / title / description / domain /
+   *                  commonRoles / commonIntents / relatedSeriesIds
+   * Expression:      expressionId / text / translation / usage / cefrLevel /
+   *                  pattern / slots? / exampleSentenceIds /
+   *                  relatedLessonIds / relatedSeriesIds
+   * ReviewHook:      reviewHookId / sourceLessonId / targetExpressionId /
+   *                  targetWordIds / hookType / recommendedContext /
+   *                  difficultyWeight
    */
 
   /* ── PhonemeFocus seed ── */
@@ -189,7 +205,7 @@
     {
       lessonId: "pre-a1-001",
       unitId: "basic-expressions",
-      title: "Hello, I'm... / 咖啡店点单",
+      title: "咖啡店 1：点一杯咖啡",
       order: 1,
       level: "pre-a1",
       goal: "能在咖啡店礼貌地说出 I'd like a coffee, please.",
@@ -199,12 +215,93 @@
       phonemeFocusIds: ["ph_ae", "ph_ai", "ph_iy"],
       practiceItemIds: ["pi_a1_001_listen_choice", "pi_a1_001_substitution"],
       readingItemIds: [],
+      /* Scenario Series Metadata */
+      seriesId: "coffee-shop-a1",
+      seriesOrder: 1,
+      scenarioId: "coffee_shop",
+      coreExpressionIds: ["expr_id_like"],
+      prerequisiteLessonIds: [],
+      unlocksLessonIds: ["pre-a1-002"],
+      reviewHookIds: ["rh_001_id_like_reuse"],
+      reusedChunkIds: [],
+    },
+    {
+      lessonId: "pre-a1-002",
+      unitId: "basic-expressions",
+      title: "咖啡店 2：加糖加奶",
+      order: 2,
+      level: "pre-a1",
+      goal: "能在点单时要求加牛奶或不要糖",
+      taskIds: [],
+      sentenceIds: [],
+      wordIds: [],
+      phonemeFocusIds: [],
+      practiceItemIds: [],
+      readingItemIds: [],
+      /* Scenario Series Metadata — metadata-only lesson */
+      seriesId: "coffee-shop-a1",
+      seriesOrder: 2,
+      scenarioId: "coffee_shop",
+      coreExpressionIds: ["expr_with_milk", "expr_no_sugar"],
+      prerequisiteLessonIds: ["pre-a1-001"],
+      unlocksLessonIds: ["pre-a1-003"],
+      reviewHookIds: [],
+      reusedChunkIds: [],
+      metadataOnly: true,
+    },
+    {
+      lessonId: "pre-a1-003",
+      unitId: "basic-expressions",
+      title: "咖啡店 3：问价格",
+      order: 3,
+      level: "pre-a1",
+      goal: "能在咖啡店询问价格",
+      taskIds: [],
+      sentenceIds: [],
+      wordIds: [],
+      phonemeFocusIds: [],
+      practiceItemIds: [],
+      readingItemIds: [],
+      /* Scenario Series Metadata — metadata-only lesson */
+      seriesId: "coffee-shop-a1",
+      seriesOrder: 3,
+      scenarioId: "coffee_shop",
+      coreExpressionIds: ["expr_how_much"],
+      prerequisiteLessonIds: ["pre-a1-002"],
+      unlocksLessonIds: ["pre-a1-004"],
+      reviewHookIds: [],
+      reusedChunkIds: [],
+      metadataOnly: true,
+    },
+    {
+      lessonId: "pre-a1-004",
+      unitId: "basic-expressions",
+      title: "咖啡店 4：完整点单",
+      order: 4,
+      level: "pre-a1",
+      goal: "能完成完整咖啡店点单对话",
+      taskIds: [],
+      sentenceIds: [],
+      wordIds: [],
+      phonemeFocusIds: [],
+      practiceItemIds: [],
+      readingItemIds: [],
+      /* Scenario Series Metadata — metadata-only lesson */
+      seriesId: "coffee-shop-a1",
+      seriesOrder: 4,
+      scenarioId: "coffee_shop",
+      coreExpressionIds: ["expr_id_like", "expr_with_milk", "expr_how_much", "expr_no_thanks"],
+      prerequisiteLessonIds: ["pre-a1-003"],
+      unlocksLessonIds: [],
+      reviewHookIds: [],
+      reusedChunkIds: ["chunk_hello", "chunk_im"],
+      metadataOnly: true,
     },
     {
       lessonId: "pre-a1-005",
       unitId: "basic-expressions",
       title: "Thank you",
-      order: 2,
+      order: 5,
       level: "pre-a1",
       goal: "能在日常场景中表达感谢",
       taskIds: ["lt_a1_005_intro", "lt_a1_005_listen", "lt_a1_005_speech"],
@@ -218,7 +315,7 @@
       lessonId: "pre-a1-010",
       unitId: "basic-expressions",
       title: "Numbers 1-10",
-      order: 3,
+      order: 6,
       level: "pre-a1",
       goal: "能说出 1-10 的英文数字",
       taskIds: [],
@@ -256,6 +353,154 @@
   /* ── ReadingItem seed（最小占位，留待后续步骤扩展） ── */
   var readingItems = [];
 
+  /* ── Scenario seed (v1.1) ── */
+  var scenarios = [
+    {
+      scenarioId: "coffee_shop",
+      title: "咖啡店",
+      description: "在咖啡店与店员完成点单、加料、询价、结束对话等基础交流。",
+      domain: "daily_life",
+      commonRoles: ["staff", "customer"],
+      commonIntents: ["order_drink", "customize_order", "ask_price", "finish_order"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+  ];
+
+  /* ── Expression seed (v1.1) ──
+   * 核心表达模型。pattern 表示可替换模板，slots 表示可替换槽位。
+   * 严格保证冠词正确：
+   *   coffee     -> a coffee
+   *   tea        -> a tea
+   *   iced coffee -> an iced coffee （禁止 "a iced"）
+   *   water      -> water （禁止 "a water"）
+   */
+  var expressions = [
+    {
+      expressionId: "expr_id_like",
+      text: "I'd like ...",
+      translation: "我想要……",
+      usage: "礼貌点单",
+      cefrLevel: "pre-a1",
+      pattern: "I'd like {article} {item}, please.",
+      slots: [
+        { slotName: "item", values: ["coffee", "tea", "iced coffee", "water"] },
+        { slotName: "article", values: ["a", "an", ""], rule: "auto_by_item" },
+      ],
+      exampleSentenceIds: ["s_id_like_coffee"],
+      relatedLessonIds: ["pre-a1-001", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+      /* 冠词规则明示，验证脚本会检查 */
+      articleRules: {
+        coffee: "a",
+        tea: "a",
+        "iced coffee": "an",
+        water: "",
+      },
+    },
+    {
+      expressionId: "expr_with_milk",
+      text: "With milk, please.",
+      translation: "加牛奶，谢谢。",
+      usage: "加牛奶",
+      cefrLevel: "pre-a1",
+      pattern: "With {topping}, please.",
+      slots: [{ slotName: "topping", values: ["milk", "sugar", "cream"] }],
+      exampleSentenceIds: [],
+      relatedLessonIds: ["pre-a1-002", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      expressionId: "expr_no_sugar",
+      text: "No sugar, please.",
+      translation: "不要糖，谢谢。",
+      usage: "不要糖",
+      cefrLevel: "pre-a1",
+      pattern: "No {topping}, please.",
+      slots: [{ slotName: "topping", values: ["sugar", "ice", "cream"] }],
+      exampleSentenceIds: [],
+      relatedLessonIds: ["pre-a1-002"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      expressionId: "expr_how_much",
+      text: "How much is it?",
+      translation: "多少钱？",
+      usage: "询问价格",
+      cefrLevel: "pre-a1",
+      pattern: "How much is it?",
+      slots: [],
+      exampleSentenceIds: [],
+      relatedLessonIds: ["pre-a1-003", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      expressionId: "expr_no_thanks",
+      text: "No, thanks.",
+      translation: "不了，谢谢。",
+      usage: "结束对话 / 不需要其他东西",
+      cefrLevel: "pre-a1",
+      pattern: "No, thanks.",
+      slots: [],
+      exampleSentenceIds: [],
+      relatedLessonIds: ["pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+  ];
+
+  /* ── ScenarioSeries seed (v1.1) ── */
+  var scenarioSeries = [
+    {
+      seriesId: "coffee-shop-a1",
+      title: "咖啡店点单",
+      description: "学会在咖啡店完成基础点单",
+      scenarioId: "coffee_shop",
+      cefrLevel: "pre-a1",
+      lessonIds: ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004"],
+      coreExpressionIds: ["expr_id_like", "expr_with_milk", "expr_no_sugar", "expr_how_much", "expr_no_thanks"],
+      targetOutcome: "能在咖啡店完成基础点单、加糖加奶、询问价格和结束对话。",
+      estimatedTotalMinutes: 40,
+      order: 1,
+      metadata: {
+        author: "seed",
+        createdAt: "2026-07-05",
+      },
+    },
+  ];
+
+  /* ── ReviewHook seed (v1.1) ──
+   * ReviewHooks 只是内容关系标签，不做调度、不计算 dueReview、不做 review budget。
+   * 调度逻辑属于第 13 步 Memory Scheduling。
+   */
+  var reviewHooks = [
+    {
+      reviewHookId: "rh_001_id_like_reuse",
+      sourceLessonId: "pre-a1-001",
+      targetExpressionId: "expr_id_like",
+      targetWordIds: ["w_coffee", "w_please"],
+      hookType: "expression_reuse",
+      recommendedContext: "coffee_shop",
+      difficultyWeight: 0.3,
+    },
+    {
+      reviewHookId: "rh_002_with_milk_reuse",
+      sourceLessonId: "pre-a1-002",
+      targetExpressionId: "expr_with_milk",
+      targetWordIds: [],
+      hookType: "expression_reuse",
+      recommendedContext: "coffee_shop",
+      difficultyWeight: 0.4,
+    },
+    {
+      reviewHookId: "rh_003_how_much_grammar",
+      sourceLessonId: "pre-a1-003",
+      targetExpressionId: "expr_how_much",
+      targetWordIds: [],
+      hookType: "grammar_pattern",
+      recommendedContext: "coffee_shop",
+      difficultyWeight: 0.5,
+    },
+  ];
+
   /* ── 索引与查询 API ── */
   function indexBy(list, key) {
     var map = {};
@@ -274,6 +519,11 @@
   var phonemeById = indexBy(phonemeFocuses, "phonemeId");
   var practiceItemById = indexBy(practiceItems, "practiceItemId");
   var readingItemById = indexBy(readingItems, "readingItemId");
+  /* v1.1 indices */
+  var scenarioById = indexBy(scenarios, "scenarioId");
+  var seriesById = indexBy(scenarioSeries, "seriesId");
+  var expressionById = indexBy(expressions, "expressionId");
+  var reviewHookById = indexBy(reviewHooks, "reviewHookId");
 
   function getCourse(courseId) { return courseById[courseId] || null; }
   function getUnit(unitId) { return unitById[unitId] || null; }
@@ -284,6 +534,11 @@
   function getPhonemeFocus(phonemeId) { return phonemeById[phonemeId] || null; }
   function getPracticeItem(practiceItemId) { return practiceItemById[practiceItemId] || null; }
   function getReadingItem(readingItemId) { return readingItemById[readingItemId] || null; }
+  /* v1.1 query functions */
+  function getScenario(scenarioId) { return scenarioById[scenarioId] || null; }
+  function getScenarioSeries(seriesId) { return seriesById[seriesId] || null; }
+  function getExpression(expressionId) { return expressionById[expressionId] || null; }
+  function getReviewHook(reviewHookId) { return reviewHookById[reviewHookId] || null; }
 
   function getTasksByLesson(lessonId) {
     return lessonTasks.filter(function (t) { return t.lessonId === lessonId; });
@@ -299,6 +554,19 @@
 
   function getUnitsByCourse(courseId) {
     return units.filter(function (u) { return u.courseId === courseId; });
+  }
+
+  /* v1.1 series query functions */
+  function getLessonsBySeries(seriesId) {
+    return lessons.filter(function (l) { return l.seriesId === seriesId; });
+  }
+
+  function getExpressionsBySeries(seriesId) {
+    return expressions.filter(function (e) { return e.relatedSeriesIds.indexOf(seriesId) !== -1; });
+  }
+
+  function getReviewHooksByLesson(lessonId) {
+    return reviewHooks.filter(function (h) { return h.sourceLessonId === lessonId; });
   }
 
   /* ── 关系完整性校验 ── */
@@ -364,6 +632,78 @@
       }
     }
 
+    /* v1.1: ScenarioSeries relation checks */
+    for (var s = 0; s < scenarioSeries.length; s++) {
+      var series = scenarioSeries[s];
+      var seriesLabel = "series:" + series.seriesId;
+      if (!scenarioById[series.scenarioId]) {
+        errors.push(seriesLabel + " -> scenarioId " + series.scenarioId + " not found");
+      }
+      for (var sl = 0; sl < series.lessonIds.length; sl++) {
+        if (!lessonById[series.lessonIds[sl]]) {
+          errors.push(seriesLabel + ".lessonIds[" + sl + "] -> " + series.lessonIds[sl] + " not found");
+        }
+      }
+      for (var se = 0; se < series.coreExpressionIds.length; se++) {
+        if (!expressionById[series.coreExpressionIds[se]]) {
+          errors.push(seriesLabel + ".coreExpressionIds[" + se + "] -> " + series.coreExpressionIds[se] + " not found");
+        }
+      }
+    }
+
+    /* v1.1: Lesson series metadata relation checks */
+    for (var lm = 0; lm < lessons.length; lm++) {
+      var lsn = lessons[lm];
+      if (!lsn.seriesId) continue;
+      var lsnLabel = "lesson:" + lsn.lessonId;
+      if (!seriesById[lsn.seriesId]) {
+        errors.push(lsnLabel + " -> seriesId " + lsn.seriesId + " not found");
+      }
+      for (var pr = 0; pr < lsn.prerequisiteLessonIds.length; pr++) {
+        if (!lessonById[lsn.prerequisiteLessonIds[pr]]) {
+          errors.push(lsnLabel + ".prerequisiteLessonIds[" + pr + "] -> " + lsn.prerequisiteLessonIds[pr] + " not found");
+        }
+      }
+      for (var ul2 = 0; ul2 < lsn.unlocksLessonIds.length; ul2++) {
+        if (!lessonById[lsn.unlocksLessonIds[ul2]]) {
+          errors.push(lsnLabel + ".unlocksLessonIds[" + ul2 + "] -> " + lsn.unlocksLessonIds[ul2] + " not found");
+        }
+      }
+      for (var ce = 0; ce < lsn.coreExpressionIds.length; ce++) {
+        if (!expressionById[lsn.coreExpressionIds[ce]]) {
+          errors.push(lsnLabel + ".coreExpressionIds[" + ce + "] -> " + lsn.coreExpressionIds[ce] + " not found");
+        }
+      }
+    }
+
+    /* v1.1: Expression relation checks */
+    for (var ex = 0; ex < expressions.length; ex++) {
+      var expr = expressions[ex];
+      var exprLabel = "expression:" + expr.expressionId;
+      for (var erl = 0; erl < expr.relatedLessonIds.length; erl++) {
+        if (!lessonById[expr.relatedLessonIds[erl]]) {
+          errors.push(exprLabel + ".relatedLessonIds[" + erl + "] -> " + expr.relatedLessonIds[erl] + " not found");
+        }
+      }
+      for (var ers = 0; ers < expr.relatedSeriesIds.length; ers++) {
+        if (!seriesById[expr.relatedSeriesIds[ers]]) {
+          errors.push(exprLabel + ".relatedSeriesIds[" + ers + "] -> " + expr.relatedSeriesIds[ers] + " not found");
+        }
+      }
+    }
+
+    /* v1.1: ReviewHook relation checks */
+    for (var rh = 0; rh < reviewHooks.length; rh++) {
+      var hook = reviewHooks[rh];
+      var hookLabel = "reviewHook:" + hook.reviewHookId;
+      if (!lessonById[hook.sourceLessonId]) {
+        errors.push(hookLabel + " -> sourceLessonId " + hook.sourceLessonId + " not found");
+      }
+      if (!expressionById[hook.targetExpressionId]) {
+        errors.push(hookLabel + " -> targetExpressionId " + hook.targetExpressionId + " not found");
+      }
+    }
+
     return { valid: errors.length === 0, errors: errors };
   }
 
@@ -379,6 +719,11 @@
     dialogueLines: dialogueLines,
     practiceItems: practiceItems,
     readingItems: readingItems,
+    /* v1.1 models */
+    scenarios: scenarios,
+    scenarioSeries: scenarioSeries,
+    expressions: expressions,
+    reviewHooks: reviewHooks,
     getCourse: getCourse,
     getUnit: getUnit,
     getLesson: getLesson,
@@ -388,10 +733,19 @@
     getPhonemeFocus: getPhonemeFocus,
     getPracticeItem: getPracticeItem,
     getReadingItem: getReadingItem,
+    /* v1.1 query functions */
+    getScenario: getScenario,
+    getScenarioSeries: getScenarioSeries,
+    getExpression: getExpression,
+    getReviewHook: getReviewHook,
     getTasksByLesson: getTasksByLesson,
     getPracticeItemsByLesson: getPracticeItemsByLesson,
     getLessonsByUnit: getLessonsByUnit,
     getUnitsByCourse: getUnitsByCourse,
+    /* v1.1 series query functions */
+    getLessonsBySeries: getLessonsBySeries,
+    getExpressionsBySeries: getExpressionsBySeries,
+    getReviewHooksByLesson: getReviewHooksByLesson,
     validateRelations: validateRelations,
   };
 

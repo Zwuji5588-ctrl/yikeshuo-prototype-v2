@@ -191,6 +191,8 @@ function contains(haystack, needle) {
     "scripts/verify-verify-all-runner.mjs",
     "scripts/verify-storage-key-compatibility-migration.mjs",
     "scripts/verify-course-content-domain.mjs",
+    "scripts/verify-small-content-seed-framework.mjs",
+    "scripts/verify-content-style-schema-standard.mjs",
   ];
   const bizModFiles = modFiles.filter((l) => {
     const p = l.replace(/^.{1,2}\s+/, "").trim();

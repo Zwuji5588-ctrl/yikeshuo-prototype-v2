@@ -170,6 +170,116 @@ const domain = require("./js/content/course-content-domain.js");
   })();
   check(45, docsChanged.length === 0, `no new docs files (found: ${docsChanged.join(", ")})`);
 
+  /* ═══════════════════════════════════════════════════════════════
+   *  Scenario Series v1.1 Checks (Task Step 12)
+   * ═══════════════════════════════════════════════════════════════ */
+
+  /* ── 1-4. 新模型存在 ── */
+  check(46, Array.isArray(domain.scenarioSeries), "ScenarioSeries model exists (scenarioSeries array)");
+  check(47, Array.isArray(domain.scenarios), "Scenario model exists (scenarios array)");
+  check(48, Array.isArray(domain.expressions), "Expression model exists (expressions array)");
+  check(49, Array.isArray(domain.reviewHooks), "ReviewHooks model exists (reviewHooks array)");
+
+  /* ── 5-6. coffee-shop-a1 系列 ── */
+  const coffeeSeries = domain.getScenarioSeries("coffee-shop-a1");
+  check(50, !!coffeeSeries, "coffee-shop-a1 series exists");
+  check(51, !!(coffeeSeries && coffeeSeries.lessonIds.length === 4), `coffee-shop-a1 contains 4 lessonIds (actual: ${coffeeSeries ? coffeeSeries.lessonIds.length : 0})`);
+
+  /* ── 7-10. 课程存在 ── */
+  const lesson001 = domain.getLesson("pre-a1-001");
+  const lesson002 = domain.getLesson("pre-a1-002");
+  const lesson003 = domain.getLesson("pre-a1-003");
+  const lesson004 = domain.getLesson("pre-a1-004");
+  check(52, !!lesson001, "pre-a1-001 exists");
+  check(53, !!lesson002, "pre-a1-002 exists");
+  check(54, !!lesson003, "pre-a1-003 exists");
+  check(55, !!lesson004, "pre-a1-004 exists");
+
+  /* ── 7. pre-a1-001 仍是当前可运行样例课（有 taskIds） ── */
+  check(56, !!(lesson001 && lesson001.taskIds.length > 0), `pre-a1-001 is runnable sample lesson (taskIds: ${lesson001 ? lesson001.taskIds.length : 0})`);
+
+  /* ── 11. pre-a1-002 / 003 / 004 是 metadata-only lesson ── */
+  check(57, !!(lesson002 && lesson002.metadataOnly === true), "pre-a1-002 is metadata-only lesson");
+  check(58, !!(lesson003 && lesson003.metadataOnly === true), "pre-a1-003 is metadata-only lesson");
+  check(59, !!(lesson004 && lesson004.metadataOnly === true), "pre-a1-004 is metadata-only lesson");
+
+  /* ── 12. 没有为 pre-a1-002 / 003 / 004 生成完整 18 微任务 ── */
+  check(60, !!(lesson002 && lesson002.taskIds.length === 0), `pre-a1-002 has no tasks (actual: ${lesson002 ? lesson002.taskIds.length : "?"})`);
+  check(61, !!(lesson003 && lesson003.taskIds.length === 0), `pre-a1-003 has no tasks (actual: ${lesson003 ? lesson003.taskIds.length : "?"})`);
+  check(62, !!(lesson004 && lesson004.taskIds.length === 0), `pre-a1-004 has no tasks (actual: ${lesson004 ? lesson004.taskIds.length : "?"})`);
+
+  /* ── 13-16. 系列课程元数据 ── */
+  const seriesLessons = [lesson001, lesson002, lesson003, lesson004].filter(Boolean);
+  check(63, seriesLessons.every((l) => typeof l.seriesId === "string"), "all series lessons have seriesId");
+  check(64, seriesLessons.every((l) => typeof l.seriesOrder === "number"), "all series lessons have seriesOrder");
+  check(65, seriesLessons.every((l) => typeof l.scenarioId === "string"), "all series lessons have scenarioId");
+  check(66, seriesLessons.every((l) => Array.isArray(l.coreExpressionIds) && l.coreExpressionIds.length > 0), "all series lessons have coreExpressionIds");
+
+  /* ── 17-23. prerequisite / unlocks 关系 ── */
+  check(67, !!(lesson001 && lesson001.unlocksLessonIds.includes("pre-a1-002")), "pre-a1-001 unlocks pre-a1-002");
+  check(68, !!(lesson002 && lesson002.prerequisiteLessonIds.includes("pre-a1-001")), "pre-a1-002 prerequisite includes pre-a1-001");
+  check(69, !!(lesson002 && lesson002.unlocksLessonIds.includes("pre-a1-003")), "pre-a1-002 unlocks pre-a1-003");
+  check(70, !!(lesson003 && lesson003.prerequisiteLessonIds.includes("pre-a1-002")), "pre-a1-003 prerequisite includes pre-a1-002");
+  check(71, !!(lesson003 && lesson003.unlocksLessonIds.includes("pre-a1-004")), "pre-a1-003 unlocks pre-a1-004");
+  check(72, !!(lesson004 && lesson004.prerequisiteLessonIds.includes("pre-a1-003")), "pre-a1-004 prerequisite includes pre-a1-003");
+
+  /* ── 24-26. Scenario coffee_shop ── */
+  const coffeeScenario = domain.getScenario("coffee_shop");
+  check(73, !!coffeeScenario, "Scenario coffee_shop exists");
+  check(74, !!(coffeeScenario && coffeeScenario.commonRoles.includes("staff") && coffeeScenario.commonRoles.includes("customer")), "Scenario coffee_shop contains staff / customer roles");
+  check(75, !!(coffeeScenario && ["order_drink", "customize_order", "ask_price", "finish_order"].every((i) => coffeeScenario.commonIntents.includes(i))), "Scenario coffee_shop contains order_drink / customize_order / ask_price / finish_order");
+
+  /* ── 27-31. Expression 存在 ── */
+  const exprIdLike = domain.getExpression("expr_id_like");
+  const exprWithMilk = domain.getExpression("expr_with_milk");
+  const exprNoSugar = domain.getExpression("expr_no_sugar");
+  const exprHowMuch = domain.getExpression("expr_how_much");
+  const exprNoThanks = domain.getExpression("expr_no_thanks");
+  check(76, !!(exprIdLike && exprIdLike.text.includes("I'd like")), "Expression 'I'd like ...' exists");
+  check(77, !!(exprWithMilk && exprWithMilk.text.includes("With milk")), "Expression 'With milk, please.' exists");
+  check(78, !!(exprNoSugar && exprNoSugar.text.includes("No sugar")), "Expression 'No sugar, please.' exists");
+  check(79, !!(exprHowMuch && exprHowMuch.text.includes("How much")), "Expression 'How much is it?' exists");
+  check(80, !!(exprNoThanks && exprNoThanks.text.includes("No, thanks")), "Expression 'No, thanks.' exists");
+
+  /* ── 32-35. 冠词语法检查 ── */
+  check(81, !!(exprIdLike && exprIdLike.articleRules && exprIdLike.articleRules["iced coffee"] === "an"), "iced coffee uses 'an' (I'd like an iced coffee, please.)");
+  check(82, !!(exprIdLike && exprIdLike.articleRules && exprIdLike.articleRules.water === ""), "water uses no article (I'd like water, please.)");
+  check(83, !domainSrc.includes("I'd like a iced coffee"), "forbidden: 'I'd like a iced coffee' does not appear");
+  check(84, !domainSrc.includes("I'd like a water"), "forbidden: 'I'd like a water' does not appear");
+
+  /* ── 36. ReviewHooks 只是内容标签，不实现调度 ── */
+  const hasScheduling = domain.reviewHooks.some((h) => h.dueReview !== undefined || h.reviewBudget !== undefined || h.leitnerBox !== undefined || h.sm2 !== undefined || h.fsrs !== undefined);
+  check(85, !hasScheduling, "ReviewHooks are content tags only, no scheduling fields (dueReview/reviewBudget/leitnerBox/sm2/fsrs)");
+
+  /* ── 37-39. 不新增 Memory Scheduling / Curriculum-aware Reinforcement / Cross-Lesson Recall ── */
+  check(86, !/MemoryScheduling|LeitnerScheduler|SM2Scheduler|FSRSScheduler/.test(domainSrc), "no Memory Scheduling added");
+  check(87, !/CurriculumReinforcement|CurriculumAwareReinforcement/.test(domainSrc), "no Curriculum-aware Reinforcement added");
+  check(88, !/CrossLessonRecall|RecallNetwork/.test(domainSrc), "no Cross-Lesson Recall added");
+
+  /* ── 40-41. 不新增 Engine ── */
+  check(89, newEngines.length === 0, `no new engine files (unexpected: ${newEngines.join(", ")})`);
+  check(90, !/EvidenceEngine|EventEngine|AnalyticsEngine/.test(domainSrc), "no new EvidenceEngine / EventEngine / AnalyticsEngine");
+
+  /* ── 42-43. 不改 4 Tab / 不恢复学习 Tab ── */
+  check(91, unchangedViaGit("app.js"), "app.js unchanged (4 Tab preserved)");
+  check(92, unchangedViaGit("index.html"), "index.html unchanged (no 学习 Tab restored)");
+
+  /* ── 44-47. 不新增 docs / 不接真实 ASR AI 后端 / 不改 18 微任务 / 不改 UI ── */
+  check(93, docsChanged.length === 0, `no new docs files (found: ${docsChanged.join(", ")})`);
+  check(94, !/navigator\.mediaDevices|getUserMedia|SpeechRecognition|MediaRecorder|api\.openai\.com|api\.anthropic\.com/.test(domainSrc), "no real ASR / AI / backend in domain");
+  check(95, unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 18 microtasks unchanged");
+  check(96, unchangedViaGit("styles.css"), "styles.css unchanged (no UI changes)");
+
+  /* ── 48. verify-all 仍能通过（运行 verify-architecture-verification-guard 作为代表） ── */
+  let verifyAllStillOk = false;
+  try {
+    const out = execFileSync("node", ["scripts/verify-architecture-verification-guard.mjs"], { cwd: ROOT, encoding: "utf8" });
+    verifyAllStillOk = out.includes("All architecture verification guard checks passed");
+  } catch (e) {
+    verifyAllStillOk = false;
+  }
+  check(97, verifyAllStillOk, "Architecture Verification Guard still passes (verify-all compatibility)");
+
   /* ── 输出 ── */
   passed.forEach((l) => console.log(l));
   failed.forEach((l) => console.log(l));
