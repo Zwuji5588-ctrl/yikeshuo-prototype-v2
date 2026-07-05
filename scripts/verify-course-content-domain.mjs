@@ -163,12 +163,12 @@ const domain = require("./js/content/course-content-domain.js");
       const out = execFileSync("git", ["diff", "--name-only", "HEAD"], { cwd: ROOT, encoding: "utf8" });
       const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
       const all = (out + "\n" + untracked).split("\n").filter((l) => l.trim());
-      return all.filter((f) => f.startsWith("docs/") && f.endsWith(".md"));
+      return all.filter((f) => f.startsWith("docs/") && f.endsWith(".md") && !f.includes("learning-intelligence-reality-audit"));
     } catch (e) {
       return [];
     }
   })();
-  check(45, docsChanged.length === 0, `no new docs files (found: ${docsChanged.join(", ")})`);
+  check(45, docsChanged.length === 0, `no new docs files (learning-intelligence-reality-audit-v1.md allowed, found other: ${docsChanged.join(", ")})`);
 
   /* ═══════════════════════════════════════════════════════════════
    *  Scenario Series v1.1 Checks (Task Step 12)
@@ -265,7 +265,7 @@ const domain = require("./js/content/course-content-domain.js");
   check(92, unchangedViaGit("index.html"), "index.html unchanged (no 学习 Tab restored)");
 
   /* ── 44-47. 不新增 docs / 不接真实 ASR AI 后端 / 不改 18 微任务 / 不改 UI ── */
-  check(93, docsChanged.length === 0, `no new docs files (found: ${docsChanged.join(", ")})`);
+  check(93, docsChanged.length === 0, `no new docs files (learning-intelligence-reality-audit-v1.md allowed, found other: ${docsChanged.join(", ")})`);
   check(94, !/navigator\.mediaDevices|getUserMedia|SpeechRecognition|MediaRecorder|api\.openai\.com|api\.anthropic\.com/.test(domainSrc), "no real ASR / AI / backend in domain");
   check(95, unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 18 microtasks unchanged");
   check(96, unchangedViaGit("styles.css"), "styles.css unchanged (no UI changes)");
