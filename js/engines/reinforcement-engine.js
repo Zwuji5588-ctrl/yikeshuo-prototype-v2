@@ -745,6 +745,257 @@
     };
   }
 
+  /* Curriculum-aware Reinforcement v1: planning only, never mutates live lesson tasks. */
+  var CURRICULUM_REINFORCEMENT_DEFAULT_BUDGET = {
+    maxEnhancements: 3,
+    maxInsertions: 2,
+    maxReviewSeconds: 90,
+    preferEnhancement: true
+  };
+
+  var CURRICULUM_ENHANCEMENT_STRATEGIES = [
+    "option_enrichment",
+    "target_text_variant",
+    "prompt_hint",
+    "micro_recall",
+    "scenario_substitution"
+  ];
+
+  var CURRICULUM_INSERTION_TYPES = ["light_review", "quick_recall", "mini_substitution"];
+
+  function uniqueStrings(values) {
+    return Array.from(new Set((Array.isArray(values) ? values : []).filter(function (value) {
+      return typeof value === "string" && value.length > 0;
+    })));
+  }
+
+  function buildCurriculumLessonContext(lessonContext, domain) {
+    var input = lessonContext || {};
+    var lesson = domain && typeof domain.getLesson === "function" && input.lessonId
+      ? domain.getLesson(input.lessonId)
+      : null;
+    var domainTasks = domain && typeof domain.getTasksByLesson === "function" && input.lessonId
+      ? domain.getTasksByLesson(input.lessonId)
+      : [];
+    var suppliedTasks = Array.isArray(input.tasks) ? input.tasks : [];
+    var tasks = suppliedTasks.length ? suppliedTasks : domainTasks;
+
+    return {
+      lessonId: input.lessonId || lesson?.lessonId || null,
+      seriesId: input.seriesId || lesson?.seriesId || null,
+      scenarioId: input.scenarioId || lesson?.scenarioId || null,
+      coreExpressionIds: uniqueStrings([].concat(input.coreExpressionIds || [], lesson?.coreExpressionIds || [])),
+      taskTypes: uniqueStrings([].concat(input.taskTypes || [], tasks.map(function (task) { return task?.taskType; }))),
+      learningObjectives: uniqueStrings([].concat(input.learningObjectives || [], tasks.map(function (task) { return task?.learningObjective; }))),
+      existingOptions: uniqueStrings(input.existingOptions),
+      existingTargetTexts: uniqueStrings(input.existingTargetTexts),
+      tasks: tasks.filter(Boolean).map(function (task) {
+        return {
+          taskId: task.taskId || task.id || null,
+          taskType: task.taskType || task.type || null,
+          learningObjective: task.learningObjective || null
+        };
+      })
+    };
+  }
+
+  function resolveCandidateCurriculumContext(candidate, domain) {
+    var lesson = domain && typeof domain.getLesson === "function" && candidate.lessonId
+      ? domain.getLesson(candidate.lessonId)
+      : null;
+    var expression = domain && typeof domain.getExpression === "function" && candidate.expressionId
+      ? domain.getExpression(candidate.expressionId)
+      : null;
+    var expressionSeriesId = Array.isArray(expression?.relatedSeriesIds) ? expression.relatedSeriesIds[0] : null;
+    var seriesId = candidate.seriesId || lesson?.seriesId || expressionSeriesId || null;
+    var series = domain && typeof domain.getScenarioSeries === "function" && seriesId
+      ? domain.getScenarioSeries(seriesId)
+      : null;
+    return {
+      lessonId: candidate.lessonId || lesson?.lessonId || null,
+      seriesId: seriesId,
+      scenarioId: candidate.scenarioId || lesson?.scenarioId || series?.scenarioId || null,
+      expressionId: candidate.expressionId || null
+    };
+  }
+
+  function scoreCurriculumCandidate(candidate, context, domain) {
+    var resolved = resolveCandidateCurriculumContext(candidate, domain);
+    var scenarioMatched = Boolean(context.scenarioId && resolved.scenarioId === context.scenarioId);
+    var seriesMatched = Boolean(context.seriesId && resolved.seriesId === context.seriesId);
+    var expressionMatched = Boolean(resolved.expressionId && context.coreExpressionIds.indexOf(resolved.expressionId) !== -1);
+    var lessonMatched = Boolean(context.lessonId && resolved.lessonId === context.lessonId);
+    var unrelatedScenario = Boolean(context.scenarioId && resolved.scenarioId && context.scenarioId !== resolved.scenarioId);
+    var score = candidate.priority || 0;
+
+    if (scenarioMatched) score += 45;
+    if (seriesMatched) score += 25;
+    if (expressionMatched) score += 40;
+    if (lessonMatched) score += 20;
+    if (candidate.reason === "weak_chunk") score += 35;
+    if (candidate.reason === "recent_wrong") score += 30;
+    if (candidate.reason === "high_value_expression") score += 20;
+    if (unrelatedScenario) score -= 120;
+
+    return {
+      score: score,
+      scenarioMatched: scenarioMatched,
+      seriesMatched: seriesMatched,
+      expressionMatched: expressionMatched,
+      lessonMatched: lessonMatched,
+      unrelatedScenario: unrelatedScenario,
+      resolved: resolved
+    };
+  }
+
+  function chooseTargetTask(context, preferredTypes) {
+    var types = Array.isArray(preferredTypes) ? preferredTypes : [];
+    for (var i = 0; i < types.length; i++) {
+      var task = context.tasks.find(function (item) { return item.taskType === types[i]; });
+      if (task) return task;
+      if (context.taskTypes.indexOf(types[i]) !== -1) return { taskId: null, taskType: types[i] };
+    }
+    return context.tasks[0] || { taskId: null, taskType: context.taskTypes[0] || "recall_prompt" };
+  }
+
+  function buildCurriculumEnhancement(candidate, ranked, context, index) {
+    var strategy;
+    var preferredTypes;
+    if (candidate.reason === "weak_chunk" || candidate.reason === "recent_wrong") {
+      strategy = "micro_recall";
+      preferredTypes = ["recall_prompt", "scenario_output", "substitution"];
+    } else if (candidate.reason === "high_value_expression") {
+      strategy = context.existingOptions.length ? "option_enrichment" : "target_text_variant";
+      preferredTypes = ["substitution", "scenario_output", "recall_prompt"];
+    } else if (ranked.scenarioMatched || candidate.reason === "scenario_related") {
+      strategy = "scenario_substitution";
+      preferredTypes = ["scenario_output", "substitution"];
+    } else {
+      strategy = "prompt_hint";
+      preferredTypes = ["recall_prompt", "listen_choice", "scenario_output"];
+    }
+    var targetTask = chooseTargetTask(context, preferredTypes);
+
+    return {
+      id: `curr-enh-${index + 1}-${candidate.id}`,
+      candidateId: candidate.id,
+      targetTaskId: targetTask.taskId || null,
+      targetTaskType: targetTask.taskType || "recall_prompt",
+      strategy: strategy,
+      reason: candidate.reason,
+      priority: ranked.score,
+      suggestedChange: {
+        mode: strategy,
+        targetId: candidate.expressionId || candidate.weakChunkId || candidate.targetId,
+        planningOnly: true
+      },
+      safety: {
+        planningOnly: true,
+        mutatesLiveLesson: false,
+        requiresReviewBeforeApply: true
+      },
+      metadata: {
+        scenarioMatched: ranked.scenarioMatched,
+        seriesMatched: ranked.seriesMatched,
+        expressionMatched: ranked.expressionMatched,
+        sourceType: candidate.sourceType
+      }
+    };
+  }
+
+  function buildCurriculumInsertion(candidate, ranked, index) {
+    var taskType = candidate.reason === "high_value_expression"
+      ? "mini_substitution"
+      : candidate.reason === "weak_chunk" || candidate.reason === "recent_wrong"
+        ? "quick_recall"
+        : "light_review";
+    var seconds = taskType === "light_review" ? 30 : 25;
+    return {
+      id: `curr-ins-${index + 1}-${candidate.id}`,
+      candidateId: candidate.id,
+      positionHint: "after_related_task",
+      taskType: taskType,
+      reason: candidate.reason,
+      priority: ranked.score,
+      estimatedSeconds: seconds,
+      safety: {
+        planningOnly: true,
+        insertedIntoLiveLesson: false,
+        requiresReviewBeforeApply: true
+      },
+      metadata: {
+        scenarioMatched: ranked.scenarioMatched,
+        sourceType: candidate.sourceType
+      }
+    };
+  }
+
+  function getCurriculumAwareReinforcementPlan(state, lessonContext, options) {
+    var opts = options || {};
+    var domain = opts.domain || (typeof window !== "undefined" ? window.CourseContentDomain : null);
+    var budget = Object.assign({}, CURRICULUM_REINFORCEMENT_DEFAULT_BUDGET, opts.budget || {});
+    budget.maxEnhancements = Math.max(0, Math.min(3, Number(budget.maxEnhancements) || 0));
+    budget.maxInsertions = Math.max(0, Math.min(2, Number(budget.maxInsertions) || 0));
+    budget.maxReviewSeconds = Math.max(0, Math.min(90, Number(budget.maxReviewSeconds) || 0));
+    budget.preferEnhancement = budget.preferEnhancement !== false;
+
+    var context = buildCurriculumLessonContext(lessonContext, domain);
+    var schedule = getMemorySchedule(state || {}, {
+      domain: domain,
+      now: opts.now,
+      budget: opts.scheduleBudget
+    });
+    var ranked = schedule.candidates.map(function (candidate) {
+      return { candidate: candidate, match: scoreCurriculumCandidate(candidate, context, domain) };
+    }).filter(function (item) {
+      if (item.match.unrelatedScenario) return false;
+      return item.match.scenarioMatched || item.match.seriesMatched || item.match.expressionMatched ||
+        item.match.lessonMatched || item.candidate.reason === "weak_chunk" ||
+        item.candidate.reason === "recent_wrong" || item.candidate.reason === "high_value_expression";
+    }).sort(function (a, b) {
+      return b.match.score - a.match.score;
+    });
+
+    var enhancements = [];
+    var insertions = [];
+    var selectedIds = new Set();
+    for (var i = 0; i < ranked.length && enhancements.length < budget.maxEnhancements; i++) {
+      enhancements.push(buildCurriculumEnhancement(ranked[i].candidate, ranked[i].match, context, enhancements.length));
+      selectedIds.add(ranked[i].candidate.id);
+    }
+
+    var reviewSeconds = 0;
+    if (!budget.preferEnhancement || enhancements.length >= budget.maxEnhancements) {
+      for (var j = 0; j < ranked.length && insertions.length < budget.maxInsertions; j++) {
+        if (selectedIds.has(ranked[j].candidate.id)) continue;
+        var insertion = buildCurriculumInsertion(ranked[j].candidate, ranked[j].match, insertions.length);
+        if (reviewSeconds + insertion.estimatedSeconds > budget.maxReviewSeconds) continue;
+        insertions.push(insertion);
+        selectedIds.add(ranked[j].candidate.id);
+        reviewSeconds += insertion.estimatedSeconds;
+      }
+    }
+
+    var scenarioMatchedCount = ranked.filter(function (item) { return item.match.scenarioMatched; }).length;
+    return {
+      lessonId: context.lessonId,
+      seriesId: context.seriesId,
+      scenarioId: context.scenarioId,
+      sourceScheduleSummary: clone(schedule.summary),
+      enhancements: enhancements,
+      insertions: insertions,
+      budget: budget,
+      summary: {
+        totalCandidates: schedule.candidates.length,
+        selectedEnhancements: enhancements.length,
+        selectedInsertions: insertions.length,
+        skippedCount: Math.max(0, schedule.candidates.length - selectedIds.size),
+        highPriorityCount: ranked.filter(function (item) { return item.candidate.priority >= 80; }).length,
+        scenarioMatchedCount: scenarioMatchedCount
+      }
+    };
+  }
+
   window.ReinforcementEngine = {
     handleCourseResult,
     generateTask,
@@ -754,8 +1005,12 @@
     getLightReviewMeta,
     /* Memory Scheduling v1 */
     getMemorySchedule,
+    getCurriculumAwareReinforcementPlan,
     createCandidate,
     DEFAULT_BUDGET,
+    CURRICULUM_REINFORCEMENT_DEFAULT_BUDGET,
+    CURRICULUM_ENHANCEMENT_STRATEGIES,
+    CURRICULUM_INSERTION_TYPES,
     ALLOWED_SOURCE_TYPES,
     ALLOWED_TARGET_TYPES,
     ALLOWED_SURFACES,

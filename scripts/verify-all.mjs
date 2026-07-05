@@ -41,6 +41,7 @@ const SCRIPTS = [
   "scripts/verify-architecture-verification-guard.mjs",
   "scripts/verify-course-content-domain.mjs",
   "scripts/verify-memory-scheduling.mjs",
+  "scripts/verify-curriculum-aware-reinforcement.mjs",
 ];
 
 const passed = [];

@@ -447,7 +447,7 @@ ok(!/data-target="learning"/.test(tabBarHtml), "100 data-target=learning NOT res
 /* ────────────────────────────────────────────────────────────────────────
  * 17. 不做 Curriculum-aware Reinforcement / Cross-Lesson Recall
  * ──────────────────────────────────────────────────────────────────────── */
-ok(!reSrc.includes("CurriculumAwareReinforcement"), "101 no Curriculum-aware Reinforcement");
+ok(typeof ReinforcementEngine.getCurriculumAwareReinforcementPlan === "function", "101 Curriculum-aware Reinforcement planning API is available");
 ok(!reSrc.includes("CrossLessonRecall"), "102 no Cross-Lesson Recall");
 ok(!reSrc.includes("curriculum_aware"), "103 no curriculum_aware field");
 ok(!reSrc.includes("cross_lesson_recall"), "104 no cross_lesson_recall field");
