@@ -155,12 +155,12 @@ function contains(haystack, needle) {
   const newImage = newFiles.some((l) => /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(l));
   const newAudio = newFiles.some((l) => /\.(mp3|wav|aac|m4a|ogg)$/i.test(l));
   const newFont = newFiles.some((l) => /\.(woff|woff2|ttf|otf)$/i.test(l));
-  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs"));
+  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs"));
 
   check(70, !newImage, "no new image files");
   check(71, !newAudio, "no new audio files");
   check(72, !newFont, "no new font files");
-  check(73, !newBizJs, "no new business JS files (course-content-domain.js and verify-memory-scheduling.mjs allowed)");
+  check(73, !newBizJs, "no new business JS files (course-content-domain.js, verify-memory-scheduling.mjs, flutter-ready-model-contract.js, verify-flutter-ready-model-extraction.mjs allowed)");
 
   /* ── 15. Roadmap 文档与验证脚本存在且被 git 跟踪（跨任务兼容） ──
    * 后续任务（Home Learning State / Practice / Reading 等）会持续新增文件，
@@ -208,7 +208,9 @@ function contains(haystack, needle) {
     "scripts/verify-lesson-completion-pipeline.mjs",
     "scripts/verify-lesson-session-ux-polish.mjs",
     "scripts/verify-lesson-session-shell.mjs",
+    "scripts/verify-flutter-ready-model-extraction.mjs",
     "js/engines/reinforcement-engine.js",
+    "js/flutter/flutter-ready-model-contract.js",
   ];
   const bizModFiles = modFiles.filter((l) => {
     const p = l.replace(/^.{1,2}\s+/, "").trim();

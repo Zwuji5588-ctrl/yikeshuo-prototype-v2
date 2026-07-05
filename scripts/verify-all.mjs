@@ -45,6 +45,7 @@ const SCRIPTS = [
   "scripts/verify-cross-lesson-recall-network.mjs",
   "scripts/verify-practice-resource-pool-binding.mjs",
   "scripts/verify-mock-capability-boundary.mjs",
+  "scripts/verify-flutter-ready-model-extraction.mjs",
 ];
 
 const passed = [];
