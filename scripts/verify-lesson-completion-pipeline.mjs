@@ -271,7 +271,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     const [p, label] = systemPaths[i];
     check(num, unchangedViaGit(p), label);
   }
-  check(73, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && unchangedViaGit("js/engines/reinforcement-engine.js"), "Learning engines unchanged (learning-state.js allowed for evidence events)");
+  const reSrcPipeline = readFile("js/engines/reinforcement-engine.js");
+  check(73, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && reSrcPipeline.includes("getMemorySchedule") && reSrcPipeline.includes("handleCourseResult") && reSrcPipeline.includes("createLightReviewTask") && reSrcPipeline.includes("generateTask"), "Learning engines unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)");
 
   /* ── 15. app.js 未修改 ── */
   check(75, unchangedViaGit("app.js"), "app.js unchanged");

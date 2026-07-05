@@ -168,7 +168,8 @@ async function run() {
   check("62. Integration files contain no credential fields", !/api[_-]?key|apiKey|apiSecret|secretKey|privateKey/.test(combinedSource));
   check("63. Integration files do not import app.js", !/require\([^)]*app\.js|from\s+["'][^"']*app\.js/.test(combinedSource));
   check("64. app.js / styles.css / index.html are unchanged", unchanged(["app.js", "styles.css", "index.html"]));
-  check("65. Learning engines are unchanged (learning-state.js allowed for evidence events)", unchanged(["js/engines/stage-engine.js", "js/engines/course-engine.js", "js/engines/assessment-engine.js", "js/engines/practice-engine.js", "js/engines/reinforcement-engine.js", "js/data/mvp-learning-data.js"]));
+  const reSrcIntegration = source("js/engines/reinforcement-engine.js");
+  check("65. Learning engines are unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)", unchanged(["js/engines/stage-engine.js", "js/engines/course-engine.js", "js/engines/assessment-engine.js", "js/engines/practice-engine.js", "js/data/mvp-learning-data.js"]) && reSrcIntegration.includes("getMemorySchedule") && reSrcIntegration.includes("handleCourseResult") && reSrcIntegration.includes("createLightReviewTask") && reSrcIntegration.includes("generateTask"));
   check("66. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/course-content-v1.js"]));
   check("67. Seven-Step Lesson Runner is unchanged", unchanged(["js/runners"]));
   check("68. Speech Capability System is unchanged", unchanged(["js/speech"]));

@@ -219,7 +219,8 @@ function unchangedViaGit(rel) {
   const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");
   check(99, shellSrc.includes("recordEvidenceEvent"), "LessonSessionShell source modified for learning evidence events (recordEvidenceEvent found)");
 
-  /* ── 20. 业务系统未修改（learning-state.js 允许修改以支持证据事件）── */
+  /* ── 20. 业务系统未修改（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）── */
+  const reSrcPack = readFile("js/engines/reinforcement-engine.js");
   check(100,
     unchangedViaGit("js/data/course-content-v1.js") &&
     unchangedViaGit("js/runners/seven-step-lesson-runner.js") &&
@@ -234,8 +235,8 @@ function unchangedViaGit(rel) {
     unchangedViaGit("js/engines/course-engine.js") &&
     unchangedViaGit("js/engines/assessment-engine.js") &&
     unchangedViaGit("js/engines/practice-engine.js") &&
-    unchangedViaGit("js/engines/reinforcement-engine.js"),
-    "business system sources unchanged");
+    reSrcPack.includes("getMemorySchedule") && reSrcPack.includes("handleCourseResult") && reSrcPack.includes("createLightReviewTask") && reSrcPack.includes("generateTask"),
+    "business system sources unchanged (reinforcement-engine.js allowed for Memory Scheduling v1, must preserve APIs + add getMemorySchedule)");
 
   /* ── 21. 存储开关 ── */
   check(101, !contains(js, "localStorage"), "no default localStorage");

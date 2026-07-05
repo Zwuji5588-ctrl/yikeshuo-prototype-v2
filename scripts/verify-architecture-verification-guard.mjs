@@ -185,12 +185,14 @@ function listJsFiles(dirRel) {
   check(55, !/EventEngine/.test(allJsSources), "no EventEngine created");
   check(56, !/AnalyticsEngine/.test(allJsSources), "no AnalyticsEngine created");
 
-  // 现有 learning engines 未修改（learning-state.js 允许修改以支持证据事件）
+  // 现有 learning engines 未修改（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）
   check(57, unchangedViaGit("js/engines/stage-engine.js"), "StageEngine unchanged");
   check(58, unchangedViaGit("js/engines/course-engine.js"), "CourseEngine unchanged");
   check(59, unchangedViaGit("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
   check(60, unchangedViaGit("js/engines/practice-engine.js"), "PracticeEngine unchanged");
-  check(61, unchangedViaGit("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
+  // ReinforcementEngine 允许修改以支持 Memory Scheduling v1，但必须保留既有 API 且新增 getMemorySchedule
+  const reinforcementSrc = readFile("js/engines/reinforcement-engine.js");
+  check(61, reinforcementSrc.includes("getMemorySchedule") && reinforcementSrc.includes("handleCourseResult") && reinforcementSrc.includes("createLightReviewTask") && reinforcementSrc.includes("generateTask"), "ReinforcementEngine modified only for Memory Scheduling v1 (preserves existing APIs + adds getMemorySchedule)");
   check(62, unchangedViaGit("js/data/mvp-learning-data.js"), "mvp-learning-data.js unchanged");
 
   /* ──────────────────────────────────────────────────────────────

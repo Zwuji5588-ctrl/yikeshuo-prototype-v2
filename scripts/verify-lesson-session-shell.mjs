@@ -231,7 +231,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     const ok = unchangedViaGit(p);
     check(num, ok, label);
   }
-  check(58, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && unchangedViaGit("js/engines/reinforcement-engine.js"), "Learning engines source unchanged (learning-state.js allowed for evidence events)");
+  const reSrcShell = readFile("js/engines/reinforcement-engine.js");
+  check(58, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && reSrcShell.includes("getMemorySchedule") && reSrcShell.includes("handleCourseResult") && reSrcShell.includes("createLightReviewTask") && reSrcShell.includes("generateTask"), "Learning engines source unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)");
 
   /* ── 14. 既有验证脚本本身未被修改（部分脚本允许修改以支持证据事件，但必须仍然通过）── */
   const modifiedVerifyScripts = [

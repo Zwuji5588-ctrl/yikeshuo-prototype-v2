@@ -40,6 +40,7 @@ const SCRIPTS = [
   "scripts/verify-app-feature-completion-roadmap.mjs",
   "scripts/verify-architecture-verification-guard.mjs",
   "scripts/verify-course-content-domain.mjs",
+  "scripts/verify-memory-scheduling.mjs",
 ];
 
 const passed = [];

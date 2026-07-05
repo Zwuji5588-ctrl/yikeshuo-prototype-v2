@@ -272,5 +272,493 @@
     return chunkId ? LIGHT_REVIEW_META[chunkId] || null : null;
   }
 
-  window.ReinforcementEngine = { handleCourseResult, generateTask, getPendingTask, resolveTask, createLightReviewTask, getLightReviewMeta };
+  /* ── Memory Scheduling v1（第 13 步）──────────────────────────────────
+   * 目标：在 ReinforcementEngine 内建立 Memory Scheduling 能力。
+   * - 从 LearningState / Evidence Events 中读取学习事实
+   * - 从 weakChunks / pendingRescuePacks 中读取弱点
+   * - 从 Course Content Domain 中读取 reviewHooks / expressions / lessons / series
+   * - 生成 review candidates，每个 candidate 包含 priority / reason / suggestedSurface
+   * - 输出 budget / summary
+   *
+   * 注意：本能力只输出"该复习什么"的候选项，不插入课程、不改 UI、不实现完整 FSRS。
+   * Leitner / SM-2 / FSRS 字段只做预留，不做真实计算。
+   */
+  var ALLOWED_SOURCE_TYPES = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson"];
+  var ALLOWED_TARGET_TYPES = ["expression", "word", "grammar_pattern", "scenario", "phoneme", "microtask_skill"];
+  var ALLOWED_SURFACES = ["practice", "in_lesson", "light_review"];
+  var ALLOWED_REASONS = [
+    "recent_wrong",
+    "weak_chunk",
+    "due_review",
+    "high_value_expression",
+    "scenario_related",
+    "review_hook",
+    "not_due"
+  ];
+
+  var DEFAULT_BUDGET = {
+    maxPracticeItems: 5,
+    maxInLessonItems: 2,
+    maxLightReviewItems: 3
+  };
+
+  // chunkId → 推荐 lessonId 映射（与 LIGHT_REVIEW_META 保持一致）
+  var CHUNK_LESSON_MAP = {
+    chunk_im: "pre-a1-001",
+    chunk_nice_to_meet_you: "pre-a1-002",
+    chunk_i_like: "pre-a1-003",
+    chunk_i_want: "pre-a1-004",
+    chunk_thank_you: "pre-a1-005"
+  };
+
+  function clone(obj) {
+    return obj ? JSON.parse(JSON.stringify(obj)) : obj;
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function isDue(dueAt, now) {
+    if (!dueAt || typeof dueAt !== "string") return false;
+    var t = Date.parse(dueAt);
+    if (Number.isNaN(t)) return false;
+    return t <= now.getTime();
+  }
+
+  // 创建 candidate（带字段校验与默认值）
+  function createCandidate(spec) {
+    if (!spec || typeof spec !== "object") return null;
+    var sourceType = spec.sourceType;
+    var targetType = spec.targetType;
+    var reason = spec.reason;
+    var suggestedSurface = spec.suggestedSurface;
+    if (ALLOWED_SOURCE_TYPES.indexOf(sourceType) === -1) return null;
+    if (ALLOWED_TARGET_TYPES.indexOf(targetType) === -1) return null;
+    if (ALLOWED_REASONS.indexOf(reason) === -1) return null;
+    if (ALLOWED_SURFACES.indexOf(suggestedSurface) === -1) return null;
+
+    var id = spec.id || `cand-${sourceType}-${targetType}-${spec.sourceId || "x"}-${spec.targetId || "x"}-${Date.now()}`;
+    return {
+      id: id,
+      sourceType: sourceType,
+      sourceId: spec.sourceId || null,
+      targetType: targetType,
+      targetId: spec.targetId || null,
+      lessonId: spec.lessonId || null,
+      seriesId: spec.seriesId || null,
+      scenarioId: spec.scenarioId || null,
+      expressionId: spec.expressionId || null,
+      wordIds: Array.isArray(spec.wordIds) ? [...spec.wordIds] : [],
+      weakChunkId: spec.weakChunkId || null,
+      reviewHookId: spec.reviewHookId || null,
+      priority: typeof spec.priority === "number" ? spec.priority : 0,
+      reason: reason,
+      suggestedSurface: suggestedSurface,
+      difficultyWeight: typeof spec.difficultyWeight === "number" ? spec.difficultyWeight : 0.5,
+      lastSeenAt: spec.lastSeenAt || null,
+      dueAt: spec.dueAt || null,
+      // Leitner / SM-2 / FSRS 预留字段（不实现真实计算）
+      leitnerBox: spec.leitnerBox || null,
+      sm2EaseFactor: spec.sm2EaseFactor || null,
+      fsrsParameters: spec.fsrsParameters || null,
+      metadata: spec.metadata || null
+    };
+  }
+
+  // 从 weakChunks 生成 candidate（优先级最高）
+  function candidatesFromWeakChunks(state, now) {
+    var candidates = [];
+    var weakChunks = Array.isArray(state?.weakChunks) ? state.weakChunks : [];
+    for (var i = 0; i < weakChunks.length; i++) {
+      var chunkId = weakChunks[i];
+      var lessonId = CHUNK_LESSON_MAP[chunkId] || null;
+      candidates.push(createCandidate({
+        sourceType: "weak_chunk",
+        sourceId: chunkId,
+        targetType: "expression",
+        targetId: chunkId,
+        weakChunkId: chunkId,
+        lessonId: lessonId,
+        priority: 100,
+        reason: "weak_chunk",
+        suggestedSurface: "practice",
+        difficultyWeight: 0.7,
+        lastSeenAt: nowIso(),
+        dueAt: now.toISOString()
+      }));
+    }
+    return candidates;
+  }
+
+  // 从 pendingRescuePacks 生成 candidate
+  function candidatesFromPendingRescuePacks(state, now) {
+    var candidates = [];
+    var pending = Array.isArray(state?.pendingRescuePacks) ? state.pendingRescuePacks : [];
+    for (var i = 0; i < pending.length; i++) {
+      var task = pending[i];
+      var taskId = task?.id || task?.taskId || (typeof task === "string" ? task : null);
+      if (!taskId) continue;
+      var chunkIds = Array.isArray(task?.chunkIds) ? task.chunkIds : [];
+      var primaryChunk = chunkIds[0] || null;
+      candidates.push(createCandidate({
+        sourceType: "weak_chunk",
+        sourceId: taskId,
+        targetType: "expression",
+        targetId: taskId,
+        weakChunkId: primaryChunk,
+        lessonId: task?.lessonId || null,
+        priority: 100,
+        reason: "weak_chunk",
+        suggestedSurface: "practice",
+        difficultyWeight: 0.8,
+        lastSeenAt: nowIso(),
+        dueAt: now.toISOString()
+      }));
+    }
+    return candidates;
+  }
+
+  // 从 Learning Evidence Events 生成 candidate
+  // listen_choice_wrong → 听辨相关；speech_completed 缺失或弱口语 → 口语相关
+  function candidatesFromEvidenceEvents(state, now) {
+    var candidates = [];
+    var events = Array.isArray(state?.learningEvidenceEvents) ? state.learningEvidenceEvents : [];
+    // 按 lessonId 聚合 wrong / speech 统计
+    var lessonStats = {};
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (!ev || !ev.lessonId) continue;
+      var key = ev.lessonId;
+      if (!lessonStats[key]) {
+        lessonStats[key] = { listenWrong: 0, speechCompleted: 0, lastSeenAt: null };
+      }
+      if (ev.type === "listen_choice_wrong") {
+        lessonStats[key].listenWrong++;
+      }
+      if (ev.type === "speech_completed") {
+        lessonStats[key].speechCompleted++;
+      }
+      if (ev.timestamp) {
+        var ts = Date.parse(ev.timestamp);
+        if (!Number.isNaN(ts)) {
+          if (!lessonStats[key].lastSeenAt || ts > Date.parse(lessonStats[key].lastSeenAt)) {
+            lessonStats[key].lastSeenAt = ev.timestamp;
+          }
+        }
+      }
+    }
+    Object.keys(lessonStats).forEach(function (lessonId) {
+      var stats = lessonStats[lessonId];
+      // listen_choice_wrong 提高听辨相关优先级
+      if (stats.listenWrong > 0) {
+        candidates.push(createCandidate({
+          sourceType: "learning_event",
+          sourceId: `listen_wrong:${lessonId}`,
+          targetType: "expression",
+          targetId: `listen_comprehension:${lessonId}`,
+          lessonId: lessonId,
+          priority: 70,
+          reason: "recent_wrong",
+          suggestedSurface: "practice",
+          difficultyWeight: 0.6,
+          lastSeenAt: stats.lastSeenAt || nowIso(),
+          dueAt: now.toISOString()
+        }));
+      }
+      // speech_completed 缺失 → 口语相关候选
+      if (stats.speechCompleted === 0) {
+        candidates.push(createCandidate({
+          sourceType: "learning_event",
+          sourceId: `speech_missing:${lessonId}`,
+          targetType: "expression",
+          targetId: `speaking:${lessonId}`,
+          lessonId: lessonId,
+          priority: 60,
+          reason: "recent_wrong",
+          suggestedSurface: "light_review",
+          difficultyWeight: 0.5,
+          lastSeenAt: stats.lastSeenAt || nowIso(),
+          dueAt: now.toISOString()
+        }));
+      }
+    });
+    return candidates;
+  }
+
+  // 从 ReviewHooks 生成 candidate（只为已学过 lesson 的 hook 生成，避免超前推荐）
+  function candidatesFromReviewHooks(domain, now, state) {
+    var candidates = [];
+    if (!domain || !Array.isArray(domain.reviewHooks)) return candidates;
+    var completedLessons = Array.isArray(state?.completedLessons) ? state.completedLessons : [];
+    for (var i = 0; i < domain.reviewHooks.length; i++) {
+      var hook = domain.reviewHooks[i];
+      if (!hook || !hook.reviewHookId) continue;
+      // 只为已学过 sourceLessonId 的 hook 生成候选
+      if (hook.sourceLessonId && completedLessons.indexOf(hook.sourceLessonId) === -1) continue;
+      var weight = typeof hook.difficultyWeight === "number" ? hook.difficultyWeight : 0.5;
+      candidates.push(createCandidate({
+        sourceType: "review_hook",
+        sourceId: hook.reviewHookId,
+        targetType: "expression",
+        targetId: hook.targetExpressionId || hook.reviewHookId,
+        expressionId: hook.targetExpressionId || null,
+        lessonId: hook.sourceLessonId || null,
+        reviewHookId: hook.reviewHookId,
+        wordIds: Array.isArray(hook.targetWordIds) ? [...hook.targetWordIds] : [],
+        priority: 50,
+        reason: "review_hook",
+        suggestedSurface: "light_review",
+        difficultyWeight: weight,
+        lastSeenAt: nowIso(),
+        dueAt: now.toISOString()
+      }));
+    }
+    return candidates;
+  }
+
+  // 从 Expressions 生成 candidate（high value expression）
+  function candidatesFromExpressions(domain, now, state) {
+    var candidates = [];
+    if (!domain || !Array.isArray(domain.expressions)) return candidates;
+    var completedLessons = Array.isArray(state?.completedLessons) ? state.completedLessons : [];
+    for (var i = 0; i < domain.expressions.length; i++) {
+      var expr = domain.expressions[i];
+      if (!expr || !expr.expressionId) continue;
+      // 只为已学过 lesson 关联的 expression 生成候选（避免超前推荐）
+      var relatedLessons = Array.isArray(expr.relatedLessonIds) ? expr.relatedLessonIds : [];
+      var learned = relatedLessons.some(function (lid) { return completedLessons.indexOf(lid) !== -1; });
+      if (!learned) continue;
+
+      var seriesId = Array.isArray(expr.relatedSeriesIds) && expr.relatedSeriesIds.length ? expr.relatedSeriesIds[0] : null;
+      var scenarioId = null;
+      if (seriesId && domain.getScenarioSeries) {
+        var series = domain.getScenarioSeries(seriesId);
+        if (series) scenarioId = series.scenarioId || null;
+      }
+
+      candidates.push(createCandidate({
+        sourceType: "expression",
+        sourceId: expr.expressionId,
+        targetType: "expression",
+        targetId: expr.expressionId,
+        expressionId: expr.expressionId,
+        seriesId: seriesId,
+        scenarioId: scenarioId,
+        priority: 40,
+        reason: "high_value_expression",
+        suggestedSurface: "light_review",
+        difficultyWeight: 0.4,
+        lastSeenAt: nowIso(),
+        dueAt: now.toISOString()
+      }));
+    }
+    return candidates;
+  }
+
+  // 从 ScenarioSeries 生成 candidate（scenario related）
+  function candidatesFromSeries(domain, now, state) {
+    var candidates = [];
+    if (!domain || !Array.isArray(domain.scenarioSeries)) return candidates;
+    var completedLessons = Array.isArray(state?.completedLessons) ? state.completedLessons : [];
+    for (var i = 0; i < domain.scenarioSeries.length; i++) {
+      var series = domain.scenarioSeries[i];
+      if (!series || !series.seriesId) continue;
+      // 只为至少学过一课的 series 生成候选
+      var lessonIds = Array.isArray(series.lessonIds) ? series.lessonIds : [];
+      var learnedSome = lessonIds.some(function (lid) { return completedLessons.indexOf(lid) !== -1; });
+      if (!learnedSome) continue;
+      candidates.push(createCandidate({
+        sourceType: "lesson",
+        sourceId: series.seriesId,
+        targetType: "scenario",
+        targetId: series.scenarioId || series.seriesId,
+        seriesId: series.seriesId,
+        scenarioId: series.scenarioId || null,
+        priority: 35,
+        reason: "scenario_related",
+        suggestedSurface: "in_lesson",
+        difficultyWeight: 0.5,
+        lastSeenAt: nowIso(),
+        dueAt: now.toISOString()
+      }));
+    }
+    return candidates;
+  }
+
+  // 从 completedRescuePacks / lightReviews 中读取到期项（due review）
+  function candidatesFromDueCompleted(state, now) {
+    var candidates = [];
+    var completedRescuePacks = Array.isArray(state?.completedRescuePacks) ? state.completedRescuePacks : [];
+    var lightReviews = Array.isArray(state?.lightReviews) ? state.lightReviews : [];
+
+    for (var i = 0; i < completedRescuePacks.length; i++) {
+      var rec = completedRescuePacks[i];
+      if (!rec || typeof rec !== "object") continue;
+      if (!isDue(rec.dueAt, now)) continue;
+      candidates.push(createCandidate({
+        sourceType: "learning_event",
+        sourceId: rec.id,
+        targetType: "expression",
+        targetId: rec.id,
+        weakChunkId: Array.isArray(rec.chunkIds) && rec.chunkIds.length ? rec.chunkIds[0] : null,
+        lessonId: rec.lessonId || null,
+        priority: 90,
+        reason: "due_review",
+        suggestedSurface: "practice",
+        difficultyWeight: 0.6,
+        lastSeenAt: rec.lastPracticedAt || rec.completedAt || null,
+        dueAt: rec.dueAt || null
+      }));
+    }
+    for (var j = 0; j < lightReviews.length; j++) {
+      var lr = lightReviews[j];
+      if (!lr || typeof lr !== "object") continue;
+      if (!isDue(lr.dueAt, now)) continue;
+      candidates.push(createCandidate({
+        sourceType: "learning_event",
+        sourceId: lr.id,
+        targetType: "expression",
+        targetId: lr.id,
+        weakChunkId: lr.chunkId || lr.relatedChunkId || null,
+        lessonId: lr.lessonId || null,
+        priority: 70,
+        reason: "due_review",
+        suggestedSurface: "light_review",
+        difficultyWeight: 0.4,
+        lastSeenAt: lr.lastPracticedAt || lr.completedAt || null,
+        dueAt: lr.dueAt || null
+      }));
+    }
+    return candidates;
+  }
+
+  // 候选项去重（按 sourceType + targetId + weakChunkId + expressionId 复合键）
+  function dedupeCandidates(candidates) {
+    var seen = new Map();
+    var result = [];
+    for (var i = 0; i < candidates.length; i++) {
+      var c = candidates[i];
+      if (!c) continue;
+      var key = `${c.sourceType}::${c.targetType}::${c.targetId || ""}::${c.weakChunkId || ""}::${c.expressionId || ""}::${c.reviewHookId || ""}`;
+      var existing = seen.get(key);
+      if (existing) {
+        // 保留 priority 更高的
+        if (c.priority > existing.priority) {
+          existing.priority = c.priority;
+          existing.reason = c.reason;
+          existing.suggestedSurface = c.suggestedSurface;
+        }
+      } else {
+        seen.set(key, c);
+        result.push(c);
+      }
+    }
+    return result;
+  }
+
+  // 主 API：getMemorySchedule(state, options)
+  // options.domain: CourseContentDomain 实例（用于读取 reviewHooks / expressions / series）
+  // options.now: 自定义当前时间（用于测试）
+  // options.budget: 自定义 budget 覆盖默认值
+  function getMemorySchedule(state, options) {
+    var opts = options || {};
+    var now = opts.now instanceof Date ? opts.now : new Date();
+    var domain = opts.domain || (typeof window !== "undefined" ? window.CourseContentDomain : null);
+    var budget = Object.assign({}, DEFAULT_BUDGET, opts.budget || {});
+
+    state = state || {};
+    var all = [];
+    // 1. weakChunks 优先级最高
+    all = all.concat(candidatesFromWeakChunks(state, now));
+    // 2. pendingRescuePacks
+    all = all.concat(candidatesFromPendingRescuePacks(state, now));
+    // 3. Learning Evidence Events
+    all = all.concat(candidatesFromEvidenceEvents(state, now));
+    // 4. due completed rescue_pack / light_review
+    all = all.concat(candidatesFromDueCompleted(state, now));
+    // 5. reviewHooks
+    all = all.concat(candidatesFromReviewHooks(domain, now, state));
+    // 6. expressions（high value）
+    all = all.concat(candidatesFromExpressions(domain, now, state));
+    // 7. scenarioSeries（scenario related）
+    all = all.concat(candidatesFromSeries(domain, now, state));
+
+    // 过滤无效候选
+    all = all.filter(function (c) { return c !== null; });
+    // 去重
+    all = dedupeCandidates(all);
+    // 按 priority 降序排序
+    all.sort(function (a, b) { return b.priority - a.priority; });
+
+    // 按 budget 切分候选
+    var practiceItems = all.filter(function (c) { return c.suggestedSurface === "practice"; }).slice(0, budget.maxPracticeItems);
+    var inLessonItems = all.filter(function (c) { return c.suggestedSurface === "in_lesson"; }).slice(0, budget.maxInLessonItems);
+    var lightReviewItems = all.filter(function (c) { return c.suggestedSurface === "light_review"; }).slice(0, budget.maxLightReviewItems);
+
+    // 合并保留优先级排序（practice > light_review > in_lesson）
+    var selected = []
+      .concat(practiceItems)
+      .concat(lightReviewItems)
+      .concat(inLessonItems);
+
+    // 去重 selected（同一 candidate 不重复出现）
+    var selectedIds = new Set();
+    var finalCandidates = [];
+    for (var i = 0; i < selected.length; i++) {
+      if (!selectedIds.has(selected[i].id)) {
+        selectedIds.add(selected[i].id);
+        finalCandidates.push(selected[i]);
+      }
+    }
+
+    // 计算摘要
+    var dueCount = 0;
+    var weakCount = 0;
+    var highPriorityCount = 0;
+    for (var j = 0; j < finalCandidates.length; j++) {
+      var c = finalCandidates[j];
+      if (c.reason === "due_review" || (c.dueAt && isDue(c.dueAt, now))) dueCount++;
+      if (c.sourceType === "weak_chunk" || c.reason === "weak_chunk") weakCount++;
+      if (c.priority >= 80) highPriorityCount++;
+    }
+
+    var summary = {
+      totalCandidates: finalCandidates.length,
+      dueCount: dueCount,
+      weakCount: weakCount,
+      highPriorityCount: highPriorityCount,
+      sources: {
+        weakChunk: finalCandidates.filter(function (c) { return c.sourceType === "weak_chunk"; }).length,
+        learningEvent: finalCandidates.filter(function (c) { return c.sourceType === "learning_event"; }).length,
+        reviewHook: finalCandidates.filter(function (c) { return c.sourceType === "review_hook"; }).length,
+        expression: finalCandidates.filter(function (c) { return c.sourceType === "expression"; }).length,
+        lesson: finalCandidates.filter(function (c) { return c.sourceType === "lesson"; }).length
+      }
+    };
+
+    return {
+      candidates: finalCandidates,
+      budget: budget,
+      summary: summary,
+      generatedAt: now.toISOString()
+    };
+  }
+
+  window.ReinforcementEngine = {
+    handleCourseResult,
+    generateTask,
+    getPendingTask,
+    resolveTask,
+    createLightReviewTask,
+    getLightReviewMeta,
+    /* Memory Scheduling v1 */
+    getMemorySchedule,
+    createCandidate,
+    DEFAULT_BUDGET,
+    ALLOWED_SOURCE_TYPES,
+    ALLOWED_TARGET_TYPES,
+    ALLOWED_SURFACES,
+    ALLOWED_REASONS
+  };
 })();
