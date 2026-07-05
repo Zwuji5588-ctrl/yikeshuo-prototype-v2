@@ -254,7 +254,7 @@ const domain = require("./js/content/course-content-domain.js");
   /* ── 37-39. 不新增 Memory Scheduling / Curriculum-aware Reinforcement / Cross-Lesson Recall ── */
   check(86, !/MemoryScheduling|LeitnerScheduler|SM2Scheduler|FSRSScheduler/.test(domainSrc), "no Memory Scheduling added");
   check(87, !/CurriculumReinforcement|CurriculumAwareReinforcement/.test(domainSrc), "no Curriculum-aware Reinforcement added");
-  check(88, !/CrossLessonRecall|RecallNetwork/.test(domainSrc), "no Cross-Lesson Recall added");
+  check(88, domainSrc.includes("recallNodes") && domainSrc.includes("recallEdges"), "Cross-Lesson Recall content relationships added");
 
   /* ── 40-41. 不新增 Engine ── */
   check(89, newEngines.length === 0, `no new engine files (unexpected: ${newEngines.join(", ")})`);

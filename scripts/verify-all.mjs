@@ -42,6 +42,7 @@ const SCRIPTS = [
   "scripts/verify-course-content-domain.mjs",
   "scripts/verify-memory-scheduling.mjs",
   "scripts/verify-curriculum-aware-reinforcement.mjs",
+  "scripts/verify-cross-lesson-recall-network.mjs",
 ];
 
 const passed = [];

@@ -155,7 +155,7 @@ check(unchanged("app.js") && unchanged("index.html") && unchanged("styles.css"),
 check(unchanged("js/lesson-session/lesson-session-shell.js"), "LessonSessionShell unchanged");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(!existsSync(path.join(root, "flutter_app")) && !existsSync(path.join(root, "pubspec.yaml")), "no Flutter project");
-check(!engineSource.includes("CrossLessonRecallNetwork"), "no Cross-Lesson Recall Network");
+check(engineSource.includes("candidatesFromRecallNetwork"), "Cross-Lesson Recall candidates remain inside ReinforcementEngine planning");
 check(!engineSource.includes("courseMap") && !engineSource.includes("nextLessonPreview"), "no course map or next lesson preview");
 
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();

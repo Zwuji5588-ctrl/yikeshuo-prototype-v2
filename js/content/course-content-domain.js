@@ -501,6 +501,129 @@
     },
   ];
 
+  /* Cross-Lesson Recall Network v1: content relationships only, no scheduling. */
+  var RECALL_NODE_TYPES = [
+    "expression", "word", "grammar_pattern", "scenario_skill", "phoneme", "microtask_skill"
+  ];
+  var RECALL_RELATION_TYPES = [
+    "expression_reuse", "word_reuse", "grammar_pattern_reuse", "scenario_transfer",
+    "skill_reinforcement", "pronunciation_reuse", "communicative_function_reuse",
+    "scenario_flow_reuse", "politeness_strategy_reuse", "grammar_transformation", "intent_transfer"
+  ];
+  var RECALL_REASONS = [
+    "same_pattern", "same_expression", "same_scenario", "near_scenario",
+    "weakness_reinforcement", "high_value_reuse"
+  ];
+
+  var recallNodes = [
+    {
+      nodeId: "recall-node-id-like-coffee",
+      nodeType: "expression",
+      targetId: "expr_id_like",
+      label: "I'd like a coffee, please.",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-001"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+      metadata: { variant: "coffee" },
+    },
+    {
+      nodeId: "recall-node-id-like-iced-coffee",
+      nodeType: "expression",
+      targetId: "expr_id_like",
+      label: "I'd like an iced coffee, please.",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+      metadata: { variant: "iced coffee" },
+    },
+    {
+      nodeId: "recall-node-with-milk",
+      nodeType: "expression",
+      targetId: "expr_with_milk",
+      label: "With milk, please.",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-002", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-word-coffee",
+      nodeType: "word",
+      targetId: "w_coffee",
+      label: "coffee",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-001", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-word-iced-coffee",
+      nodeType: "word",
+      targetId: "lex_iced_coffee",
+      label: "iced coffee",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-word-water",
+      nodeType: "word",
+      targetId: "lex_water",
+      label: "water",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-001", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-word-please",
+      nodeType: "word",
+      targetId: "w_please",
+      label: "please",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-001", "pre-a1-002", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-grammar-id-like-item",
+      nodeType: "grammar_pattern",
+      targetId: "grammar_id_like_item_please",
+      label: "I'd like {item}, please.",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-001", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-skill-polite-ordering",
+      nodeType: "scenario_skill",
+      targetId: "polite_ordering",
+      label: "polite_ordering",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-001", "pre-a1-002", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+    {
+      nodeId: "recall-node-skill-customize-order",
+      nodeType: "scenario_skill",
+      targetId: "customize_order",
+      label: "customize_order",
+      cefrLevel: "pre-a1",
+      relatedLessonIds: ["pre-a1-002", "pre-a1-004"],
+      relatedSeriesIds: ["coffee-shop-a1"],
+    },
+  ];
+
+  var recallEdges = [
+    { edgeId: "recall-edge-expression-pattern", fromNodeId: "recall-node-id-like-coffee", toNodeId: "recall-node-id-like-iced-coffee", relationType: "expression_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 1, reason: "same_pattern" },
+    { edgeId: "recall-edge-word-coffee-iced", fromNodeId: "recall-node-word-coffee", toNodeId: "recall-node-word-iced-coffee", relationType: "word_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 0.8, reason: "same_scenario" },
+    { edgeId: "recall-edge-word-coffee-water", fromNodeId: "recall-node-word-coffee", toNodeId: "recall-node-word-water", relationType: "word_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 0.7, reason: "near_scenario" },
+    { edgeId: "recall-edge-grammar-reuse", fromNodeId: "recall-node-grammar-id-like-item", toNodeId: "recall-node-id-like-iced-coffee", relationType: "grammar_pattern_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 1, reason: "same_pattern" },
+    { edgeId: "recall-edge-scenario-transfer", fromNodeId: "recall-node-id-like-coffee", toNodeId: "recall-node-skill-polite-ordering", relationType: "scenario_transfer", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 0.9, reason: "same_scenario" },
+    { edgeId: "recall-edge-communicative-function", fromNodeId: "recall-node-id-like-coffee", toNodeId: "recall-node-with-milk", relationType: "communicative_function_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-002", strength: 0.8, reason: "high_value_reuse" },
+    { edgeId: "recall-edge-scenario-flow", fromNodeId: "recall-node-skill-polite-ordering", toNodeId: "recall-node-skill-customize-order", relationType: "scenario_flow_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-002", strength: 0.8, reason: "same_scenario" },
+    { edgeId: "recall-edge-politeness", fromNodeId: "recall-node-word-please", toNodeId: "recall-node-skill-polite-ordering", relationType: "politeness_strategy_reuse", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 0.9, reason: "high_value_reuse" },
+    { edgeId: "recall-edge-grammar-transform", fromNodeId: "recall-node-grammar-id-like-item", toNodeId: "recall-node-with-milk", relationType: "grammar_transformation", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-002", strength: 0.6, reason: "near_scenario" },
+    { edgeId: "recall-edge-intent-transfer", fromNodeId: "recall-node-id-like-coffee", toNodeId: "recall-node-with-milk", relationType: "intent_transfer", sourceLessonId: "pre-a1-001", targetLessonId: "pre-a1-004", strength: 0.7, reason: "same_scenario" },
+    { edgeId: "recall-edge-skill-reinforcement", fromNodeId: "recall-node-skill-polite-ordering", toNodeId: "recall-node-word-please", relationType: "skill_reinforcement", sourceLessonId: "pre-a1-002", targetLessonId: "pre-a1-004", strength: 0.8, reason: "weakness_reinforcement" },
+  ];
+
   /* ── 索引与查询 API ── */
   function indexBy(list, key) {
     var map = {};
@@ -524,6 +647,7 @@
   var seriesById = indexBy(scenarioSeries, "seriesId");
   var expressionById = indexBy(expressions, "expressionId");
   var reviewHookById = indexBy(reviewHooks, "reviewHookId");
+  var recallNodeById = indexBy(recallNodes, "nodeId");
 
   function getCourse(courseId) { return courseById[courseId] || null; }
   function getUnit(unitId) { return unitById[unitId] || null; }
@@ -539,6 +663,45 @@
   function getScenarioSeries(seriesId) { return seriesById[seriesId] || null; }
   function getExpression(expressionId) { return expressionById[expressionId] || null; }
   function getReviewHook(reviewHookId) { return reviewHookById[reviewHookId] || null; }
+  function getRecallNodes() { return recallNodes.slice(); }
+  function getRecallEdges() { return recallEdges.slice(); }
+
+  function buildRecallLinks(nodeFilter, edgeFilter) {
+    var matchedNodes = recallNodes.filter(nodeFilter);
+    var nodeIds = new Set(matchedNodes.map(function (node) { return node.nodeId; }));
+    var matchedEdges = recallEdges.filter(function (edge) {
+      return edgeFilter(edge) || nodeIds.has(edge.fromNodeId) || nodeIds.has(edge.toNodeId);
+    });
+    matchedEdges.forEach(function (edge) {
+      nodeIds.add(edge.fromNodeId);
+      nodeIds.add(edge.toNodeId);
+    });
+    return {
+      nodes: recallNodes.filter(function (node) { return nodeIds.has(node.nodeId); }),
+      edges: matchedEdges.slice(),
+    };
+  }
+
+  function getRecallLinksForLesson(lessonId) {
+    return buildRecallLinks(
+      function (node) { return node.relatedLessonIds.indexOf(lessonId) !== -1; },
+      function (edge) { return edge.sourceLessonId === lessonId || edge.targetLessonId === lessonId; }
+    );
+  }
+
+  function getRecallLinksForExpression(expressionId) {
+    return buildRecallLinks(
+      function (node) { return node.nodeType === "expression" && node.targetId === expressionId; },
+      function () { return false; }
+    );
+  }
+
+  function getRecallLinksForSeries(seriesId) {
+    return buildRecallLinks(
+      function (node) { return node.relatedSeriesIds.indexOf(seriesId) !== -1; },
+      function () { return false; }
+    );
+  }
 
   function getTasksByLesson(lessonId) {
     return lessonTasks.filter(function (t) { return t.lessonId === lessonId; });
@@ -704,6 +867,25 @@
       }
     }
 
+    for (var rn = 0; rn < recallNodes.length; rn++) {
+      var recallNode = recallNodes[rn];
+      if (RECALL_NODE_TYPES.indexOf(recallNode.nodeType) === -1) {
+        errors.push("recallNode:" + recallNode.nodeId + " -> invalid nodeType " + recallNode.nodeType);
+      }
+    }
+    for (var re = 0; re < recallEdges.length; re++) {
+      var recallEdge = recallEdges[re];
+      if (!recallNodeById[recallEdge.fromNodeId] || !recallNodeById[recallEdge.toNodeId]) {
+        errors.push("recallEdge:" + recallEdge.edgeId + " -> unresolved node");
+      }
+      if (RECALL_RELATION_TYPES.indexOf(recallEdge.relationType) === -1) {
+        errors.push("recallEdge:" + recallEdge.edgeId + " -> invalid relationType " + recallEdge.relationType);
+      }
+      if (RECALL_REASONS.indexOf(recallEdge.reason) === -1) {
+        errors.push("recallEdge:" + recallEdge.edgeId + " -> invalid reason " + recallEdge.reason);
+      }
+    }
+
     return { valid: errors.length === 0, errors: errors };
   }
 
@@ -724,6 +906,11 @@
     scenarioSeries: scenarioSeries,
     expressions: expressions,
     reviewHooks: reviewHooks,
+    recallNodes: recallNodes,
+    recallEdges: recallEdges,
+    RECALL_NODE_TYPES: RECALL_NODE_TYPES,
+    RECALL_RELATION_TYPES: RECALL_RELATION_TYPES,
+    RECALL_REASONS: RECALL_REASONS,
     getCourse: getCourse,
     getUnit: getUnit,
     getLesson: getLesson,
@@ -738,6 +925,11 @@
     getScenarioSeries: getScenarioSeries,
     getExpression: getExpression,
     getReviewHook: getReviewHook,
+    getRecallNodes: getRecallNodes,
+    getRecallEdges: getRecallEdges,
+    getRecallLinksForLesson: getRecallLinksForLesson,
+    getRecallLinksForExpression: getRecallLinksForExpression,
+    getRecallLinksForSeries: getRecallLinksForSeries,
     getTasksByLesson: getTasksByLesson,
     getPracticeItemsByLesson: getPracticeItemsByLesson,
     getLessonsByUnit: getLessonsByUnit,

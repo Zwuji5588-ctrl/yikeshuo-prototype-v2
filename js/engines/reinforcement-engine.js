@@ -293,6 +293,9 @@
     "high_value_expression",
     "scenario_related",
     "review_hook",
+    "cross_lesson_recall",
+    "same_pattern",
+    "scenario_transfer",
     "not_due"
   ];
 
@@ -587,6 +590,67 @@
   }
 
   // 从 completedRescuePacks / lightReviews 中读取到期项（due review）
+  // Recall links remain content relationships; scheduling and budgets stay here.
+  function candidatesFromRecallNetwork(domain, now, state) {
+    var candidates = [];
+    if (!domain || typeof domain.getRecallLinksForLesson !== "function") return candidates;
+    var completedLessons = Array.isArray(state?.completedLessons) ? state.completedLessons : [];
+    var seenEdges = new Set();
+
+    for (var i = 0; i < completedLessons.length; i++) {
+      var sourceLessonId = completedLessons[i];
+      var links = domain.getRecallLinksForLesson(sourceLessonId);
+      var nodes = Array.isArray(links?.nodes) ? links.nodes : [];
+      var edges = Array.isArray(links?.edges) ? links.edges : [];
+      var nodeById = {};
+      nodes.forEach(function (node) { nodeById[node.nodeId] = node; });
+
+      for (var j = 0; j < edges.length; j++) {
+        var edge = edges[j];
+        if (!edge || seenEdges.has(edge.edgeId) || edge.sourceLessonId !== sourceLessonId) continue;
+        seenEdges.add(edge.edgeId);
+        var targetNode = nodeById[edge.toNodeId] || null;
+        if (!targetNode) continue;
+        var seriesId = Array.isArray(targetNode.relatedSeriesIds) ? targetNode.relatedSeriesIds[0] : null;
+        var series = seriesId && typeof domain.getScenarioSeries === "function"
+          ? domain.getScenarioSeries(seriesId)
+          : null;
+        var targetType = targetNode.nodeType === "scenario_skill" ? "scenario" : targetNode.nodeType;
+        var reason = edge.reason === "same_pattern"
+          ? "same_pattern"
+          : edge.relationType === "scenario_transfer" || edge.relationType === "intent_transfer"
+            ? "scenario_transfer"
+            : "cross_lesson_recall";
+
+        candidates.push(createCandidate({
+          id: `cand-recall-${edge.edgeId}`,
+          sourceType: "review_hook",
+          sourceId: edge.edgeId,
+          targetType: targetType,
+          targetId: targetNode.targetId,
+          lessonId: edge.targetLessonId || null,
+          seriesId: seriesId,
+          scenarioId: series?.scenarioId || null,
+          expressionId: targetNode.nodeType === "expression" ? targetNode.targetId : null,
+          priority: edge.strength >= 0.9 ? 65 : 55,
+          reason: reason,
+          suggestedSurface: "in_lesson",
+          difficultyWeight: Math.max(0.2, 1 - (Number(edge.strength) || 0.5)),
+          lastSeenAt: nowIso(),
+          dueAt: now.toISOString(),
+          metadata: {
+            recallNetwork: true,
+            recallEdgeId: edge.edgeId,
+            relationType: edge.relationType,
+            sourceLessonId: edge.sourceLessonId,
+            targetLessonId: edge.targetLessonId
+          }
+        }));
+      }
+    }
+    return candidates;
+  }
+
   function candidatesFromDueCompleted(state, now) {
     var candidates = [];
     var completedRescuePacks = Array.isArray(state?.completedRescuePacks) ? state.completedRescuePacks : [];
@@ -683,6 +747,8 @@
     all = all.concat(candidatesFromExpressions(domain, now, state));
     // 7. scenarioSeries（scenario related）
     all = all.concat(candidatesFromSeries(domain, now, state));
+    // 8. cross-lesson recall relationships
+    all = all.concat(candidatesFromRecallNetwork(domain, now, state));
 
     // 过滤无效候选
     all = all.filter(function (c) { return c !== null; });
@@ -711,6 +777,7 @@
         finalCandidates.push(selected[i]);
       }
     }
+    finalCandidates.sort(function (a, b) { return b.priority - a.priority; });
 
     // 计算摘要
     var dueCount = 0;
@@ -898,7 +965,9 @@
         scenarioMatched: ranked.scenarioMatched,
         seriesMatched: ranked.seriesMatched,
         expressionMatched: ranked.expressionMatched,
-        sourceType: candidate.sourceType
+        sourceType: candidate.sourceType,
+        fromRecallNetwork: candidate.metadata?.recallNetwork === true,
+        recallEdgeId: candidate.metadata?.recallEdgeId || null
       }
     };
   }
@@ -925,7 +994,9 @@
       },
       metadata: {
         scenarioMatched: ranked.scenarioMatched,
-        sourceType: candidate.sourceType
+        sourceType: candidate.sourceType,
+        fromRecallNetwork: candidate.metadata?.recallNetwork === true,
+        recallEdgeId: candidate.metadata?.recallEdgeId || null
       }
     };
   }
@@ -975,7 +1046,6 @@
         reviewSeconds += insertion.estimatedSeconds;
       }
     }
-
     var scenarioMatchedCount = ranked.filter(function (item) { return item.match.scenarioMatched; }).length;
     return {
       lessonId: context.lessonId,

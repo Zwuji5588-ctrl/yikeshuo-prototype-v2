@@ -302,7 +302,7 @@ const hookState = {
   learningEvidenceEvents: []
 };
 const hookSchedule = ReinforcementEngine.getMemorySchedule(hookState, { domain: CourseContentDomain });
-const hookCands = hookSchedule.candidates.filter((c) => c.sourceType === "review_hook");
+const hookCands = hookSchedule.candidates.filter((c) => c.sourceType === "review_hook" && c.metadata?.recallNetwork !== true);
 ok(hookCands.length > 0, "56 reviewHooks generates candidates");
 ok(hookCands.some((c) => c.reviewHookId === "rh_001_id_like_reuse"), "57 includes rh_001_id_like_reuse");
 ok(hookCands.some((c) => c.reviewHookId === "rh_002_with_milk_reuse"), "58 includes rh_002_with_milk_reuse");
@@ -448,9 +448,9 @@ ok(!/data-target="learning"/.test(tabBarHtml), "100 data-target=learning NOT res
  * 17. 不做 Curriculum-aware Reinforcement / Cross-Lesson Recall
  * ──────────────────────────────────────────────────────────────────────── */
 ok(typeof ReinforcementEngine.getCurriculumAwareReinforcementPlan === "function", "101 Curriculum-aware Reinforcement planning API is available");
-ok(!reSrc.includes("CrossLessonRecall"), "102 no Cross-Lesson Recall");
+ok(reSrc.includes("candidatesFromRecallNetwork"), "102 Memory Scheduling can read Cross-Lesson Recall links");
 ok(!reSrc.includes("curriculum_aware"), "103 no curriculum_aware field");
-ok(!reSrc.includes("cross_lesson_recall"), "104 no cross_lesson_recall field");
+ok(ReinforcementEngine.ALLOWED_REASONS.includes("cross_lesson_recall"), "104 cross_lesson_recall is an allowed candidate reason");
 
 // in_lesson surface 允许存在但不实际插入课程
 const inLessonCands = schedule.candidates.filter((c) => c.suggestedSurface === "in_lesson");
@@ -505,7 +505,7 @@ ok(unchangedViaGit("js/data/mvp-learning-data.js"), "124 mvp-learning-data.js un
 const expectedSources = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson"];
 const expectedTargets = ["expression", "word", "grammar_pattern", "scenario", "phoneme", "microtask_skill"];
 const expectedSurfaces = ["practice", "in_lesson", "light_review"];
-const expectedReasons = ["recent_wrong", "weak_chunk", "due_review", "high_value_expression", "scenario_related", "review_hook", "not_due"];
+const expectedReasons = ["recent_wrong", "weak_chunk", "due_review", "high_value_expression", "scenario_related", "review_hook", "cross_lesson_recall", "same_pattern", "scenario_transfer", "not_due"];
 
 ok(JSON.stringify(ReinforcementEngine.ALLOWED_SOURCE_TYPES.sort()) === JSON.stringify(expectedSources.sort()), "125 ALLOWED_SOURCE_TYPES complete");
 ok(JSON.stringify(ReinforcementEngine.ALLOWED_TARGET_TYPES.sort()) === JSON.stringify(expectedTargets.sort()), "126 ALLOWED_TARGET_TYPES complete");
