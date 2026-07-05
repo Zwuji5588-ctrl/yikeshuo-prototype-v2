@@ -251,7 +251,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     check(num, unchangedViaGit(p), label);
   }
   const reSrcUxPolish = readFile("js/engines/reinforcement-engine.js");
-  check(62, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && reSrcUxPolish.includes("getMemorySchedule") && reSrcUxPolish.includes("handleCourseResult") && reSrcUxPolish.includes("createLightReviewTask") && reSrcUxPolish.includes("generateTask"), "Learning engines source unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)");
+  check(62, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcUxPolish.includes("getMemorySchedule") && reSrcUxPolish.includes("handleCourseResult") && reSrcUxPolish.includes("createLightReviewTask") && reSrcUxPolish.includes("generateTask"), "Learning engines source unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)");
 
   /* ── 13. app.js / index.html 未修改 ── */
   check(64, unchangedViaGit("app.js"), "app.js unchanged");

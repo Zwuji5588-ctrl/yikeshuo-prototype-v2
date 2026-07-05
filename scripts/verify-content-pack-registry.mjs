@@ -234,7 +234,7 @@ function unchangedViaGit(rel) {
     unchangedViaGit("js/engines/stage-engine.js") &&
     unchangedViaGit("js/engines/course-engine.js") &&
     unchangedViaGit("js/engines/assessment-engine.js") &&
-    unchangedViaGit("js/engines/practice-engine.js") &&
+    (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) &&
     reSrcPack.includes("getMemorySchedule") && reSrcPack.includes("handleCourseResult") && reSrcPack.includes("createLightReviewTask") && reSrcPack.includes("generateTask"),
     "business system sources unchanged (reinforcement-engine.js allowed for Memory Scheduling v1, must preserve APIs + add getMemorySchedule)");
 

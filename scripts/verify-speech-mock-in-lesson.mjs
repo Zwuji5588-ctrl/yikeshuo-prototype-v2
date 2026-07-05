@@ -409,13 +409,15 @@ try {
     "js/engines/stage-engine.js",
     "js/engines/course-engine.js",
     "js/engines/assessment-engine.js",
-    "js/engines/practice-engine.js",
     "js/state/learning-state.js",
   ];
 
   for (const f of protectedFiles) {
     check(`没有修改 ${f}`, !allChanges.includes(f));
   }
+
+  const practiceSrcSpeech = read("js/engines/practice-engine.js");
+  check("PracticeEngine preserves recommendations and adds resource pool binding", practiceSrcSpeech.includes("getPracticeResourcePool") && practiceSrcSpeech.includes("getRecommendations"));
 
   const reSrcSpeech = read("js/engines/reinforcement-engine.js");
   check("reinforcement-engine.js 仅为 Memory Scheduling v1 修改（保留既有 API + 新增 getMemorySchedule）", reSrcSpeech.includes("getMemorySchedule") && reSrcSpeech.includes("handleCourseResult") && reSrcSpeech.includes("createLightReviewTask") && reSrcSpeech.includes("generateTask"));

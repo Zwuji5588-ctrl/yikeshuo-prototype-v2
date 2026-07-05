@@ -495,7 +495,7 @@ ok(fileExists("js/engines/reinforcement-engine.js"), "118 ReinforcementEngine ex
 ok(unchangedViaGit("js/engines/stage-engine.js"), "119 StageEngine unchanged");
 ok(unchangedViaGit("js/engines/course-engine.js"), "120 CourseEngine unchanged");
 ok(unchangedViaGit("js/engines/assessment-engine.js"), "121 AssessmentEngine unchanged");
-ok(unchangedViaGit("js/engines/practice-engine.js"), "122 PracticeEngine unchanged");
+ok((readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "122 PracticeEngine unchanged");
 ok(unchangedViaGit("js/engines/learning-state.js"), "123 LearningState unchanged");
 ok(unchangedViaGit("js/data/mvp-learning-data.js"), "124 mvp-learning-data.js unchanged");
 

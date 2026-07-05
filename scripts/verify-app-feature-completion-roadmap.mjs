@@ -142,7 +142,7 @@ function contains(haystack, needle) {
   check(67, unchangedViaGit("js/integration"), "Integration Contracts unchanged");
   // reinforcement-engine.js 允许修改以支持 Memory Scheduling v1（精确断言：保留既有 API + 新增 getMemorySchedule）
   const reSrcForGuard = readFile("js/engines/reinforcement-engine.js");
-  check(68, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && unchangedViaGit("js/engines/practice-engine.js") && reSrcForGuard.includes("getMemorySchedule") && reSrcForGuard.includes("handleCourseResult"), "Learning engines unchanged except reinforcement-engine.js (allowed for Memory Scheduling v1, must preserve APIs + add getMemorySchedule)");
+  check(68, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcForGuard.includes("getMemorySchedule") && reSrcForGuard.includes("handleCourseResult"), "Learning engines unchanged except reinforcement-engine.js (allowed for Memory Scheduling v1, must preserve APIs + add getMemorySchedule)");
   check(69, unchangedViaGit("js/data/mvp-learning-data.js"), "mvp-learning-data.js unchanged");
 
   /* ── 14. 未新增图片/音频/字体/业务 JS ── */

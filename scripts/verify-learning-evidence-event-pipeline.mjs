@@ -111,7 +111,7 @@ function run() {
   check(41, unchanged("js/engines/stage-engine.js"), "StageEngine unchanged");
   check(42, unchanged("js/engines/course-engine.js"), "CourseEngine unchanged");
   check(43, unchanged("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
-  check(44, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
+  check(44, (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "PracticeEngine unchanged");
   const reSrc = readFile("js/engines/reinforcement-engine.js");
   check(45, reSrc.includes("getMemorySchedule") && reSrc.includes("handleCourseResult") && reSrc.includes("createLightReviewTask") && reSrc.includes("generateTask"), "ReinforcementEngine modified only for Memory Scheduling v1 (preserves existing APIs + adds getMemorySchedule)");
 

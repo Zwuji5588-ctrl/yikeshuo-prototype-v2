@@ -702,5 +702,231 @@
     return getRecommendations(learningState)[0] || null;
   }
 
-  window.PracticeEngine = { startPractice, getCurrentStep, submitStep, advance, complete, getRecommendations, getTopRecommendation };
+  /* Practice Resource Pool Binding v1: data-only, never renders UI. */
+  const PRACTICE_RESOURCE_SOURCE_TYPES = ["course_content", "memory_schedule", "curriculum_plan", "recall_network", "weak_chunk", "learning_event"];
+  const PRACTICE_RESOURCE_TYPES = ["expression_practice", "word_practice", "grammar_pattern_practice", "scenario_skill_practice", "phoneme_practice", "microtask_skill_practice"];
+  const PRACTICE_RESOURCE_TARGET_TYPES = ["expression", "word", "grammar_pattern", "scenario_skill", "phoneme", "microtask_skill"];
+  const PRACTICE_TYPES = ["speaking", "listening", "choice", "substitution", "quick_recall", "light_review", "mistake_repair"];
+  const PRACTICE_RESOURCE_REASONS = ["weakness_repair", "due_review", "cross_lesson_recall", "same_pattern", "communicative_function_reuse", "scenario_flow_reuse", "politeness_strategy_reuse", "grammar_transformation", "intent_transfer", "high_value_expression", "recent_wrong", "course_related"];
+  const DEFAULT_PRACTICE_RESOURCE_BUDGET = { maxResources: 8, maxSpeaking: 3, maxListening: 2, maxChoice: 3, maxLightReview: 3 };
+
+  function normalizeResourceTargetType(type) {
+    if (type === "scenario") return "scenario_skill";
+    return PRACTICE_RESOURCE_TARGET_TYPES.includes(type) ? type : "expression";
+  }
+
+  function resourceTypeForTarget(type) {
+    return {
+      expression: "expression_practice",
+      word: "word_practice",
+      grammar_pattern: "grammar_pattern_practice",
+      scenario_skill: "scenario_skill_practice",
+      phoneme: "phoneme_practice",
+      microtask_skill: "microtask_skill_practice"
+    }[type] || "expression_practice";
+  }
+
+  function normalizeResourceReason(reason, metadata = {}) {
+    if (metadata.recallNetwork) {
+      if (PRACTICE_RESOURCE_REASONS.includes(metadata.relationType)) return metadata.relationType;
+      return reason === "same_pattern" ? "same_pattern" : "cross_lesson_recall";
+    }
+    return {
+      weak_chunk: "weakness_repair",
+      due_review: "due_review",
+      recent_wrong: "recent_wrong",
+      high_value_expression: "high_value_expression",
+      same_pattern: "same_pattern",
+      cross_lesson_recall: "cross_lesson_recall",
+      scenario_transfer: "cross_lesson_recall"
+    }[reason] || (PRACTICE_RESOURCE_REASONS.includes(reason) ? reason : "course_related");
+  }
+
+  function chooseResourcePracticeType(targetType, reason, surface) {
+    if (reason === "weakness_repair" || reason === "recent_wrong") return "mistake_repair";
+    if (reason === "due_review" || surface === "light_review") return "light_review";
+    if (reason === "same_pattern" || reason === "grammar_transformation") return "substitution";
+    if (targetType === "word") return "choice";
+    if (targetType === "phoneme") return "listening";
+    if (targetType === "scenario_skill") return "speaking";
+    if (reason === "cross_lesson_recall") return "quick_recall";
+    return "speaking";
+  }
+
+  function createPracticeResource(spec = {}) {
+    if (!spec.id || !spec.targetId) return null;
+    const targetType = normalizeResourceTargetType(spec.targetType);
+    const reason = normalizeResourceReason(spec.reason, spec.metadata);
+    const suggestedPracticeType = PRACTICE_TYPES.includes(spec.suggestedPracticeType)
+      ? spec.suggestedPracticeType
+      : chooseResourcePracticeType(targetType, reason, spec.suggestedSurface);
+    return {
+      id: spec.id,
+      sourceType: PRACTICE_RESOURCE_SOURCE_TYPES.includes(spec.sourceType) ? spec.sourceType : "course_content",
+      sourceId: spec.sourceId || spec.id,
+      resourceType: resourceTypeForTarget(targetType),
+      targetType,
+      targetId: spec.targetId,
+      lessonId: spec.lessonId || null,
+      seriesId: spec.seriesId || null,
+      scenarioId: spec.scenarioId || null,
+      priority: Number.isFinite(spec.priority) ? spec.priority : 0,
+      reason,
+      suggestedPracticeType,
+      difficultyWeight: Number.isFinite(spec.difficultyWeight) ? spec.difficultyWeight : 0.5,
+      metadata: spec.metadata || null
+    };
+  }
+
+  function resourceFromCandidate(candidate) {
+    const metadata = candidate.metadata || {};
+    return createPracticeResource({
+      id: "practice-resource-memory-" + candidate.id,
+      sourceType: metadata.recallNetwork ? "recall_network" : candidate.sourceType === "learning_event" ? "learning_event" : "memory_schedule",
+      sourceId: candidate.id,
+      targetType: candidate.targetType,
+      targetId: candidate.targetId || candidate.weakChunkId || candidate.expressionId,
+      lessonId: candidate.lessonId,
+      seriesId: candidate.seriesId,
+      scenarioId: candidate.scenarioId,
+      priority: candidate.priority,
+      reason: candidate.reason,
+      suggestedSurface: candidate.suggestedSurface,
+      difficultyWeight: candidate.difficultyWeight,
+      metadata: { ...metadata, memoryCandidateId: candidate.id }
+    });
+  }
+
+  function resourcesFromCourseDomain(domain, lessonId, seriesId) {
+    if (!domain) return [];
+    const lesson = lessonId ? domain.getLesson?.(lessonId) : null;
+    const expressionIds = new Set(lesson?.coreExpressionIds || []);
+    if (seriesId) domain.getExpressionsBySeries?.(seriesId).forEach((item) => expressionIds.add(item.expressionId));
+    const resources = [];
+    expressionIds.forEach((targetId) => resources.push(createPracticeResource({
+      id: "practice-resource-content-expression-" + targetId, sourceType: "course_content", sourceId: targetId,
+      targetType: "expression", targetId, lessonId, seriesId, scenarioId: lesson?.scenarioId,
+      priority: 45, reason: "high_value_expression", suggestedPracticeType: "speaking", difficultyWeight: 0.4
+    })));
+    (lesson?.wordIds || []).forEach((targetId) => resources.push(createPracticeResource({
+      id: "practice-resource-content-word-" + targetId, sourceType: "course_content", sourceId: targetId,
+      targetType: "word", targetId, lessonId, seriesId, scenarioId: lesson?.scenarioId,
+      priority: 35, reason: "course_related", suggestedPracticeType: "choice", difficultyWeight: 0.3
+    })));
+    const links = lessonId ? domain.getRecallLinksForLesson?.(lessonId) : domain.getRecallLinksForSeries?.(seriesId);
+    (links?.nodes || []).filter((node) => ["grammar_pattern", "scenario_skill"].includes(node.nodeType)).forEach((node) => {
+      resources.push(createPracticeResource({
+        id: "practice-resource-content-" + node.nodeId, sourceType: "course_content", sourceId: node.nodeId,
+        targetType: node.nodeType, targetId: node.targetId, lessonId,
+        seriesId: node.relatedSeriesIds?.[0] || seriesId, scenarioId: lesson?.scenarioId,
+        priority: node.nodeType === "scenario_skill" ? 50 : 40, reason: "course_related",
+        suggestedPracticeType: node.nodeType === "grammar_pattern" ? "substitution" : "speaking",
+        difficultyWeight: 0.4
+      }));
+    });
+    return resources.filter(Boolean);
+  }
+
+  function resourcesFromRecallDomain(domain, lessonId, seriesId) {
+    const links = lessonId ? domain?.getRecallLinksForLesson?.(lessonId) : domain?.getRecallLinksForSeries?.(seriesId);
+    const nodes = new Map((links?.nodes || []).map((node) => [node.nodeId, node]));
+    return (links?.edges || []).map((edge) => {
+      const node = nodes.get(edge.toNodeId);
+      if (!node) return null;
+      const reason = PRACTICE_RESOURCE_REASONS.includes(edge.relationType)
+        ? edge.relationType : edge.reason === "same_pattern" ? "same_pattern" : "cross_lesson_recall";
+      return createPracticeResource({
+        id: "practice-resource-recall-" + edge.edgeId, sourceType: "recall_network", sourceId: edge.edgeId,
+        targetType: node.nodeType, targetId: node.targetId, lessonId: edge.targetLessonId,
+        seriesId: node.relatedSeriesIds?.[0] || seriesId, priority: 55 + Math.round(edge.strength * 10),
+        reason, difficultyWeight: Math.max(0.2, 1 - edge.strength),
+        metadata: { recallNetwork: true, relationType: edge.relationType, recallEdgeId: edge.edgeId }
+      });
+    }).filter(Boolean);
+  }
+
+  function dedupeAndBudgetResources(resources, budget) {
+    const deduped = new Map();
+    resources.filter(Boolean).forEach((resource) => {
+      const key = resource.targetId + "::" + resource.resourceType + "::" + resource.suggestedPracticeType;
+      const current = deduped.get(key);
+      if (!current || resource.priority > current.priority) deduped.set(key, resource);
+    });
+    const sorted = Array.from(deduped.values()).sort((a, b) => b.priority - a.priority);
+    const counts = { speaking: 0, listening: 0, choice: 0, light_review: 0 };
+    const limits = { speaking: budget.maxSpeaking, listening: budget.maxListening, choice: budget.maxChoice, light_review: budget.maxLightReview };
+    const selected = [];
+    for (const resource of sorted) {
+      if (selected.length >= budget.maxResources) break;
+      const type = resource.suggestedPracticeType;
+      if (type in limits && counts[type] >= limits[type]) continue;
+      selected.push(resource);
+      if (type in counts) counts[type]++;
+    }
+    return selected;
+  }
+
+  function getPracticeResourcePool(learningState, options = {}) {
+    const state = learningState || window.LearningState?.getLearningState?.() || {};
+    const domain = options.domain || window.CourseContentDomain;
+    const reinforcement = options.reinforcementEngine || window.ReinforcementEngine;
+    const lessonId = options.lessonId || state.currentLessonId || null;
+    const lesson = lessonId ? domain?.getLesson?.(lessonId) : null;
+    const seriesId = options.seriesId || lesson?.seriesId || null;
+    const scenarioId = options.scenarioId || lesson?.scenarioId || null;
+    const requestedBudget = { ...DEFAULT_PRACTICE_RESOURCE_BUDGET, ...(options.budget || {}) };
+    const budget = {
+      maxResources: Math.max(0, Math.min(8, Number(options.maxResources ?? requestedBudget.maxResources) || 0)),
+      maxSpeaking: Math.max(0, Math.min(3, Number(requestedBudget.maxSpeaking) || 0)),
+      maxListening: Math.max(0, Math.min(2, Number(requestedBudget.maxListening) || 0)),
+      maxChoice: Math.max(0, Math.min(3, Number(requestedBudget.maxChoice) || 0)),
+      maxLightReview: Math.max(0, Math.min(3, Number(requestedBudget.maxLightReview) || 0))
+    };
+    let resources = (state.weakChunks || []).map((chunkId) => createPracticeResource({
+      id: "practice-resource-weak-" + chunkId, sourceType: "weak_chunk", sourceId: chunkId,
+      targetType: "expression", targetId: chunkId, priority: 100, reason: "weakness_repair",
+      suggestedPracticeType: "mistake_repair", difficultyWeight: 0.8, metadata: { fallbackTarget: true }
+    }));
+    let schedule = null;
+    if (options.includeMemorySchedule !== false && reinforcement?.getMemorySchedule) {
+      schedule = reinforcement.getMemorySchedule(state, { domain, now: options.now, budget: options.scheduleBudget });
+      resources = resources.concat((schedule.candidates || []).map(resourceFromCandidate));
+    }
+    if (options.includeCurriculumPlan !== false && reinforcement?.getCurriculumAwareReinforcementPlan) {
+      const plan = reinforcement.getCurriculumAwareReinforcementPlan(state, {
+        lessonId, seriesId, scenarioId, coreExpressionIds: lesson?.coreExpressionIds || [],
+        taskTypes: domain?.getTasksByLesson?.(lessonId).map((task) => task.taskType) || []
+      }, { domain, now: options.now, scheduleBudget: options.scheduleBudget });
+      resources = resources.concat((plan.enhancements || []).map((item) => createPracticeResource({
+        id: "practice-resource-curriculum-" + item.id, sourceType: "curriculum_plan", sourceId: item.id,
+        targetType: item.strategy === "scenario_substitution" ? "scenario_skill" : "expression",
+        targetId: item.suggestedChange?.targetId, lessonId, seriesId, scenarioId, priority: item.priority,
+        reason: item.reason, suggestedPracticeType: item.strategy === "scenario_substitution" ? "substitution" : "quick_recall",
+        metadata: { curriculumStrategy: item.strategy, recallNetwork: item.metadata?.fromRecallNetwork === true }
+      })));
+    }
+    if (options.includeRecall !== false) resources = resources.concat(resourcesFromRecallDomain(domain, lessonId, seriesId));
+    if (options.includeCourseContent !== false) resources = resources.concat(resourcesFromCourseDomain(domain, lessonId, seriesId));
+    const selected = dedupeAndBudgetResources(resources, budget);
+    return {
+      resources: selected,
+      budget,
+      summary: {
+        totalResources: selected.length,
+        weaknessCount: selected.filter((item) => item.sourceType === "weak_chunk" || item.reason === "weakness_repair").length,
+        dueReviewCount: selected.filter((item) => item.reason === "due_review").length,
+        recallCount: selected.filter((item) => item.sourceType === "recall_network" || item.reason === "cross_lesson_recall").length,
+        courseRelatedCount: selected.filter((item) => item.sourceType === "course_content" || item.reason === "course_related").length,
+        highPriorityCount: selected.filter((item) => item.priority >= 80).length
+      },
+      sourceScheduleSummary: schedule?.summary || null
+    };
+  }
+
+  window.PracticeEngine = {
+    startPractice, getCurrentStep, submitStep, advance, complete, getRecommendations, getTopRecommendation,
+    getPracticeResourcePool, createPracticeResource, DEFAULT_PRACTICE_RESOURCE_BUDGET,
+    PRACTICE_RESOURCE_SOURCE_TYPES, PRACTICE_RESOURCE_TYPES, PRACTICE_RESOURCE_TARGET_TYPES,
+    PRACTICE_TYPES, PRACTICE_RESOURCE_REASONS
+  };
 })();

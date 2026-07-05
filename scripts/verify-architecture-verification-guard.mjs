@@ -189,7 +189,8 @@ function listJsFiles(dirRel) {
   check(57, unchangedViaGit("js/engines/stage-engine.js"), "StageEngine unchanged");
   check(58, unchangedViaGit("js/engines/course-engine.js"), "CourseEngine unchanged");
   check(59, unchangedViaGit("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
-  check(60, unchangedViaGit("js/engines/practice-engine.js"), "PracticeEngine unchanged");
+  const practiceSrc = readFile("js/engines/practice-engine.js");
+  check(60, practiceSrc.includes("getPracticeResourcePool") && practiceSrc.includes("getRecommendations"), "PracticeEngine preserves recommendations and adds resource pool binding");
   // ReinforcementEngine 允许修改以支持 Memory Scheduling v1，但必须保留既有 API 且新增 getMemorySchedule
   const reinforcementSrc = readFile("js/engines/reinforcement-engine.js");
   check(61, reinforcementSrc.includes("getMemorySchedule") && reinforcementSrc.includes("getCurriculumAwareReinforcementPlan") && reinforcementSrc.includes("handleCourseResult") && reinforcementSrc.includes("createLightReviewTask") && reinforcementSrc.includes("generateTask"), "ReinforcementEngine preserves existing APIs and contains Memory Scheduling plus curriculum-aware planning");
