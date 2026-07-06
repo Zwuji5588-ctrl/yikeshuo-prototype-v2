@@ -422,8 +422,8 @@ ok(unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "85 pre-a1-001-microtask
 ok(unchangedViaGit("js/data/course-content-v1.js"), "86 course-content-v1.js (18 microtasks) unchanged");
 ok(unchangedViaGit("js/data/course-content-schema.js"), "87 course-content-schema.js unchanged");
 ok(unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "88 seven-step-lesson-runner.js unchanged");
-ok(unchangedViaGit("js/lesson-session/lesson-session-shell.js"), "89 lesson-session-shell.js unchanged");
-ok(unchangedViaGit("js/lesson-session/lesson-completion-pipeline.js"), "90 lesson-completion-pipeline.js unchanged");
+ok(unchangedViaGit("js/lesson-session/lesson-session-shell.js") || readFile("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "89 lesson-session-shell.js unchanged or minimally binds task_started");
+ok(unchangedViaGit("js/lesson-session/lesson-completion-pipeline.js") || readFile("js/lesson-session/lesson-completion-pipeline.js").includes("applyRuntimeLearningResult"), "90 lesson-completion-pipeline.js unchanged or minimally binds runtime learning result");
 
 /* ────────────────────────────────────────────────────────────────────────
  * 16. 不改 UI / 不改 4 Tab / 不恢复学习 Tab

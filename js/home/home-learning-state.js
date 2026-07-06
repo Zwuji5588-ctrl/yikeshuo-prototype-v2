@@ -265,10 +265,27 @@
   /* ── Memory Singleton ── */
   var memoryState = null;
 
+  function getLearningStateRuntimeSummary(learningState) {
+    var source = isPlainObject(learningState)
+      ? learningState
+      : (typeof window !== "undefined" && window.LearningState && typeof window.LearningState.getLearningState === "function"
+        ? window.LearningState.getLearningState()
+        : {});
+    return {
+      completedLessons: Array.isArray(source.completedLessons) ? source.completedLessons.slice() : [],
+      weakChunks: Array.isArray(source.weakChunks) ? source.weakChunks.slice() : [],
+      pendingRescuePacks: Array.isArray(source.pendingRescuePacks) ? source.pendingRescuePacks.slice() : [],
+      reviewHistory: Array.isArray(source.reviewHistory) ? source.reviewHistory.slice() : [],
+      evidenceEvents: Array.isArray(source.learningEvidenceEvents) ? source.learningEvidenceEvents.slice() : [],
+      source: isPlainObject(learningState) || (typeof window !== "undefined" && window.LearningState) ? "learning_state" : "safe_fallback"
+    };
+  }
+
   function getCurrentHomeLearningState() {
     if (!memoryState) {
       memoryState = getDefaultHomeLearningState();
     }
+    memoryState.learningStateSummary = getLearningStateRuntimeSummary();
     return memoryState;
   }
 
@@ -434,6 +451,7 @@
     renderHomeLearningState: renderHomeLearningState,
     updateHomeLearningState: updateHomeLearningState,
     getCurrentHomeLearningState: getCurrentHomeLearningState,
+    getLearningStateRuntimeSummary: getLearningStateRuntimeSummary,
     resetHomeLearningState: resetHomeLearningState,
     validateHomeLearningState: validateHomeLearningState,
     validateHomeLearningSnapshot: validateHomeLearningSnapshot,

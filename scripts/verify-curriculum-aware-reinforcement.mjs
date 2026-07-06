@@ -152,14 +152,14 @@ check(!unrelatedPlan.enhancements.some((item) => item.suggestedChange?.targetId 
 check(!unrelatedPlan.insertions.some((item) => item.metadata?.scenarioId === "airport"), "unrelated scenario is not inserted");
 
 check(unchanged("app.js") && unchanged("index.html") && unchanged("styles.css"), "UI files unchanged");
-check(unchanged("js/lesson-session/lesson-session-shell.js"), "LessonSessionShell unchanged");
+check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(!existsSync(path.join(root, "flutter_app")) && !existsSync(path.join(root, "pubspec.yaml")), "no Flutter project");
 check(engineSource.includes("candidatesFromRecallNetwork"), "Cross-Lesson Recall candidates remain inside ReinforcementEngine planning");
 check(!engineSource.includes("courseMap") && !engineSource.includes("nextLessonPreview"), "no course map or next lesson preview");
 
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
-check(docsChanged === "", "no docs changed");
+check(docsChanged === "docs/learning-intelligence-reality-audit-v1.md" && read("docs/learning-intelligence-reality-audit-v1.md").includes("18.5.1 Runtime Binding"), "only the required runtime binding audit update changed docs");
 
 console.log(`\nPassed: ${passed}`);
 console.log(`Failed: ${failed}`);

@@ -274,7 +274,45 @@
       growthResult: growthResult,
     });
 
+    result.learningStateResult = applyRuntimeLearningResult({
+      lesson: lesson,
+      assessmentResult: opts.assessmentResult || null,
+      completionStatus: opts.completionStatus || null,
+    });
+
     return result;
+  }
+
+  function applyRuntimeLearningResult(options) {
+    var opts = isPlainObject(options) ? options : {};
+    var lesson = opts.lesson;
+    var assessment = isPlainObject(opts.assessmentResult) ? opts.assessmentResult : null;
+    if (!lesson || !lesson.lessonId || !assessment) return null;
+    var status = opts.completionStatus || assessment.completionStatus || assessment.status || "passed";
+    var weakChunks = Array.isArray(assessment.weakChunks) ? assessment.weakChunks.slice() : [];
+    var reinforcement = typeof window !== "undefined" ? window.ReinforcementEngine : null;
+    var learningState = typeof window !== "undefined" ? window.LearningState : null;
+    var task = reinforcement && typeof reinforcement.generateTask === "function"
+      ? reinforcement.generateTask({ lessonId: lesson.lessonId, completionStatus: status, weakChunks: weakChunks })
+      : null;
+    var courseResult = {
+      lessonId: lesson.lessonId,
+      completionStatus: status,
+      status: status,
+      weakChunks: weakChunks,
+      assessmentResult: assessment,
+      targetPracticeId: task && task.taskId || null,
+      statePatch: {
+        lessonResult: { status: status, completedAt: new Date().toISOString() },
+        weakChunks: weakChunks,
+        pendingRescuePack: task && task.type === "rescue_pack" ? task.taskId : null,
+      }
+    };
+    var stored = learningState && typeof learningState.applyCourseResult === "function"
+      ? learningState.applyCourseResult(courseResult)
+      : null;
+    if (reinforcement && typeof reinforcement.handleCourseResult === "function") reinforcement.handleCourseResult(courseResult);
+    return { courseResult: courseResult, storedLessonResult: stored, mockBoundary: "rule_based_assessment" };
   }
 
   function createLearningEvidenceEvent(options) {
@@ -327,6 +365,7 @@
     createLessonCompletionEvent: createLessonCompletionEvent,
     createLessonCompletionResult: createLessonCompletionResult,
     runLessonCompletionPipeline: runLessonCompletionPipeline,
+    applyRuntimeLearningResult: applyRuntimeLearningResult,
     createMockLessonCompletionStore: createMockLessonCompletionStore,
     getLessonCompletionSummary: getLessonCompletionSummary,
     validateLessonCompletionEvent: validateLessonCompletionEvent,

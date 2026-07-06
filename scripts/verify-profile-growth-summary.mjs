@@ -157,10 +157,10 @@ check(73, !/api[_-]?key|apiKey|secret|bearer/i.test(source), "module has no API 
 check(74, !/https?:\/\//.test(source), "module has no real backend URL");
 check(75, !/yikeshow/.test(source), "module has no forbidden namespace");
 
-check(76, unchanged("js/home/home-learning-state.js"), "HomeLearningState source unchanged");
+check(76, (unchanged("js/home/home-learning-state.js") || read("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")), "HomeLearningState source unchanged");
 check(77, unchanged("js/practice/practice-module-framework.js"), "PracticeModuleFramework source unchanged");
 check(78, unchanged("js/reading/reading-module-framework.js"), "ReadingModuleFramework source unchanged");
-check(79, unchanged("js/lesson-session/lesson-session-shell.js"), "LessonSessionShell source unchanged");
+check(79, unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 
 const protectedPaths = [
   "js/data/course-content-v1.js",

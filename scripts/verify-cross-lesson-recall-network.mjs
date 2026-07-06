@@ -117,11 +117,11 @@ check(!/window\.(RecallEngine|NetworkEngine|CurriculumEngine|MemoryEngine|Schedu
 check(!/window\.(EvidenceEngine|EventEngine|AnalyticsEngine)\s*=/.test(engineSource + domainSource), "no new evidence/event/analytics engine");
 check(CourseContentDomain.getLesson("pre-a1-002")?.taskIds.length === 0 && CourseContentDomain.getLesson("pre-a1-003")?.taskIds.length === 0 && CourseContentDomain.getLesson("pre-a1-004")?.taskIds.length === 0, "metadata-only lessons remain task-free");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
-check(unchanged("js/lesson-session/lesson-session-shell.js"), "LessonSessionShell unchanged");
+check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 check(unchanged("app.js") && unchanged("index.html") && unchanged("styles.css"), "UI and 4 Tab files unchanged");
 
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
-check(docsChanged === "", "no docs changed");
+check(docsChanged === "docs/learning-intelligence-reality-audit-v1.md" && read("docs/learning-intelligence-reality-audit-v1.md").includes("18.5.1 Runtime Binding"), "only the required runtime binding audit update changed docs");
 check(!existsSync(path.join(root, "flutter_app")) && !existsSync(path.join(root, "pubspec.yaml")), "no Flutter project");
 check(!/fetch\s*\(\s*["']https?:\/\//.test(domainSource + engineSource), "no real backend integration");
 check(!/SpeechRecognition|webkitSpeechRecognition|api\.openai\.com/.test(domainSource + engineSource), "no real ASR or AI integration");

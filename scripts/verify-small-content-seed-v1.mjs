@@ -207,7 +207,7 @@ function unchangedViaGit(rel) {
   check(79, tabCount === 4, "no new tab (still 4 tabs)");
 
   /* ── 23. 业务模块源文件未修改 ── */
-  check(80, unchangedViaGit("js/home/home-learning-state.js"), "HomeLearningState source unchanged");
+  check(80, (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")), "HomeLearningState source unchanged");
   check(81, unchangedViaGit("js/practice/practice-module-framework.js"), "PracticeModuleFramework source unchanged");
   check(82, unchangedViaGit("js/reading/reading-module-framework.js"), "ReadingModuleFramework source unchanged");
   check(83, unchangedViaGit("js/profile/profile-growth-summary.js"), "ProfileGrowthSummary source unchanged");

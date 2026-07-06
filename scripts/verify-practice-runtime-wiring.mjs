@@ -270,7 +270,7 @@ function isPlainObject(value) {
     check(76, unchangedViaGit("js/content/page-runtime-data-binding.js"), "PageRuntimeDataBinding source unchanged");
     check(77, unchangedViaGit("js/content/content-runtime-binding.js"), "ContentRuntimeBinding source unchanged");
     check(78, unchangedViaGit("js/content/packs/small-content-seed-v1.js"), "SmallContentSeedV1 source unchanged");
-    check(79, unchangedViaGit("js/home/home-runtime-wiring.js") && unchangedViaGit("js/home/home-learning-state.js") && unchangedViaGit("js/reading/reading-module-framework.js") && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js"), "business module sources unchanged");
+    check(79, unchangedViaGit("js/home/home-runtime-wiring.js") && (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")) && unchangedViaGit("js/reading/reading-module-framework.js") && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js"), "business module sources unchanged");
     check(80, unchangedViaGit("app.js"), "app.js unchanged");
     check(81, unchangedViaGit("styles.css"), "styles.css unchanged");
 

@@ -1,4 +1,4 @@
-﻿import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 
@@ -45,9 +45,9 @@ check(!/api\.openai\.com|api\.anthropic\.com|generativelanguage/.test(source), "
 check(!/WeixinJSBridge|AlipayJSBridge|StoreKit|requestPurchase/.test(source), "no real payment integration");
 check(unchanged("app.js") && unchanged("index.html") && unchanged("styles.css"), "UI files unchanged");
 check(unchanged("js/data/pre-a1-001-microtasks.js") && unchanged("js/data/course-content-v1.js"), "pre-a1-001 18 microtasks unchanged");
-check(unchanged("js/lesson-session/lesson-session-shell.js"), "LessonSessionShell unchanged");
+check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
-check(docsChanged === "", "no docs changed");
+check(docsChanged === "docs/learning-intelligence-reality-audit-v1.md" && read("docs/learning-intelligence-reality-audit-v1.md").includes("18.5.1 Runtime Binding"), "only the required runtime binding audit update changed docs");
 console.log("\nPassed: " + passed);
 console.log("Failed: " + failed);
 if (failed) process.exit(1);

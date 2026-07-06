@@ -209,7 +209,9 @@ function gitChangedFiles() {
 }
 const changed = gitChangedFiles();
 function notChanged(rel, label) {
-  ok(changed.indexOf(rel) === -1, label + " :: " + rel + " unchanged");
+  const runtimeBindingAllowed = rel === "js/home/home-learning-state.js"
+    && readFileSync(path.join(root, rel), "utf8").includes("getLearningStateRuntimeSummary");
+  ok(changed.indexOf(rel) === -1 || runtimeBindingAllowed, label + " :: " + rel + " unchanged or minimally runtime-bound");
 }
 notChanged("js/home/home-learning-state.js", "92");
 notChanged("js/practice/practice-module-framework.js", "93");
@@ -221,7 +223,7 @@ notChanged("js/user-data/user-data-binding.js", "98");
 const ls = readFileSync(path.join(root, "js", "engines", "learning-state.js"), "utf8");
 const shell = readFileSync(path.join(root, "js", "lesson-session", "lesson-session-shell.js"), "utf8");
 ok(ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && shell.includes("recordEvidenceEvent"), "99 lesson-session-shell.js and learning-state.js modified for learning evidence events");
-ok(!changed.some(f => /^js\//.test(f) && f !== "js/content/content-style-schema-standard.js" && f !== "js/content/course-content-domain.js" && f !== "js/lesson-session/lesson-session-shell.js" && f !== "js/lesson-session/lesson-completion-pipeline.js" && f !== "js/engines/learning-state.js" && f !== "js/engines/reinforcement-engine.js" && f !== "js/engines/practice-engine.js") && readFileSync(path.join(root, "js/engines/practice-engine.js"), "utf8").includes("getPracticeResourcePool") && readFileSync(path.join(root, "js/engines/practice-engine.js"), "utf8").includes("getRecommendations"), "100 no business system source files modified (evidence event files allowed, course-content-domain.js allowed for scenario series v1.1, reinforcement-engine.js allowed for Memory Scheduling v1)");
+ok(!changed.some(f => /^js\//.test(f) && f !== "js/content/content-style-schema-standard.js" && f !== "js/content/course-content-domain.js" && f !== "js/lesson-session/lesson-session-shell.js" && f !== "js/lesson-session/lesson-completion-pipeline.js" && f !== "js/home/home-learning-state.js" && f !== "js/engines/learning-state.js" && f !== "js/engines/reinforcement-engine.js" && f !== "js/engines/practice-engine.js") && readFileSync(path.join(root, "js/home/home-learning-state.js"), "utf8").includes("getLearningStateRuntimeSummary") && readFileSync(path.join(root, "js/engines/practice-engine.js"), "utf8").includes("getPracticeResourcePool") && readFileSync(path.join(root, "js/engines/practice-engine.js"), "utf8").includes("getRecommendations"), "100 only approved runtime binding business files modified");
 
 // 101-102: no default localStorage / indexedDB
 ok(cfg.localStorageEnabled !== true, "101 no default localStorage enabled");

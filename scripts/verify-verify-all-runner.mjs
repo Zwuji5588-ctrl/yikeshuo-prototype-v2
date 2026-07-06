@@ -59,6 +59,7 @@ const expectedScripts = [
   "scripts/verify-practice-resource-pool-binding.mjs",
   "scripts/verify-mock-capability-boundary.mjs",
   "scripts/verify-flutter-ready-model-extraction.mjs",
+  "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",
 ];
 
 check(1, fs.existsSync(path.join(ROOT, "scripts/verify-all.mjs")), "verify-all.mjs exists");
@@ -78,8 +79,8 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 35, "expected script count is 35");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 35 scripts");
+check(9, expectedScripts.length === 36, "expected script count is 36");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 36 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");

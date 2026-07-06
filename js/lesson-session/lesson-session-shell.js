@@ -722,6 +722,7 @@
     return {
       currentTaskIndex: 0,
       completedTaskIds: [],
+      startedTaskIds: [],
       taskProgress: {},
       speechCompletedTaskIds: [],
       selectedOptionByTask: {},
@@ -743,6 +744,21 @@
   function getCurrentMicroTask(lesson, state) {
     if (!lesson || !Array.isArray(lesson.microTasks) || !state) return null;
     return lesson.microTasks[state.currentTaskIndex] || null;
+  }
+
+  function recordCurrentTaskStarted(lesson, state) {
+    var task = getCurrentMicroTask(lesson, state);
+    if (!task || !state) return;
+    if (!Array.isArray(state.startedTaskIds)) state.startedTaskIds = [];
+    if (state.startedTaskIds.indexOf(task.id) >= 0) return;
+    state.startedTaskIds.push(task.id);
+    recordEvidenceEvent("task_started", {
+      taskId: task.id,
+      taskType: task.type,
+      internalLearningPhase: task.internalLearningPhase,
+      learningObjective: task.learningObjective,
+      targetText: task.targetText
+    });
   }
 
   function getMicroTaskEvidence(lesson, state) {
@@ -877,6 +893,7 @@
       return;
     }
     state.currentTaskIndex += 1;
+    recordCurrentTaskStarted(lesson, state);
     rerender();
   }
 
@@ -1375,6 +1392,7 @@
         lessonId: lesson.lessonId,
         learningObjective: lesson.goal || null
       });
+      recordCurrentTaskStarted(lesson, currentShellState.microTaskState);
       renderMicroTaskView(container, getMicroTaskViewModel(lesson, currentShellState.microTaskState), opts);
       return currentShellState;
     }

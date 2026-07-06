@@ -57,13 +57,13 @@
 | LessonCompletionPipeline | js/lesson-session/lesson-completion-pipeline.js | 真实管道（mock 数据） | A | Y | N | A | 需对齐管道逻辑 | — |
 | 课程完成事件 (lesson_completed) | lesson-session-shell.js | 真实派发 CustomEvent | A | Y | N | A | 需对齐事件机制 | — |
 | 课程开始事件 (lesson_started) | lesson-session-shell.js | 真实记录 evidence | A | Y | N | A | 需对齐 evidence 管道 | — |
-| evidenceEvents 收集 | js/engines/learning-state.js | 模型存在，API 可用 | B | N | N | B | 对齐 evidence 存储 | 接入 runtime 调用 |
-| 弱块检测 (weakChunks) | js/engines/learning-state.js | 模型存在，规则完备 | B | N | N | B | 对齐弱点检测 | 接入 runtime 调用 |
-| pendingRescuePacks | js/engines/learning-state.js | 模型存在 | B | N | N | B | 对齐救援包 | 接入 runtime 调用 |
-| reviewHistory | js/engines/learning-state.js | 模型存在 | B | N | N | B | 对齐复习记录 | 接入 runtime 调用 |
-| lesson-completion-pipeline → LearningState 桥接 | pipeline.js | recordEvidenceEventToLearningState 已定义 | B | N | N | B | 对齐桥接 | 确保 runtime 调用 |
-| PracticeEngine.getRecommendations | js/engines/practice-engine.js | 逻辑存在，返回推荐 | B | N | N | B | 对齐推荐逻辑 | 接入练习页 UI |
-| 学习状态页面渲染 | js/home/home-runtime-wiring.js | 渲染逻辑存在 | B | N | N | B | 对齐首页渲染 | 接入真实数据 |
+| evidenceEvents 收集 | js/engines/learning-state.js / lesson-session-shell.js | runtime 已记录课程与任务证据事件 | A | Y | N | B → A after 18.5.1 runtime binding | 对齐 evidence 存储 | 已完成最小绑定 |
+| 弱块检测 (weakChunks) | js/engines/learning-state.js / lesson-completion-pipeline.js | rule-based assessment 弱点可写入 LearningState | A | Y | Y | B → A after 18.5.1 runtime binding | 对齐弱点检测 | 保留 mock boundary |
+| pendingRescuePacks | js/engines/learning-state.js / lesson-completion-pipeline.js | partial / failed 或弱点结果可生成待强化任务 | A | Y | Y | B → A after 18.5.1 runtime binding | 对齐救援包 | 已完成最小绑定 |
+| reviewHistory | js/engines/learning-state.js | rescue pack / light review 完成后真实更新 | A | Y | N | B → A after 18.5.1 runtime binding | 对齐复习记录 | 已完成最小绑定 |
+| lesson-completion-pipeline → LearningState 桥接 | lesson-completion-pipeline.js | assessment result 经统一桥接写入 LearningState | A | Y | Y | B → A after 18.5.1 runtime binding | 对齐桥接 | 保留 rule-based boundary |
+| PracticeEngine.getRecommendations | js/engines/practice-engine.js / js/practice/practice-runtime-wiring.js | runtime 读取 LearningState 并向现有推荐卡输出 | A | Y | Y | B → A after 18.5.1 runtime binding | 对齐推荐逻辑 | 本地规则推荐，不是 AI |
+| 学习状态页面渲染 | js/home/home-learning-state.js | HomeLearningState 读取五类 LearningState 基础数据 | A | Y | Y | B → A after 18.5.1 runtime binding | 对齐首页渲染 | 缺失数据安全降级 |
 | Memory Scheduling | js/engines/reinforcement-engine.js | 候选生成完备 | C | N | N | C | 保留候选逻辑 | 21+ 接入 UI |
 | Curriculum Reinforcement | js/engines/reinforcement-engine.js | planningOnly=true | C | N | N | C | 保留计划逻辑 | 21+ 接入课程 |
 | Cross-Lesson Recall | js/engines/reinforcement-engine.js | 链接网络存在 | C | N | N | C | 保留网络 | 21+ 接入 UI |
@@ -119,6 +119,18 @@
 | B6 | HomeLearningState 接入真实 LearningState | 首页渲染 home-runtime-wiring.js，但数据可能来自 mock | 首页读取 `LearningState.getProgressSummary` | 1h | 否（Flutter 中直接对齐） |
 
 **B 类总计**：约 4h（半天），在阈值内，可在 Flutter 迁移时一并处理。
+### 18.5.1 Runtime Binding 状态更新
+
+18.5.1 已完成原 B1-B6 的最小运行时绑定，六项均标记为 **B → A after 18.5.1 runtime binding**：
+
+1. B1 evidenceEvents：LessonSessionShell 已将 lesson/task/speech/listening/substitution/scenario/completion 事件写入 LearningState；`task_started` 按任务去重。
+2. B2 weakChunks：LessonCompletionPipeline 可消费已有 rule-based assessment result，并将 weakChunks 写入 LearningState。
+3. B3 pendingRescuePacks：partial / failed 或 weakChunks 结果通过现有 ReinforcementEngine 与 LearningState 生成待强化任务。
+4. B4 reviewHistory：rescue pack 与 light review 完成路径更新 reviewHistory，并清理对应 pending task / weak chunk。
+5. B5 PracticeEngine.getRecommendations：PracticeRuntimeWiring 使用当前 LearningState 调用现有推荐 API，现有练习推荐卡消费其 ViewModel。
+6. B6 HomeLearningState：统一读取 completedLessons、weakChunks、pendingRescuePacks、reviewHistory、evidenceEvents，缺失时使用安全 fallback。
+
+**仍保留为 B 的项目：无。** 原 B1-B6 均已完成本轮最小绑定。这里的 A 仅表示 Web runtime 已真实调用现有本地模型与规则，不表示已经接入真实 ASR、AI、后端、支付或成熟个性化算法；相关 mock / D 类边界保持不变。
 
 ---
 
