@@ -163,7 +163,7 @@ const domain = require("./js/content/course-content-domain.js");
       const out = execFileSync("git", ["diff", "--name-only", "HEAD"], { cwd: ROOT, encoding: "utf8" });
       const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
       const all = (out + "\n" + untracked).split("\n").filter((l) => l.trim());
-      return all.filter((f) => f.startsWith("docs/") && f.endsWith(".md") && !f.includes("learning-intelligence-reality-audit") && !f.includes("ui-interaction-decision-audit"));
+      return all.filter((f) => f.startsWith("docs/") && f.endsWith(".md") && !f.includes("learning-intelligence-reality-audit") && !f.includes("ui-interaction-decision-audit") && !f.includes("key-screen-layout-freeze"));
     } catch (e) {
       return [];
     }

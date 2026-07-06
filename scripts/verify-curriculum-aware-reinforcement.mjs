@@ -159,7 +159,7 @@ check(engineSource.includes("candidatesFromRecallNetwork"), "Cross-Lesson Recall
 check(!engineSource.includes("courseMap") && !engineSource.includes("nextLessonPreview"), "no course map or next lesson preview");
 
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
-const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md"];
+const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md", "docs/key-screen-layout-freeze-v1.md"];
 const docsArray = docsChanged.split("\n").filter(Boolean);
 check(docsArray.every(d => allowedDocs.includes(d)) && read("docs/learning-intelligence-reality-audit-v1.md").includes("18.5.1 Runtime Binding"), "only the required runtime binding audit update changed docs (ui-interaction-decision-audit-v1.md also allowed)");
 

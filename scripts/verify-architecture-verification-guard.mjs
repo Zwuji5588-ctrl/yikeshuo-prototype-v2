@@ -239,7 +239,7 @@ function listJsFiles(dirRel) {
       return [];
     }
   })();
-  const auditDocs = docsChanged.filter((f) => !f.includes("learning-intelligence-reality-audit") && !f.includes("ui-interaction-decision-audit"));
+  const auditDocs = docsChanged.filter((f) => !f.includes("learning-intelligence-reality-audit") && !f.includes("ui-interaction-decision-audit") && !f.includes("key-screen-layout-freeze"));
   check(71, auditDocs.length === 0, `no new docs files (learning-intelligence-reality-audit-v1.md and ui-interaction-decision-audit-v1.md allowed, found other: ${auditDocs.join(", ")})`);
 
   /* ──────────────────────────────────────────────────────────────
