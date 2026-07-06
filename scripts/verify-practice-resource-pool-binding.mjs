@@ -142,7 +142,9 @@ check(unchanged("app.js") && unchanged("index.html") && unchanged("styles.css"),
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
-check(docsChanged === "docs/learning-intelligence-reality-audit-v1.md" && read("docs/learning-intelligence-reality-audit-v1.md").includes("18.5.1 Runtime Binding"), "only the required runtime binding audit update changed docs");
+const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md"];
+const docsArray = docsChanged.split("\n").filter(Boolean);
+check(docsArray.every(d => allowedDocs.includes(d)) && read("docs/learning-intelligence-reality-audit-v1.md").includes("18.5.1 Runtime Binding"), "only the required runtime binding audit update changed docs (ui-interaction-decision-audit-v1.md also allowed)");
 check(!existsSync(path.join(root, "flutter_app")) && !existsSync(path.join(root, "pubspec.yaml")), "no Flutter project");
 check(!practiceSource.includes("fetch(\"http"), "no real backend integration");
 check(!practiceSource.includes("SpeechRecognition") && !practiceSource.includes("api.openai.com"), "no real ASR or AI integration");

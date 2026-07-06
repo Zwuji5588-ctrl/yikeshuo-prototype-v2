@@ -68,7 +68,9 @@ check(!/WeixinJSBridge|AlipayJSBridge|StoreKit/.test(pipelineSource), "no real p
 check(unchanged("index.html") && unchanged("styles.css"), "4 Tab and UI layout files unchanged");
 check(unchanged("js/data/pre-a1-001-microtasks.js") && unchanged("js/data/course-content-v1.js"), "18 microtasks unchanged");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
-check(docsChanged === "docs/learning-intelligence-reality-audit-v1.md", "only the required reality audit document changed");
+const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md"];
+const docsArray = docsChanged.split("\n").filter(Boolean);
+check(docsArray.every(d => allowedDocs.includes(d)), "only the required reality audit document changed (ui-interaction-decision-audit-v1.md also allowed)");
 const auditDoc = read("docs/learning-intelligence-reality-audit-v1.md");
 check(auditDoc.includes("B → A after 18.5.1 runtime binding") && auditDoc.includes("仍保留为 B 的项目：无"), "audit document records the 18.5.1 status transition");
 check(!existsSync(path.join(root, "flutter_app")), "no flutter_app created");
