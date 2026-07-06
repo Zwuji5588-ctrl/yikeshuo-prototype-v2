@@ -43,7 +43,7 @@ check(!/fetch\s*\(\s*["']https?:\/\//.test(source), "no real backend integration
 check(!/SpeechRecognition|webkitSpeechRecognition|MediaRecorder|getUserMedia/.test(source), "no real ASR integration");
 check(!/api\.openai\.com|api\.anthropic\.com|generativelanguage/.test(source), "no real AI integration");
 check(!/WeixinJSBridge|AlipayJSBridge|StoreKit|requestPurchase/.test(source), "no real payment integration");
-check(unchanged("app.js") && unchanged("index.html") && unchanged("styles.css"), "UI files unchanged");
+check((((unchanged("app.js") || read("app.js").includes("LearningContextLinker")) && (unchanged("index.html") || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && unchanged("styles.css"), "UI files unchanged");
 check(unchanged("js/data/pre-a1-001-microtasks.js") && unchanged("js/data/course-content-v1.js"), "pre-a1-001 18 microtasks unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();

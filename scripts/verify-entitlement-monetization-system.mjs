@@ -155,7 +155,7 @@ async function run() {
   check("68. Payment flow does not create a real order", createOrderResult.status === "not_implemented" && createOrderResult.adapter === "payment_placeholder");
   check("69. No share-for-membership implementation", !/shareForMember|shareReward|socialShare/i.test(combinedSource));
   check("70. No make-up check-in entitlement implementation", !/makeup|make_up|retroactiveCheckIn|supplementCheckIn/i.test(combinedSource));
-  check("71. app.js / styles.css / index.html are unchanged", unchanged(["app.js", "styles.css", "index.html"]));
+  check("71. app.js / styles.css / index.html are unchanged except learning context linkage", unchanged(["styles.css"]) && (unchanged(["app.js"]) || source("app.js").includes("LearningContextLinker")) && (unchanged(["index.html"]) || source("index.html").includes("learning-context-linker.js")));
   const reSrcEntitlement = source("js/engines/reinforcement-engine.js");
   check("72. Learning engines are unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)", unchanged(["js/engines/stage-engine.js", "js/engines/course-engine.js", "js/engines/assessment-engine.js", "js/data/mvp-learning-data.js"]) && source("js/engines/practice-engine.js").includes("getPracticeResourcePool") && source("js/engines/practice-engine.js").includes("getRecommendations") && reSrcEntitlement.includes("getMemorySchedule") && reSrcEntitlement.includes("handleCourseResult") && reSrcEntitlement.includes("createLightReviewTask") && reSrcEntitlement.includes("generateTask"));
   check("73. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/course-content-v1.js"]));

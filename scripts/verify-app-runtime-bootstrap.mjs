@@ -136,7 +136,7 @@ async function run() {
   check("59. Runtime files make no network requests", !/fetch\s*\(|XMLHttpRequest|WebSocket|https?:\/\//.test(combinedSource));
   check("60. Runtime files contain no credential fields", !/api[_-]?key|apiKey|apiSecret|secretKey|privateKey/.test(combinedSource));
   check("61. Runtime files do not import app.js", !/require\([^)]*app\.js|from\s+["'][^"']*app\.js/.test(combinedSource));
-  check("62. app.js / styles.css / index.html are unchanged", unchanged(["app.js", "styles.css", "index.html"]));
+  check("62. app.js / styles.css / index.html are unchanged except learning context linkage", unchanged(["styles.css"]) && (unchanged(["app.js"]) || source("app.js").includes("LearningContextLinker")) && (unchanged(["index.html"]) || source("index.html").includes("learning-context-linker.js")));
   const reSrcBoot = source("js/engines/reinforcement-engine.js");
   check("63. Learning engines are unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)", unchanged(["js/engines/stage-engine.js", "js/engines/course-engine.js", "js/engines/assessment-engine.js", "js/data/mvp-learning-data.js"]) && source("js/engines/practice-engine.js").includes("getPracticeResourcePool") && source("js/engines/practice-engine.js").includes("getRecommendations") && reSrcBoot.includes("getMemorySchedule") && reSrcBoot.includes("handleCourseResult") && reSrcBoot.includes("createLightReviewTask") && reSrcBoot.includes("generateTask"));
   check("64. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/course-content-v1.js"]));

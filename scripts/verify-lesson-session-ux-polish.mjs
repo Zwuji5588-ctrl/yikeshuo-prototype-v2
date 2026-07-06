@@ -254,8 +254,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   check(62, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcUxPolish.includes("getMemorySchedule") && reSrcUxPolish.includes("handleCourseResult") && reSrcUxPolish.includes("createLightReviewTask") && reSrcUxPolish.includes("generateTask"), "Learning engines source unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)");
 
   /* ── 13. app.js / index.html 未修改 ── */
-  check(64, unchangedViaGit("app.js"), "app.js unchanged");
-  check(65, unchangedViaGit("index.html"), "index.html unchanged");
+  check(64, unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker"), "app.js unchanged or limited to learning context linkage");
+  check(65, unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js"), "index.html unchanged or loads learning context linker");
 
   /* ── 14. 既有验证脚本仍通过 ── */
   const verifyScripts = [

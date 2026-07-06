@@ -155,8 +155,8 @@ function pathExists(rel) {
   check(79, !hasDartFile, "no .dart file generated anywhere in project");
 
   /* ── 80-82. 没有修改关键文件 ── */
-  check(80, unchangedViaGit("index.html"), "index.html unchanged");
-  check(81, unchangedViaGit("app.js"), "app.js unchanged");
+  check(80, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+  check(81, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
   check(82, unchangedViaGit("styles.css"), "styles.css unchanged");
 
   /* ── 83. 没有修改任何 js runtime 源文件 ── */

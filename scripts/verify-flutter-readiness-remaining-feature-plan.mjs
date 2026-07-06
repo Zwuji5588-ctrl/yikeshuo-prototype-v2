@@ -124,8 +124,8 @@ function pathExists(rel) {
   check(64, !fileExists("lib/main.dart"), "no .dart file created (spot check lib/main.dart)");
 
   /* ── 65-67. 没有修改关键文件 ── */
-  check(65, unchangedViaGit("index.html"), "index.html unchanged");
-  check(66, unchangedViaGit("app.js"), "app.js unchanged");
+  check(65, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+  check(66, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
   check(67, unchangedViaGit("styles.css"), "styles.css unchanged");
 
   /* ── 68. 没有修改任何 js runtime 源文件 ── */

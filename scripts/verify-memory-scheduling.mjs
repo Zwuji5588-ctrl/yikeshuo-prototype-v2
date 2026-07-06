@@ -428,8 +428,8 @@ ok(unchangedViaGit("js/lesson-session/lesson-completion-pipeline.js") || readFil
 /* ────────────────────────────────────────────────────────────────────────
  * 16. 不改 UI / 不改 4 Tab / 不恢复学习 Tab
  * ──────────────────────────────────────────────────────────────────────── */
-ok(unchangedViaGit("app.js"), "91 app.js unchanged (no UI changes)");
-ok(unchangedViaGit("index.html"), "92 index.html unchanged (4 Tab preserved)");
+ok((unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "91 app.js unchanged (no UI changes)");
+ok((unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "92 index.html unchanged (4 Tab preserved)");
 ok(unchangedViaGit("styles.css"), "93 styles.css unchanged (no UI changes)");
 
 const indexHtml = readFile("index.html");

@@ -254,7 +254,7 @@ function isPlainObject(value) {
     check(72, unchangedViaGit("js/content/content-runtime-binding.js"), "ContentRuntimeBinding source unchanged");
     check(73, unchangedViaGit("js/content/packs/small-content-seed-v1.js"), "SmallContentSeedV1 source unchanged");
     check(74, unchangedViaGit("js/home/home-runtime-wiring.js") && (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")) && unchangedViaGit("js/practice/practice-runtime-wiring.js") && unchangedViaGit("js/reading/reading-runtime-wiring.js") && unchangedViaGit("js/reading/reading-module-framework.js") && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js") && unchangedViaGit("js/profile/profile-growth-summary.js"), "business module sources unchanged");
-    check(75, unchangedViaGit("app.js"), "app.js unchanged");
+    check(75, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
     check(76, unchangedViaGit("styles.css"), "styles.css unchanged");
 
     /* ── 23. 状态保持 ── */

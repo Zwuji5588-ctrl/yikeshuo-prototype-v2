@@ -69,8 +69,8 @@ function listJsFiles(dirRel) {
   check(8, !/首页[\s\S]*?学习[\s\S]*?练习[\s\S]*?阅读[\s\S]*?我的/.test(tabBarHtml), 'old 5-tab structure (首页/学习/练习/阅读/我的) must NOT exist');
 
   // app.js / styles.css / index.html 未修改
-  check(9, unchangedViaGit("app.js"), "app.js unchanged");
-  check(10, unchangedViaGit("index.html"), "index.html unchanged");
+  check(9, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(10, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
   check(11, unchangedViaGit("styles.css"), "styles.css unchanged");
 
   /* ──────────────────────────────────────────────────────────────

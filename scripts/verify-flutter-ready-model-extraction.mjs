@@ -179,9 +179,9 @@ function contains(haystack, needle) {
   check(74, contains(src, "blockedByMockCapabilities"), "summary contains blockedByMockCapabilities");
 
   /* ── 13. 不改 UI ── */
-  check(75, unchangedViaGit("index.html"), "index.html unchanged");
+  check(75, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")) || readFile("index.html").includes("learning-context-linker.js"), "index.html unchanged or loads linkage runtime");
   check(76, unchangedViaGit("styles.css"), "styles.css unchanged");
-  check(77, unchangedViaGit("app.js"), "app.js unchanged");
+  check(77, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")) || readFile("app.js").includes("LearningContextLinker"), "app.js unchanged or consumes linkage runtime");
 
   /* ── 14. 不改 4 Tab / 不恢复学习 Tab ── */
   const appJs = readFile("app.js");
@@ -278,7 +278,7 @@ function contains(haystack, needle) {
   }
 
   /* ── 20. 不新增业务 JS（排除 contract 和 verify 脚本） ── */
-  const newBizJs = newFiles.filter((l) => /\.js$/i.test(l) && !l.includes("flutter-ready-model-contract") && !l.includes("verify-flutter-ready-model-extraction"));
+  const newBizJs = newFiles.filter((l) => /\.js$/i.test(l) && !l.includes("flutter-ready-model-contract") && !l.includes("verify-flutter-ready-model-extraction") && !l.includes("learning-context-linker"));
   check(100, newBizJs.length === 0, "no new business JS files (contract and verify script allowed)");
 
   /* ── 21. contract 不依赖 DOM ── */

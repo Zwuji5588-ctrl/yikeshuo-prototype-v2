@@ -1717,6 +1717,9 @@ function buildProfileViewModel() {
     if (invitedCount > 0) membershipDisplay.subtitle = `已邀请 ${invitedCount} 位好友`;
   }
 
+  const linkageActivityStats = window.LearningContextLinker?.getActivityStats?.() || {};
+  const linkageBadgeProgress = window.LearningContextLinker?.getBadgeProgress?.() || {};
+
   return {
     ...base,
     profileHeader: { ...(base.profileHeader || {}), displayName, level },
@@ -1724,6 +1727,8 @@ function buildProfileViewModel() {
     growthState,
     levelDisplay: { badge: levelConfig.profileBadge, label: levelConfig.profileLevelLabel, nextLevel: levelConfig.profileNextLevel, ...xp },
     membershipDisplay,
+    linkageActivityStats,
+    linkageBadgeProgress,
     displayFallback: !base.runtimeAvailable,
   };
 }
@@ -2935,6 +2940,8 @@ pageHooks["listening-practice"] = {
    每日挑战页数据同步
    ══════════════════════════════════════════ */
 function syncDailyChallenge() {
+  const challengeContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  window.currentDailyChallengeContext = window.LearningContextLinker?.getFunTrainingPlan?.(challengeContext)?.dailyChallenge || null;
   /* 本周挑战记录 */
   let challengeData = { week: [false, false, false, false, false, false, false], history: [] };
   try {
@@ -3706,6 +3713,8 @@ function saveGrammarResult(isCorrect, category) {
    单词消消乐页数据同步
    ══════════════════════════════════════════ */
 function syncWordMatch() {
+  const wordMatchContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  window.currentWordMatchContext = window.LearningContextLinker?.getFunTrainingPlan?.(wordMatchContext)?.wordMatch || null;
   /* 单词主题选择 */
   let matchData = { theme: "course", mastered: 0 };
   try {
@@ -5833,6 +5842,7 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
   const card = e.target.closest(".article-card");
   if (!card) return;
   const articleId = card.dataset.articleId || "";
+  window.LearningContextLinker?.recordActivity?.("article_read", { articleId });
   const articleIdx = parseInt(card.dataset.articleIndex || "0", 10);
   const h2 = card.querySelector("h2");
   if (h2) {
@@ -6176,6 +6186,8 @@ function calcReadingTime(wordCount) {
 
 function renderArticleCards(container, articles = READER_ARTICLES) {
   if (!container) return;
+  const readingContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  articles = window.LearningContextLinker?.getReadingRecommendations?.(articles, readingContext) || articles;
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
 
@@ -8063,7 +8075,8 @@ function renderErrorbookCards(ebData, filterCat) {
   const list = document.querySelector(".eb-list");
   if (!list) return;
 
-  const errors = ebData.errors || [];
+  const context = window.LearningContextLinker?.buildCurrentLearningContext?.({ mistakeItems: ebData.errors || [] });
+  const errors = window.LearningContextLinker?.enrichMistakeItems?.(ebData.errors || [], context) || ebData.errors || [];
   const visible = errors.filter(e => !e.mastered && (filterCat === "all" || !filterCat || e.cat === filterCat));
 
   const catLabels = { grammar: "语法", pronounce: "发音", spell: "拼写", colloc: "搭配" };
@@ -8072,7 +8085,7 @@ function renderErrorbookCards(ebData, filterCat) {
     const phonemeMatch = e.cat === 'pronounce' ? e.mistake.match(/^([θðfvszʃʒhptkbdɡtʃdʒtrdrtstdzmnŋlrwj]|iː|ɪ|e|æ|ɜː|ə|ʌ|uː|ʊ|ɔː|ɒ|ɑː|eɪ|aɪ|ɔɪ|əʊ|aʊ|ɪə|eə|ʊə)/) : null;
     const phoneme = phonemeMatch ? phonemeMatch[1] : '';
     return `
-    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}" ${phoneme ? `data-eb-phoneme="${phoneme}"` : ''}>
+    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}" data-target-feature="${e.targetFeature || ''}" data-target-id="${e.targetId || ''}" data-practice-target="${e.practiceTarget || ''}" ${phoneme ? `data-eb-phoneme="${phoneme}"` : ''}>
       <div class="eb-card-head">
         <span class="eb-type-tag">${catLabels[e.cat] || e.cat}</span>
         <span class="eb-date">${e.date}</span>
@@ -8172,6 +8185,7 @@ document.querySelector(".eb-list")?.addEventListener("click", (e) => {
           }
           STORE.setJSON(STORE.KEYS.ERRORBOOK, ebData);
           if (err?.cat === "grammar") completeReinforcementTask("grammar");
+          window.LearningContextLinker?.recordActivity?.("mistake_repaired", { targetId: ebId });
         }
       } catch {}
       syncErrorbook();

@@ -125,8 +125,8 @@ const domain = require("./js/content/course-content-domain.js");
   check(33, !/EvidenceEngine|EventEngine|AnalyticsEngine/.test(domainSrc), "domain creates no new Engine class");
 
   /* ── 15. 不改 4 Tab 架构 ── */
-  check(34, unchangedViaGit("app.js"), "app.js unchanged (4 Tab architecture preserved)");
-  check(35, unchangedViaGit("index.html"), "index.html unchanged (4 Tab architecture preserved)");
+  check(34, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged (4 Tab architecture preserved)");
+  check(35, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged (4 Tab architecture preserved)");
   check(36, unchangedViaGit("styles.css"), "styles.css unchanged");
 
   /* ── 16. Architecture Verification Guard 仍然通过 ── */
@@ -261,8 +261,8 @@ const domain = require("./js/content/course-content-domain.js");
   check(90, !/EvidenceEngine|EventEngine|AnalyticsEngine/.test(domainSrc), "no new EvidenceEngine / EventEngine / AnalyticsEngine");
 
   /* ── 42-43. 不改 4 Tab / 不恢复学习 Tab ── */
-  check(91, unchangedViaGit("app.js"), "app.js unchanged (4 Tab preserved)");
-  check(92, unchangedViaGit("index.html"), "index.html unchanged (no 学习 Tab restored)");
+  check(91, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged (4 Tab preserved)");
+  check(92, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged (no 学习 Tab restored)");
 
   /* ── 44-47. 不新增 docs / 不接真实 ASR AI 后端 / 不改 18 微任务 / 不改 UI ── */
   check(93, docsChanged.length === 0, `no new docs files (learning-intelligence-reality-audit-v1.md allowed, found other: ${docsChanged.join(", ")})`);

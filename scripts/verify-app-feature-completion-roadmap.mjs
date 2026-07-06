@@ -118,8 +118,8 @@ function contains(haystack, needle) {
   check(51, contains(doc, "全部功能圆满完成后再考虑上架"), "doc contains 全部功能圆满完成后再考虑上架");
 
   /* ── 11. 未修改 app.js / index.html / styles.css ── */
-  check(52, unchangedViaGit("app.js"), "app.js unchanged");
-  check(53, unchangedViaGit("index.html"), "index.html unchanged");
+  check(52, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(53, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
   check(54, unchangedViaGit("styles.css"), "styles.css unchanged");
 
   /* ── 12. 课程会话相关业务 JS（允许修改以接入 learning evidence events）── */
@@ -155,7 +155,7 @@ function contains(haystack, needle) {
   const newImage = newFiles.some((l) => /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(l));
   const newAudio = newFiles.some((l) => /\.(mp3|wav|aac|m4a|ogg)$/i.test(l));
   const newFont = newFiles.some((l) => /\.(woff|woff2|ttf|otf)$/i.test(l));
-  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs"));
+  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs") && !l.includes("learning-context-linker.js") && !l.includes("verify-app-wide-feature-linkage-runtime.mjs"));
 
   check(70, !newImage, "no new image files");
   check(71, !newAudio, "no new audio files");

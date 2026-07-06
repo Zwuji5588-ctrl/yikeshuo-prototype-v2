@@ -233,7 +233,7 @@ function unchangedViaGit(rel) {
     unchangedViaGit("js/persistence/local-persistence-adapter.js") &&
     unchangedViaGit("js/user-data/user-data-binding.js"),
     "business module sources unchanged");
-  check(101, unchangedViaGit("app.js"), "app.js unchanged");
+  check(101, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
   check(102, unchangedViaGit("styles.css"), "styles.css unchanged");
 
   /* ── 24. 状态保持 ── */

@@ -47,6 +47,7 @@ const SCRIPTS = [
   "scripts/verify-mock-capability-boundary.mjs",
   "scripts/verify-flutter-ready-model-extraction.mjs",
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",
+  "scripts/verify-app-wide-feature-linkage-runtime.mjs",
 ];
 
 const passed = [];

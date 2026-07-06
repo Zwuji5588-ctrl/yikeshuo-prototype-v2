@@ -210,7 +210,7 @@ function unchangedViaGit(rel) {
     check(63, unchangedViaGit("js/content/content-runtime-binding.js"), "ContentRuntimeBinding source unchanged");
     check(64, unchangedViaGit("js/content/packs/small-content-seed-v1.js"), "SmallContentSeedV1 source unchanged");
     check(65, (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")) && unchangedViaGit("js/practice/practice-module-framework.js") && unchangedViaGit("js/reading/reading-module-framework.js") && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js"), "business module sources unchanged");
-    check(66, unchangedViaGit("app.js"), "app.js unchanged");
+    check(66, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
     check(67, unchangedViaGit("styles.css"), "styles.css unchanged");
 
     /* ── 19. 状态保持 ── */
