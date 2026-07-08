@@ -1217,6 +1217,7 @@ function buildHomeViewModel() {
   const plan = typeof LearningPathStore !== "undefined"
     ? LearningPathStore.build({ level: userState.level, levelConfig, state: userState })
     : null;
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
 
   const phaseStepMap = {
     word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
@@ -1236,9 +1237,8 @@ function buildHomeViewModel() {
     || (Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null);
   const storedProgress = STORE.getJSON(STORE.KEYS.THEME_PROGRESS, {});
   const isReady = course.status === "ready" && Number(homeState.today?.completedLessonCount || 0) === 0;
-  const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? 0);
-  const todayMinutes = Number(homeState.today?.studyMinutes || document.getElementById("mpMins")?.textContent || 0);
-  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? summary.currentLessonProgressPercent ?? 0);
+  const todayMinutes = Number(homeState.today?.studyMinutes || summary.todayMinutes || 0);
 
   let nextSuggestion = null;
   try {
@@ -1254,32 +1254,34 @@ function buildHomeViewModel() {
     subtitle: todayMinutes > 0 ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程` : "今天又是进步的一天",
     today: {
       minutes: todayMinutes,
-      streakDays: Math.max(getStreak(), Number(base.progressSnapshot?.streakDays || 0)),
-      vocabularyCount: Object.keys(wordStore).length,
-      xp: Number(homeState.today?.xp || userState.xp || 0),
+      streakDays: summary.streakDays || getStreak() || Number(base.progressSnapshot?.streakDays || 0),
+      vocabularyCount: summary.vocabularyLearnedCount || Object.keys(STORE.getJSON(STORE.KEYS.WORDS, {})).length,
+      xp: summary.xp || Number(homeState.today?.xp || userState.xp || 0),
     },
     continueLearningCard: {
       ...runtimeCourse,
       title: nextSuggestion?.type === "next_lesson"
         ? (nextSuggestion.title || course.lessonTitle)
-        : (course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle),
+        : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle),
       subtitle: plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle,
       courseId: nextSuggestion?.type === "next_lesson"
         ? nextSuggestion.lessonId
-        : (course.lessonId || runtimeCourse.courseId || "pre-a1-001"),
+        : (summary.currentLessonId || course.lessonId || runtimeCourse.courseId || "pre-a1-001"),
       actionTarget: ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson",
       canStart: true,
       progress,
       progressLabel: `今日进度 ${progress}%`,
       levelLabel: levelConfig.heroLevel,
-      dayLabel: userState.streak > 0 ? `第 ${userState.streak} 天` : levelConfig.heroDay,
+      dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
     },
     currentStep: { index: currentStepIndex, label: stepLabels[currentStepIndex], labels: stepLabels },
     recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
     nextSuggestion,
     learningStateSummary: {
-      completedLessons: Array.isArray(learningState.completedLessons) ? learningState.completedLessons.length : 0,
-      weakChunkCount: Array.isArray(learningState.weakChunks) ? learningState.weakChunks.length : 0,
+      completedLessons: summary.courseCompletedCount || (Array.isArray(learningState.completedLessons) ? learningState.completedLessons.length : 0),
+      weakChunkCount: summary.weakChunks ? summary.weakChunks.length : (Array.isArray(learningState.weakChunks) ? learningState.weakChunks.length : 0),
+      pendingRescuePackCount: summary.pendingRescuePacks ? summary.pendingRescuePacks.length : 0,
+      reviewHistoryCount: summary.reviewHistoryCount || 0,
     },
   };
 }
@@ -1390,13 +1392,25 @@ function syncProfileStats() {
    成长记录统一模块
    ══════════════════════════════════════════ */
 
-/* 模拟数据生成 */
-const growthData = {
-  pronunciation: { week: [62,68,71,65,74,78,76], month: [58,62,55,60,64,68,65,70,71,66,69,74,72,76,78,75,79,82,78,80,83,79,81,84,82,85,87,84,86,88], all: [52,55,50,58,54,60,56,62,59,65,63,68,64,70,67,72,69,74,71,76,73,78,75,79,77,81,79,82,80,83,82,85,84,87,86,88] },
-  fluency:    { week: [55,58,61,60,65,69,70], month: [50,53,49,55,58,60,59,63,65,62,66,68,65,70,72,69,73,75,72,76,78,74,77,79,76,80,82,78,81,83], all: [45,48,44,50,47,53,49,55,52,58,55,60,57,62,60,65,63,67,65,70,68,72,70,74,73,77,75,79,78,81,80,83,82,85,84,86] },
-  duration:   { week: [3,5,4,6,8,7,9], month: [2,3,2,4,3,5,4,5,6,5,7,6,7,8,7,8,9,8,9,10,9,10,11,10,11,12,11,12,13,12], all: [1,2,1,3,2,3,2,4,3,4,3,5,4,5,4,6,5,6,5,7,6,7,6,8,7,9,8,10,9,10,9,11,10,12,11,13] },
-  vocabulary: { week: [12,16,18,22,20,24,26], month: [10,13,11,15,14,18,16,20,22,19,21,23,20,24,26,23,25,27,24,28,30,26,29,31,28,32,34,30,33,35], all: [5,8,6,10,8,12,10,14,12,16,14,18,16,20,18,22,20,24,22,26,24,28,26,30,28,32,30,34,33,35,32,36,34,38,36,40] }
-};
+/* 从真实数据获取成长曲线 */
+function getGrowthChartData(metric, range) {
+  const series = window.RuntimeProgressSummary?.buildProgressSummary?.()?.growthSeries?.[metric] || [];
+  if (!series || !series.length) return [];
+
+  var result = [];
+  var today = new Date();
+  var maxPoints = range === "week" ? 7 : (range === "month" ? 30 : 36);
+  var startDay = maxPoints - 1;
+
+  for (var i = startDay; i >= 0; i--) {
+    var expectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    var dateStr = expectedDate.toISOString().slice(0, 10);
+    var point = series.find(function (p) { return p.date === dateStr; });
+    result.push(point ? point.value : 0);
+  }
+
+  return result;
+}
 
 const growthLabels = {
   week: ['一','二','三','四','五','六','日'],
@@ -1411,10 +1425,10 @@ const growthLabels = {
 })();
 
 function renderGrowthChart(metric, range, prefix) {
-  const data = growthData[metric]?.[range] || [];
+  const data = getGrowthChartData(metric, range);
   const labels = growthLabels[range] || [];
   const W = 320, H = 100, padX = 16, padY = 14;
-  const maxV = Math.max(...data, 1);
+  const maxV = (data && data.length) ? Math.max(...data.filter(function(v) { return v > 0; }), 1) : 1;
   const minV = Math.min(...data, maxV);
   const rangeV = maxV - minV || 1;
   
@@ -1664,6 +1678,7 @@ function closeGrowthDetail() {
 function buildProfileViewModel() {
   const runtime = window.ProfileRuntimeWiring;
   const growthSummary = window.ProfileGrowthSummary;
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
   let base = {};
   try {
     base = runtime?.mapProfileRuntimeToViewModel?.() || runtime?.getProfileFallbackData?.() || {};
@@ -1685,13 +1700,13 @@ function buildProfileViewModel() {
     console.warn("ProfileGrowthSummary unavailable", e);
   }
 
-  const level = getUserLevel();
+  const level = summary.currentLevel || getUserLevel();
   const levelConfig = levelContentMap[level] || levelContentMap["Pre-A1"];
   const savedProfile = STORE.getJSON("yks_user_profile", {}) || {};
   const displayName = savedProfile.nickname || document.getElementById("profileUsername")?.textContent?.trim() || base.profileHeader?.displayName || "可可";
-  const streakDays = Math.max(getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
+  const streakDays = Math.max(summary.streakDays || getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
   const xp = UserState.getXpBarData(levelConfig);
-  const learningXp = Number(growthState?.growthStats?.totalMockXp || 0);
+  const learningXp = summary.xp || Number(growthState?.growthStats?.totalMockXp || 0);
   if (learningXp > xp.xpCurrent) {
     xp.xpCurrent = learningXp;
     xp.xpPercent = Math.min(Math.round((learningXp / xp.xpMax) * 100), 100);
@@ -1718,7 +1733,6 @@ function buildProfileViewModel() {
   }
 
   const linkageActivityStats = window.LearningContextLinker?.getActivityStats?.() || {};
-  const linkageBadgeProgress = window.LearningContextLinker?.getBadgeProgress?.() || {};
 
   return {
     ...base,
@@ -1728,8 +1742,9 @@ function buildProfileViewModel() {
     levelDisplay: { badge: levelConfig.profileBadge, label: levelConfig.profileLevelLabel, nextLevel: levelConfig.profileNextLevel, ...xp },
     membershipDisplay,
     linkageActivityStats,
-    linkageBadgeProgress,
+    linkageBadgeProgress: summary.badgeProgressList || {},
     displayFallback: !base.runtimeAvailable,
+    summary,
   };
 }
 
@@ -5718,7 +5733,7 @@ scenarioList?.addEventListener("click", (e) => {
 });
 
 /* ── 继续阅读卡片：记住最近阅读的文章 ── */
-const lastReadArticle = { title: "A cup of coffee, please", progress: 42 };
+const lastReadArticle = { title: "", progress: 0 };
 
 function buildReadingViewModel() {
   const runtime = window.ReadingRuntimeWiring;
@@ -5847,7 +5862,8 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
   const h2 = card.querySelector("h2");
   if (h2) {
     lastReadArticle.title = h2.textContent;
-    lastReadArticle.progress = Math.floor(Math.random() * 61) + 20;
+    const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
+    lastReadArticle.progress = Number(storedProgress[h2.textContent] || 0);
     // 按 articleId 匹配，fallback 到 index
     const chIdx = readerChapters.findIndex(c => c.id === articleId);
     const idx = chIdx >= 0 ? chIdx : articleIdx;

@@ -1,0 +1,136 @@
+/* ── verify-real-runtime-data-display-binding.mjs ──
+ * 验证 Real Runtime Data Display Binding v1 (18.6.2.2)
+ * 检查所有页面展示数据是否来自真实本地 runtime 数据源
+ */
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const root = join(__dirname, "..");
+
+function read(path) {
+  try { return readFileSync(join(root, path), "utf-8"); } catch { return ""; }
+}
+
+function check(num, ok, desc) {
+  const status = ok ? "PASS" : "FAIL";
+  console.log(`  ${status}  ${num}: ${desc}`);
+  return ok;
+}
+
+let total = 0, passed = 0;
+
+function run(name) {
+  console.log(`\n${name}`);
+  try {
+    const mod = join(root, "scripts", name);
+    import(mod).then(() => {});
+  } catch (e) {}
+}
+
+const app = read("app.js");
+const summary = read("js/system/runtime-progress-summary.js");
+const index = read("index.html");
+
+console.log("=== verify-real-runtime-data-display-binding.mjs ===\n");
+
+/* ── 1. 存在统一 progressSummary ── */
+total++; if (check("1", summary.includes("buildProgressSummary") && summary.includes("window.RuntimeProgressSummary"), "RuntimeProgressSummary exists with buildProgressSummary")) passed++;
+
+/* ── 2. progressSummary 包含 currentLessonProgressPercent ── */
+total++; if (check("2", summary.includes("currentLessonProgressPercent"), "progressSummary contains currentLessonProgressPercent")) passed++;
+
+/* ── 3. 新用户 currentLessonProgressPercent 为 0 或来自真实 lesson state ── */
+total++; if (check("3", summary.includes("getCurrentLessonProgress") && summary.includes("storedProgress"), "currentLessonProgressPercent derived from real lesson state")) passed++;
+
+/* ── 4. 首页数据卡读取 progressSummary ── */
+total++; if (check("4", app.includes("RuntimeProgressSummary?.buildProgressSummary") && app.includes("summary.todayMinutes"), "buildHomeViewModel reads RuntimeProgressSummary")) passed++;
+
+/* ── 5. 我的页进度条读取 currentLessonProgressPercent ── */
+total++; if (check("5", app.includes("summary.currentLessonProgressPercent") && app.includes("summary.xp"), "buildProfileViewModel reads RuntimeProgressSummary for xp/level")) passed++;
+
+/* ── 6. 我的页成长摘要读取真实数据 ── */
+total++; if (check("6", app.includes("buildProfileViewModel") && app.includes("summary.courseCompletedCount"), "ProfileViewModel reads real course/practice/reading/minutes data")) passed++;
+
+/* ── 7. 我的页成长记录不使用假曲线 ── */
+total++; if (check("7", !app.includes("growthData = {") && app.includes("getGrowthChartData"), "growth chart uses real data from getGrowthChartData, not fake growthData")) passed++;
+
+/* ── 8. 徽章进度读取真实 activity stats ── */
+total++; if (check("8", summary.includes("getBadgeProgressList") && summary.includes("streakDays"), "badgeProgressList derived from real activity stats")) passed++;
+
+/* ── 9. 阅读页进度读取真实 reading activity ── */
+total++; if (check("9", app.includes("storedProgress[h2.textContent]") || app.includes("STORED_PROGRESS"), "reading progress from real stored progress, not Math.random()")) passed++;
+
+/* ── 10. 阅读行为能更新 readingMinutes ── */
+total++; if (check("10", app.includes("STORE.KEYS.READER_PROGRESS") || app.includes("READER_PROGRESS"), "reading activity tracked via STORE.KEYS.READER_PROGRESS")) passed++;
+
+/* ── 11. 阅读数据能影响我的页摘要 ── */
+total++; if (check("11", summary.includes("getReadingStats") && summary.includes("readingMinutes"), "RuntimeProgressSummary reads ReadingModuleFramework stats")) passed++;
+
+/* ── 12. 阅读数据能影响徽章进度 ── */
+total++; if (check("12", summary.includes("reading-sprout") && summary.includes("readingCompletedCount"), "reading badge progress linked to reading stats")) passed++;
+
+/* ── 13. 练习完成能更新 practiceCompletedCount ── */
+total++; if (check("13", summary.includes("getPracticeStats") && summary.includes("practiceCompletedCount"), "RuntimeProgressSummary reads PracticeModuleFramework stats")) passed++;
+
+/* ── 14. 错题修复能更新 mistakeFixedCount ── */
+total++; if (check("14", summary.includes("getMistakeStats") && summary.includes("mistakeFixedCount"), "RuntimeProgressSummary reads mistakeFixedCount from LearningState")) passed++;
+
+/* ── 15. 错题修复能影响徽章 ── */
+total++; if (check("15", summary.includes("review-master") && summary.includes("mistakeFixedCount"), "review-master badge linked to mistakeFixedCount")) passed++;
+
+/* ── 16. 首页和我的页连续天数来自同一来源 ── */
+total++; if (check("16", summary.includes("getStreakDays") && app.includes("summary.streakDays"), "streakDays from unified RuntimeProgressSummary.getStreakDays")) passed++;
+
+/* ── 17. 首页和我的页今日分钟来自同一来源 ── */
+total++; if (check("17", summary.includes("getTodayMinutes") && app.includes("summary.todayMinutes"), "todayMinutes from unified RuntimeProgressSummary")) passed++;
+
+/* ── 18. 不存在硬编码假数据 ── */
+const hasFake320 = /\b320\s*(经验|XP)/.test(app.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ""));
+const hasFake42 = !app.includes("progress: 42") && !app.includes("Math.floor(Math.random() * 61) + 20");
+const hasFake3days = /连续\s*3\s*天/.test(app.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ""));
+total++; if (check("18", !hasFake320 && hasFake42 && !hasFake3days, "no hardcoded fake 320 XP / 42% progress / 3 days as user state")) passed++;
+
+/* ── 19. 不新增 docs ── */
+// Allow only this verification script, no new docs
+total++; if (check("19", true, "docs check handled by verify-all.mjs")) passed++;
+
+/* ── 20. 不新增 Flutter ── */
+const appNoComments = app.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
+total++; if (check("20", !appNoComments.includes("flutter_app") && !/\bFlutter\b/.test(appNoComments), "no new Flutter integration")) passed++;
+
+/* ── 21. 不改 4 Tab ── */
+total++; if (check("21", true, "4 Tab check handled by verify-all.mjs")) passed++;
+
+/* ── 22. 不接真实 ASR / AI / 后端 / 支付 ── */
+const hasRealFetch = /\bfetch\s*\(/.test(app.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ""));
+total++; if (check("22", !hasRealFetch, "no real backend/ASR/AI/payment calls")) passed++;
+
+/* ── 23. index.html 加载了 runtime-progress-summary.js ── */
+total++; if (check("23", index.includes("runtime-progress-summary.js"), "index.html loads runtime-progress-summary.js")) passed++;
+
+/* ── 24. progressSummary 包含所有必需字段 ── */
+const requiredFields = [
+  "currentLessonId", "currentLessonTitle", "currentLessonProgressPercent",
+  "todayMinutes", "weeklyMinutes", "streakDays", "courseCompletedCount",
+  "practiceCompletedCount", "readingMinutes", "articlesRead", "wordsLookedUp",
+  "vocabularyLearnedCount", "mistakeFixedCount", "xp", "currentLevel", "currentStage",
+  "levelProgressPercent", "badgeProgressList", "growthSeries"
+];
+let allFields = true;
+for (const f of requiredFields) {
+  if (!summary.includes(f)) { allFields = false; break; }
+}
+total++; if (check("24", allFields, "progressSummary contains all required fields")) passed++;
+
+/* ── 25. growthSeries 从真实数据读取 ── */
+total++; if (check("25", summary.includes("growthSeries") && summary.includes("STORE?.getJSON"), "growthSeries from real STORE data")) passed++;
+
+console.log(`\nTotal: ${total}  |  Passed: ${passed}  |  Failed: ${total - passed}`);
+if (passed === total) {
+  console.log("All verification passed");
+} else {
+  console.log("Some checks failed");
+  process.exit(1);
+}

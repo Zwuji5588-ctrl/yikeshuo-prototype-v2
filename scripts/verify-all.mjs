@@ -48,6 +48,7 @@ const SCRIPTS = [
   "scripts/verify-flutter-ready-model-extraction.mjs",
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",
   "scripts/verify-app-wide-feature-linkage-runtime.mjs",
+  "scripts/verify-real-runtime-data-display-binding.mjs",
 ];
 
 const passed = [];
