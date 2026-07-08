@@ -1036,7 +1036,7 @@ const UserState = {
   getXpBarData(levelConfig) {
     const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
     const xpMax = (levelConfig && levelConfig.profileXpMax) || 2000;
-    const xpCurrent = xp > 0 ? xp : (levelConfig && levelConfig.profileXpCurrent) || 0;
+    const xpCurrent = xp;
     const xpPercent = Math.min(Math.round((xpCurrent / xpMax) * 100), 100);
     const gap = xpMax - xpCurrent;
     return { xpCurrent, xpMax, xpPercent, gap };
@@ -1698,6 +1698,11 @@ function buildProfileViewModel() {
     if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
   } catch (e) {
     console.warn("ProfileGrowthSummary unavailable", e);
+  }
+
+  if (growthState && typeof summary.streakDays === "number") {
+    growthState.streak.currentDays = summary.streakDays;
+    growthState.streak.bestDays = Math.max(growthState.streak.bestDays, summary.streakDays);
   }
 
   const level = summary.currentLevel || getUserLevel();
@@ -5835,14 +5840,12 @@ const updateContinueReading = () => {
 
 /* 更新阅读统计面板（进度、新词、预计时长） */
 function updateReadingStats() {
-  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
-  const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
   const totalArticles = READER_ARTICLES.length;
-  const readCount = READER_ARTICLES.filter(a => a.read).length;
+  const readCount = summary.articlesRead || 0;
   const progress = totalArticles > 0 ? Math.round((readCount / totalArticles) * 100) : 0;
-  const totalNewWords = READER_ARTICLES.reduce((sum, a) =>
-    sum + a.vocab.filter(w => !knownWords.has(w.toLowerCase())).length, 0);
-  const totalTime = READER_ARTICLES.reduce((sum, a) => sum + calcReadingTime(a.wordCount), 0);
+  const totalNewWords = summary.wordsLookedUp || 0;
+  const totalTime = summary.readingMinutes || 0;
 
   const progressEl = document.getElementById("readingStatProgress");
   const newWordsEl = document.getElementById("readingStatNewWords");
@@ -9101,6 +9104,16 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
     document.querySelector(".word-list")?.removeAttribute("hidden");
     document.querySelector(".vocab-tabs")?.removeAttribute("hidden");
     document.querySelector(".vocab-source-tabs")?.removeAttribute("hidden");
+
+    const detail = document.querySelector(".word-detail-card");
+    const selectedWord = detail?.querySelector(".detail-head strong")?.textContent?.trim() || "";
+    if (selectedWord) {
+      const targetIndex = wpDeck.findIndex(w => w.word === selectedWord);
+      if (targetIndex >= 0) {
+        wpIndex = targetIndex;
+      }
+    }
+
     switchPage("word-practice");
   }
 });
