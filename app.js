@@ -1438,8 +1438,8 @@ function renderGrowthChart(metric, range, prefix) {
     return { x, y, v };
   });
   
-  const lineD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
-  const areaD = lineD + ' L' + points[points.length - 1].x.toFixed(1) + ' ' + (H - padY) + ' L' + points[0].x.toFixed(1) + ' ' + (H - padY) + ' Z';
+  const lineD = points.length > 0 ? points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ') : '';
+  const areaD = points.length > 0 ? lineD + ' L' + points[points.length - 1].x.toFixed(1) + ' ' + (H - padY) + ' L' + points[0].x.toFixed(1) + ' ' + (H - padY) + ' Z' : '';
   
   const lineEl = document.getElementById(prefix + 'Line');
   const areaEl = document.getElementById(prefix + 'Area');
