@@ -1739,6 +1739,21 @@ function buildProfileViewModel() {
 
   const linkageActivityStats = window.LearningContextLinker?.getActivityStats?.() || {};
 
+  if (growthState && Array.isArray(summary.badgeProgressList)) {
+    const badgeMap = {};
+    summary.badgeProgressList.forEach(function(b) { badgeMap[b.id] = b; });
+    if (Array.isArray(growthState.badges)) {
+      growthState.badges = growthState.badges.map(function(badge) {
+        var realBadge = badgeMap[badge.id];
+        if (realBadge) {
+          badge.progress = realBadge.progress;
+          badge.status = realBadge.status;
+        }
+        return badge;
+      });
+    }
+  }
+
   return {
     ...base,
     profileHeader: { ...(base.profileHeader || {}), displayName, level },

@@ -1028,9 +1028,10 @@
     progress.setAttribute("aria-label", "课程进度 " + (viewModel.currentTaskIndex + 1) + "/" + viewModel.totalTasks);
     progress.appendChild(fill);
     var energy = el("div", "lesson-session__xp ls-energy");
-    energy.setAttribute("aria-label", "剩余爱心 3");
+    var energyCount = (viewModel.currentTaskIndex ?? viewModel.currentStepIndex ?? 0) + 1;
+    energy.setAttribute("aria-label", "剩余爱心 " + energyCount);
     energy.appendChild(svgIcon(["M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"]));
-    energy.appendChild(el("span", "lesson-session__energy-count", "3"));
+    energy.appendChild(el("span", "lesson-session__energy-count", String(energyCount)));
     topbar.appendChild(closeBtn); topbar.appendChild(progress); topbar.appendChild(energy); root.appendChild(topbar);
 
     var courseCopy = el("section", "lesson-session__course-copy lesson-copy");
@@ -1140,9 +1141,10 @@
     progress.setAttribute("aria-label", "课程进度 " + (viewModel.currentStepIndex + 1) + "/" + viewModel.totalSteps);
     progress.appendChild(progressFill);
     var energy = el("div", "lesson-session__xp ls-energy");
-    energy.setAttribute("aria-label", "剩余爱心 3");
+    var energyCount = (viewModel.currentStepIndex ?? viewModel.currentTaskIndex ?? 0) + 1;
+    energy.setAttribute("aria-label", "剩余爱心 " + energyCount);
     energy.appendChild(svgIcon(["M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"]));
-    energy.appendChild(el("span", "lesson-session__energy-count", "3"));
+    energy.appendChild(el("span", "lesson-session__energy-count", String(energyCount)));
     topbar.appendChild(backBtn);
     topbar.appendChild(progress);
     topbar.appendChild(energy);
