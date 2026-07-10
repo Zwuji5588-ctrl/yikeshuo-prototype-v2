@@ -87,7 +87,7 @@ const visibleUiCopy = `${visibleCopy} ${visibleSentenceCopy}`;
 
 check(28, visibleSentenceCopy.includes("Hi, I'm"), "lesson UI contains the Hello, I'm expression");
 check(29, shellSource.includes("lesson-session__progress") && css.includes("lesson-session__progress"), "lesson progress is present");
-check(30, shellSource.includes("剩余爱心 3") && shellSource.includes("lesson-session__energy-count"), "lesson UI contains the heart life indicator");
+check(30, shellSource.includes('var energy = el("div", "lesson-session__xp ls-energy")') && shellSource.includes('energy.setAttribute("aria-label", "剩余爱心 " + energyCount)') && shellSource.includes("lesson-session__energy-count") && shellSource.includes("M12 21s-7.5-4.5"), "lesson UI contains the heart life indicator with a dynamic count");
 check(31, visibleCopy.includes("开始听"), "lesson UI contains 开始听");
 check(32, visibleSentenceCopy.includes("Hi, I'm Coco."), "lesson UI contains the continuous Hi, I'm Coco. sentence");
 check(33, !visibleCopy.includes("先听一遍，不急着说。"), "lesson UI excludes the repeated first-step hint");

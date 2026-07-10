@@ -208,12 +208,15 @@ function contains(haystack, needle) {
     "scripts/verify-lesson-completion-pipeline.mjs",
     "scripts/verify-lesson-session-ux-polish.mjs",
     "scripts/verify-lesson-session-shell.mjs",
+    "scripts/verify-lesson-page-single-action-layout.mjs",
     "scripts/verify-flutter-ready-model-extraction.mjs",
     "js/engines/reinforcement-engine.js",
     "js/flutter/flutter-ready-model-contract.js",
     "app.js",
     "index.html",
     "js/system/runtime-progress-summary.js",
+    "js/system/learning-context-linker.js",
+    "scripts/verify-app-wide-feature-linkage-runtime.mjs",
     "scripts/verify-real-runtime-data-display-binding.mjs",
   ];
   const bizModFiles = modFiles.filter((l) => {

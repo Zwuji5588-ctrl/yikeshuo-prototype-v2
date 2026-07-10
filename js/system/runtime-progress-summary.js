@@ -164,22 +164,42 @@
   function getReadingStats() {
     try {
       var readingState = window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || {};
-      var stats = isPlainObject(readingState.stats) ? readingState.stats : {};
       var items = safeArray(readingState.items);
       var completedItems = items.filter(function (item) { return item && item.isCompleted; });
       var progress = safeArray(readingState.progress);
+      var today = new Date().toISOString().slice(0, 10);
+      var todayProgress = progress.filter(function (record) {
+        return record && String(record.readDate || "").slice(0, 10) === today;
+      });
+      var readingMinutes = progress.reduce(function (total, record) {
+        return total + safeNumber(record && record.readMinutes, 0);
+      }, 0);
+      var wordsLookedUp = progress.reduce(function (total, record) {
+        return total + safeNumber(record && record.newWordsCount, 0);
+      }, 0);
+      var todayReadingMinutes = todayProgress.reduce(function (total, record) {
+        return total + safeNumber(record && record.readMinutes, 0);
+      }, 0);
+      var todayNewWords = todayProgress.reduce(function (total, record) {
+        return total + safeNumber(record && record.newWordsCount, 0);
+      }, 0);
+      var todayReadingProgressPercent = todayProgress.reduce(function (highest, record) {
+        return Math.max(highest, safeNumber(record && record.progress, 0));
+      }, 0);
 
       return {
-        readingMinutes: safeNumber(stats.totalMinutes, 0),
-        articlesRead: safeNumber(stats.totalArticles, 0),
-        wordsLookedUp: safeNumber(stats.totalWords, 0),
-        readingStreak: safeNumber(stats.streak, 0),
-        todayReadingMinutes: safeNumber(stats.todayMinutes, 0),
+        readingMinutes: readingMinutes,
+        articlesRead: completedItems.length,
+        wordsLookedUp: wordsLookedUp,
+        readingStreak: todayProgress.length ? 1 : 0,
+        todayReadingMinutes: todayReadingMinutes,
+        todayNewWords: todayNewWords,
+        todayReadingProgressPercent: todayReadingProgressPercent,
         readingCompletedCount: completedItems.length,
         readingProgressRecords: progress,
       };
     } catch (e) {
-      return { readingMinutes: 0, articlesRead: 0, wordsLookedUp: 0, readingStreak: 0, todayReadingMinutes: 0, readingCompletedCount: 0, readingProgressRecords: [] };
+      return { readingMinutes: 0, articlesRead: 0, wordsLookedUp: 0, readingStreak: 0, todayReadingMinutes: 0, todayNewWords: 0, todayReadingProgressPercent: 0, readingCompletedCount: 0, readingProgressRecords: [] };
     }
   }
 
@@ -189,15 +209,22 @@
       var practiceState = window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || {};
       var today = isPlainObject(practiceState.today) ? practiceState.today : {};
       var activities = safeArray(practiceState.recentActivities);
+      var linkageStats = window.LearningContextLinker?.getActivityStats?.() || {};
 
       return {
-        practiceCompletedCount: safeNumber(today.completedPracticeCount, 0),
-        practiceMinutes: safeNumber(today.practiceMinutes, 0),
-        practiceXp: safeNumber(today.mockXp, 0),
+        practiceCompletedCount: Math.max(safeNumber(today.completedPracticeCount, 0), safeNumber(linkageStats.practicesCompleted, 0)),
+        practiceMinutes: safeNumber(today.practiceMinutes, 0) + safeNumber(linkageStats.todayMinutes, 0),
+        practiceXp: safeNumber(today.mockXp, 0) + safeNumber(linkageStats.xp, 0),
+        dailyChallengeCompletedCount: safeNumber(linkageStats.dailyChallengeCompletedCount, 0),
+        wordMatchCompletedCount: safeNumber(linkageStats.wordMatchCompletedCount, 0),
+        expressionChallengeCompletedCount: safeNumber(linkageStats.expressionChallengeCompletedCount, 0),
+        wordRootPracticeCount: safeNumber(linkageStats.wordRootPracticeCount, 0),
+        scenarioSpeakingCompletedCount: safeNumber(linkageStats.scenarioSpeakingCompletedCount, 0),
+        accentChallengeCompletedCount: safeNumber(linkageStats.accentChallengeCompletedCount, 0),
         recentActivities: activities,
       };
     } catch (e) {
-      return { practiceCompletedCount: 0, practiceMinutes: 0, practiceXp: 0, recentActivities: [] };
+      return { practiceCompletedCount: 0, practiceMinutes: 0, practiceXp: 0, dailyChallengeCompletedCount: 0, wordMatchCompletedCount: 0, expressionChallengeCompletedCount: 0, wordRootPracticeCount: 0, scenarioSpeakingCompletedCount: 0, accentChallengeCompletedCount: 0, recentActivities: [] };
     }
   }
 
@@ -235,8 +262,8 @@
       { id: "reading-sprout", title: "阅读新芽", description: "完成第一篇阅读", progress: Math.min(readingStats.readingCompletedCount, 1), target: 1, status: readingStats.readingCompletedCount >= 1 ? "unlocked" : (readingStats.readingCompletedCount > 0 ? "in_progress" : "locked") },
       { id: "speaking-starter", title: "开口练习者", description: "完成 3 次开口练习", progress: Math.min(practiceStats.practiceCompletedCount, 3), target: 3, status: practiceStats.practiceCompletedCount >= 3 ? "unlocked" : (practiceStats.practiceCompletedCount > 0 ? "in_progress" : "locked") },
       { id: "review-master", title: "复盘达人", description: "完成 5 次复盘", progress: Math.min(mistakeStats.mistakeFixedCount, 5), target: 5, status: mistakeStats.mistakeFixedCount >= 5 ? "unlocked" : (mistakeStats.mistakeFixedCount > 0 ? "in_progress" : "locked") },
-      { id: "daily-challenge", title: "每日挑战", description: "完成每日挑战", progress: practiceStats.practiceCompletedCount > 0 ? 1 : 0, target: 1, status: practiceStats.practiceCompletedCount > 0 ? "in_progress" : "locked" },
-      { id: "word-match", title: "单词消消乐", description: "完成单词消消乐", progress: practiceStats.practiceCompletedCount > 0 ? 1 : 0, target: 1, status: practiceStats.practiceCompletedCount > 0 ? "in_progress" : "locked" },
+      { id: "daily-challenge", title: "每日挑战", description: "完成每日挑战", progress: Math.min(practiceStats.dailyChallengeCompletedCount, 1), target: 1, status: practiceStats.dailyChallengeCompletedCount >= 1 ? "unlocked" : "locked" },
+      { id: "word-match", title: "单词消消乐", description: "完成单词消消乐", progress: Math.min(practiceStats.wordMatchCompletedCount, 1), target: 1, status: practiceStats.wordMatchCompletedCount >= 1 ? "unlocked" : "locked" },
     ];
   }
 
@@ -267,7 +294,7 @@
   /* ── XP / 等级 / 阶段进度 ── */
   function getXpLevelProgress() {
     var lsStats = getLearningStateStats();
-    var xp = lsStats.xp;
+    var xp = lsStats.xp + safeNumber(window.LearningContextLinker?.getActivityStats?.().xp, 0);
     try {
       var xpFromStore = parseInt(window.STORE?.get?.("yks_lesson_xp") || "0") || 0;
       xp = Math.max(xp, xpFromStore);
@@ -328,13 +355,19 @@
       readingMinutes: readingStats.readingMinutes,
       articlesRead: readingStats.articlesRead,
       wordsLookedUp: readingStats.wordsLookedUp,
+      todayNewWords: readingStats.todayNewWords,
+      todayReadingProgressPercent: readingStats.todayReadingProgressPercent,
       vocabularyLearnedCount: vocabStats.vocabularyLearnedCount,
       mistakeFixedCount: mistakeStats.mistakeFixedCount,
       pronunciationPracticeCount: practiceStats.practiceCompletedCount,
       listeningPracticeCount: practiceStats.practiceCompletedCount,
       vocabularyReviewCount: practiceStats.practiceCompletedCount,
-      dailyChallengeCompletedCount: practiceStats.practiceCompletedCount > 0 ? 1 : 0,
-      wordMatchCompletedCount: 0,
+      dailyChallengeCompletedCount: practiceStats.dailyChallengeCompletedCount,
+      wordMatchCompletedCount: practiceStats.wordMatchCompletedCount,
+      expressionChallengeCompletedCount: practiceStats.expressionChallengeCompletedCount,
+      wordRootPracticeCount: practiceStats.wordRootPracticeCount,
+      scenarioSpeakingCompletedCount: practiceStats.scenarioSpeakingCompletedCount,
+      accentChallengeCompletedCount: practiceStats.accentChallengeCompletedCount,
       xp: xpLevel.xp,
       currentLevel: xpLevel.currentLevel,
       currentStage: xpLevel.currentStage,
