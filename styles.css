@@ -15091,6 +15091,18 @@ svg {
   transform: translateY(-18px);
 }
 
+.hero-body.hero-body--stage-advance {
+  padding-top: 76px;
+}
+
+.hero-body.hero-body--stage-advance .hero-meta {
+  top: 18px;
+}
+
+.hero-body.hero-body--stage-advance .hero-title {
+  margin-top: 6px;
+}
+
 /* ══════════════════════════════════════════
    每日一听练习页 (listening-practice)
    ══════════════════════════════════════════ */

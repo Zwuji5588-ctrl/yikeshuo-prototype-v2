@@ -580,16 +580,24 @@ let heroBodyOriginalHTML = null;
 
 function renderStageAdvanceCard() {
   const learningState = window.LearningState?.getLearningState?.() || {};
+  const homeState = window.HomeLearningState?.getCurrentHomeLearningState?.() || {};
   const result = window.StageEngine?.getStageAdvanceResult?.(learningState);
   const heroBody = document.querySelector(".page-home .hero-card .hero-body");
   if (!heroBody) return;
 
-  if (!result || !result.canAdvance) {
+  const shouldShowStageAdvance = Boolean(
+    result &&
+    result.canAdvance &&
+    homeState.currentCourse?.status === "completed_today"
+  );
+
+  if (!shouldShowStageAdvance) {
     // 恢复原始 hero-card 内容
     if (heroBodyOriginalHTML !== null) {
       heroBody.innerHTML = heroBodyOriginalHTML;
       heroBodyOriginalHTML = null;
     }
+    heroBody.classList.remove("hero-body--stage-advance");
     stageAdvanceView = null;
     stageAdvanceResult = null;
     return;
@@ -627,6 +635,7 @@ function paintStageAdvanceCard() {
     return;
   }
 
+  heroBody.classList.toggle("hero-body--stage-advance", stageAdvanceView !== null);
   heroBody.innerHTML = "";
   const meta = document.createElement("div");
   meta.className = "hero-meta";
