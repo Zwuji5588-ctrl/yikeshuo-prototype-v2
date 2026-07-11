@@ -21,6 +21,7 @@
     reviewHistory: [],
     weaknesses: [],
     learningEvidenceEvents: [],
+    lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
     updatedAt: null
   };
@@ -97,6 +98,7 @@
       reviewHistory: Array.isArray(src.reviewHistory) ? src.reviewHistory.map((item) => ({ ...item })) : [],
       weaknesses: Array.isArray(src.weaknesses) ? src.weaknesses.map((w) => ({ ...w })) : [],
       learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? src.learningEvidenceEvents.map((e) => ({ ...e })) : [],
+      lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? JSON.parse(JSON.stringify(src.lessonSessionDrafts)) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
       updatedAt: src.updatedAt ?? null
     };
@@ -714,6 +716,30 @@
     return getLearningState().lessonResults[lessonId] || null;
   }
 
+  function getLessonSessionDraft(lessonId) {
+    if (!lessonId) return null;
+    const draft = getLearningState().lessonSessionDrafts[lessonId] || null;
+    return draft ? JSON.parse(JSON.stringify(draft)) : null;
+  }
+
+  function saveLessonSessionDraft(lessonId, draft) {
+    if (!lessonId || !draft || typeof draft !== "object") return null;
+    const state = getLearningState();
+    state.lessonSessionDrafts = state.lessonSessionDrafts && typeof state.lessonSessionDrafts === "object" ? state.lessonSessionDrafts : {};
+    state.lessonSessionDrafts[lessonId] = JSON.parse(JSON.stringify({ ...draft, lessonId }));
+    return saveLearningState(state).lessonSessionDrafts[lessonId] || null;
+  }
+
+  function clearLessonSessionDraft(lessonId) {
+    if (!lessonId) return false;
+    const state = getLearningState();
+    state.lessonSessionDrafts = state.lessonSessionDrafts && typeof state.lessonSessionDrafts === "object" ? state.lessonSessionDrafts : {};
+    if (!state.lessonSessionDrafts[lessonId]) return false;
+    delete state.lessonSessionDrafts[lessonId];
+    saveLearningState(state);
+    return true;
+  }
+
   window.LearningState = {
     STORAGE_KEY,
     LEGACY_STORAGE_KEY,
@@ -739,6 +765,9 @@
     getCompletedLessons,
     getReviewHistory,
     getLessonResult,
+    getLessonSessionDraft,
+    saveLessonSessionDraft,
+    clearLessonSessionDraft,
     recordLearningEvidenceEvent,
     getLearningEvidenceEvents,
     getLearningEvidenceEventsByType,

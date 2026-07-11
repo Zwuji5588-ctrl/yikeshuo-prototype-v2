@@ -19114,6 +19114,27 @@ svg {
   color: var(--moss-700);
 }
 
+.lesson-session--practice-shell .lesson-session__sentence-token.done {
+  color: var(--moss-700);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.lesson-session--practice-shell .lesson-session__tap-guidance {
+  width: 100%;
+  margin-top: 2px;
+  color: var(--clay);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.lesson-session--practice-shell .lesson-session__tap-guidance--ready {
+  color: var(--moss-700);
+}
+
 .lesson-session--practice-shell .lesson-session__translation-bubble {
   position: absolute;
   z-index: 6;
@@ -19164,6 +19185,25 @@ svg {
   height: 172px;
 }
 
+.lesson-session--practice-shell.lesson-session--summary .lesson-session__body {
+  min-height: 0;
+  margin-top: 26px;
+}
+
+.lesson-session--practice-shell.lesson-session--summary .lesson-session__card.lesson-session__focus {
+  width: 90%;
+  max-width: 306px;
+  padding: 20px 22px;
+}
+
+.lesson-session--practice-shell.lesson-session--summary .lesson-session__card::after {
+  display: none;
+}
+
+.lesson-session--practice-shell.lesson-session--summary .lesson-session__bottom {
+  margin-top: auto;
+}
+
 .lesson-session--practice-shell .lesson-session__bottom {
   margin-top: auto;
   width: 100%;
@@ -19188,6 +19228,12 @@ svg {
   box-shadow: 0 12px 22px rgba(var(--moss-500-rgb), 0.2);
   font-size: 17px;
   font-weight: 800;
+}
+
+.lesson-session--practice-shell .lesson-session__primary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.46;
+  box-shadow: none;
 }
 
 .lesson-session--practice-shell .ls-act-btn {
@@ -19741,6 +19787,7 @@ svg {
   width: 100%;
 }
 .lesson-session--microtasks .lesson-session__micro-option {
+  width: min(100%, 232px);
   min-height: 42px;
   padding: 9px 14px;
   border: 1px solid rgba(40, 199, 183, 0.3);
@@ -19748,11 +19795,18 @@ svg {
   background: #fff;
   color: var(--ink);
   font: inherit;
+  text-align: center;
   cursor: pointer;
 }
 .lesson-session--microtasks .lesson-session__micro-option.active {
   border-color: var(--primary, #28c7b7);
   background: rgba(40, 199, 183, 0.1);
+}
+.lesson-session--microtasks .lesson-session__micro-option.correct {
+  border-color: var(--moss-700);
+  background: var(--moss-700);
+  color: #fff;
+  box-shadow: 0 10px 18px rgba(27, 168, 157, 0.2);
 }
 .lesson-session--microtasks .lesson-session__round-label,
 .lesson-session--microtasks .lesson-session__micro-feedback,
