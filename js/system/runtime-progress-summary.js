@@ -291,7 +291,7 @@
     }
   }
 
-  /* ── XP / 等级 / 阶段进度 ── */
+  /* ── XP / 等级 / 阶段进度（legacy，保留兼容）── */
   function getXpLevelProgress() {
     var lsStats = getLearningStateStats();
     var xp = lsStats.xp + safeNumber(window.LearningContextLinker?.getActivityStats?.().xp, 0);
@@ -323,6 +323,217 @@
       xpMax: xpMax,
       nextLevel: levelConfig.next,
       gap: Math.max(0, xpMax - xp),
+      isLegacy: true,
+    };
+  }
+
+  /* ── 能力成长值：课程掌握分（500 分）── */
+  function computeCourseScore() {
+    try {
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      var lessonResults = isPlainObject(learningState.lessonResults) ? learningState.lessonResults : {};
+      var completedLessons = safeArray(learningState.completedLessons);
+
+      var totalRequired = 5;
+      try {
+        var stageProgress = window.StageEngine?.getStageProgress?.(learningState);
+        if (stageProgress && stageProgress.totalLessonCount) {
+          totalRequired = stageProgress.totalLessonCount;
+        }
+      } catch (e) {}
+
+      var completedCount = 0;
+      var masterySum = 0;
+      completedLessons.forEach(function (lessonId) {
+        var result = lessonResults[lessonId];
+        if (result && (result.status === "passed" || result.status === "mastered")) {
+          completedCount++;
+          var mastery = safeNumber(result.mastery, 0);
+          if (mastery === 0) {
+            if (result.status === "mastered") mastery = 0.95;
+            else if (result.status === "passed") mastery = 0.80;
+          }
+          masterySum += mastery;
+        }
+      });
+
+      var avgMastery = completedCount > 0 ? masterySum / completedCount : 0;
+      var completionRatio = totalRequired > 0 ? completedCount / totalRequired : 0;
+      var rawScore = completionRatio * avgMastery * 500;
+      var score = Math.max(0, Math.min(500, Math.round(rawScore)));
+
+      return {
+        score: score,
+        maxScore: 500,
+        confidence: totalRequired > 0 ? Math.min(1, completedCount / totalRequired) : 0,
+        evidenceCount: completedCount,
+      };
+    } catch (e) {
+      return { score: 0, maxScore: 500, confidence: 0, evidenceCount: 0 };
+    }
+  }
+
+  /* ── 能力成长值：词汇掌握分（180 分）── */
+  function computeVocabularyScore() {
+    try {
+      var wordStore = window.STORE?.getJSON?.("yks_words", {}) || {};
+      var wordEntries = Object.values(wordStore).filter(function (w) { return w && typeof w === "object"; });
+      var totalWords = wordEntries.length;
+
+      /* 只有经过复习验证（reviews > 0）的词才可计入掌握 */
+      var reviewedWords = wordEntries.filter(function (w) {
+        return safeNumber(w.reviews, 0) > 0;
+      });
+
+      var masteredWords = reviewedWords.filter(function (w) {
+        return safeNumber(w.struggles, 0) === 0;
+      }).length;
+
+      var partialWords = reviewedWords.filter(function (w) {
+        return safeNumber(w.struggles, 0) > 0;
+      }).length;
+
+      var effectiveTotal = Math.max(totalWords, 20);
+      var rawScore = (masteredWords * 1.0 + partialWords * 0.3) / effectiveTotal * 180;
+
+      if (totalWords < 10) {
+        rawScore *= (totalWords / 10);
+      }
+
+      var score = Math.max(0, Math.min(180, Math.round(rawScore)));
+
+      return {
+        score: score,
+        maxScore: 180,
+        confidence: Math.min(1, reviewedWords.length / 20),
+        evidenceCount: reviewedWords.length,
+      };
+    } catch (e) {
+      return { score: 0, maxScore: 180, confidence: 0, evidenceCount: 0 };
+    }
+  }
+
+  /* ── 能力成长值：语法掌握分（150 分）── */
+  function computeGrammarScore() {
+    try {
+      var grammarData = window.STORE?.getJSON?.("yks_grammar_training", { total: 0, correct: 0, weakPoints: [] }) || {};
+      var total = safeNumber(grammarData.total, 0);
+      var correct = safeNumber(grammarData.correct, 0);
+
+      var accuracy = total > 0 ? correct / total : 0;
+
+      var confidence = 1.0;
+      if (total < 10) confidence = 0.3;
+      else if (total < 30) confidence = 0.6;
+
+      var cappedAccuracy = Math.min(accuracy, confidence);
+      var score = Math.round(cappedAccuracy * 150);
+      score = Math.max(0, Math.min(150, score));
+
+      return {
+        score: score,
+        maxScore: 150,
+        confidence: confidence,
+        evidenceCount: total,
+      };
+    } catch (e) {
+      return { score: 0, maxScore: 150, confidence: 0, evidenceCount: 0 };
+    }
+  }
+
+  /* ── 能力成长值：弱点修复与复习稳定性（120 分）── */
+  function computeReinforcementScore() {
+    try {
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      var weaknesses = safeArray(learningState.weaknesses);
+      var activeWeaknesses = weaknesses.filter(function (w) { return w && w.status === "active"; });
+      var pendingRescuePacks = safeArray(learningState.pendingRescuePacks);
+      var completedRescuePacks = safeArray(learningState.completedRescuePacks);
+      var reviewHistory = safeArray(learningState.reviewHistory);
+      var completedReviews = reviewHistory.filter(function (r) { return r && r.status === "completed"; });
+
+      var rescueBonus = Math.min(completedRescuePacks.length * 20, 100);
+      var reviewBonus = Math.min(completedReviews.length * 10, 20);
+      var penalty = activeWeaknesses.length * 20 + pendingRescuePacks.length * 15;
+
+      var rawScore = rescueBonus + reviewBonus - penalty;
+      var score = Math.max(0, Math.min(120, Math.round(rawScore)));
+
+      var evidenceCount = completedRescuePacks.length + completedReviews.length;
+
+      return {
+        score: score,
+        maxScore: 120,
+        confidence: evidenceCount > 0 ? Math.min(1, evidenceCount / 5) : 0,
+        evidenceCount: evidenceCount,
+      };
+    } catch (e) {
+      return { score: 0, maxScore: 120, confidence: 0, evidenceCount: 0 };
+    }
+  }
+
+  /* ── 能力成长值：统一计算入口 ── */
+  function getAbilityGrowth() {
+    var course = computeCourseScore();
+    var vocabulary = computeVocabularyScore();
+    var grammar = computeGrammarScore();
+    var reinforcement = computeReinforcementScore();
+    var stageChallenge = { score: 0, maxScore: 50, confidence: 0, evidenceCount: 0, status: "not_available" };
+
+    var totalScore = course.score + vocabulary.score + grammar.score + reinforcement.score + stageChallenge.score;
+    totalScore = Math.max(0, Math.min(1000, Math.round(totalScore)));
+
+    var dimensions = [
+      { key: "course", score: course.score, maxScore: course.maxScore },
+      { key: "vocabulary", score: vocabulary.score, maxScore: vocabulary.maxScore },
+      { key: "grammar", score: grammar.score, maxScore: grammar.maxScore },
+      { key: "reinforcement", score: reinforcement.score, maxScore: reinforcement.maxScore },
+      { key: "stageChallenge", score: stageChallenge.score, maxScore: stageChallenge.maxScore },
+    ];
+
+    var weakestDimension = "course";
+    var weakestRatio = 1;
+    for (var i = 0; i < dimensions.length; i++) {
+      var d = dimensions[i];
+      if (d.maxScore > 0) {
+        var ratio = d.score / d.maxScore;
+        if (ratio < weakestRatio) {
+          weakestRatio = ratio;
+          weakestDimension = d.key;
+        }
+      }
+    }
+
+    /* 从统一阶段来源读取，与 StageEngine / yks_user_level 保持一致 */
+    var stage = "Pre-A1";
+    try {
+      var storedLevel = window.STORE?.get?.("yks_user_level");
+      if (storedLevel) {
+        stage = storedLevel;
+      }
+    } catch (e) {}
+
+    return {
+      stage: stage,
+      score: totalScore,
+      maxScore: 1000,
+      progressPercent: Math.round((totalScore / 1000) * 100),
+      remainingScore: Math.max(0, 1000 - totalScore),
+      dimensions: {
+        course: course,
+        vocabulary: vocabulary,
+        grammar: grammar,
+        reinforcement: reinforcement,
+        stageChallenge: stageChallenge,
+      },
+      weakestDimension: weakestDimension,
+      evidenceBoundary: {
+        pronunciation: "mock_excluded",
+        listening: "completion_only_excluded",
+        speaking: "completion_only_excluded",
+        reading: "comprehension_missing_excluded",
+        vocabulary: "review_verified_only_lookup_excluded",
+      },
     };
   }
 
@@ -337,6 +548,7 @@
     var mistakeStats = getMistakeStats();
     var badgeProgressList = getBadgeProgressList();
     var xpLevel = getXpLevelProgress();
+    var abilityGrowth = getAbilityGrowth();
     var todayMinutes = getTodayMinutes();
     var weeklyMinutes = getWeeklyMinutes();
     var streakDays = getStreakDays();
@@ -372,6 +584,7 @@
       currentLevel: xpLevel.currentLevel,
       currentStage: xpLevel.currentStage,
       levelProgressPercent: xpLevel.levelProgressPercent,
+      abilityGrowth: abilityGrowth,
       badgeProgressList: badgeProgressList,
       growthSeries: growthSeries,
       weakChunks: lsStats.weakChunks,
@@ -395,6 +608,7 @@
     getTodayMinutes: getTodayMinutes,
     getWeeklyMinutes: getWeeklyMinutes,
     getXpLevelProgress: getXpLevelProgress,
+    getAbilityGrowth: getAbilityGrowth,
   };
 
   if (typeof module !== "undefined" && module.exports) {

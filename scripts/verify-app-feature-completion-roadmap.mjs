@@ -155,7 +155,7 @@ function contains(haystack, needle) {
   const newImage = newFiles.some((l) => /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(l));
   const newAudio = newFiles.some((l) => /\.(mp3|wav|aac|m4a|ogg)$/i.test(l));
   const newFont = newFiles.some((l) => /\.(woff|woff2|ttf|otf)$/i.test(l));
-  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs") && !l.includes("learning-context-linker.js") && !l.includes("verify-app-wide-feature-linkage-runtime.mjs") && !l.includes("runtime-progress-summary.js") && !l.includes("verify-real-runtime-data-display-binding.mjs"));
+  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs") && !l.includes("learning-context-linker.js") && !l.includes("verify-app-wide-feature-linkage-runtime.mjs") && !l.includes("runtime-progress-summary.js") && !l.includes("verify-real-runtime-data-display-binding.mjs") && !l.includes("verify-ability-growth-score-runtime.mjs"));
 
   check(70, !newImage, "no new image files");
   check(71, !newAudio, "no new audio files");
@@ -218,6 +218,7 @@ function contains(haystack, needle) {
     "js/system/learning-context-linker.js",
     "scripts/verify-app-wide-feature-linkage-runtime.mjs",
     "scripts/verify-real-runtime-data-display-binding.mjs",
+    "scripts/verify-ability-growth-score-runtime.mjs",
   ];
   const bizModFiles = modFiles.filter((l) => {
     const p = l.replace(/^.{1,2}\s+/, "").trim();

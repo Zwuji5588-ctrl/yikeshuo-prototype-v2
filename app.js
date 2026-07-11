@@ -1045,7 +1045,7 @@ const UserState = {
     return { level, streak, theme, themeIdx, progress, xp };
   },
 
-  /** 累加经验值（红心 → XP） */
+  /** @deprecated 旧 XP 累加，仅兼容保留。不影响能力成长值、阶段、推荐和页面进度。 */
   addXp(amount) {
     try {
       const current = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
@@ -1054,14 +1054,27 @@ const UserState = {
     } catch { return 0; }
   },
 
-  /** 获取经验条数据（百分比、当前值、最大值、差距） */
+  /** 获取能力成长值数据（替代旧 XP 条） */
   getXpBarData(levelConfig) {
+    const abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || null;
+    if (abilityGrowth) {
+      return {
+        xpCurrent: abilityGrowth.score,
+        xpMax: abilityGrowth.maxScore,
+        xpPercent: abilityGrowth.progressPercent,
+        gap: abilityGrowth.remainingScore,
+        stage: abilityGrowth.stage,
+        weakestDimension: abilityGrowth.weakestDimension,
+        isAbilityGrowth: true,
+        legacyXp: parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0,
+      };
+    }
     const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
     const xpMax = (levelConfig && levelConfig.profileXpMax) || 2000;
     const xpCurrent = xp;
     const xpPercent = Math.min(Math.round((xpCurrent / xpMax) * 100), 100);
     const gap = xpMax - xpCurrent;
-    return { xpCurrent, xpMax, xpPercent, gap };
+    return { xpCurrent, xpMax, xpPercent, gap, isAbilityGrowth: false };
   },
 };
 
@@ -1733,11 +1746,13 @@ function buildProfileViewModel() {
   const displayName = savedProfile.nickname || document.getElementById("profileUsername")?.textContent?.trim() || base.profileHeader?.displayName || "可可";
   const streakDays = Math.max(summary.streakDays || getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
   const xp = UserState.getXpBarData(levelConfig);
-  const learningXp = summary.xp || Number(growthState?.growthStats?.totalMockXp || 0);
-  if (learningXp > xp.xpCurrent) {
-    xp.xpCurrent = learningXp;
-    xp.xpPercent = Math.min(Math.round((learningXp / xp.xpMax) * 100), 100);
-    xp.gap = Math.max(0, xp.xpMax - learningXp);
+  if (!xp.isAbilityGrowth) {
+    const learningXp = summary.xp || Number(growthState?.growthStats?.totalMockXp || 0);
+    if (learningXp > xp.xpCurrent) {
+      xp.xpCurrent = learningXp;
+      xp.xpPercent = Math.min(Math.round((learningXp / xp.xpMax) * 100), 100);
+      xp.gap = Math.max(0, xp.xpMax - learningXp);
+    }
   }
 
   let membershipDisplay = { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
@@ -1804,11 +1819,16 @@ function renderProfileViewModel(viewModel) {
   const xpLine = document.getElementById("profileXpLine");
   const nextLevel = document.getElementById("profileNextLevel");
   if (xpBar) xpBar.style.width = viewModel.levelDisplay.xpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", `经验值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
+  if (xpLine) xpLine.setAttribute("aria-label", `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
   if (nextLevel) {
-    nextLevel.textContent = viewModel.levelDisplay.nextLevel
-      ? (viewModel.levelDisplay.gap > 0 ? `还差 ${viewModel.levelDisplay.gap} 经验值升到${viewModel.levelDisplay.nextLevel}` : "已达最高等级，保持练习！")
-      : "已达最高等级，保持练习！";
+    if (viewModel.levelDisplay.isAbilityGrowth) {
+      nextLevel.textContent = viewModel.levelDisplay.gap > 0
+        ? `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}，距下一阶段还差 ${viewModel.levelDisplay.gap}`
+        : `能力成长值已满 ${viewModel.levelDisplay.xpMax}，保持练习！`;
+    } else {
+      /* legacy fallback：abilityGrowth 不可用时仍使用能力成长值文案，不展示旧"经验值"措辞 */
+      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`;
+    }
   }
   const memberCard = document.querySelector(".member-center-card");
   if (memberCard) {
@@ -5084,11 +5104,9 @@ const applyUserLevel = (level) => {
 
   renderHomeLearningPath(c, state);
 
-  /* ── 个人页等级标签 ── */
-  const profileLabel = document.querySelector(".level-current-label");
-  if (profileLabel) profileLabel.textContent = c.profileLevelLabel;
-
-  /* ── 个人页 CEFR 阶梯 ── */
+  /* ── 个人页 CEFR 阶梯样式（仅阶段视觉标记，不渲染能力成长值） ── */
+  /* 个人页能力成长值、等级标签、徽章、进度条统一由 renderProfileViewModel() 渲染，
+     此处不再写入，避免与 renderProfileViewModel 产生顺序覆盖依赖。 */
   const ladder = document.getElementById("levelLadder");
   const labels = document.getElementById("levelLabels");
   const cefrOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
@@ -5105,26 +5123,6 @@ const applyUserLevel = (level) => {
     labels.querySelectorAll("span").forEach((span) => {
       span.classList.toggle("active", span.dataset.cefr === level);
     });
-  }
-
-  /* ── 个人页顶部卡片 ── */
-  const badge = document.getElementById("profileBadge");
-  const xpBar = document.getElementById("profileXpBar");
-  const xpLine = document.getElementById("profileXpLine");
-  const nextLevel = document.getElementById("profileNextLevel");
-
-  if (badge) badge.textContent = c.profileBadge;
-
-  /* 联动红心数据到经验条：统一通过 UserState 获取 */
-  const xpData = UserState.getXpBarData(c);
-  if (xpBar) xpBar.style.width = xpData.xpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + xpData.xpCurrent + "/" + xpData.xpMax);
-  if (nextLevel) {
-    if (c.profileNextLevel) {
-      nextLevel.textContent = xpData.gap > 0 ? "还差 " + xpData.gap + " 经验值升到" + c.profileNextLevel : "已达最高等级，保持练习！";
-    } else {
-      nextLevel.textContent = "已达最高等级，保持练习！";
-    }
   }
 };
 
@@ -11814,8 +11812,8 @@ function showToast(msg, duration) {
     showToast(doneGoal ? "完成：" + doneGoal + " 🎉" : "太棒了！完成一课 🎉", 2200);
     navigator.vibrate?.([10, 60, 10, 60, 10]);
 
-    /* 保存累积经验值（红心数量联动到我的页经验条） */
-    UserState.addXp(energy);
+    /* @deprecated 旧 XP 写入已冻结。保留历史数据，不再产生新 legacy XP。不影响能力成长值。 */
+    // UserState.addXp(energy); // frozen: legacy XP write stopped
 
     /* 停顿后进入下一课 */
     setTimeout(() => {
@@ -14277,7 +14275,8 @@ function completeFunRuntime(kind, overrideTarget) {
   };
   const target = Object.assign({}, targets[kind] || {}, overrideTarget || {});
   window.LearningContextLinker?.completeFunTraining?.(kind, target);
-  window.UserState?.addXp?.(10);
+  /* @deprecated 旧 XP 写入已冻结。保留历史数据，不再产生新 legacy XP。不影响能力成长值。 */
+  // window.UserState?.addXp?.(10); // frozen: legacy XP write stopped
   return target;
 }
 
