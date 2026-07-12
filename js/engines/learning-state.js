@@ -255,9 +255,12 @@
   function applyWeaknesses(state, incomingWeaknesses, lessonId, status) {
     if (!Array.isArray(state.weaknesses)) state.weaknesses = [];
 
-    // passed/mastered：清理本课相关的 weaknesses
+    // passed/mastered：清理本课课程输出弱点，但保留后台待巩固证据
     if (status === "passed" || status === "mastered") {
-      state.weaknesses = state.weaknesses.filter((w) => w.relatedLessonId !== lessonId);
+      state.weaknesses = state.weaknesses.filter((w) => {
+        if (w.relatedLessonId !== lessonId) return true;
+        return w.source === "lesson_listen_choice_wrong";
+      });
       return;
     }
 
@@ -383,6 +386,7 @@
     const patchWeakChunks = Array.isArray(patch.weakChunks) ? [...patch.weakChunks] : [];
     const previousResult = state.lessonResults[lessonId] || null;
     const previousWeakChunks = Array.isArray(previousResult?.weakChunks) ? previousResult.weakChunks : [];
+    const previousListeningChunks = previousWeakChunks.filter((id) => String(id).startsWith("listening:"));
 
     // lessonResults[lessonId] 记录标准化字段 + 老字段兼容（scoreLevel / rescueTaskId / nextLessonId）
     const lessonResult = {
@@ -391,13 +395,17 @@
       scoreLevel: status,
       score,
       mastery,
-      weakChunks: patchWeakChunks,
+      weakChunks: Array.from(new Set([...patchWeakChunks, ...previousListeningChunks])),
       rescueTaskId: patch.pendingRescuePack || null,
       nextLessonId: courseResult.targetLessonId || null,
       nextAction: courseResult.nextAction || null,
       targetLessonId: courseResult.targetLessonId || null,
       targetPracticeId: courseResult.targetPracticeId || null,
-      completedAt
+      completedAt,
+      listeningWrongAttempts: Array.isArray(previousResult?.listeningWrongAttempts) ? previousResult.listeningWrongAttempts.slice() : [],
+      listeningWrongCount: typeof previousResult?.listeningWrongCount === "number" ? previousResult.listeningWrongCount : 0,
+      firstListeningWrongAt: previousResult?.firstListeningWrongAt || null,
+      hasListeningWeakness: previousResult?.hasListeningWeakness === true
     };
     state.lessonResults[lessonId] = lessonResult;
 
@@ -406,7 +414,7 @@
       uniqPushString(state.completedLessons, lessonId);
       state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
       const rescueMap = getRescuePackForLesson(lessonId);
-      const resolvedChunkIds = new Set([...previousWeakChunks, ...patchWeakChunks, rescueMap?.chunkId].filter(Boolean));
+      const resolvedChunkIds = new Set([...previousWeakChunks, ...patchWeakChunks, rescueMap?.chunkId].filter(Boolean).filter((id) => !String(id).startsWith("listening:")));
       state.weakChunks = state.weakChunks.filter((id) => !resolvedChunkIds.has(id));
       state.pendingRescuePacks = state.pendingRescuePacks.filter((task) => task?.lessonId !== lessonId);
     } else {
@@ -652,6 +660,45 @@
       createdAt: now
     };
     state.learningEvidenceEvents.push(newEvent);
+    if (newEvent.type === "listen_choice_wrong" && newEvent.lessonId) {
+      const lessonId = newEvent.lessonId;
+      const chunkId = `listening:${lessonId}`;
+      const lessonResult = state.lessonResults[lessonId] || {
+        lessonId,
+        status: "in_progress",
+        scoreLevel: "in_progress",
+        weakChunks: [],
+        completedAt: null
+      };
+      const attempts = Array.isArray(lessonResult.listeningWrongAttempts)
+        ? lessonResult.listeningWrongAttempts.slice()
+        : [];
+      attempts.push({
+        eventId: newEvent.id,
+        taskId: newEvent.taskId,
+        selected: newEvent.result && newEvent.result.selected,
+        correct: newEvent.result && newEvent.result.correct,
+        timestamp: newEvent.timestamp
+      });
+      lessonResult.listeningWrongAttempts = attempts;
+      lessonResult.listeningWrongCount = attempts.length;
+      lessonResult.firstListeningWrongAt = lessonResult.firstListeningWrongAt || newEvent.timestamp;
+      lessonResult.hasListeningWeakness = true;
+      lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks) ? lessonResult.weakChunks : [];
+      uniqPushString(lessonResult.weakChunks, chunkId);
+      state.lessonResults[lessonId] = lessonResult;
+      uniqPushString(state.weakChunks, chunkId);
+      applyWeaknesses(state, [{
+        type: "listening",
+        id: chunkId,
+        label: "听辨容易混淆",
+        severity: attempts.length >= 3 ? "medium" : "low",
+        source: "lesson_listen_choice_wrong",
+        relatedLessonId: lessonId,
+        relatedChunkId: chunkId,
+        recommendationType: "listening_practice"
+      }], lessonId, "partial");
+    }
     saveLearningState(state);
     return newEvent;
   }

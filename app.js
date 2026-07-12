@@ -14420,12 +14420,9 @@ function showLessonSessionShell(lessonId) {
     }
   });
 
-  /* ── 课程完成页 A/B/C 分支（spec section 八）──
-   * 监听完成视图出现，根据本课结果添加阶段感知按钮。
-   * A. 无明显薄弱点 → 完成今天学习 + 继续下一课
-   * B. 有立即强化需求 → 强化刚才的薄弱点 + 今天先学到这里
-   * C. 强化后仍未掌握 → 完成今天学习 + 稍后再练一次
-   * 不修改 lesson-session-shell.js，仅在 app.js 侧增强。 */
+  /* ── 课程完成页统一增强 ──
+   * 监听完成视图出现，保持课程推进为主线。
+   * 薄弱点只作为后台学习证据记录，由练习页承接后续巩固。 */
   try {
     disconnectLessonCompletionObserver();
     lessonCompletionObserver = new MutationObserver(function (mutations) {
@@ -14454,21 +14451,18 @@ function showLessonSessionShell(lessonId) {
   } catch (e) {}
 }
 
-/* ── 课程完成页分支增强 ── */
+/* ── 课程完成页统一增强 ── */
 function augmentLessonCompletionView(completedEl, lessonId) {
   try {
     var ls = window.LearningState?.getLearningState?.() || {};
-    var stageEngine = window.StageEngine;
-    var abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
 
-    /* 收集本课产生的立即强化需求 */
+    /* 完成页不承接强化入口，只轻提示已记录待巩固内容 */
     var pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
     var lessonRescuePacks = pendingRescuePacks.filter(function (rp) {
       return rp && rp.sourceLessonId === lessonId;
     });
     var weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
-    var blockingWeaknesses = stageEngine?.getBlockingWeaknesses?.(ls) || [];
-    var hasImmediateReinforcement = lessonRescuePacks.length > 0 || (weakChunks.length > 0 && blockingWeaknesses.length > 0);
+    var hasPracticeFollowup = lessonRescuePacks.length > 0 || weakChunks.length > 0;
 
     /* 查找已存在的按钮容器 */
     var actionsEl = completedEl.querySelector(".lesson-session__actions");
@@ -14506,7 +14500,6 @@ function augmentLessonCompletionView(completedEl, lessonId) {
         ".lesson-session--completed .lesson-session__completion-summary {",
         "  margin-top: 16px !important;",
         "}",
-        ".lesson-session__cta-reinforce { background: var(--moss-600, #4a7c59) !important; }",
         ".lesson-session__reinforce-reason {",
         "  margin-top: 12px; padding: 10px 14px;",
         "  border-radius: var(--rounded-sm, 8px);",
@@ -14518,84 +14511,36 @@ function augmentLessonCompletionView(completedEl, lessonId) {
       document.head.appendChild(styleEl);
     }
 
-    if (hasImmediateReinforcement) {
-      /* ── 分支 B：有值得立即强化的薄弱点 ── */
-      primaryBtn.textContent = "强化刚才的薄弱点";
-      primaryBtn.classList.add("lesson-session__cta-reinforce");
+    primaryBtn.textContent = "完成今天学习";
+    primaryBtn.setAttribute("aria-label", "完成今天学习");
 
-      var secondaryB = document.createElement("button");
-      secondaryB.type = "button";
-      secondaryB.className = "lesson-session__secondary-button";
-      secondaryB.textContent = "今天先学到这里";
-      secondaryB.addEventListener("click", function () {
-        /* 副按钮：完成今天学习，返回首页 */
-        try {
-          var shell = window.LessonSessionShell;
-          if (shell) shell.destroyLessonSessionShell();
-          var overlay = document.querySelector(".lesson-session-overlay");
-          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    var secondaryA = document.createElement("button");
+    secondaryA.type = "button";
+    secondaryA.className = "lesson-session__secondary-button";
+    secondaryA.textContent = "继续下一课";
+    secondaryA.addEventListener("click", function () {
+      try {
+        var shell = window.LessonSessionShell;
+        if (shell) shell.destroyLessonSessionShell();
+        var overlay = document.querySelector(".lesson-session-overlay");
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        var nextLessonId = findNextLessonId(lessonId);
+        if (nextLessonId) {
+          showLessonSessionShell(nextLessonId);
+        } else {
           switchPage("home");
-        } catch (e) {}
-      });
-      actionsEl.appendChild(secondaryB);
+        }
+      } catch (e) {}
+    });
+    actionsEl.appendChild(secondaryA);
 
-      /* 主按钮：进入对应强化任务（拦截原始点击） */
-      var newPrimary = primaryBtn.cloneNode(true);
-      primaryBtn.parentNode.replaceChild(newPrimary, primaryBtn);
-      newPrimary.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        try {
-          var shell = window.LessonSessionShell;
-          if (shell) shell.destroyLessonSessionShell();
-          var overlay = document.querySelector(".lesson-session-overlay");
-          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-          /* 进入练习页，阶段感知推荐会自动展示强化任务 */
-          switchPage("practice");
-        } catch (err) {}
-      });
-
-      /* 添加强化原因说明 */
+    if (hasPracticeFollowup) {
       var reasonEl = document.createElement("div");
       reasonEl.className = "lesson-session__reinforce-reason";
-      var reasonText = "本课部分内容需要巩固";
-      if (lessonRescuePacks.length > 0) {
-        reasonText = lessonRescuePacks.length + " 个知识点建议立即强化";
-      } else if (blockingWeaknesses.length > 0) {
-        reasonText = (blockingWeaknesses[0].label || "关键弱点") + "仍需巩固";
-      }
-      reasonEl.textContent = reasonText;
+      reasonEl.textContent = "已记录需要巩固的内容，将在练习中为你安排。";
       var cardEl = completedEl.querySelector(".lesson-session__card");
       if (cardEl) cardEl.appendChild(reasonEl);
-    } else {
-      /* ── 分支 A：没有明显薄弱点 ── */
-      primaryBtn.textContent = "完成今天学习";
-      primaryBtn.setAttribute("aria-label", "完成今天学习");
-      /* 添加副按钮"继续下一课" */
-      var secondaryA = document.createElement("button");
-      secondaryA.type = "button";
-      secondaryA.className = "lesson-session__secondary-button";
-      secondaryA.textContent = "继续下一课";
-      secondaryA.addEventListener("click", function () {
-        try {
-          var shell = window.LessonSessionShell;
-          if (shell) shell.destroyLessonSessionShell();
-          var overlay = document.querySelector(".lesson-session-overlay");
-          if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
-          /* 查找下一课并打开 */
-          var nextLessonId = findNextLessonId(lessonId);
-          if (nextLessonId) {
-            showLessonSessionShell(nextLessonId);
-          } else {
-            switchPage("home");
-          }
-        } catch (e) {}
-      });
-      actionsEl.appendChild(secondaryA);
     }
-
-    /* 分支 C（强化后仍未掌握）由强化任务完成后单独处理，
-     * 不在此处显示，因为完成页只出现一次。 */
     return true;
   } catch (e) {
     return false;

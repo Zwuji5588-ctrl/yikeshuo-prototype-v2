@@ -198,9 +198,22 @@ check(57, appSrc.includes("challenge_failed") && appSrc.includes("blocking_weakn
 /* ═══════════════════════════════════════════════════════════════
  * 十、课程完成页联动（checks 58-60）
  * ═══════════════════════════════════════════════════════════════ */
-check(58, appSrc.includes("augmentLessonCompletionView"), "app.js has augmentLessonCompletionView for A/B/C branching");
-check(59, appSrc.includes("强化刚才的薄弱点") && appSrc.includes("今天先学到这里"), "branch B: reinforce + stop for today");
-check(60, appSrc.includes("继续下一课"), "branch A: continue next lesson");
+check(58, appSrc.includes("augmentLessonCompletionView"), "app.js has unified augmentLessonCompletionView");
+check(
+  59,
+  !appSrc.includes("强化刚才的薄弱点") &&
+    !appSrc.includes("今天先学到这里") &&
+    !appSrc.includes("稍后再练一次") &&
+    !appSrc.includes("lesson-session__cta-reinforce"),
+  "completion page does not expose forced reinforcement branch actions"
+);
+check(
+  60,
+  appSrc.includes("完成今天学习") &&
+    appSrc.includes("继续下一课") &&
+    appSrc.includes("已记录需要巩固的内容，将在练习中为你安排。"),
+  "completion page uses unified primary/secondary flow with light practice hint"
+);
 
 /* ═══════════════════════════════════════════════════════════════
  * 十一、挑战 UI 流程（checks 61-64）
@@ -357,6 +370,16 @@ check(
 /* 行为验证：onComplete 不在课程完成时被调用（通过源码结构验证调用顺序） */
 /* finishMicroTaskLesson 中 completed=true 设置在 rerender() 之前，onComplete 不被调用 */
 check(112, finishFuncBody.includes("currentShellState.completed = true") && finishFuncBody.indexOf("currentShellState.completed = true") < finishFuncBody.indexOf("rerender()"), "finishMicroTaskLesson sets completed=true before rerender() (completion view will render)");
+
+/* ════════════════════════════════════════════════════════════════
+ * 二十四、课程主线与听辨错误后台证据（checks 113-118）
+ * ════════════════════════════════════════════════════════════════ */
+check(113, learningStateSrc.includes("listen_choice_wrong") && learningStateSrc.includes("learningEvidenceEvents"), "listen choice wrong attempts are retained as learning evidence events");
+check(114, learningStateSrc.includes("listeningWrongAttempts") && learningStateSrc.includes("listeningWrongCount"), "lessonResults retain listening wrong attempt stats");
+check(115, learningStateSrc.includes("lesson_listen_choice_wrong") && learningStateSrc.includes("listening_practice"), "listening weakness is generated for practice follow-up");
+check(116, learningStateSrc.includes("hasListeningWeakness") && learningStateSrc.includes("firstListeningWrongAt"), "lessonResults preserve first listening weakness metadata");
+check(117, appSrc.includes("已记录需要巩固的内容，将在练习中为你安排。") && !appSrc.includes("因薄弱点阻止下一课"), "completion page keeps weaknesses as background follow-up and does not block the next lesson");
+check(118, !appSrc.includes("能力成长值 +10") && !appSrc.includes("本次 XP +10"), "completion page does not present fixed ability growth or fixed XP exchange");
 
 
 passed.forEach((line) => console.log(line));
