@@ -39,6 +39,8 @@ function unchangedViaGit(rel) {
 /* ── 加载引擎源码（不 eval，仅检查源码内容）── */
 const stageEngineSrc = read("js/engines/stage-engine.js");
 const learningStateSrc = read("js/engines/learning-state.js");
+const practiceEngineSrc = read("js/engines/practice-engine.js");
+const reinforcementEngineSrc = read("js/engines/reinforcement-engine.js");
 const runtimeProgressSrc = read("js/system/runtime-progress-summary.js");
 const appSrc = read("app.js");
 const indexHtml = read("index.html");
@@ -380,6 +382,9 @@ check(115, learningStateSrc.includes("lesson_listen_choice_wrong") && learningSt
 check(116, learningStateSrc.includes("hasListeningWeakness") && learningStateSrc.includes("firstListeningWrongAt"), "lessonResults preserve first listening weakness metadata");
 check(117, appSrc.includes("已记录需要巩固的内容，将在练习中为你安排。") && !appSrc.includes("因薄弱点阻止下一课"), "completion page keeps weaknesses as background follow-up and does not block the next lesson");
 check(118, !appSrc.includes("能力成长值 +10") && !appSrc.includes("本次 XP +10"), "completion page does not present fixed ability growth or fixed XP exchange");
+check(119, learningStateSrc.includes("`listening:${lessonId}:${taskId}`") && learningStateSrc.includes("firstAttemptCorrect"), "listening weak chunks are task-level and preserve first-attempt evidence");
+check(120, practiceEngineSrc.includes('type === "listening"') && practiceEngineSrc.includes("去听力训练"), "PracticeEngine turns listening weakness into a listening practice recommendation");
+check(121, reinforcementEngineSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"') && appSrc.includes('targetFeature: "listening_practice"'), "listening weak chunks flow through reinforcement/resource targets into listening practice");
 
 
 passed.forEach((line) => console.log(line));

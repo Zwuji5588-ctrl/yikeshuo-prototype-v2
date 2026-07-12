@@ -508,6 +508,7 @@
   function buildCompletedLightReviewRec(record) {
     const chunkId = record.chunkId || record.relatedChunkId;
     const taskId = record.id || (`light_review_${chunkId}`);
+    const isListeningReview = String(chunkId || "").startsWith("listening:");
     // 复用 ReinforcementEngine 的元数据获取 title / lessonId
     const task = window.ReinforcementEngine?.createLightReviewTask?.({ chunkId });
     const priority = getSchedulePriority(record, 70);
@@ -520,8 +521,8 @@
       priority,
       source: "completed_schedule",
       actionLabel: "开始复习",
-      targetType: "practice",
-      targetId: taskId,
+      targetType: isListeningReview ? "listening" : "practice",
+      targetId: isListeningReview ? chunkId : taskId,
       relatedLessonId: task?.lessonId || record.lessonId || null,
       relatedChunkId: chunkId,
       dueAt: record.dueAt || null,
@@ -608,6 +609,33 @@
     }
 
     // expression 或未知类型：不生成 typed 推荐
+    if (type === "listening") {
+      const listeningReason = weakness.targetText
+        ? `\u521a\u624d\u8fd9\u53e5\u542c\u8fa8\u51fa\u9519\uff1a${weakness.targetText}`
+        : "\u521a\u624d\u7684\u542c\u8fa8\u9898\u7b2c\u4e00\u6b21\u9009\u62e9\u9519\u8bef\uff0c\u5efa\u8bae\u505a\u4e00\u6b21\u542c\u529b\u5f3a\u5316\u3002";
+      return {
+        id: `listening_${id}`,
+        type: "listening",
+        title: label || "听辨强化",
+        subtitle: "针对刚才听辨容易混淆的内容",
+        reason: weakness.targetText
+          ? `刚才这句听辨出错：${weakness.targetText}`
+          : "刚才的听辨题第一次选择错误，建议做一次听力强化。",
+        reason: listeningReason,
+        priority: 65,
+        source: "weakness",
+        actionLabel: "去听力训练",
+        targetType: "listening",
+        targetId: id,
+        relatedLessonId,
+        relatedChunkId,
+        taskId: weakness.taskId || null,
+        targetText: weakness.targetText || null,
+        nextReviewAt: weakness.nextReviewAt || null,
+        expectedOutcome: "完成后会更新听辨弱点和复习时间。"
+      };
+    }
+
     return null;
   }
 
@@ -684,7 +712,7 @@
     // 有真实 pronunciation/vocabulary/grammar weaknesses 或到期 completed 记录时，它们排在 default 前面
     if (!hasDueRescuePack && !hasDueCompletedRescuePack && weak.length === 0 && dueCompletedLightCount === 0) {
       const typedWeaknesses = getActiveWeaknesses(state).filter((w) =>
-        w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar"
+        w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar" || w.type === "listening"
       );
       if (typedWeaknesses.length === 0) {
         const defaultIdx = recs.findIndex((r) => r.type === "default");
@@ -712,6 +740,7 @@
 
   function normalizeResourceTargetType(type) {
     if (type === "scenario") return "scenario_skill";
+    if (type === "listening") return "microtask_skill";
     return PRACTICE_RESOURCE_TARGET_TYPES.includes(type) ? type : "expression";
   }
 
@@ -747,7 +776,7 @@
     if (reason === "due_review" || surface === "light_review") return "light_review";
     if (reason === "same_pattern" || reason === "grammar_transformation") return "substitution";
     if (targetType === "word") return "choice";
-    if (targetType === "phoneme") return "listening";
+    if (targetType === "phoneme" || targetType === "microtask_skill") return "listening";
     if (targetType === "scenario_skill") return "speaking";
     if (reason === "cross_lesson_recall") return "quick_recall";
     return "speaking";
@@ -884,8 +913,10 @@
     };
     let resources = (state.weakChunks || []).map((chunkId) => createPracticeResource({
       id: "practice-resource-weak-" + chunkId, sourceType: "weak_chunk", sourceId: chunkId,
-      targetType: "expression", targetId: chunkId, priority: 100, reason: "weakness_repair",
-      suggestedPracticeType: "mistake_repair", difficultyWeight: 0.8, metadata: { fallbackTarget: true }
+      targetType: String(chunkId).startsWith("listening:") ? "microtask_skill" : "expression",
+      targetId: chunkId, priority: 100, reason: "weakness_repair",
+      suggestedPracticeType: String(chunkId).startsWith("listening:") ? "listening" : "mistake_repair",
+      difficultyWeight: 0.8, metadata: { fallbackTarget: true }
     }));
     let schedule = null;
     if (options.includeMemorySchedule !== false && reinforcement?.getMemorySchedule) {

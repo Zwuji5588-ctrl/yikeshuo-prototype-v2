@@ -623,7 +623,11 @@ function renderTodayRecommendations() {
   speakingCopy?.querySelector(".practice-rec-meta")?.remove();
   if (!rec) return;
 
-  if (rec.type === "rescue_pack") {
+  if (isListeningRecommendation(rec)) {
+    if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
+    hint.textContent = rec.reason || rec.title || "\u521a\u624d\u7684\u542c\u8fa8\u9898\u9700\u8981\u518d\u5de9\u56fa\u4e00\u6b21";
+    btn.textContent = rec.actionLabel || "\u53bb\u542c\u529b\u8bad\u7ec3";
+  } else if (rec.type === "rescue_pack") {
     if (kicker) kicker.textContent = "继续强化";
     hint.textContent = rec.title || "强化任务";
     btn.textContent = "继续练习";
@@ -631,6 +635,10 @@ function renderTodayRecommendations() {
     if (kicker) kicker.textContent = "轻复习";
     hint.textContent = rec.title || "轻复习";
     btn.textContent = "开始复习";
+  } else if (rec.type === "listening" || rec.targetType === "listening") {
+    if (kicker) kicker.textContent = "听辨强化";
+    hint.textContent = rec.reason || rec.title || "刚才的听辨题需要再巩固一次";
+    btn.textContent = rec.actionLabel || "去听力训练";
   } else {
     if (kicker) kicker.textContent = "今日发音小练习";
     hint.textContent = "练一个重点元音";
@@ -659,6 +667,7 @@ function integratePracticeInformation() {
     speakingCopy.appendChild(focus);
   }
   const rec = todayRecCurrent;
+  const isListeningRec = isListeningRecommendation(rec);
   const recommendationTitle = rec?.title || "I'm... 自我介绍表达";
   const focusText = rec?.type === "rescue_pack" ? "表达 · 发音" : "发音 · 听力";
 
@@ -673,6 +682,12 @@ function integratePracticeInformation() {
   if (button) {
     button.textContent = "继续练习";
     button.disabled = false;
+  }
+
+  if (isListeningRec) {
+    if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
+    if (focus) focus.textContent = rec?.reason || "\u91cd\u70b9\u5f3a\u5316\uff1a\u542c\u529b";
+    if (button) button.textContent = "\u53bb\u542c\u529b\u8bad\u7ec3";
   }
 
   const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
@@ -774,6 +789,17 @@ function goTodayRecommendation() {
   const continueTask = todayPracticeRecommendationViewModel?.continueTask;
   const taskId = continueTask?.taskId || rec?.taskId || rec?.practiceId || "";
   if (!rec) { goCurrentReinforcementTask(); return; }
+  if (isListeningRecommendation(rec)) {
+    window.currentLearningTarget = {
+      targetFeature: "listening_practice",
+      targetId: rec.targetId || rec.relatedChunkId || taskId || "listening_review",
+      source: rec.source || "weakness",
+      sourceLessonId: rec.relatedLessonId || rec.lessonId || null,
+      lessonId: rec.relatedLessonId || rec.lessonId || null
+    };
+    switchPage("listening-daily");
+    return;
+  }
   if ((rec.type === "rescue_pack" || rec.type === "light_review") && taskId) {
     window.MvpLearningLoop?.openMvpPractice?.(taskId);
     return;
@@ -3228,6 +3254,9 @@ pageHooks["listening-practice"] = {
           targetId: window.currentLearningTarget?.targetId || "current_listening",
           sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
         });
+        if (window.currentLearningTarget?.source === "weakness" && window.currentLearningTarget?.targetId) {
+          window.LearningState?.resolveWeakChunk?.(window.currentLearningTarget.targetId);
+        }
         switchPage("listening-daily");
       };
     }
@@ -14545,6 +14574,22 @@ function augmentLessonCompletionView(completedEl, lessonId) {
   } catch (e) {
     return false;
   }
+}
+
+function isListeningRecommendation(rec) {
+  if (!rec) return false;
+  const ids = [
+    rec.type,
+    rec.targetType,
+    rec.suggestedPracticeType,
+    rec.targetId,
+    rec.relatedChunkId,
+    rec.chunkId,
+    rec.taskId
+  ].map((value) => String(value || ""));
+  const copy = [rec.title, rec.reason, rec.subtitle].map((value) => String(value || "")).join(" ");
+  return ids.some((value) => value === "listening" || value.startsWith("listening:"))
+    || /listening|\u542c\u8fa8|\u542c\u529b/.test(copy);
 }
 
 /* ── 查找下一课 ID ── */

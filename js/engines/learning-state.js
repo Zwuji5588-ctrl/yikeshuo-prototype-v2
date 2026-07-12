@@ -280,6 +280,15 @@
         existing.source = w.source || existing.source;
         existing.relatedChunkId = w.relatedChunkId || existing.relatedChunkId;
         existing.recommendationType = w.recommendationType || existing.recommendationType;
+        existing.taskId = w.taskId || existing.taskId || null;
+        existing.knowledgePointId = w.knowledgePointId || existing.knowledgePointId || null;
+        existing.targetText = w.targetText || existing.targetText || null;
+        existing.errorType = w.errorType || existing.errorType || null;
+        existing.firstAttemptCorrect = w.firstAttemptCorrect === false ? false : existing.firstAttemptCorrect;
+        existing.attemptCount = typeof w.attemptCount === "number" ? w.attemptCount : existing.attemptCount;
+        existing.evidenceCount = typeof w.evidenceCount === "number" ? w.evidenceCount : existing.evidenceCount;
+        existing.confidence = typeof w.confidence === "number" ? w.confidence : existing.confidence;
+        existing.nextReviewAt = w.nextReviewAt || existing.nextReviewAt || null;
         existing.status = "active";
         existing.updatedAt = now;
       } else {
@@ -292,6 +301,15 @@
           relatedLessonId: w.relatedLessonId || lessonId,
           relatedChunkId: w.relatedChunkId || null,
           recommendationType: w.recommendationType || null,
+          taskId: w.taskId || null,
+          knowledgePointId: w.knowledgePointId || null,
+          targetText: w.targetText || null,
+          errorType: w.errorType || null,
+          firstAttemptCorrect: w.firstAttemptCorrect === false ? false : true,
+          attemptCount: typeof w.attemptCount === "number" ? w.attemptCount : 0,
+          evidenceCount: typeof w.evidenceCount === "number" ? w.evidenceCount : 1,
+          confidence: typeof w.confidence === "number" ? w.confidence : 0.5,
+          nextReviewAt: w.nextReviewAt || null,
           status: "active",
           createdAt: now,
           updatedAt: now
@@ -662,7 +680,8 @@
     state.learningEvidenceEvents.push(newEvent);
     if (newEvent.type === "listen_choice_wrong" && newEvent.lessonId) {
       const lessonId = newEvent.lessonId;
-      const chunkId = `listening:${lessonId}`;
+      const taskId = newEvent.taskId || "unknown";
+      const chunkId = `listening:${lessonId}:${taskId}`;
       const lessonResult = state.lessonResults[lessonId] || {
         lessonId,
         status: "in_progress",
@@ -678,6 +697,7 @@
         taskId: newEvent.taskId,
         selected: newEvent.result && newEvent.result.selected,
         correct: newEvent.result && newEvent.result.correct,
+        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
         timestamp: newEvent.timestamp
       });
       lessonResult.listeningWrongAttempts = attempts;
@@ -696,7 +716,16 @@
         source: "lesson_listen_choice_wrong",
         relatedLessonId: lessonId,
         relatedChunkId: chunkId,
-        recommendationType: "listening_practice"
+        recommendationType: "listening_practice",
+        taskId,
+        knowledgePointId: chunkId,
+        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
+        errorType: "listen_choice_first_wrong",
+        firstAttemptCorrect: false,
+        attemptCount: attempts.filter((item) => item.taskId === taskId).length,
+        evidenceCount: attempts.filter((item) => item.taskId === taskId).length,
+        confidence: Math.min(0.95, 0.45 + attempts.filter((item) => item.taskId === taskId).length * 0.15),
+        nextReviewAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
       }], lessonId, "partial");
     }
     saveLearningState(state);
