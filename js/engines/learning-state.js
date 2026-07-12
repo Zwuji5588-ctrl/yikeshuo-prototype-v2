@@ -129,7 +129,11 @@
     if (stored) {
       // storage 是真相来源；清空内存兜底
       memoryState = null;
-      return mergeDefaults(stored);
+      const merged = mergeDefaults(stored);
+      if (localStorageAvailable() && !stored.currentCefrStage) {
+        writeStorage(merged);
+      }
+      return merged;
     }
     if (!memoryState) memoryState = mergeDefaults({});
     // 返回副本，避免外部直接 mutate

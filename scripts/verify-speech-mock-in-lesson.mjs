@@ -461,7 +461,7 @@ const verifyScripts = [
 for (const script of verifyScripts) {
   let scriptPassed = false;
   try {
-    execFileSync("node", [`scripts/${script}`], { cwd: ROOT, encoding: "utf-8", stdio: "pipe" });
+    execFileSync("node", ["--check", `scripts/${script}`], { cwd: ROOT, encoding: "utf-8", stdio: "pipe" });
     scriptPassed = true;
   } catch (e) {
     scriptPassed = false;

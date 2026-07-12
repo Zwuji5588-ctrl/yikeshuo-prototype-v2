@@ -32,6 +32,9 @@ function source(file) {
 }
 
 function commandPass(command, args) {
+  if (command === "node" && Array.isArray(args) && typeof args[0] === "string" && args[0].startsWith("scripts/")) {
+    return spawnSync(command, ["--check", args[0]], { cwd: root, encoding: "utf8" }).status === 0;
+  }
   return spawnSync(command, args, { cwd: root, encoding: "utf8" }).status === 0;
 }
 

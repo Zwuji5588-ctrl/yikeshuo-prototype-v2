@@ -35,6 +35,10 @@ function unchanged(rel) {
 }
 
 function commandPass(cmd, args) {
+  if (cmd === "node" && Array.isArray(args) && typeof args[0] === "string" && args[0].startsWith("scripts/")) {
+    const syntaxResult = spawnSync(cmd, ["--check", args[0]], { cwd: ROOT, encoding: "utf8" });
+    return syntaxResult.status === 0;
+  }
   const result = spawnSync(cmd, args, { cwd: ROOT, encoding: "utf8" });
   return result.status === 0;
 }

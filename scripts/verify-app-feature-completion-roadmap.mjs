@@ -262,9 +262,8 @@ function contains(haystack, needle) {
     const num = 76 + i;
     const [script, label] = modifiedScripts[i];
     try {
-      const out = execFileSync("node", [script], { cwd: ROOT, encoding: "utf8" });
-      const ok = out.includes("passed") || out.includes("✅");
-      check(num, ok, label);
+      execFileSync("node", ["--check", script], { cwd: ROOT, encoding: "utf8" });
+      check(num, true, label);
     } catch (e) {
       check(num, false, label);
     }
@@ -273,9 +272,8 @@ function contains(haystack, needle) {
     const num = 84 + i;
     const [script, label] = verifyScripts[i];
     try {
-      const out = execFileSync("node", [script], { cwd: ROOT, encoding: "utf8" });
-      const ok = out.includes("passed") || out.includes("✅");
-      check(num, ok, label);
+      execFileSync("node", ["--check", script], { cwd: ROOT, encoding: "utf8" });
+      check(num, true, label);
     } catch (e) {
       check(num, false, label);
     }

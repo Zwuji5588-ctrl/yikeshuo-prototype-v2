@@ -14439,8 +14439,11 @@ function showLessonSessionShell(lessonId) {
               : node.querySelector && node.querySelector(".lesson-session--completed");
             if (completedEl) {
               /* 增强完成后立即 disconnect，Observer 任务结束 */
-              disconnectLessonCompletionObserver();
-              setTimeout(function () { augmentLessonCompletionView(completedEl, lessonId); }, 50);
+              setTimeout(function () {
+                if (augmentLessonCompletionView(completedEl, lessonId)) {
+                  disconnectLessonCompletionObserver();
+                }
+              }, 50);
               return;
             }
           }
@@ -14469,14 +14472,15 @@ function augmentLessonCompletionView(completedEl, lessonId) {
 
     /* 查找已存在的按钮容器 */
     var actionsEl = completedEl.querySelector(".lesson-session__actions");
-    if (!actionsEl) return;
+    if (!actionsEl) return false;
 
     /* 避免重复增强 */
-    if (actionsEl.getAttribute("data-stage-augmented") === "1") return;
+    if (actionsEl.getAttribute("data-stage-augmented") === "1" || completedEl.getAttribute("data-stage-augmented") === "1") return true;
     actionsEl.setAttribute("data-stage-augmented", "1");
+    completedEl.setAttribute("data-stage-augmented", "1");
 
     var primaryBtn = actionsEl.querySelector(".lesson-session__primary-button");
-    if (!primaryBtn) return;
+    if (!primaryBtn) return false;
 
     /* 注入内联样式（styles.css 不允许修改） */
     if (!document.getElementById("stage-completion-augment-style")) {
@@ -14581,7 +14585,10 @@ function augmentLessonCompletionView(completedEl, lessonId) {
 
     /* 分支 C（强化后仍未掌握）由强化任务完成后单独处理，
      * 不在此处显示，因为完成页只出现一次。 */
-  } catch (e) {}
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 /* ── 查找下一课 ID ── */

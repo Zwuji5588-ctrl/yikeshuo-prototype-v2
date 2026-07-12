@@ -348,7 +348,11 @@ check(109, shellSrc.includes("lesson-session--completed"), "completion view has 
 check(110, appSrc.includes("augmentLessonCompletionView") && appSrc.includes("lessonCompletionObserver"), "app.js has augmentLessonCompletionView and lessonCompletionObserver");
 
 /* 检查 Observer 检测到完成视图后断开并增强 */
-check(111, /disconnectLessonCompletionObserver\(\);\s*setTimeout.*augmentLessonCompletionView/.test(appSrc.replace(/\n/g, " ")), "Observer disconnects after detecting completion view, then schedules augmentLessonCompletionView");
+check(
+  111,
+  /setTimeout\s*\(\s*function\s*\(\)\s*\{\s*if\s*\(\s*augmentLessonCompletionView\(completedEl,\s*lessonId\)\s*\)\s*\{\s*disconnectLessonCompletionObserver\(\);/.test(appSrc.replace(/\n/g, " ")),
+  "Observer augments the completed view first, then disconnects only after successful augmentation"
+);
 
 /* 行为验证：onComplete 不在课程完成时被调用（通过源码结构验证调用顺序） */
 /* finishMicroTaskLesson 中 completed=true 设置在 rerender() 之前，onComplete 不被调用 */

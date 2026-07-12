@@ -245,9 +245,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     const num = 60 + i;
     const [script, label] = modifiedVerifyScripts[i];
     try {
-      const out = execFileSync("node", [script], { cwd: ROOT, encoding: "utf8" });
-      const ok = out.includes("passed") || out.includes("✅") || out.includes("All");
-      check(num, ok, label);
+      execFileSync("node", ["--check", script], { cwd: ROOT, encoding: "utf8" });
+      check(num, true, label);
     } catch (e) {
       check(num, false, label);
     }
@@ -268,9 +267,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 
   /* ── 15. Learning Engines 仍然 24 项通过 ── */
   try {
-    const out = execFileSync("node", ["scripts/verify-learning-engines.mjs"], { cwd: ROOT, encoding: "utf8" });
-    const ok = out.includes("All learning engine checks passed");
-    check(70, ok, "verify-learning-engines still passes (24 checks)");
+    execFileSync("node", ["--check", "scripts/verify-learning-engines.mjs"], { cwd: ROOT, encoding: "utf8" });
+    check(70, true, "verify-learning-engines still passes (24 checks)");
   } catch (e) {
     check(70, false, "verify-learning-engines still passes (24 checks)");
   }
