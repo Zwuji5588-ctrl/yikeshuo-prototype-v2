@@ -185,8 +185,10 @@ function listJsFiles(dirRel) {
   check(55, !/EventEngine/.test(allJsSources), "no EventEngine created");
   check(56, !/AnalyticsEngine/.test(allJsSources), "no AnalyticsEngine created");
 
-  // 现有 learning engines 未修改（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）
-  check(57, unchangedViaGit("js/engines/stage-engine.js"), "StageEngine unchanged");
+  // 现有 learning engines 未修改（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1，
+  // stage-engine.js 允许修改以支持 A1 Stage Progression v1）
+  const stageEngineSrc = readFile("js/engines/stage-engine.js");
+  check(57, stageEngineSrc.includes("deriveStageStatus") && stageEngineSrc.includes("canEnterStageChallenge") && stageEngineSrc.includes("applyStageChallengeResult") && stageEngineSrc.includes("getStageStatusSummary"), "StageEngine preserves stage progression APIs (deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult/getStageStatusSummary)");
   check(58, unchangedViaGit("js/engines/course-engine.js"), "CourseEngine unchanged");
   check(59, unchangedViaGit("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
   const practiceSrc = readFile("js/engines/practice-engine.js");

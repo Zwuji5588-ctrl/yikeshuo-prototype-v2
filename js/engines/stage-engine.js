@@ -178,6 +178,18 @@
   const STAGE_TOTAL = STAGE_LESSONS.length;
   const ADVANCE_MASTERY_THRESHOLD = 0.75;
 
+  // ── 阶段挑战统一常量（不散落魔法数字）──
+  const CHALLENGE_READINESS_THRESHOLD = 850;   // 非挑战维度总分门槛（满分 950）
+  const NON_CHALLENGE_MAX = 950;                // 非挑战维度满分（500+180+150+120）
+  const MIN_COURSE_RATIO = 0.75;                // 课程掌握维度最低比例（500 * 0.75 = 375）
+  const MIN_VOCAB_RATIO = 0.60;                 // 词汇掌握维度最低比例（180 * 0.60 = 108）
+  const MIN_GRAMMAR_RATIO = 0.60;               // 语法掌握维度最低比例（150 * 0.60 = 90）
+  const CHALLENGE_PASS_SCORE = 75;              // 挑战通过总分线（满分 100）
+  const CHALLENGE_VOCAB_MIN = 0.60;             // 挑战词汇最低正确率
+  const CHALLENGE_GRAMMAR_MIN = 0.60;           // 挑战语法最低正确率
+  const CHALLENGE_COMPREHENSION_MIN = 0.60;     // 挑战理解类最低正确率
+  const NEXT_STAGE_ID = "A1";                   // Pre-A1 之后的下一阶段
+
   // 兼容旧 learningState：无 mastery 字段时按 status 兜底估算
   function masteryFromResult(result) {
     if (!result) return 0;
@@ -404,16 +416,28 @@
 
   // 重载：无参数时返回老接口的字符串（兼容 app.js / 老调用方）；
   // 传 learningState 时返回结构化阶段信息。
+  // stageId / stageName 从 learningState.currentCefrStage 推导（唯一事实来源）
   function getCurrentStage(learningState) {
     if (!learningState) {
       return read().currentStage || "Pre-A1";
     }
+    const cefrStage = learningState.currentCefrStage || "Pre-A1";
     const progress = getStageProgress(learningState);
     const advance = canAdvanceStage(learningState);
     const nextRec = getNextRecommendation(learningState);
+    var stageId = "pre-a1";
+    var stageName = "Pre-A1 入门阶段";
+    if (cefrStage === "A1") {
+      stageId = "a1";
+      stageName = "A1 阶段";
+    } else if (cefrStage === "A2") {
+      stageId = "a2";
+      stageName = "A2 阶段";
+    }
     return {
-      stageId: "pre-a1",
-      stageName: "Pre-A1 入门阶段",
+      stageId: stageId,
+      stageName: stageName,
+      currentCefrStage: cefrStage,
       unitId: "basic-expressions",
       unitName: "基础表达",
       completedLessonCount: progress.completedLessonCount,
@@ -423,6 +447,415 @@
       canAdvance: advance.canAdvance,
       nextLessonId: nextRec.lessonId || null,
       recommendationReason: nextRec.reason || null
+    };
+  }
+
+  // ════════════════════════════════════════════════════════════
+  // ── 阶段状态推导与挑战逻辑（A1 Stage Progression v1）──
+  // ════════════════════════════════════════════════════════════
+
+  // 弱点阻断级分类：blocking / reinforcing / resolved
+  // 规则：
+  //   - pronunciation 类型 → 永远 reinforcing（单个音标/随机发音 mock 不阻断）
+  //   - vocabulary 类型且 severity=high → blocking（核心词汇长期无法识别）
+  //   - grammar 类型且 severity=high → blocking（A1 核心语法未掌握）
+  //   - expression 类型且 severity=high 且 source 非 mock → blocking（高频结构失败）
+  //   - challenge 来源的弱点 → blocking（挑战明确失败的核心能力）
+  //   - status !== "active" → resolved
+  function classifyWeaknessBlocking(weakness) {
+    if (!weakness || typeof weakness !== "object") return "resolved";
+    if (weakness.status && weakness.status !== "active") return "resolved";
+    const type = weakness.type || "";
+    const severity = weakness.severity || "low";
+    const source = weakness.source || "";
+
+    // 挑战来源的弱点一律阻断
+    if (source === "stage_challenge" || source === "challenge_failed") return "blocking";
+
+    // 发音类型永远不阻断（spec: 随机发音 mock 不得创建 blocking 弱点；单个音标默认只能是 reinforcing）
+    if (type === "pronunciation") return "reinforcing";
+
+    // 高严重度的词汇/语法弱点阻断
+    if (type === "vocabulary" && severity === "high") return "blocking";
+    if (type === "grammar" && severity === "high") return "blocking";
+
+    // 高严重度表达弱点，且非 mock 来源，阻断
+    if (type === "expression" && severity === "high" && source && !source.includes("mock")) return "blocking";
+
+    return "reinforcing";
+  }
+
+  // 获取所有阻断级弱点
+  function getBlockingWeaknesses(learningState) {
+    const ls = learningState || {};
+    const weaknesses = Array.isArray(ls.weaknesses) ? ls.weaknesses : [];
+    return weaknesses.filter((w) => classifyWeaknessBlocking(w) === "blocking");
+  }
+
+  // 获取到期复习任务（lightReviews / completedRescuePacks 中 nextReviewAt <= now）
+  function getDueReviews(learningState, now) {
+    const ls = learningState || {};
+    const currentTime = now || new Date().toISOString();
+    const due = [];
+    const lightReviews = Array.isArray(ls.lightReviews) ? ls.lightReviews : [];
+    const completedRescuePacks = Array.isArray(ls.completedRescuePacks) ? ls.completedRescuePacks : [];
+    for (const review of lightReviews) {
+      if (review && review.status === "completed" && review.nextReviewAt && review.nextReviewAt <= currentTime) {
+        due.push({ type: "light_review", id: review.id, chunkId: review.chunkId, nextReviewAt: review.nextReviewAt });
+      }
+    }
+    for (const rescue of completedRescuePacks) {
+      if (rescue && rescue.status === "completed" && rescue.nextReviewAt && rescue.nextReviewAt <= currentTime) {
+        due.push({ type: "rescue_pack", id: rescue.id, lessonId: rescue.lessonId, nextReviewAt: rescue.nextReviewAt });
+      }
+    }
+    return due;
+  }
+
+  // 计算非挑战维度总分
+  function computeNonChallengeScore(abilityGrowth) {
+    const ag = abilityGrowth || {};
+    const dims = ag.dimensions || {};
+    const course = dims.course?.score || 0;
+    const vocab = dims.vocabulary?.score || 0;
+    const grammar = dims.grammar?.score || 0;
+    const reinforcement = dims.reinforcement?.score || 0;
+    return {
+      total: course + vocab + grammar + reinforcement,
+      course, vocab, grammar, reinforcement,
+      maxScore: NON_CHALLENGE_MAX
+    };
+  }
+
+  // 挑战准备门槛检查：返回 canEnter + blockingReasons
+  function canEnterStageChallenge(learningState, abilityGrowth) {
+    const ls = learningState || {};
+    const ag = abilityGrowth || {};
+    const blockingReasons = [];
+
+    // 1. A1 必修课程完成度 = 100%
+    const progress = getStageProgress(ls);
+    if (progress.completedLessonCount < progress.totalLessonCount) {
+      blockingReasons.push({
+        type: "incomplete_lessons",
+        message: "A1 必修课程未全部完成",
+        current: progress.completedLessonCount,
+        required: progress.totalLessonCount
+      });
+    }
+
+    // 2. 非挑战维度总分 >= 850/950
+    const score = computeNonChallengeScore(ag);
+    if (score.total < CHALLENGE_READINESS_THRESHOLD) {
+      blockingReasons.push({
+        type: "score_below_threshold",
+        message: "能力成长值未达到挑战门槛",
+        current: score.total,
+        required: CHALLENGE_READINESS_THRESHOLD,
+        maxPossible: NON_CHALLENGE_MAX
+      });
+    }
+
+    // 3. 课程掌握维度 >= 75%
+    if (score.course / 500 < MIN_COURSE_RATIO) {
+      blockingReasons.push({
+        type: "low_course_dimension",
+        message: "课程掌握维度未达标",
+        current: score.course,
+        max: 500,
+        ratio: score.course / 500,
+        required: MIN_COURSE_RATIO
+      });
+    }
+
+    // 4. 词汇掌握维度 >= 60%
+    if (score.vocab / 180 < MIN_VOCAB_RATIO) {
+      blockingReasons.push({
+        type: "low_vocabulary_dimension",
+        message: "词汇掌握维度未达标",
+        current: score.vocab,
+        max: 180,
+        ratio: score.vocab / 180,
+        required: MIN_VOCAB_RATIO
+      });
+    }
+
+    // 5. 语法掌握维度 >= 60%
+    if (score.grammar / 150 < MIN_GRAMMAR_RATIO) {
+      blockingReasons.push({
+        type: "low_grammar_dimension",
+        message: "语法掌握维度未达标",
+        current: score.grammar,
+        max: 150,
+        ratio: score.grammar / 150,
+        required: MIN_GRAMMAR_RATIO
+      });
+    }
+
+    // 6. 无阻断级关键弱点
+    const blockingWeaknesses = getBlockingWeaknesses(ls);
+    if (blockingWeaknesses.length > 0) {
+      blockingReasons.push({
+        type: "blocking_weakness",
+        message: "存在阻断级关键弱点",
+        count: blockingWeaknesses.length,
+        weaknesses: blockingWeaknesses.map((w) => ({ type: w.type, id: w.id, label: w.label, severity: w.severity }))
+      });
+    }
+
+    // 7. 无未完成强化任务（pendingRescuePacks）
+    const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    if (pendingRescuePacks.length > 0) {
+      blockingReasons.push({
+        type: "pending_reinforcement",
+        message: "有未完成的强化任务",
+        count: pendingRescuePacks.length
+      });
+    }
+
+    // 8. 到期强化任务已处理到允许进入挑战的范围
+    const dueReviews = getDueReviews(ls);
+    if (dueReviews.length > 0) {
+      blockingReasons.push({
+        type: "due_review",
+        message: "有到期的复习任务需要处理",
+        count: dueReviews.length
+      });
+    }
+
+    return {
+      canEnter: blockingReasons.length === 0,
+      blockingReasons,
+      nonChallengeScore: score.total,
+      threshold: CHALLENGE_READINESS_THRESHOLD,
+      maxPossible: NON_CHALLENGE_MAX
+    };
+  }
+
+  // 获取阶段阻断原因（canEnterStageChallenge 的别名，语义更清晰）
+  function getStageBlockingReasons(learningState, abilityGrowth) {
+    return canEnterStageChallenge(learningState, abilityGrowth).blockingReasons;
+  }
+
+  // 推导当前阶段状态（8 状态模型）
+  // 可推导状态：learning / courses_completed / reinforcing / challenge_ready
+  // 持久化事实：challenge_in_progress / challenge_failed / challenge_passed / advanced
+  function deriveStageStatus(learningState, abilityGrowth) {
+    const ls = learningState || {};
+    const ag = abilityGrowth || {};
+
+    // 1. advanced：已切换到下一阶段
+    if (ls.stageAdvancedAt) return "advanced";
+
+    // 2. challenge_in_progress：有进行中挑战快照
+    if (ls.challengeInProgress && typeof ls.challengeInProgress === "object") {
+      return "challenge_in_progress";
+    }
+
+    // 3. challenge_passed：挑战通过但尚未执行阶段切换（瞬时状态）
+    if (ls.challengePassedAt && !ls.stageAdvancedAt) {
+      return "challenge_passed";
+    }
+
+    // 4. challenge_failed：最近一次挑战失败且无后续通过
+    const attempts = Array.isArray(ls.challengeAttempts) ? ls.challengeAttempts : [];
+    const lastAttempt = attempts.length > 0 ? attempts[attempts.length - 1] : null;
+    if (lastAttempt && !lastAttempt.passed) {
+      // 如果有通过记录且通过时间在失败之后，不算 failed
+      if (!ls.challengePassedAt || lastAttempt.completedAt > ls.challengePassedAt) {
+        return "challenge_failed";
+      }
+    }
+
+    // 5. 课程未全部完成 → learning
+    const progress = getStageProgress(ls);
+    if (progress.completedLessonCount < progress.totalLessonCount) {
+      return "learning";
+    }
+
+    // 6. 课程已完成，检查挑战准备条件
+    const readiness = canEnterStageChallenge(ls, ag);
+    if (readiness.canEnter) {
+      return "challenge_ready";
+    }
+
+    // 7. 区分 reinforcing 和 courses_completed
+    // reinforcing：有需要立即处理的任务（阻断弱点/待强化/到期复习/维度不达标）
+    // courses_completed：分数不足但没有立即到期的强化任务（边缘状态）
+    const hasActiveReinforcement = readiness.blockingReasons.some((r) =>
+      ["blocking_weakness", "pending_reinforcement", "due_review",
+       "low_course_dimension", "low_vocabulary_dimension", "low_grammar_dimension"].includes(r.type)
+    );
+    if (hasActiveReinforcement) {
+      return "reinforcing";
+    }
+
+    // 仅分数不足但无活跃强化任务
+    return "courses_completed";
+  }
+
+  // 应用阶段挑战结果：持久化挑战结果到 LearningState
+  function applyStageChallengeResult(learningState, result) {
+    const ls = learningState || {};
+    if (!result || typeof result !== "object") return null;
+
+    const now = new Date().toISOString();
+    const attempts = Array.isArray(ls.challengeAttempts) ? ls.challengeAttempts : [];
+    const attemptNumber = attempts.length + 1;
+    const passed = !!result.passed;
+
+    const record = {
+      attemptId: result.attemptId || `challenge-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      stage: result.stage || "Pre-A1",
+      attemptNumber,
+      startedAt: result.startedAt || now,
+      completedAt: result.completedAt || now,
+      score: typeof result.score === "number" ? result.score : 0,
+      passed,
+      dimensionScores: result.dimensionScores && typeof result.dimensionScores === "object" ? { ...result.dimensionScores } : {},
+      weakDimensions: Array.isArray(result.weakDimensions) ? [...result.weakDimensions] : [],
+      weakItems: Array.isArray(result.weakItems) ? result.weakItems.map((w) => ({ ...w })) : [],
+      totalQuestions: typeof result.totalQuestions === "number" ? result.totalQuestions : 0,
+      correctCount: typeof result.correctCount === "number" ? result.correctCount : 0
+    };
+
+    // 返回结构化结果，调用方（LearningState.recordChallengeAttempt）负责持久化
+    return {
+      record,
+      shouldAdvance: passed,
+      nextStage: passed ? NEXT_STAGE_ID : null
+    };
+  }
+
+  // 阶段切换：A1 → A2
+  // 幂等：已切换则不重复
+  function advanceToNextStage(learningState) {
+    const ls = learningState || {};
+    // 已切换过
+    if (ls.stageAdvancedAt) {
+      return {
+        advanced: false,
+        reason: "already_advanced",
+        stage: ls.currentCefrStage || NEXT_STAGE_ID,
+        advancedAt: ls.stageAdvancedAt
+      };
+    }
+    // 必须先通过挑战
+    if (!ls.challengePassedAt) {
+      return {
+        advanced: false,
+        reason: "challenge_not_passed",
+        stage: ls.currentCefrStage || "Pre-A1"
+      };
+    }
+    const now = new Date().toISOString();
+    return {
+      advanced: true,
+      stage: NEXT_STAGE_ID,
+      advancedAt: now,
+      previousStage: ls.currentCefrStage || "Pre-A1"
+    };
+  }
+
+  // 检查是否有真实 A1 课程内容（当前原型无 A1 课程）
+  function hasNextStageContent() {
+    // 当前原型只有 Pre-A1 5 节课，无真实 A1 课程
+    // 返回 false 保持诚实边界，不伪造 A1 课程
+    return false;
+  }
+
+  // 获取阶段状态摘要（供首页/我的页使用）
+  function getStageStatusSummary(learningState, abilityGrowth) {
+    const ls = learningState || {};
+    const ag = abilityGrowth || {};
+    const status = deriveStageStatus(ls, ag);
+    const progress = getStageProgress(ls);
+    const readiness = canEnterStageChallenge(ls, ag);
+    const score = computeNonChallengeScore(ag);
+    const blockingWeaknesses = getBlockingWeaknesses(ls);
+    const dueReviews = getDueReviews(ls);
+
+    // 根据状态生成首页主动作
+    let primaryAction = null;
+    let primaryActionLabel = "";
+    let primaryActionTarget = null;
+    let secondaryAction = null;
+    let statusMessage = "";
+
+    switch (status) {
+      case "learning":
+        primaryActionLabel = "继续下一课";
+        primaryAction = "continue_lesson";
+        primaryActionTarget = getNextRecommendation(ls).lessonId || null;
+        statusMessage = "Pre-A1 · 第 " + (progress.completedLessonCount + 1) + " 课";
+        break;
+      case "courses_completed":
+        primaryActionLabel = "查看阶段进度";
+        primaryAction = "view_stage_progress";
+        statusMessage = "Pre-A1 课程已完成，继续积累能力成长值";
+        break;
+      case "reinforcing":
+        primaryActionLabel = "开始阶段强化";
+        primaryAction = "start_reinforcement";
+        statusMessage = "再巩固关键能力，即可参加阶段挑战";
+        break;
+      case "challenge_ready":
+        primaryActionLabel = "开始 Pre-A1 阶段挑战";
+        primaryAction = "start_challenge";
+        statusMessage = "约 5–8 分钟";
+        break;
+      case "challenge_in_progress":
+        primaryActionLabel = "继续阶段挑战";
+        primaryAction = "continue_challenge";
+        primaryActionTarget = ls.challengeInProgress?.attemptId || null;
+        statusMessage = "已完成 " + (ls.challengeInProgress?.completedQuestions || 0) + " / " + (ls.challengeInProgress?.totalQuestions || 0);
+        break;
+      case "challenge_failed":
+        primaryActionLabel = "强化未通过内容";
+        primaryAction = "reinforce_failed";
+        secondaryAction = { label: "查看挑战结果", action: "view_challenge_result" };
+        const weakDims = ls.challengeWeakDimensions || [];
+        statusMessage = weakDims.length > 0 ? "当前建议：" + weakDims.join("、") : "再强化一下，就能重新挑战";
+        break;
+      case "challenge_passed":
+        primaryActionLabel = "进入 A1";
+        primaryAction = "advance_to_a1";
+        statusMessage = "挑战已通过，准备进入 A1";
+        break;
+      case "advanced":
+        if (hasNextStageContent()) {
+          primaryActionLabel = "开始 A1 第一课";
+          primaryAction = "start_a1";
+          statusMessage = "A1 已解锁";
+        } else {
+          primaryActionLabel = "查看 Pre-A1 成长总结";
+          primaryAction = "view_pre_a1_summary";
+          statusMessage = "A1 已解锁，A1 正式课程内容尚未接入当前原型";
+        }
+        break;
+    }
+
+    return {
+      status,
+      currentStage: ls.currentCefrStage || "Pre-A1",
+      nextStage: NEXT_STAGE_ID,
+      hasNextStageContent: hasNextStageContent(),
+      primaryAction,
+      primaryActionLabel,
+      primaryActionTarget,
+      secondaryAction,
+      statusMessage,
+      stageProgress: progress,
+      nonChallengeScore: score.total,
+      nonChallengeMax: NON_CHALLENGE_MAX,
+      challengeThreshold: CHALLENGE_READINESS_THRESHOLD,
+      canEnterChallenge: readiness.canEnter,
+      blockingReasons: readiness.blockingReasons,
+      blockingWeaknessCount: blockingWeaknesses.length,
+      dueReviewCount: dueReviews.length,
+      lastChallengeAttempt: ls.challengeAttempts?.[ls.challengeAttempts.length - 1] || null,
+      challengePassedAt: ls.challengePassedAt || null,
+      stageAdvancedAt: ls.stageAdvancedAt || null
     };
   }
 
@@ -436,6 +869,30 @@
     canAdvanceStage,
     getNextRecommendation,
     getNextStagePlaceholder,
-    getStageAdvanceResult
+    getStageAdvanceResult,
+    // ── 阶段状态推导与挑战逻辑（A1 Stage Progression v1）──
+    deriveStageStatus,
+    canEnterStageChallenge,
+    getStageBlockingReasons,
+    applyStageChallengeResult,
+    advanceToNextStage,
+    getStageStatusSummary,
+    classifyWeaknessBlocking,
+    getBlockingWeaknesses,
+    getDueReviews,
+    computeNonChallengeScore,
+    hasNextStageContent,
+    // 常量导出（供验证脚本使用）
+    CHALLENGE_READINESS_THRESHOLD,
+    NON_CHALLENGE_MAX,
+    MIN_COURSE_RATIO,
+    MIN_VOCAB_RATIO,
+    MIN_GRAMMAR_RATIO,
+    CHALLENGE_PASS_SCORE,
+    CHALLENGE_VOCAB_MIN,
+    CHALLENGE_GRAMMAR_MIN,
+    CHALLENGE_COMPREHENSION_MIN,
+    NEXT_STAGE_ID,
+    STAGE_LESSONS
   };
 })();

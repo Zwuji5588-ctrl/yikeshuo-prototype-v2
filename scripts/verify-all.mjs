@@ -50,6 +50,7 @@ const SCRIPTS = [
   "scripts/verify-app-wide-feature-linkage-runtime.mjs",
   "scripts/verify-real-runtime-data-display-binding.mjs",
   "scripts/verify-ability-growth-score-runtime.mjs",
+  "scripts/verify-stage-progression-reinforcement-flow.mjs",
 ];
 
 const passed = [];

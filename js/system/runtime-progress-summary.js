@@ -302,7 +302,8 @@
 
     var level = "Pre-A1";
     try {
-      level = window.STORE?.get?.("yks_user_level") || "Pre-A1";
+      /* 优先从 LearningState.currentCefrStage 读取（唯一事实来源） */
+      level = window.LearningState?.getCurrentCefrStage?.() || window.STORE?.get?.("yks_user_level") || "Pre-A1";
     } catch (e) {}
 
     var levelXpMap = {
@@ -472,13 +473,70 @@
     }
   }
 
+  /* ── 能力成长值：阶段挑战维度（50 分）── */
+  /* 从 LearningState.challengePassedAt 读取：通过=50/50，未通过=0/50 */
+  function computeStageChallengeScore() {
+    try {
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      var challengePassedAt = learningState.challengePassedAt || null;
+      var attempts = Array.isArray(learningState.challengeAttempts) ? learningState.challengeAttempts : [];
+      var lastAttempt = attempts.length > 0 ? attempts[attempts.length - 1] : null;
+
+      if (challengePassedAt) {
+        return {
+          score: 50,
+          maxScore: 50,
+          confidence: 1,
+          evidenceCount: attempts.length,
+          status: "passed",
+          challengePassedAt: challengePassedAt,
+          lastAttemptScore: lastAttempt ? lastAttempt.score : null
+        };
+      }
+
+      if (lastAttempt && !lastAttempt.passed) {
+        return {
+          score: 0,
+          maxScore: 50,
+          confidence: 1,
+          evidenceCount: attempts.length,
+          status: "failed",
+          lastAttemptScore: lastAttempt.score,
+          weakDimensions: lastAttempt.weakDimensions || []
+        };
+      }
+
+      if (lastAttempt && lastAttempt.passed) {
+        // 有通过记录但 challengePassedAt 未设置（兼容异常）
+        return {
+          score: 50,
+          maxScore: 50,
+          confidence: 1,
+          evidenceCount: attempts.length,
+          status: "passed",
+          lastAttemptScore: lastAttempt.score
+        };
+      }
+
+      return {
+        score: 0,
+        maxScore: 50,
+        confidence: 0,
+        evidenceCount: 0,
+        status: "not_available"
+      };
+    } catch (e) {
+      return { score: 0, maxScore: 50, confidence: 0, evidenceCount: 0, status: "not_available" };
+    }
+  }
+
   /* ── 能力成长值：统一计算入口 ── */
   function getAbilityGrowth() {
     var course = computeCourseScore();
     var vocabulary = computeVocabularyScore();
     var grammar = computeGrammarScore();
     var reinforcement = computeReinforcementScore();
-    var stageChallenge = { score: 0, maxScore: 50, confidence: 0, evidenceCount: 0, status: "not_available" };
+    var stageChallenge = computeStageChallengeScore();
 
     var totalScore = course.score + vocabulary.score + grammar.score + reinforcement.score + stageChallenge.score;
     totalScore = Math.max(0, Math.min(1000, Math.round(totalScore)));
@@ -504,12 +562,15 @@
       }
     }
 
-    /* 从统一阶段来源读取，与 StageEngine / yks_user_level 保持一致 */
+    /* 从 LearningState 读取当前 CEFR 阶段（优先），降级到 yks_user_level */
     var stage = "Pre-A1";
     try {
-      var storedLevel = window.STORE?.get?.("yks_user_level");
-      if (storedLevel) {
-        stage = storedLevel;
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      if (learningState.currentCefrStage) {
+        stage = learningState.currentCefrStage;
+      } else {
+        var storedLevel = window.STORE?.get?.("yks_user_level");
+        if (storedLevel) stage = storedLevel;
       }
     } catch (e) {}
 
@@ -537,6 +598,17 @@
     };
   }
 
+  /* ── 阶段状态摘要（委托 StageEngine）── */
+  function getStageStatusSummary() {
+    try {
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      var abilityGrowth = getAbilityGrowth();
+      return window.StageEngine?.getStageStatusSummary?.(learningState, abilityGrowth) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   /* ── 构建完整 progressSummary ── */
   function buildProgressSummary() {
     var lessonProgress = getCurrentLessonProgress();
@@ -549,6 +621,7 @@
     var badgeProgressList = getBadgeProgressList();
     var xpLevel = getXpLevelProgress();
     var abilityGrowth = getAbilityGrowth();
+    var stageStatusSummary = getStageStatusSummary();
     var todayMinutes = getTodayMinutes();
     var weeklyMinutes = getWeeklyMinutes();
     var streakDays = getStreakDays();
@@ -585,6 +658,7 @@
       currentStage: xpLevel.currentStage,
       levelProgressPercent: xpLevel.levelProgressPercent,
       abilityGrowth: abilityGrowth,
+      stageStatusSummary: stageStatusSummary,
       badgeProgressList: badgeProgressList,
       growthSeries: growthSeries,
       weakChunks: lsStats.weakChunks,
@@ -609,6 +683,8 @@
     getWeeklyMinutes: getWeeklyMinutes,
     getXpLevelProgress: getXpLevelProgress,
     getAbilityGrowth: getAbilityGrowth,
+    getStageStatusSummary: getStageStatusSummary,
+    computeStageChallengeScore: computeStageChallengeScore,
   };
 
   if (typeof module !== "undefined" && module.exports) {

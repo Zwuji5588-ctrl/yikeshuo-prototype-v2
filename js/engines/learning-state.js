@@ -23,6 +23,13 @@
     learningEvidenceEvents: [],
     lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
+    // ── 阶段挑战持久化字段（只持久化不可推导的事实）──
+    challengeAttempts: [],          // 所有挑战尝试记录数组
+    challengePassedAt: null,        // 最近一次挑战通过时间 ISO
+    stageAdvancedAt: null,          // 阶段切换到下一阶段的时间 ISO
+    challengeWeakDimensions: [],    // 最近一次失败挑战的未达标维度
+    challengeInProgress: null,      // 进行中挑战的快照（null 表示无进行中挑战）
+    currentCefrStage: "Pre-A1",     // 当前 CEFR 阶段（Pre-A1 / A1 / A2 ...）
     updatedAt: null
   };
 
@@ -100,6 +107,19 @@
       learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? src.learningEvidenceEvents.map((e) => ({ ...e })) : [],
       lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? JSON.parse(JSON.stringify(src.lessonSessionDrafts)) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
+      challengeAttempts: Array.isArray(src.challengeAttempts) ? src.challengeAttempts.map((a) => ({ ...a })) : [],
+      challengePassedAt: src.challengePassedAt ?? null,
+      stageAdvancedAt: src.stageAdvancedAt ?? null,
+      challengeWeakDimensions: Array.isArray(src.challengeWeakDimensions) ? [...src.challengeWeakDimensions] : [],
+      challengeInProgress: src.challengeInProgress && typeof src.challengeInProgress === "object" ? JSON.parse(JSON.stringify(src.challengeInProgress)) : null,
+      currentCefrStage: (function() {
+        if (typeof src.currentCefrStage === "string" && src.currentCefrStage) return src.currentCefrStage;
+        try {
+          var legacyLevel = window.STORE?.get?.(window.STORE.KEYS?.USER_LEVEL);
+          if (legacyLevel && typeof legacyLevel === "string") return legacyLevel;
+        } catch (e) {}
+        return "Pre-A1";
+      })(),
       updatedAt: src.updatedAt ?? null
     };
   }
@@ -707,6 +727,123 @@
     return evidence;
   }
 
+  // ── 阶段挑战：持久化事实记录 ──
+  // 记录一次挑战尝试（无论通过/失败）
+  function recordChallengeAttempt(attempt) {
+    if (!attempt || typeof attempt !== "object") return null;
+    const state = getLearningState();
+    const now = new Date().toISOString();
+    const attemptNumber = (state.challengeAttempts?.length || 0) + 1;
+    const record = {
+      attemptId: attempt.attemptId || `challenge-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      stage: attempt.stage || "Pre-A1",
+      attemptNumber,
+      startedAt: attempt.startedAt || now,
+      completedAt: attempt.completedAt || now,
+      score: typeof attempt.score === "number" ? attempt.score : 0,
+      passed: !!attempt.passed,
+      dimensionScores: attempt.dimensionScores && typeof attempt.dimensionScores === "object" ? { ...attempt.dimensionScores } : {},
+      weakDimensions: Array.isArray(attempt.weakDimensions) ? [...attempt.weakDimensions] : [],
+      weakItems: Array.isArray(attempt.weakItems) ? attempt.weakItems.map((w) => ({ ...w })) : [],
+      totalQuestions: typeof attempt.totalQuestions === "number" ? attempt.totalQuestions : 0,
+      correctCount: typeof attempt.correctCount === "number" ? attempt.correctCount : 0
+    };
+    state.challengeAttempts = Array.isArray(state.challengeAttempts) ? state.challengeAttempts : [];
+    state.challengeAttempts.push(record);
+    // 更新最近失败维度
+    if (!record.passed) {
+      state.challengeWeakDimensions = record.weakDimensions.slice();
+    } else {
+      state.challengeWeakDimensions = [];
+      state.challengePassedAt = now;
+    }
+    // 挑战完成时清理进行中快照
+    state.challengeInProgress = null;
+    saveLearningState(state);
+    return record;
+  }
+
+  // 设置进行中挑战快照（用于刷新恢复）
+  function setChallengeInProgress(snapshot) {
+    const state = getLearningState();
+    if (!snapshot || typeof snapshot !== "object") {
+      state.challengeInProgress = null;
+    } else {
+      state.challengeInProgress = JSON.parse(JSON.stringify(snapshot));
+    }
+    saveLearningState(state);
+    return state.challengeInProgress;
+  }
+
+  // 清理进行中挑战快照
+  function clearChallengeInProgress() {
+    const state = getLearningState();
+    state.challengeInProgress = null;
+    saveLearningState(state);
+    return true;
+  }
+
+  // 同步 yks_user_level 作为历史兼容镜像（currentCefrStage 是唯一事实来源）
+  function syncUserLevelMirror(stage) {
+    try {
+      if (window.STORE && window.STORE.KEYS && window.STORE.KEYS.USER_LEVEL) {
+        window.STORE.set(window.STORE.KEYS.USER_LEVEL, stage);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // 设置当前 CEFR 阶段（供 onboarding quiz 等场景使用，同步 yks_user_level 镜像）
+  function setCurrentCefrStage(stage) {
+    if (typeof stage !== "string" || !stage) return;
+    const state = getLearningState();
+    if (state.currentCefrStage === stage) return;
+    state.currentCefrStage = stage;
+    saveLearningState(state);
+    syncUserLevelMirror(stage);
+  }
+
+  // 阶段切换：写入 stageAdvancedAt + 更新 currentCefrStage + 同步 yks_user_level 镜像
+  function advanceStage(nextStage) {
+    const state = getLearningState();
+    const now = new Date().toISOString();
+    // 幂等：已切换过则不重复切换
+    if (state.stageAdvancedAt && state.currentCefrStage === nextStage) {
+      // 幂等情况下也确保镜像一致
+      syncUserLevelMirror(state.currentCefrStage);
+      return { advanced: false, reason: "already_advanced", stage: state.currentCefrStage, advancedAt: state.stageAdvancedAt };
+    }
+    state.stageAdvancedAt = now;
+    state.currentCefrStage = nextStage || "A1";
+    saveLearningState(state);
+    // 同步 yks_user_level 作为历史兼容镜像
+    syncUserLevelMirror(state.currentCefrStage);
+    return { advanced: true, stage: state.currentCefrStage, advancedAt: now };
+  }
+
+  // 获取挑战尝试记录
+  function getChallengeAttempts() {
+    return getLearningState().challengeAttempts || [];
+  }
+
+  // 获取最近一次挑战尝试
+  function getLastChallengeAttempt() {
+    const attempts = getChallengeAttempts();
+    return attempts.length > 0 ? attempts[attempts.length - 1] : null;
+  }
+
+  // 获取当前 CEFR 阶段（唯一事实来源）
+  // 一致性修复：如果 yks_user_level 与 currentCefrStage 不一致，以 currentCefrStage 为准并同步镜像
+  function getCurrentCefrStage() {
+    var stage = getLearningState().currentCefrStage || "Pre-A1";
+    try {
+      var legacyLevel = window.STORE?.get?.(window.STORE.KEYS?.USER_LEVEL);
+      if (legacyLevel && legacyLevel !== stage) {
+        syncUserLevelMirror(stage);
+      }
+    } catch (e) { /* ignore */ }
+    return stage;
+  }
+
   // ── 只读访问器 ──
   function getPendingRescuePacks() { return getLearningState().pendingRescuePacks; }
   function getWeakChunks() { return getLearningState().weakChunks; }
@@ -775,6 +912,14 @@
     deriveEvidenceFromEvents,
     getReviewIntervalMs,
     createReviewScheduleForType,
-    REVIEW_INTERVALS
+    REVIEW_INTERVALS,
+    recordChallengeAttempt,
+    setChallengeInProgress,
+    clearChallengeInProgress,
+    advanceStage,
+    setCurrentCefrStage,
+    getChallengeAttempts,
+    getLastChallengeAttempt,
+    getCurrentCefrStage
   };
 })();

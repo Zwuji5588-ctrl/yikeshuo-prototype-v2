@@ -141,8 +141,11 @@ function contains(haystack, needle) {
   check(66, unchangedViaGit("js/runtime"), "App Runtime Bootstrap unchanged");
   check(67, unchangedViaGit("js/integration"), "Integration Contracts unchanged");
   // reinforcement-engine.js 允许修改以支持 Memory Scheduling v1（精确断言：保留既有 API + 新增 getMemorySchedule）
+  // stage-engine.js / learning-state.js 允许修改以支持 A1 Stage Progression v1（精确断言：保留阶段推进 API）
   const reSrcForGuard = readFile("js/engines/reinforcement-engine.js");
-  check(68, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcForGuard.includes("getMemorySchedule") && reSrcForGuard.includes("handleCourseResult"), "Learning engines unchanged except reinforcement-engine.js (allowed for Memory Scheduling v1, must preserve APIs + add getMemorySchedule)");
+  const stageEngineSrcRoad = readFile("js/engines/stage-engine.js");
+  const learningStateSrcRoad = readFile("js/engines/learning-state.js");
+  check(68, stageEngineSrcRoad.includes("deriveStageStatus") && stageEngineSrcRoad.includes("canEnterStageChallenge") && stageEngineSrcRoad.includes("applyStageChallengeResult") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcForGuard.includes("getMemorySchedule") && reSrcForGuard.includes("handleCourseResult") && learningStateSrcRoad.includes("recordChallengeAttempt") && learningStateSrcRoad.includes("advanceStage"), "Learning engines preserve APIs (stage-engine/learning-state allowed for Stage Progression v1, reinforcement-engine allowed for Memory Scheduling v1)");
   check(69, unchangedViaGit("js/data/mvp-learning-data.js"), "mvp-learning-data.js unchanged");
 
   /* ── 14. 未新增图片/音频/字体/业务 JS ── */
@@ -155,12 +158,12 @@ function contains(haystack, needle) {
   const newImage = newFiles.some((l) => /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(l));
   const newAudio = newFiles.some((l) => /\.(mp3|wav|aac|m4a|ogg)$/i.test(l));
   const newFont = newFiles.some((l) => /\.(woff|woff2|ttf|otf)$/i.test(l));
-  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs") && !l.includes("learning-context-linker.js") && !l.includes("verify-app-wide-feature-linkage-runtime.mjs") && !l.includes("runtime-progress-summary.js") && !l.includes("verify-real-runtime-data-display-binding.mjs") && !l.includes("verify-ability-growth-score-runtime.mjs"));
+  const newBizJs = newFiles.some((l) => /\.js$/i.test(l) && !l.includes("verify-app-feature-completion-roadmap.mjs") && !l.includes("course-content-domain.js") && !l.includes("verify-memory-scheduling.mjs") && !l.includes("flutter-ready-model-contract.js") && !l.includes("verify-flutter-ready-model-extraction.mjs") && !l.includes("learning-context-linker.js") && !l.includes("verify-app-wide-feature-linkage-runtime.mjs") && !l.includes("runtime-progress-summary.js") && !l.includes("verify-real-runtime-data-display-binding.mjs") && !l.includes("verify-ability-growth-score-runtime.mjs") && !l.includes("stage-challenge-content.js") && !l.includes("verify-stage-progression-reinforcement-flow.mjs"));
 
   check(70, !newImage, "no new image files");
   check(71, !newAudio, "no new audio files");
   check(72, !newFont, "no new font files");
-  check(73, !newBizJs, "no new business JS files (runtime-progress-summary.js, verify-real-runtime-data-display-binding.mjs, and prior exceptions allowed)");
+  check(73, !newBizJs, "no new business JS files (runtime-progress-summary.js, stage-challenge-content.js, verify-stage-progression-reinforcement-flow.mjs, and prior exceptions allowed)");
 
   /* ── 15. Roadmap 文档与验证脚本存在且被 git 跟踪（跨任务兼容） ──
    * 后续任务（Home Learning State / Practice / Reading 等）会持续新增文件，

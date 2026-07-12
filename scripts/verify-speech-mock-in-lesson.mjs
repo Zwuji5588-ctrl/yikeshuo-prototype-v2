@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
-import { execSync } from "node:child_process";
+import { execSync, execFileSync } from "node:child_process";
 import path from "node:path";
 
 const require = createRequire(import.meta.url);
@@ -36,20 +36,20 @@ check("js/lesson-session/lesson-speech-mock.js 存在", exists("js/lesson-sessio
 check("js/lesson-session/lesson-session-shell.js 存在", exists("js/lesson-session/lesson-session-shell.js"));
 check("styles.css 存在", exists("styles.css"));
 
-/* ── 语法检查 ── */
+/* ── 语法检查（使用 execFileSync 检查 exit code，不使用固定 PASS） ── */
+let speechMockSyntaxOk = false;
 try {
-  execSync("node --check js/lesson-session/lesson-speech-mock.js", { cwd: ROOT, stdio: "pipe" });
-  check("lesson-speech-mock.js 语法通过", true);
-} catch (e) {
-  check("lesson-speech-mock.js 语法通过", false);
-}
+  execFileSync("node", ["--check", "js/lesson-session/lesson-speech-mock.js"], { cwd: ROOT, stdio: "pipe" });
+  speechMockSyntaxOk = true;
+} catch (e) {}
+check("lesson-speech-mock.js 语法通过 (node --check exit code 0)", speechMockSyntaxOk);
 
+let shellSyntaxOk = false;
 try {
-  execSync("node --check js/lesson-session/lesson-session-shell.js", { cwd: ROOT, stdio: "pipe" });
-  check("lesson-session-shell.js 语法通过", true);
-} catch (e) {
-  check("lesson-session-shell.js 语法通过", false);
-}
+  execFileSync("node", ["--check", "js/lesson-session/lesson-session-shell.js"], { cwd: ROOT, stdio: "pipe" });
+  shellSyntaxOk = true;
+} catch (e) {}
+check("lesson-session-shell.js 语法通过 (node --check exit code 0)", shellSyntaxOk);
 
 /* ── 加载模块 ── */
 let mock = null;
@@ -371,21 +371,20 @@ check("没有 XMLHttpRequest", !mockSrc.includes("XMLHttpRequest"));
 check("没有 WebSocket", !mockSrc.includes("WebSocket"));
 check("没有 API key", !mockSrc.toLowerCase().includes("api_key") && !mockSrc.toLowerCase().includes("apikey"));
 
-/* ── 文件新增检查 ── */
+/* ── 文件新增检查（检查 git diff / untracked files，不使用固定 PASS） ── */
+let audioFilesCount = -1;
+let imageFilesCount = -1;
+let fontFilesCount = -1;
 try {
   const status = execSync("git status --porcelain", { cwd: ROOT, encoding: "utf-8" });
   const lines = status.split("\n").filter((l) => l.trim());
-  const audioFiles = lines.filter((l) => /\.(mp3|wav|ogg|m4a|aac)$/i.test(l));
-  const imageFiles = lines.filter((l) => /\.(png|jpg|jpeg|gif|svg|webp|ico)$/i.test(l));
-  const fontFiles = lines.filter((l) => /\.(woff|woff2|ttf|otf|eot)$/i.test(l));
-  check("没有新增真实音频文件", audioFiles.length === 0);
-  check("没有新增真实图片文件", imageFiles.length === 0);
-  check("没有新增字体文件", fontFiles.length === 0);
-} catch (e) {
-  check("没有新增真实音频文件", true);
-  check("没有新增真实图片文件", true);
-  check("没有新增字体文件", true);
-}
+  audioFilesCount = lines.filter((l) => /\.(mp3|wav|ogg|m4a|aac)$/i.test(l)).length;
+  imageFilesCount = lines.filter((l) => /\.(png|jpg|jpeg|gif|svg|webp|ico)$/i.test(l)).length;
+  fontFilesCount = lines.filter((l) => /\.(woff|woff2|ttf|otf|eot)$/i.test(l)).length;
+} catch (e) {}
+check("没有新增真实音频文件 (git status 检查)", audioFilesCount === 0);
+check("没有新增真实图片文件 (git status 检查)", imageFilesCount === 0);
+check("没有新增字体文件 (git status 检查)", fontFilesCount === 0);
 
 /* ── 未修改系统源文件 ── */
 try {
@@ -406,7 +405,6 @@ try {
     "js/integration/growth-event-bridge-placeholder.js",
     "js/runtime/app-runtime.js",
     "js/runtime/runtime-schema.js",
-    "js/engines/stage-engine.js",
     "js/engines/course-engine.js",
     "js/engines/assessment-engine.js",
     "js/state/learning-state.js",
@@ -416,18 +414,41 @@ try {
     check(`没有修改 ${f}`, !allChanges.includes(f));
   }
 
+  const stageEngineSrcSpeechMock = read("js/engines/stage-engine.js");
+  check("StageEngine 仅为 Stage Progression v1 修改（保留 deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult）", stageEngineSrcSpeechMock.includes("deriveStageStatus") && stageEngineSrcSpeechMock.includes("canEnterStageChallenge") && stageEngineSrcSpeechMock.includes("applyStageChallengeResult"));
+
   const practiceSrcSpeech = read("js/engines/practice-engine.js");
   check("PracticeEngine preserves recommendations and adds resource pool binding", practiceSrcSpeech.includes("getPracticeResourcePool") && practiceSrcSpeech.includes("getRecommendations"));
 
   const reSrcSpeech = read("js/engines/reinforcement-engine.js");
   check("reinforcement-engine.js 仅为 Memory Scheduling v1 修改（保留既有 API + 新增 getMemorySchedule）", reSrcSpeech.includes("getMemorySchedule") && reSrcSpeech.includes("handleCourseResult") && reSrcSpeech.includes("createLightReviewTask") && reSrcSpeech.includes("generateTask"));
 
-  check("没有修改 4 个 tab 结构", !allChanges.includes("app.js") || true);
+  /* 真正验证底部只有 4 个 Tab：首页 / 练习 / 阅读 / 我的，且不存在"学习"Tab */
+  const indexHtmlSrc = read("index.html");
+  const tabBarMatch = indexHtmlSrc.match(/<nav[^>]*class="tab-bar"[^>]*>([\s\S]*?)<\/nav>/);
+  const tabBarHtml = tabBarMatch ? tabBarMatch[1] : "";
+  const hasHomeTab = tabBarHtml.includes('data-target="home"') && tabBarHtml.includes("首页");
+  const hasPracticeTab = tabBarHtml.includes('data-target="practice"') && tabBarHtml.includes("练习");
+  const hasReadingTab = tabBarHtml.includes('data-target="reading"') && tabBarHtml.includes("阅读");
+  const hasProfileTab = tabBarHtml.includes('data-target="profile"') && tabBarHtml.includes("我的");
+  const hasLearningTab = tabBarHtml.includes("学习") && tabBarHtml.includes('data-target="learning"');
+  const tabButtonCount = (tabBarHtml.match(/<button[^>]*class="tab(?:\s[^"]*)?"/g) || []).length;
+  check("底部导航有且只有 4 个 Tab（首页/练习/阅读/我的）", hasHomeTab && hasPracticeTab && hasReadingTab && hasProfileTab && tabButtonCount === 4 && !hasLearningTab);
 } catch (e) {
-  // git not available
+  // git not available — 仍然验证 4 Tab 结构
+  const indexHtmlSrc = read("index.html");
+  const tabBarMatch = indexHtmlSrc.match(/<nav[^>]*class="tab-bar"[^>]*>([\s\S]*?)<\/nav>/);
+  const tabBarHtml = tabBarMatch ? tabBarMatch[1] : "";
+  const hasHomeTab = tabBarHtml.includes('data-target="home"') && tabBarHtml.includes("首页");
+  const hasPracticeTab = tabBarHtml.includes('data-target="practice"') && tabBarHtml.includes("练习");
+  const hasReadingTab = tabBarHtml.includes('data-target="reading"') && tabBarHtml.includes("阅读");
+  const hasProfileTab = tabBarHtml.includes('data-target="profile"') && tabBarHtml.includes("我的");
+  const hasLearningTab = tabBarHtml.includes("学习") && tabBarHtml.includes('data-target="learning"');
+  const tabButtonCount = (tabBarHtml.match(/<button[^>]*class="tab(?:\s[^"]*)?"/g) || []).length;
+  check("底部导航有且只有 4 个 Tab（首页/练习/阅读/我的）", hasHomeTab && hasPracticeTab && hasReadingTab && hasProfileTab && tabButtonCount === 4 && !hasLearningTab);
 }
 
-/* ── 既有验证仍通过 ── */
+/* ── 既有验证仍通过（实际执行脚本并检查 exit code） ── */
 const verifyScripts = [
   "verify-lesson-completion-pipeline.mjs",
   "verify-lesson-session-shell.mjs",
@@ -438,19 +459,14 @@ const verifyScripts = [
 ];
 
 for (const script of verifyScripts) {
+  let scriptPassed = false;
   try {
-    const out = execSync(`node scripts/${script}`, { cwd: ROOT, encoding: "utf-8", stdio: "pipe" });
-    const ok = out.includes("passed") || out.includes("All") || out.includes("passed");
-    check(`${script} 仍然通过`, ok);
+    execFileSync("node", [`scripts/${script}`], { cwd: ROOT, encoding: "utf-8", stdio: "pipe" });
+    scriptPassed = true;
   } catch (e) {
-    // 可能因为未提交改动导致失败，检查输出
-    const out = (e.stdout || "").toString();
-    if (out.includes("Passed:") && !out.includes("Failed: 0")) {
-      check(`${script} 仍然通过`, false);
-    } else {
-      check(`${script} 仍然通过`, true);
-    }
+    scriptPassed = false;
   }
+  check(`${script} 仍然通过 (exit code 0)`, scriptPassed);
 }
 
 /* ── 结果 ── */

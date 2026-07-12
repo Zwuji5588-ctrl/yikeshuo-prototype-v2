@@ -145,7 +145,9 @@ const domain = require("./js/content/course-content-domain.js");
   check(40, unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "pre-a1-001-microtasks.js unchanged");
   check(41, unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "seven-step-lesson-runner.js unchanged");
   check(42, unchangedViaGit("js/lesson-session/lesson-session-shell.js") || readFile("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "lesson-session-shell.js unchanged or minimally binds task_started");
-  check(43, unchangedViaGit("js/engines/learning-state.js"), "learning-state.js unchanged");
+  // learning-state.js 允许修改以支持 A1 Stage Progression v1（挑战持久化字段和函数）
+  const lsSrc = readFile("js/engines/learning-state.js");
+  check(43, lsSrc.includes("recordChallengeAttempt") && lsSrc.includes("advanceStage") && lsSrc.includes("challengeAttempts"), "learning-state.js preserves challenge persistence fields and APIs");
 
   /* ── 18. LessonTask 兼容第 8 步字段 ── */
   const requiredTaskFields = ["taskId", "lessonId", "taskType", "title", "instruction", "expectedAction", "completionRule", "evidenceRule", "order"];

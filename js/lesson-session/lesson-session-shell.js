@@ -884,7 +884,8 @@
       }
     } catch (e) {}
     clearMicroTaskLessonDraft(currentShellState.lessonId);
-    if (options && typeof options.onComplete === "function") options.onComplete();
+    /* 渲染完成总结视图（不直接调用 onComplete，让 MutationObserver 检测并增强后再由用户点击触发 onComplete） */
+    rerender();
   }
 
   function advanceMicroTask(options) {
@@ -1318,7 +1319,8 @@
               }));
             }
           } catch (e) {}
-          if (options && typeof options.onComplete === "function") options.onComplete();
+          /* 渲染完成总结视图（不直接调用 onComplete，让 MutationObserver 检测并增强后再由用户点击触发 onComplete） */
+          rerender();
           return;
         }
         currentShellState.runnerState = runner.goToNextStep(
