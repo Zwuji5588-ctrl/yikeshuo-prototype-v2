@@ -14496,6 +14496,16 @@ function augmentLessonCompletionView(completedEl, lessonId) {
         "  transition: background 0.15s ease;",
         "}",
         ".lesson-session__secondary-button:hover { background: rgba(var(--paper-rgb, 250,247,242), 0.5); }",
+        ".lesson-session--completed .lesson-session__actions {",
+        "  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;",
+        "  gap: 12px !important;",
+        "}",
+        ".lesson-session--completed .lesson-session__completed {",
+        "  padding-bottom: 28px !important;",
+        "}",
+        ".lesson-session--completed .lesson-session__completion-summary {",
+        "  margin-top: 16px !important;",
+        "}",
         ".lesson-session__cta-reinforce { background: var(--moss-600, #4a7c59) !important; }",
         ".lesson-session__reinforce-reason {",
         "  margin-top: 12px; padding: 10px 14px;",
@@ -14559,7 +14569,8 @@ function augmentLessonCompletionView(completedEl, lessonId) {
       if (cardEl) cardEl.appendChild(reasonEl);
     } else {
       /* ── 分支 A：没有明显薄弱点 ── */
-      /* 主按钮保持"完成今天学习" */
+      primaryBtn.textContent = "完成今天学习";
+      primaryBtn.setAttribute("aria-label", "完成今天学习");
       /* 添加副按钮"继续下一课" */
       var secondaryA = document.createElement("button");
       secondaryA.type = "button";

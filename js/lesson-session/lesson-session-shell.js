@@ -1342,17 +1342,12 @@
     var lessonTitle = event ? event.lessonTitle : (currentShellState && currentShellState.lesson ? currentShellState.lesson.title : "");
     var completedStepCount = summary ? summary.completedStepCount : 7;
     var totalStepCount = event ? event.totalStepCount : 7;
-    var xpDelta = summary ? summary.xpDelta : 10;
-
     var body = el("div", "lesson-session__body");
     var card = el("div", "lesson-session__card lesson-session__completed");
 
     var icon = el("div", "lesson-session__completed-icon", "✓");
     card.appendChild(icon);
     card.appendChild(el("h2", "lesson-session__completed-title", COMPLETED_VIEW.stepTitle));
-    if (lessonTitle) {
-      card.appendChild(el("p", "lesson-session__step-subtitle", lessonTitle));
-    }
 
     /* 完成结果摘要 */
     var summaryDiv = el("div", "lesson-session__completion-summary");
@@ -1362,15 +1357,9 @@
     row1.appendChild(el("span", "lesson-session__completion-value", completedStepCount + "/" + totalStepCount));
     summaryDiv.appendChild(row1);
 
-    var row2 = el("div", "lesson-session__completion-row");
-    row2.appendChild(el("span", "lesson-session__completion-label", "本次 XP"));
-    var xpSpan = el("span", "lesson-session__completion-value lesson-session__completion-xp", "+" + xpDelta);
-    row2.appendChild(xpSpan);
-    summaryDiv.appendChild(row2);
-
     var row3 = el("div", "lesson-session__completion-row");
-    row3.appendChild(el("span", "lesson-session__completion-label", "完成记录"));
-    var recordSpan = el("span", "lesson-session__completion-value lesson-session__completion-record", "已完成");
+    row3.appendChild(el("span", "lesson-session__completion-label", "今日学习记录"));
+    var recordSpan = el("span", "lesson-session__completion-value lesson-session__completion-record", "已保存");
     row3.appendChild(recordSpan);
     summaryDiv.appendChild(row3);
 
@@ -1381,9 +1370,6 @@
       renderSpeechSummary(card, currentShellState.speechMockState);
     }
 
-    card.appendChild(el("div", "lesson-session__completed-text", "你已经完成 " + completedStepCount + "/" + totalStepCount + " 个学习动作"));
-    card.appendChild(el("div", "lesson-session__completion-next", "继续保持今天的学习节奏。"));
-    card.appendChild(el("div", "lesson-session__completed-note", COMPLETED_VIEW.noteText));
     body.appendChild(card);
     root.appendChild(body);
 
