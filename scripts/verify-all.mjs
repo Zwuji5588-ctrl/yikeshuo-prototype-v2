@@ -37,6 +37,7 @@ const SCRIPTS = [
   "scripts/verify-small-content-seed-framework.mjs",
   "scripts/verify-content-style-schema-standard.mjs",
   "scripts/verify-learning-evidence-event-pipeline.mjs",
+  "scripts/verify-evidence-attribution-guard.mjs",
   "scripts/verify-app-feature-completion-roadmap.mjs",
   "scripts/verify-architecture-verification-guard.mjs",
   "scripts/verify-course-content-domain.mjs",

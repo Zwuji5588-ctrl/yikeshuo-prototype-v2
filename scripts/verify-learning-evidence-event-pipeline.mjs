@@ -120,7 +120,10 @@ function run() {
   const stageEngineSrcEvi = readFile("js/engines/stage-engine.js");
   check(41, stageEngineSrcEvi.includes("deriveStageStatus") && stageEngineSrcEvi.includes("canEnterStageChallenge") && stageEngineSrcEvi.includes("applyStageChallengeResult"), "StageEngine preserves stage progression APIs (deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult)");
   check(42, unchanged("js/engines/course-engine.js"), "CourseEngine unchanged");
-  check(43, unchanged("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
+  // Evidence Attribution Policy v1：AssessmentEngine 允许修改以增加证据归因逻辑
+  // 检查 8 函数公开 API 合同 + 专项守卫已注册
+  const assessmentSrc = readFile("js/engines/assessment-engine.js");
+  check(43, ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrc.includes(k)) && fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 41"), "AssessmentEngine preserves 8-function public API contract + evidence attribution guard registered");
   check(44, (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "PracticeEngine unchanged");
   const reSrc = readFile("js/engines/reinforcement-engine.js");
   check(45, reSrc.includes("getMemorySchedule") && reSrc.includes("handleCourseResult") && reSrc.includes("createLightReviewTask") && reSrc.includes("generateTask"), "ReinforcementEngine modified only for Memory Scheduling v1 (preserves existing APIs + adds getMemorySchedule)");

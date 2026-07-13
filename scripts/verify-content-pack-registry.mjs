@@ -235,7 +235,10 @@ function unchangedViaGit(rel) {
     readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") &&
     readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") &&
     unchangedViaGit("js/engines/course-engine.js") &&
-    unchangedViaGit("js/engines/assessment-engine.js") &&
+    (() => { const s = readFile("js/engines/assessment-engine.js"); return ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => s.includes(k)); })() &&
+    fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") &&
+    readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") &&
+    readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 41") &&
     (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) &&
     reSrcPack.includes("getMemorySchedule") && reSrcPack.includes("handleCourseResult") && reSrcPack.includes("createLightReviewTask") && reSrcPack.includes("generateTask"),
     "business system sources unchanged (reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, must preserve APIs)");

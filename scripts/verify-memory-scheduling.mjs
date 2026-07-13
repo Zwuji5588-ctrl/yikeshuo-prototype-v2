@@ -495,7 +495,8 @@ ok(fileExists("js/engines/reinforcement-engine.js"), "118 ReinforcementEngine ex
 const stageEngineSrcMem = readFile("js/engines/stage-engine.js");
 ok(stageEngineSrcMem.includes("deriveStageStatus") && stageEngineSrcMem.includes("canEnterStageChallenge") && stageEngineSrcMem.includes("applyStageChallengeResult"), "119 StageEngine preserves stage progression APIs (deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult)");
 ok(unchangedViaGit("js/engines/course-engine.js"), "120 CourseEngine unchanged");
-ok(unchangedViaGit("js/engines/assessment-engine.js"), "121 AssessmentEngine unchanged");
+const assessmentSrcMem = readFile("js/engines/assessment-engine.js");
+ok(["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcMem.includes(k)) && existsSync(path.join(root, "scripts/verify-evidence-attribution-guard.mjs")) && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 41"), "121 AssessmentEngine preserves 8-function public API contract + evidence attribution guard registered");
 ok((readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "122 PracticeEngine unchanged");
 const learningStateSrcMem = readFile("js/engines/learning-state.js");
 ok(learningStateSrcMem.includes("recordChallengeAttempt") && learningStateSrcMem.includes("advanceStage") && learningStateSrcMem.includes("setChallengeInProgress"), "123 LearningState preserves challenge persistence APIs (recordChallengeAttempt/advanceStage/setChallengeInProgress)");

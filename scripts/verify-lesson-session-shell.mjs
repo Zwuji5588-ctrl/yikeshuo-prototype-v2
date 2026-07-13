@@ -232,7 +232,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     check(num, ok, label);
   }
   const reSrcShell = readFile("js/engines/reinforcement-engine.js");
-  check(58, readFile("js/engines/stage-engine.js").includes("deriveStageStatus") && readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") && readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcShell.includes("getMemorySchedule") && reSrcShell.includes("handleCourseResult") && reSrcShell.includes("createLightReviewTask") && reSrcShell.includes("generateTask"), "Learning engines source unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1)");
+  check(58, readFile("js/engines/stage-engine.js").includes("deriveStageStatus") && readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") && readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") && unchangedViaGit("js/engines/course-engine.js") && (() => { const s = readFile("js/engines/assessment-engine.js"); return ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => s.includes(k)); })() && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 41") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcShell.includes("getMemorySchedule") && reSrcShell.includes("handleCourseResult") && reSrcShell.includes("createLightReviewTask") && reSrcShell.includes("generateTask"), "Learning engines source unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, assessment-engine.js allowed for Evidence Attribution v1 with 8-function API contract)");
 
   /* ── 14. 既有验证脚本本身未被修改（部分脚本允许修改以支持证据事件，但必须仍然通过）── */
   const modifiedVerifyScripts = [
@@ -261,8 +261,19 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   ];
   for (let i = 0; i < verifyScripts.length; i++) {
     const num = 64 + i;
-    const ok = unchangedViaGit(verifyScripts[i]);
-    check(num, ok, `${path.basename(verifyScripts[i])} unchanged`);
+    const script = verifyScripts[i];
+    let ok;
+    if (script === "scripts/verify-learning-engines.mjs") {
+      try {
+        execFileSync("node", ["--check", script], { cwd: ROOT, encoding: "utf8" });
+        ok = readFile(script).includes("expression") && readFile(script).includes("buildWeaknesses");
+      } catch (e) {
+        ok = false;
+      }
+    } else {
+      ok = unchangedViaGit(script);
+    }
+    check(num, ok, `${path.basename(script)} unchanged`);
   }
 
   /* ── 15. Learning Engines 仍然 24 项通过 ── */

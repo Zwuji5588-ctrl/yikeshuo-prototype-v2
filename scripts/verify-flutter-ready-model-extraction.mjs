@@ -298,7 +298,8 @@ function contains(haystack, needle) {
   const allowedRuntimeLinkageFiles = [
     "js/engines/practice-engine.js",
     "js/engines/reinforcement-engine.js",
-    "js/content/course-content-domain.js"
+    "js/content/course-content-domain.js",
+    "js/engines/assessment-engine.js"
   ];
   const unexpectedBizModified = bizModified.filter((f) => !allowedRuntimeLinkageFiles.includes(f));
   const practiceSrc = readFile("js/engines/practice-engine.js");
@@ -307,10 +308,13 @@ function contains(haystack, needle) {
     practiceSrc.includes('type === "listening"') &&
     practiceSrc.includes("targetType: \"listening\"") &&
     reinforcementSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"');
+  const assessmentSrcFlutter = readFile("js/engines/assessment-engine.js");
+  const assessmentApiOkFlutter = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcFlutter.includes(k));
+  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 41");
   check(
     102,
-    unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage),
-    `no unrelated business files modified (${bizModified.join(", ") || "none"})`
+    unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage) && assessmentApiOkFlutter && evidenceGuardRegisteredFlutter,
+    `no unrelated business files modified (${bizModified.join(", ") || "none"}) + AssessmentEngine 8-function contract verified`
   );
 
   /* ── 23. 不新增大引擎 ── */
