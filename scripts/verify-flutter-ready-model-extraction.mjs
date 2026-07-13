@@ -278,7 +278,14 @@ function contains(haystack, needle) {
   }
 
   /* ── 20. 不新增业务 JS（排除 contract、verify 脚本、stage-challenge-content） ── */
-  const newBizJs = newFiles.filter((l) => /\.js$/i.test(l) && !l.includes("flutter-ready-model-contract") && !l.includes("verify-flutter-ready-model-extraction") && !l.includes("learning-context-linker") && !l.includes("runtime-progress-summary") && !l.includes("verify-real-runtime-data-display-binding") && !l.includes("stage-challenge-content"));
+  const allowedPracticeDomainJs = new Set([
+    "js/domain/practice/candidate-materializer.js",
+    "js/domain/practice/practice-session-generator.js"
+  ]);
+  const newBizJs = newFiles.filter((l) => {
+    const file = l.replace(/^.{1,2}\s+/, "").trim();
+    return /\.js$/i.test(file) && !allowedPracticeDomainJs.has(file) && !file.includes("flutter-ready-model-contract") && !file.includes("verify-flutter-ready-model-extraction") && !file.includes("learning-context-linker") && !file.includes("runtime-progress-summary") && !file.includes("verify-real-runtime-data-display-binding") && !file.includes("stage-challenge-content");
+  });
   check(100, newBizJs.length === 0, "no new business JS files (contract, verify script, and stage-challenge-content allowed)");
 
   /* ── 21. contract 不依赖 DOM ── */
@@ -310,7 +317,7 @@ function contains(haystack, needle) {
     reinforcementSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"');
   const assessmentSrcFlutter = readFile("js/engines/assessment-engine.js");
   const assessmentApiOkFlutter = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcFlutter.includes(k));
-  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 42");
+  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 43");
   check(
     102,
     unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage) && assessmentApiOkFlutter && evidenceGuardRegisteredFlutter,

@@ -318,11 +318,17 @@ check(110, JSON.stringify(tabTargets) === JSON.stringify(["home", "practice", "r
 check(111, read("js/domain/course-content/pre-a1-content.js").includes('"pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"'), "Pre-A1 five lessons unchanged");
 check(112, require(path.join(ROOT, "js/domain/course-content/course-content-domain.js")).getTasksByLesson("pre-a1-001").length === 18, "pre-a1-001 18 microtasks unchanged");
 check(113, verifyAllSrc.includes("scripts/verify-practice-resource-registry.mjs"), "verify-all includes practice resource registry");
-check(114, runnerSrc.includes("expectedScripts.length === 42"), "verify runner expects 42 scripts");
+check(114, runnerSrc.includes("expectedScripts.length === 43"), "verify runner expects 43 scripts");
 check(115, !seedFrameworkSrc.includes("^js\\/domain\\/practice\\/") && !seedFrameworkSrc.includes("startsWith(\"js/domain/practice/") && seedFrameworkSrc.includes("allowedPracticeDomainFilesFwk.has(f)"), "small content seed framework guard precisely allows practice domain files");
 check(116, !styleSchemaSrc.includes("^js\\/domain\\/practice\\/") && !styleSchemaSrc.includes("startsWith(\"js/domain/practice/") && styleSchemaSrc.includes("allowedPracticeDomainFilesStyle.has(f)"), "content style schema guard precisely allows practice domain files");
-check(117, seedFrameworkSrc.includes('"js/domain/practice/listening-practice-resources.js"') && seedFrameworkSrc.includes('"js/domain/practice/practice-resource-registry.js"'), "small content seed framework guard allows exactly the two current files");
-check(118, styleSchemaSrc.includes('"js/domain/practice/listening-practice-resources.js"') && styleSchemaSrc.includes('"js/domain/practice/practice-resource-registry.js"'), "content style schema guard allows exactly the two current files");
+const allowedPracticeFiles = [
+  '"js/domain/practice/listening-practice-resources.js"',
+  '"js/domain/practice/practice-resource-registry.js"',
+  '"js/domain/practice/candidate-materializer.js"',
+  '"js/domain/practice/practice-session-generator.js"'
+];
+check(117, allowedPracticeFiles.every((file) => seedFrameworkSrc.includes(file)), "small content seed framework guard allows exactly the current practice domain files");
+check(118, allowedPracticeFiles.every((file) => styleSchemaSrc.includes(file)), "content style schema guard allows exactly the current practice domain files");
 
 for (const line of passed) console.log(line);
 for (const line of failed) console.error(line);
