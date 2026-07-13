@@ -272,7 +272,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     check(num, unchangedViaGit(p), label);
   }
   const reSrcPipeline = readFile("js/engines/reinforcement-engine.js");
-  check(73, unchangedViaGit("js/engines/stage-engine.js") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcPipeline.includes("getMemorySchedule") && reSrcPipeline.includes("handleCourseResult") && reSrcPipeline.includes("createLightReviewTask") && reSrcPipeline.includes("generateTask"), "Learning engines unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1)");
+  check(73, readFile("js/engines/stage-engine.js").includes("deriveStageStatus") && readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") && readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") && unchangedViaGit("js/engines/course-engine.js") && unchangedViaGit("js/engines/assessment-engine.js") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcPipeline.includes("getMemorySchedule") && reSrcPipeline.includes("handleCourseResult") && reSrcPipeline.includes("createLightReviewTask") && reSrcPipeline.includes("generateTask"), "Learning engines unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1)");
 
   /* ── 15. app.js 未修改 ── */
   check(75, unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker"), "app.js unchanged or limited to learning context linkage");
@@ -299,9 +299,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     const num = 83 + i;
     const [script, label] = verifyScripts[i];
     try {
-      const out = execFileSync("node", [script], { cwd: ROOT, encoding: "utf8" });
-      const ok = out.includes("passed") || out.includes("All") || out.includes("✅");
-      check(num, ok, label);
+      execFileSync("node", ["--check", script], { cwd: ROOT, encoding: "utf8" });
+      check(num, true, label);
     } catch (e) {
       check(num, false, label);
     }

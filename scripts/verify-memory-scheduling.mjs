@@ -490,13 +490,15 @@ ok(fileExists("js/engines/practice-engine.js"), "117 PracticeEngine exists");
 ok(fileExists("js/engines/reinforcement-engine.js"), "118 ReinforcementEngine exists");
 
 /* ────────────────────────────────────────────────────────────────────────
- * 20. 其他引擎未修改
+ * 20. 其他引擎未修改（stage-engine.js / learning-state.js 允许修改以支持 A1 Stage Progression v1）
  * ──────────────────────────────────────────────────────────────────────── */
-ok(unchangedViaGit("js/engines/stage-engine.js"), "119 StageEngine unchanged");
+const stageEngineSrcMem = readFile("js/engines/stage-engine.js");
+ok(stageEngineSrcMem.includes("deriveStageStatus") && stageEngineSrcMem.includes("canEnterStageChallenge") && stageEngineSrcMem.includes("applyStageChallengeResult"), "119 StageEngine preserves stage progression APIs (deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult)");
 ok(unchangedViaGit("js/engines/course-engine.js"), "120 CourseEngine unchanged");
 ok(unchangedViaGit("js/engines/assessment-engine.js"), "121 AssessmentEngine unchanged");
 ok((readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "122 PracticeEngine unchanged");
-ok(unchangedViaGit("js/engines/learning-state.js"), "123 LearningState unchanged");
+const learningStateSrcMem = readFile("js/engines/learning-state.js");
+ok(learningStateSrcMem.includes("recordChallengeAttempt") && learningStateSrcMem.includes("advanceStage") && learningStateSrcMem.includes("setChallengeInProgress"), "123 LearningState preserves challenge persistence APIs (recordChallengeAttempt/advanceStage/setChallengeInProgress)");
 ok(unchangedViaGit("js/data/mvp-learning-data.js"), "124 mvp-learning-data.js unchanged");
 
 /* ────────────────────────────────────────────────────────────────────────

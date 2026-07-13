@@ -472,12 +472,23 @@ function buildPracticeRecommendationsViewModel() {
     completedRescuePacks: [],
     lightReviews: [],
   };
+
+  // ── 阶段状态优先推荐（A1 Stage Progression v1）──
+  // 优先级：1. 挑战失败弱点 → 2. 阻断级弱点 → 3. 到期强化 → 4. 最低能力维度 → 5. 普通弱点 → 6. 其他推荐
+  const stageRecommendation = getStageAwareRecommendation(learningState);
+
   const recommendations = window.PracticeEngine?.getRecommendations?.(learningState) || [];
-  const topRecommendation = recommendations[0] || null;
+
+  // 如果有阶段优先推荐，插入到最前面
+  let topRecommendation = stageRecommendation || recommendations[0] || null;
+  let allRecommendations = stageRecommendation
+    ? [stageRecommendation, ...recommendations]
+    : recommendations;
+
   return {
-    source: "display_fallback",
-    fallbackUsed: true,
-    recommendations,
+    source: stageRecommendation ? "stage_aware" : "display_fallback",
+    fallbackUsed: !stageRecommendation,
+    recommendations: allRecommendations,
     topRecommendation,
     continueTask: topRecommendation ? {
       taskId: topRecommendation.taskId || topRecommendation.practiceId || "",
@@ -491,11 +502,109 @@ function buildPracticeRecommendationsViewModel() {
       ? [...learningState.reviewHistory]
       : [...(learningState.completedRescuePacks || []), ...(learningState.lightReviews || [])],
     pendingTask: window.ReinforcementEngine?.getPendingTask?.() || null,
+    stageRecommendation: stageRecommendation,
     cleanupPolicy: {
       rescuePack: "ReinforcementEngine.resolveTask + LearningState.completeRescuePack",
       lightReview: "ReinforcementEngine.resolveTask + LearningState.resolveWeakChunk",
     },
   };
+}
+
+/* ── 阶段感知推荐：根据阶段状态返回最高优先级强化任务 ── */
+function getStageAwareRecommendation(learningState) {
+  const ls = learningState || {};
+  const stageEngine = window.StageEngine;
+  if (!stageEngine) return null;
+
+  const abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
+  const stageStatus = stageEngine.deriveStageStatus?.(ls, abilityGrowth);
+
+  // 优先级 1：挑战失败后的关键弱点
+  const weakDimensions = Array.isArray(ls.challengeWeakDimensions) ? ls.challengeWeakDimensions : [];
+  if (stageStatus === "challenge_failed" && weakDimensions.length > 0) {
+    const dimLabels = {
+      vocabulary: "词汇",
+      grammar: "语法",
+      comprehension: "理解与表达"
+    };
+    const dimLabel = weakDimensions.map(d => dimLabels[d] || d).join("、");
+    return {
+      taskId: "stage_challenge_reinforcement",
+      practiceId: "stage_challenge_reinforcement",
+      type: "stage_reinforcement",
+      title: "强化挑战未通过内容",
+      actionLabel: "开始强化",
+      reason: `上次挑战未通过的维度：${dimLabel}`,
+      priority: "high",
+      source: "stage_challenge_failed",
+      weakDimensions: weakDimensions
+    };
+  }
+
+  // 优先级 2：阻断级弱点
+  const blockingWeaknesses = stageEngine.getBlockingWeaknesses?.(ls) || [];
+  if (blockingWeaknesses.length > 0) {
+    const w = blockingWeaknesses[0];
+    return {
+      taskId: `blocking_${w.type}_${w.id}`,
+      practiceId: `blocking_${w.type}_${w.id}`,
+      type: "blocking_weakness",
+      title: w.label || "关键弱点强化",
+      actionLabel: "开始强化",
+      reason: "基础能力仍影响阶段挑战",
+      priority: "high",
+      source: "blocking_weakness",
+      weakness: w
+    };
+  }
+
+  // 优先级 3：到期强化任务
+  const dueReviews = stageEngine.getDueReviews?.(ls) || [];
+  if (dueReviews.length > 0) {
+    const review = dueReviews[0];
+    return {
+      taskId: review.id,
+      practiceId: review.id,
+      type: review.type === "rescue_pack" ? "rescue_pack" : "light_review",
+      title: "到期复习",
+      actionLabel: "开始复习",
+      reason: "这个内容到了该复习的时候",
+      priority: "medium",
+      source: "due_review",
+      review: review
+    };
+  }
+
+  // 优先级 4：最低能力维度
+  const dims = abilityGrowth.dimensions || {};
+  const courseScore = dims.course?.score || 0;
+  const vocabScore = dims.vocabulary?.score || 0;
+  const grammarScore = dims.grammar?.score || 0;
+  const reinforcementScore = dims.reinforcement?.score || 0;
+  const dimRatios = [
+    { key: "course", ratio: courseScore / 500, label: "课程掌握" },
+    { key: "vocabulary", ratio: vocabScore / 180, label: "词汇掌握" },
+    { key: "grammar", ratio: grammarScore / 150, label: "语法掌握" },
+    { key: "reinforcement", ratio: reinforcementScore / 120, label: "强化稳定性" },
+  ].filter(d => isFinite(d.ratio));
+  dimRatios.sort((a, b) => a.ratio - b.ratio);
+  if (dimRatios.length > 0 && dimRatios[0].ratio < 0.6) {
+    const lowest = dimRatios[0];
+    return {
+      taskId: `dimension_${lowest.key}`,
+      practiceId: `dimension_${lowest.key}`,
+      type: "dimension_practice",
+      title: `提升${lowest.label}`,
+      actionLabel: "开始练习",
+      reason: `${lowest.label}是当前最需要提升的能力`,
+      priority: "medium",
+      source: "lowest_dimension",
+      dimension: lowest.key
+    };
+  }
+
+  // 优先级 5/6：交给 PracticeEngine 处理普通弱点
+  return null;
 }
 
 function renderTodayRecommendations() {
@@ -514,7 +623,11 @@ function renderTodayRecommendations() {
   speakingCopy?.querySelector(".practice-rec-meta")?.remove();
   if (!rec) return;
 
-  if (rec.type === "rescue_pack") {
+  if (isListeningRecommendation(rec)) {
+    if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
+    hint.textContent = rec.reason || rec.title || "\u521a\u624d\u7684\u542c\u8fa8\u9898\u9700\u8981\u518d\u5de9\u56fa\u4e00\u6b21";
+    btn.textContent = rec.actionLabel || "\u53bb\u542c\u529b\u8bad\u7ec3";
+  } else if (rec.type === "rescue_pack") {
     if (kicker) kicker.textContent = "继续强化";
     hint.textContent = rec.title || "强化任务";
     btn.textContent = "继续练习";
@@ -522,6 +635,10 @@ function renderTodayRecommendations() {
     if (kicker) kicker.textContent = "轻复习";
     hint.textContent = rec.title || "轻复习";
     btn.textContent = "开始复习";
+  } else if (rec.type === "listening" || rec.targetType === "listening") {
+    if (kicker) kicker.textContent = "听辨强化";
+    hint.textContent = rec.reason || rec.title || "刚才的听辨题需要再巩固一次";
+    btn.textContent = rec.actionLabel || "去听力训练";
   } else {
     if (kicker) kicker.textContent = "今日发音小练习";
     hint.textContent = "练一个重点元音";
@@ -550,6 +667,7 @@ function integratePracticeInformation() {
     speakingCopy.appendChild(focus);
   }
   const rec = todayRecCurrent;
+  const isListeningRec = isListeningRecommendation(rec);
   const recommendationTitle = rec?.title || "I'm... 自我介绍表达";
   const focusText = rec?.type === "rescue_pack" ? "表达 · 发音" : "发音 · 听力";
 
@@ -564,6 +682,12 @@ function integratePracticeInformation() {
   if (button) {
     button.textContent = "继续练习";
     button.disabled = false;
+  }
+
+  if (isListeningRec) {
+    if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
+    if (focus) focus.textContent = rec?.reason || "\u91cd\u70b9\u5f3a\u5316\uff1a\u542c\u529b";
+    if (button) button.textContent = "\u53bb\u542c\u529b\u8bad\u7ec3";
   }
 
   const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
@@ -665,6 +789,17 @@ function goTodayRecommendation() {
   const continueTask = todayPracticeRecommendationViewModel?.continueTask;
   const taskId = continueTask?.taskId || rec?.taskId || rec?.practiceId || "";
   if (!rec) { goCurrentReinforcementTask(); return; }
+  if (isListeningRecommendation(rec)) {
+    window.currentLearningTarget = {
+      targetFeature: "listening_practice",
+      targetId: rec.targetId || rec.relatedChunkId || taskId || "listening_review",
+      source: rec.source || "weakness",
+      sourceLessonId: rec.relatedLessonId || rec.lessonId || null,
+      lessonId: rec.relatedLessonId || rec.lessonId || null
+    };
+    switchPage("listening-daily");
+    return;
+  }
   if ((rec.type === "rescue_pack" || rec.type === "light_review") && taskId) {
     window.MvpLearningLoop?.openMvpPractice?.(taskId);
     return;
@@ -1041,7 +1176,7 @@ const UserState = {
       if (pd && typeof pd.progress === "number") progress = pd.progress;
     } catch {}
     const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
-    const level = STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+    const level = (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
     return { level, streak, theme, themeIdx, progress, xp };
   },
 
@@ -1254,6 +1389,10 @@ function buildHomeViewModel() {
     : null;
   const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
 
+  // ── 阶段状态摘要（A1 Stage Progression v1）──
+  const stageStatus = summary.stageStatusSummary || null;
+  const stageStatusType = stageStatus?.status || "learning";
+
   const phaseStepMap = {
     word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
     sentence: 1, guided: 1, swap: 1, prompted: 1, key_expression: 1, understand: 1, extract: 1, multi_view: 1,
@@ -1282,6 +1421,76 @@ function buildHomeViewModel() {
       || null;
   } catch (e) {}
 
+  // ── 根据阶段状态决定首页主动作 ──
+  let heroTitle = "";
+  let heroSubtitle = "";
+  let heroActionTarget = "lesson";
+  let heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
+  let heroActionLabel = "继续学习";
+
+  if (stageStatus) {
+    switch (stageStatusType) {
+      case "learning":
+        heroTitle = nextSuggestion?.type === "next_lesson"
+          ? (nextSuggestion.title || course.lessonTitle)
+          : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
+        heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
+        heroActionTarget = "lesson";
+        heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
+        heroActionLabel = stageStatus.primaryActionLabel || "继续下一课";
+        break;
+      case "challenge_ready":
+        if (stageStatus.challengeRecommended) {
+          heroTitle = "Pre-A1 阶段挑战已准备好";
+        } else {
+          heroTitle = "Pre-A1 阶段挑战已开放";
+        }
+        heroSubtitle = stageStatus.statusMessage || "约 5–8 分钟";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "开始 Pre-A1 阶段挑战";
+        break;
+      case "challenge_in_progress":
+        heroTitle = "继续 Pre-A1 阶段挑战";
+        heroSubtitle = stageStatus.statusMessage || "继续挑战";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "继续阶段挑战";
+        break;
+      case "challenge_failed":
+        heroTitle = "上次挑战未通过";
+        heroSubtitle = stageStatus.statusMessage || "你可以重新挑战或先强化";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "重新挑战";
+        break;
+      case "challenge_passed":
+        heroTitle = "挑战已通过";
+        heroSubtitle = stageStatus.statusMessage || "准备进入 A1";
+        heroActionTarget = "advance_stage";
+        heroActionLabel = stageStatus.primaryActionLabel || "进入 A1";
+        break;
+      case "advanced":
+        if (stageStatus.hasNextStageContent) {
+          heroTitle = "A1 已解锁";
+          heroSubtitle = "开始 A1 第一课";
+          heroActionTarget = "lesson";
+          heroActionLabel = "开始 A1 第一课";
+        } else {
+          heroTitle = "A1 已解锁";
+          heroSubtitle = stageStatus.statusMessage || "A1 正式课程内容尚未接入当前原型";
+          heroActionTarget = "a1_summary";
+          heroActionLabel = stageStatus.primaryActionLabel || "查看 Pre-A1 成长总结";
+        }
+        break;
+    }
+  } else {
+    // 降级：无阶段状态时使用原有逻辑
+    heroTitle = nextSuggestion?.type === "next_lesson"
+      ? (nextSuggestion.title || course.lessonTitle)
+      : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
+    heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
+    heroActionTarget = ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson";
+    heroActionLabel = "继续学习";
+  }
+
   return {
     ...base,
     greeting: (() => { const hour = new Date().getHours(); return hour >= 5 && hour < 12 ? "\u65e9\u4e0a\u597d" : hour >= 12 && hour < 18 ? "\u4e0b\u5348\u597d" : "\u665a\u4e0a\u597d"; })(),
@@ -1295,20 +1504,18 @@ function buildHomeViewModel() {
     },
     continueLearningCard: {
       ...runtimeCourse,
-      title: nextSuggestion?.type === "next_lesson"
-        ? (nextSuggestion.title || course.lessonTitle)
-        : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle),
-      subtitle: plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle,
-      courseId: nextSuggestion?.type === "next_lesson"
-        ? nextSuggestion.lessonId
-        : (summary.currentLessonId || course.lessonId || runtimeCourse.courseId || "pre-a1-001"),
-      actionTarget: ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson",
+      title: heroTitle,
+      subtitle: heroSubtitle,
+      courseId: heroCourseId,
+      actionTarget: heroActionTarget,
+      actionLabel: heroActionLabel,
       canStart: true,
       progress,
       progressLabel: `今日进度 ${progress}%`,
       levelLabel: levelConfig.heroLevel,
       dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
     },
+    stageStatus: stageStatus,
     currentStep: { index: currentStepIndex, label: stepLabels[currentStepIndex], labels: stepLabels },
     recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
     nextSuggestion,
@@ -1332,7 +1539,13 @@ function renderHomeViewModel(viewModel) {
   setText("homeLearningSubtitle", viewModel.subtitle);
   setText("heroLevel", viewModel.continueLearningCard.levelLabel);
   setText("heroDay", viewModel.continueLearningCard.dayLabel);
-  setText("heroTitle", "今日课程：" + viewModel.continueLearningCard.title);
+  // 根据阶段状态调整 hero 标题前缀
+  const stageStatus = viewModel.stageStatus;
+  const heroTitlePrefix = stageStatus
+    ? (["learning", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"].includes(stageStatus.status) && stageStatus.status !== "learning"
+      ? "" : "今日课程：")
+    : "今日课程：";
+  setText("heroTitle", heroTitlePrefix + viewModel.continueLearningCard.title);
   setText("heroDesc", viewModel.continueLearningCard.subtitle);
   setText("heroCurrentStep", "当前步骤：" + viewModel.currentStep.label);
   setText("heroProgressText", viewModel.continueLearningCard.progressLabel);
@@ -1354,6 +1567,15 @@ function renderHomeViewModel(viewModel) {
   if (heroCta) {
     heroCta.dataset.target = viewModel.continueLearningCard.actionTarget || "lesson";
     heroCta.dataset.lessonSession = viewModel.continueLearningCard.courseId || "pre-a1-001";
+    // 更新 CTA 按钮文案
+    if (viewModel.continueLearningCard.actionLabel) {
+      const ctaLabel = heroCta.querySelector(".hero-cta-label, .cta-label, .btn-text");
+      if (ctaLabel) {
+        ctaLabel.textContent = viewModel.continueLearningCard.actionLabel;
+      } else {
+        heroCta.textContent = viewModel.continueLearningCard.actionLabel;
+      }
+    }
   }
 
   viewModel.currentStep.labels.forEach((label, index) => {
@@ -1796,7 +2018,7 @@ function buildProfileViewModel() {
     profileHeader: { ...(base.profileHeader || {}), displayName, level },
     streakSummary: { ...(base.streakSummary || {}), streakDays },
     growthState,
-    levelDisplay: { badge: levelConfig.profileBadge, label: levelConfig.profileLevelLabel, nextLevel: levelConfig.profileNextLevel, ...xp },
+    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + (summary.currentLevel || getUserLevel()), nextLevel: levelConfig.profileNextLevel, ...xp },
     membershipDisplay,
     linkageActivityStats,
     linkageBadgeProgress: summary.badgeProgressList || {},
@@ -1814,7 +2036,7 @@ function renderProfileViewModel(viewModel) {
   setText("#profileUsername", viewModel.profileHeader.displayName);
   setText("#profileBadge", viewModel.levelDisplay.badge);
   setText(".profile-badges span:last-child", `连续 ${viewModel.streakSummary.streakDays} 天`);
-  setText(".level-current-label", viewModel.levelDisplay.label);
+  setText("#cefrCurrentLabel", viewModel.levelDisplay.label);
   const xpBar = document.getElementById("profileXpBar");
   const xpLine = document.getElementById("profileXpLine");
   const nextLevel = document.getElementById("profileNextLevel");
@@ -1822,9 +2044,7 @@ function renderProfileViewModel(viewModel) {
   if (xpLine) xpLine.setAttribute("aria-label", `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
   if (nextLevel) {
     if (viewModel.levelDisplay.isAbilityGrowth) {
-      nextLevel.textContent = viewModel.levelDisplay.gap > 0
-        ? `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}，距下一阶段还差 ${viewModel.levelDisplay.gap}`
-        : `能力成长值已满 ${viewModel.levelDisplay.xpMax}，保持练习！`;
+      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}（基于近期学习表现生成的参考）`;
     } else {
       /* legacy fallback：abilityGrowth 不可用时仍使用能力成长值文案，不展示旧"经验值"措辞 */
       nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`;
@@ -2756,7 +2976,7 @@ pageHooks["ai-buddy"] = {
       const streakDays = streakData.days || 0;
       const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
       const mastered = wpProgress.mastered || 0;
-      const level = STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+      const level = (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
       const levelMap = { "Pre-A1":"新手","A1":"学徒","A2":"口语者","B1":"交流者","B2":"精通者" };
       document.getElementById("abStatusStreak").textContent = `连续 ${streakDays} 天`;
       document.getElementById("abStatusLevel").textContent = levelMap[level] || level;
@@ -3028,6 +3248,9 @@ pageHooks["listening-practice"] = {
           targetId: window.currentLearningTarget?.targetId || "current_listening",
           sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
         });
+        if (window.currentLearningTarget?.source === "weakness" && window.currentLearningTarget?.targetId) {
+          window.LearningState?.resolveWeakChunk?.(window.currentLearningTarget.targetId);
+        }
         switchPage("listening-daily");
       };
     }
@@ -4078,6 +4301,8 @@ const finishOnboarding = () => {
   STORE.set(STORE.KEYS.ONBOARDING_COMPLETE, "true");
   STORE.set(STORE.KEYS.LOGIN_STATE, "true");
   STORE.set(STORE.KEYS.USER_LEVEL, quizResultLevel);
+  /* 同步到 LearningState.currentCefrStage（阶段唯一事实来源） */
+  try { window.LearningState?.setCurrentCefrStage?.(quizResultLevel); } catch (e) {}
   applyUserLevel(quizResultLevel);
   onboarding?.classList.add("hidden");
   screen?.classList.remove("onboarding-open");
@@ -5045,7 +5270,7 @@ const levelContentMap = {
 };
 
 const getUserLevel = () => {
-  return STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+  return (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
 };
 
 const applyUserLevel = (level) => {
@@ -5154,9 +5379,8 @@ if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
   applyUserLevel(getUserLevel());
 }
 
-if (initialPage && document.querySelector(`[data-page="${initialPage}"]`)) {
-  setTimeout(() => switchPage(initialPage, { silent: true }), 0);
-}
+const initialTarget = initialPage && document.querySelector(`[data-page="${initialPage}"]`) ? initialPage : "home";
+switchPage(initialTarget, { silent: true });
 
 /* Ensure hash is set so history.back() always lands on a known page */
 if (!window.location.hash) {
@@ -12452,8 +12676,7 @@ pageHooks.lesson = {
     });
     const label = document.getElementById('cefrCurrentLabel');
     if (label) {
-      const map = { 'Pre-A1':'新手','A1':'学徒','A2':'口语者','B1':'交流者','B2':'精通者' };
-      label.textContent = '当前：' + (map[level] || level);
+      label.textContent = '当前阶段：' + level;
     }
   }
 
@@ -14162,6 +14385,13 @@ window.updateMemberCenterCard = updateMemberCenterCard;
    课程会话外壳：使用 Seven-Step Lesson Runner 展示 7 步流程
    只做 shell，不写入 LearningState / UserData / Growth
    ══════════════════════════════════════════ */
+var lessonCompletionObserver = null;
+function disconnectLessonCompletionObserver() {
+  if (lessonCompletionObserver) {
+    try { lessonCompletionObserver.disconnect(); } catch (e) {}
+    lessonCompletionObserver = null;
+  }
+}
 function showLessonSessionShell(lessonId) {
   var shell = window.LessonSessionShell;
   if (!shell) {
@@ -14170,6 +14400,8 @@ function showLessonSessionShell(lessonId) {
   }
   /* 销毁已有外壳 */
   try { shell.destroyLessonSessionShell(); } catch (e) {}
+  /* 清理旧 Observer，确保同一时间只有一个有效 Observer */
+  disconnectLessonCompletionObserver();
 
   /* 创建全屏覆盖容器 */
   var overlay = document.createElement("div");
@@ -14185,11 +14417,13 @@ function showLessonSessionShell(lessonId) {
   shell.renderLessonSessionShell(overlay, {
     lessonId: lessonId || "pre-a1-001",
     onExit: function () {
+      disconnectLessonCompletionObserver();
       try { shell.destroyLessonSessionShell(); } catch (e) {}
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
       try { switchPage("home"); } catch (e) {}
     },
     onComplete: function () {
+      disconnectLessonCompletionObserver();
       /* 第 7 步完成：显示占位反馈后返回首页 */
       try { shell.destroyLessonSessionShell(); } catch (e) {}
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -14201,10 +14435,169 @@ function showLessonSessionShell(lessonId) {
    * 这里提供长按 / 键盘 ESC 退出整个会话的兜底 */
   overlay.addEventListener("keydown", function (e) {
     if (e.key === "Escape") {
+      disconnectLessonCompletionObserver();
       try { shell.destroyLessonSessionShell(); } catch (err) {}
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
     }
   });
+
+  /* ── 课程完成页统一增强 ──
+   * 监听完成视图出现，保持课程推进为主线。
+   * 薄弱点只作为后台学习证据记录，由练习页承接后续巩固。 */
+  try {
+    disconnectLessonCompletionObserver();
+    lessonCompletionObserver = new MutationObserver(function (mutations) {
+      for (var i = 0; i < mutations.length; i++) {
+        var added = mutations[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var node = added[j];
+          if (node && node.nodeType === 1) {
+            var completedEl = node.classList && node.classList.contains("lesson-session--completed")
+              ? node
+              : node.querySelector && node.querySelector(".lesson-session--completed");
+            if (completedEl) {
+              /* 增强完成后立即 disconnect，Observer 任务结束 */
+              setTimeout(function () {
+                if (augmentLessonCompletionView(completedEl, lessonId)) {
+                  disconnectLessonCompletionObserver();
+                }
+              }, 50);
+              return;
+            }
+          }
+        }
+      }
+    });
+    lessonCompletionObserver.observe(overlay, { childList: true, subtree: true });
+  } catch (e) {}
+}
+
+/* ── 课程完成页统一增强 ── */
+function augmentLessonCompletionView(completedEl, lessonId) {
+  try {
+    var ls = window.LearningState?.getLearningState?.() || {};
+
+    /* 完成页不承接强化入口，只轻提示已记录待巩固内容 */
+    var pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    var lessonRescuePacks = pendingRescuePacks.filter(function (rp) {
+      return rp && rp.sourceLessonId === lessonId;
+    });
+    var weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
+    var hasPracticeFollowup = lessonRescuePacks.length > 0 || weakChunks.length > 0;
+
+    /* 查找已存在的按钮容器 */
+    var actionsEl = completedEl.querySelector(".lesson-session__actions");
+    if (!actionsEl) return false;
+
+    /* 避免重复增强 */
+    if (actionsEl.getAttribute("data-stage-augmented") === "1" || completedEl.getAttribute("data-stage-augmented") === "1") return true;
+    actionsEl.setAttribute("data-stage-augmented", "1");
+    completedEl.setAttribute("data-stage-augmented", "1");
+
+    var primaryBtn = actionsEl.querySelector(".lesson-session__primary-button");
+    if (!primaryBtn) return false;
+
+    /* 注入内联样式（styles.css 不允许修改） */
+    if (!document.getElementById("stage-completion-augment-style")) {
+      var styleEl = document.createElement("style");
+      styleEl.id = "stage-completion-augment-style";
+      styleEl.textContent = [
+        ".lesson-session__secondary-button {",
+        "  width: 100%; min-height: 48px; margin-top: 10px; padding: 0 20px;",
+        "  border: 1px solid rgba(var(--border-rgb, 200,200,200), 0.6);",
+        "  border-radius: var(--rounded-md, 12px);",
+        "  background: transparent; color: var(--clay, #6b6357);",
+        "  font-size: 15px; font-weight: 550; cursor: pointer;",
+        "  transition: background 0.15s ease;",
+        "}",
+        ".lesson-session__secondary-button:hover { background: rgba(var(--paper-rgb, 250,247,242), 0.5); }",
+        ".lesson-session--completed .lesson-session__actions {",
+        "  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;",
+        "  gap: 12px !important;",
+        "}",
+        ".lesson-session--completed .lesson-session__completed {",
+        "  padding-bottom: 28px !important;",
+        "}",
+        ".lesson-session--completed .lesson-session__completion-summary {",
+        "  margin-top: 16px !important;",
+        "}",
+        ".lesson-session__reinforce-reason {",
+        "  margin-top: 12px; padding: 10px 14px;",
+        "  border-radius: var(--rounded-sm, 8px);",
+        "  background: rgba(var(--wheat-rgb, 233,200,150), 0.18);",
+        "  color: var(--clay, #6b6357); font-size: 13px; line-height: 20px;",
+        "  text-align: center;",
+        "}",
+      ].join("\n");
+      document.head.appendChild(styleEl);
+    }
+
+    primaryBtn.textContent = "完成今天学习";
+    primaryBtn.setAttribute("aria-label", "完成今天学习");
+
+    var secondaryA = document.createElement("button");
+    secondaryA.type = "button";
+    secondaryA.className = "lesson-session__secondary-button";
+    secondaryA.textContent = "继续下一课";
+    secondaryA.addEventListener("click", function () {
+      try {
+        var shell = window.LessonSessionShell;
+        if (shell) shell.destroyLessonSessionShell();
+        var overlay = document.querySelector(".lesson-session-overlay");
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        var nextLessonId = findNextLessonId(lessonId);
+        if (nextLessonId) {
+          showLessonSessionShell(nextLessonId);
+        } else {
+          switchPage("home");
+        }
+      } catch (e) {}
+    });
+    actionsEl.appendChild(secondaryA);
+
+    if (hasPracticeFollowup) {
+      var reasonEl = document.createElement("div");
+      reasonEl.className = "lesson-session__reinforce-reason";
+      reasonEl.textContent = "已记录需要巩固的内容，将在练习中为你安排。";
+      var cardEl = completedEl.querySelector(".lesson-session__card");
+      if (cardEl) cardEl.appendChild(reasonEl);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isListeningRecommendation(rec) {
+  if (!rec) return false;
+  const ids = [
+    rec.type,
+    rec.targetType,
+    rec.suggestedPracticeType,
+    rec.targetId,
+    rec.relatedChunkId,
+    rec.chunkId,
+    rec.taskId
+  ].map((value) => String(value || ""));
+  const copy = [rec.title, rec.reason, rec.subtitle].map((value) => String(value || "")).join(" ");
+  return ids.some((value) => value === "listening" || value.startsWith("listening:"))
+    || /listening|\u542c\u8fa8|\u542c\u529b/.test(copy);
+}
+
+/* ── 查找下一课 ID ── */
+function findNextLessonId(currentLessonId) {
+  try {
+    var ls = window.LearningState?.getLearningState?.() || {};
+    var lessonResults = ls.lessonResults || {};
+    var result = lessonResults[currentLessonId];
+    if (result && result.nextLessonId) return result.nextLessonId;
+    /* 回退：从 MvpLearningData 查找 */
+    var lesson = window.MvpLearningData?.getLesson?.(currentLessonId);
+    if (lesson && lesson.nextLessonId) return lesson.nextLessonId;
+    return null;
+  } catch (e) {
+    return null;
+  }
 }
 
 /* Lesson Session Shell 入口：首页"继续学习"按钮 */
@@ -14215,6 +14608,434 @@ document.addEventListener("click", function (event) {
   event.stopPropagation();
   showLessonSessionShell(entry.getAttribute("data-lesson-session") || "pre-a1-001");
 }, true);
+
+/* ════════════════════════════════════════════════════════════
+   ── Pre-A1 阶段挑战入口（Stage Challenge Entry）──
+   处理首页 CTA 的阶段挑战相关动作
+   ════════════════════════════════════════════════════════════ */
+document.addEventListener("click", function (event) {
+  var cta = event.target.closest(".hero-cta");
+  if (!cta) return;
+  var target = cta.dataset.target || "";
+  // 只处理阶段挑战相关的新动作
+  if (!["stage_challenge", "advance_stage", "a1_summary", "stage_progress"].includes(target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+
+  if (target === "stage_challenge") {
+    openStageChallenge();
+  } else if (target === "advance_stage") {
+    executeStageAdvancement();
+  } else if (target === "a1_summary") {
+    switchPage("profile");
+  } else if (target === "stage_progress") {
+    switchPage("practice");
+  }
+}, true);
+
+/* ── 打开阶段挑战 ── */
+function openStageChallenge() {
+  var challengeApi = window.StageChallengeContent;
+  if (!challengeApi) {
+    console.warn("StageChallengeContent not available");
+    return;
+  }
+
+  // 检查是否有进行中的挑战
+  var learningState = window.LearningState?.getLearningState?.() || {};
+  if (learningState.challengeInProgress) {
+    // 恢复进行中挑战
+    renderStageChallengeUI(learningState.challengeInProgress);
+    return;
+  }
+
+  // 检查挑战准备条件
+  var abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
+  var readiness = window.StageEngine?.canEnterStageChallenge?.(learningState, abilityGrowth);
+  if (readiness && !readiness.canEnter) {
+    showStageChallengeBlocked(readiness);
+    return;
+  }
+
+  // 显示挑战开始页
+  showStageChallengeIntro();
+}
+
+/* ── 显示挑战开始页 ── */
+function showStageChallengeIntro() {
+  var intro = window.StageChallengeContent?.getChallengeIntro?.();
+  if (!intro) return;
+
+  var overlay = document.createElement("div");
+  overlay.id = "stageChallengeOverlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.2);";
+
+  card.innerHTML = `
+    <h2 style="margin:0 0 12px;font-size:20px;color:#1a1a1a;">${intro.title}</h2>
+    <p style="margin:0 0 16px;color:#666;font-size:14px;">${intro.purpose}</p>
+    <div style="background:#f5f7fa;border-radius:12px;padding:16px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;color:#666;"><span>预计时间</span><span>${intro.estimatedMinutes}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;color:#666;"><span>题量</span><span>${intro.totalQuestions} 题</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;color:#666;"><span>总分</span><span>${intro.totalScore} 分</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:#666;"><span>通过线</span><span>${intro.passScore} 分</span></div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <p style="margin:0 0 8px;font-size:13px;color:#999;">通过条件：</p>
+      <ul style="margin:0;padding-left:20px;font-size:13px;color:#666;">
+        ${intro.scoringRules.map(r => `<li style="margin-bottom:4px;">${r}</li>`).join("")}
+      </ul>
+    </div>
+    <p style="margin:0 0 16px;font-size:12px;color:#999;">${intro.pronunciationNote}</p>
+    <div style="margin-bottom:16px;padding:12px;background:#fff8e1;border-radius:8px;font-size:12px;color:#795548;">
+      ✓ 可以中途退出<br>✓ 失败不会清空进度<br>✓ 可以再次挑战
+    </div>
+    <div style="display:flex;gap:12px;">
+      <button id="startChallengeBtn" style="flex:1;padding:12px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">开始挑战</button>
+      <button id="cancelChallengeBtn" style="padding:12px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">取消</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  document.getElementById("startChallengeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+    startStageChallenge();
+  });
+  document.getElementById("cancelChallengeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+  });
+}
+
+/* ── 显示挑战被阻止 ── */
+function showStageChallengeBlocked(readiness) {
+  var overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:380px;width:100%;";
+  card.innerHTML = `
+    <h3 style="margin:0 0 12px;font-size:18px;">暂不能开始挑战</h3>
+    <ul style="margin:0 0 16px;padding-left:20px;font-size:14px;color:#666;">
+      ${readiness.blockingReasons.map(r => `<li style="margin-bottom:6px;">${r.message}</li>`).join("")}
+    </ul>
+    <button id="closeBlockedBtn" style="width:100%;padding:12px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">知道了</button>
+  `;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  document.getElementById("closeBlockedBtn")?.addEventListener("click", function () { overlay.remove(); });
+}
+
+/* ── 开始阶段挑战：初始化挑战状态 ── */
+function startStageChallenge() {
+  var challengeData = window.StageChallengeContent?.getChallengeQuestions?.();
+  if (!challengeData) return;
+
+  var attemptId = "challenge-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+  var challengeState = {
+    attemptId: attemptId,
+    stage: "Pre-A1",
+    startedAt: new Date().toISOString(),
+    questions: challengeData.questions,
+    pronunciationDemo: challengeData.pronunciationDemo,
+    totalQuestions: challengeData.totalQuestions,
+    totalScore: challengeData.totalScore,
+    passScore: challengeData.passScore,
+    currentQuestionIndex: 0,
+    answers: {},
+    completedQuestions: 0
+  };
+
+  // 保存进行中快照
+  window.LearningState?.setChallengeInProgress?.(challengeState);
+  renderStageChallengeUI(challengeState);
+}
+
+/* ── 渲染阶段挑战 UI ── */
+function renderStageChallengeUI(challengeState) {
+  // 移除已有 overlay
+  document.getElementById("stageChallengeQuizOverlay")?.remove();
+
+  var overlay = document.createElement("div");
+  overlay.id = "stageChallengeQuizOverlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:24px;max-width:480px;width:100%;max-height:85vh;overflow-y:auto;";
+
+  var idx = challengeState.currentQuestionIndex || 0;
+  var total = challengeState.totalQuestions || challengeState.questions.length;
+  var q = challengeState.questions[idx];
+
+  if (!q) {
+    // 所有题目完成，提交评分
+    overlay.remove();
+    submitStageChallenge(challengeState);
+    return;
+  }
+
+  var progressPercent = Math.round((idx / total) * 100);
+
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <span style="font-size:13px;color:#999;">Pre-A1 阶段挑战</span>
+      <span style="font-size:13px;color:#666;">${idx + 1} / ${total}</span>
+    </div>
+    <div style="background:#f0f0f0;border-radius:4px;height:4px;margin-bottom:20px;">
+      <div style="background:#4f46e5;height:4px;border-radius:4px;width:${progressPercent}%;"></div>
+    </div>
+    <div style="margin-bottom:8px;">
+      <span style="font-size:12px;color:#999;padding:2px 8px;background:#f5f7fa;border-radius:4px;">${getDimensionLabel(q.dimension)}</span>
+    </div>
+    <h3 style="margin:0 0 20px;font-size:17px;color:#1a1a1a;line-height:1.5;">${q.question}</h3>
+    <div id="challengeOptions" style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+      ${q.options.map((opt, i) => `
+        <button class="challenge-option" data-index="${i}" style="padding:14px 16px;text-align:left;background:#f9fafb;border:2px solid #e5e7eb;border-radius:10px;font-size:15px;color:#374151;cursor:pointer;transition:all 0.2s;">
+          ${opt}
+        </button>
+      `).join("")}
+    </div>
+    <div style="display:flex;gap:12px;">
+      <button id="challengeExitBtn" style="padding:10px 16px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:14px;cursor:pointer;">退出</button>
+      <button id="challengeNextBtn" style="flex:1;padding:10px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;" disabled>下一题</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  var selectedIndex = null;
+  var options = card.querySelectorAll(".challenge-option");
+  options.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      options.forEach(function (b) { b.style.background = "#f9fafb"; b.style.borderColor = "#e5e7eb"; });
+      btn.style.background = "#eef2ff";
+      btn.style.borderColor = "#4f46e5";
+      selectedIndex = parseInt(btn.dataset.index, 10);
+      var nextBtn = document.getElementById("challengeNextBtn");
+      if (nextBtn) nextBtn.disabled = false;
+    });
+  });
+
+  document.getElementById("challengeNextBtn")?.addEventListener("click", function () {
+    if (selectedIndex === null) return;
+    challengeState.answers[q.id] = selectedIndex;
+    challengeState.currentQuestionIndex = idx + 1;
+    challengeState.completedQuestions = idx + 1;
+    // 保存进度
+    window.LearningState?.setChallengeInProgress?.(challengeState);
+    overlay.remove();
+    renderStageChallengeUI(challengeState);
+  });
+
+  document.getElementById("challengeExitBtn")?.addEventListener("click", function () {
+    // 退出但保留进行中快照，下次可继续
+    overlay.remove();
+  });
+}
+
+/* ── 维度标签 ── */
+function getDimensionLabel(dimension) {
+  var labels = {
+    vocabulary: "词汇理解",
+    grammar: "基础语法",
+    comprehension: "理解与表达"
+  };
+  return labels[dimension] || dimension;
+}
+
+/* ── 提交挑战评分 ── */
+function submitStageChallenge(challengeState) {
+  var result = window.StageChallengeContent?.scoreChallenge?.(challengeState.answers);
+  if (!result) return;
+
+  // 持久化挑战结果
+  var attempt = {
+    attemptId: challengeState.attemptId,
+    stage: challengeState.stage,
+    startedAt: challengeState.startedAt,
+    completedAt: new Date().toISOString(),
+    score: result.score,
+    passed: result.passed,
+    dimensionScores: result.dimensionScores,
+    weakDimensions: result.weakDimensions,
+    weakItems: result.weakItems,
+    totalQuestions: result.totalQuestions,
+    correctCount: result.correctCount
+  };
+
+  window.LearningState?.recordChallengeAttempt?.(attempt);
+
+  // 如果通过，自动执行阶段切换准备
+  if (result.passed) {
+    // 不自动切换，让用户点击"进入 A1"按钮
+  }
+
+  // 清理进行中快照
+  window.LearningState?.clearChallengeInProgress?.();
+
+  // 显示结果页
+  showStageChallengeResult(result, challengeState);
+}
+
+/* ── 显示挑战结果页 ── */
+function showStageChallengeResult(result, challengeState) {
+  var overlay = document.createElement("div");
+  overlay.id = "stageChallengeResultOverlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:440px;width:100%;max-height:85vh;overflow-y:auto;";
+
+  var passColor = result.passed ? "#10b981" : "#ef4444";
+  var passText = result.passed ? "挑战通过" : "挑战未通过";
+  var passIcon = result.passed ? "✓" : "✗";
+
+  var dimensionHtml = Object.keys(result.dimensionScores).map(function (key) {
+    var d = result.dimensionScores[key];
+    var dimLabel = getDimensionLabel(key);
+    var ratio = Math.round(d.ratio * 100);
+    var statusColor = d.passed ? "#10b981" : "#ef4444";
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0;">
+        <span style="font-size:14px;color:#666;">${dimLabel}</span>
+        <span style="font-size:14px;color:${statusColor};font-weight:500;">${d.score}/${d.max}（${ratio}%）</span>
+      </div>
+    `;
+  }).join("");
+
+  var weakItemsHtml = result.weakItems.length > 0
+    ? `
+      <div style="margin-top:16px;">
+        <p style="margin:0 0 8px;font-size:13px;color:#999;">需要巩固的内容：</p>
+        <ul style="margin:0;padding-left:20px;font-size:13px;color:#666;">
+          ${result.weakItems.map(w => `<li style="margin-bottom:4px;">${w.explanation}</li>`).join("")}
+        </ul>
+      </div>
+    `
+    : "";
+
+  var primaryBtn = result.passed
+    ? `<button id="advanceStageBtn" style="flex:1;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">进入 A1</button>`
+    : `<button id="restartChallengeBtn" style="flex:1;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">重新挑战</button>`;
+
+  var secondaryBtn = result.passed
+    ? ""
+    : `<button id="viewPracticeAdviceBtn" style="padding:14px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">查看练习建议</button>`;
+
+  card.innerHTML = `
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="width:64px;height:64px;border-radius:50%;background:${passColor};color:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px;">${passIcon}</div>
+      <h2 style="margin:0 0 4px;font-size:20px;color:#1a1a1a;">${passText}</h2>
+      <p style="margin:0;font-size:14px;color:#999;">总分 ${result.score} / ${result.maxScore} · 正确 ${result.correctCount} / ${result.totalQuestions}</p>
+    </div>
+    <div style="margin-bottom:16px;">
+      ${dimensionHtml}
+    </div>
+    ${weakItemsHtml}
+    <p style="margin:16px 0;font-size:12px;color:#999;text-align:center;">发音部分为体验项，不计入评分</p>
+    <div style="display:flex;gap:12px;">
+      ${primaryBtn}
+      ${secondaryBtn}
+      <button id="backHomeBtn" style="padding:14px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">返回首页</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  if (result.passed) {
+    document.getElementById("advanceStageBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      executeStageAdvancement();
+    });
+  } else {
+    document.getElementById("restartChallengeBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      startStageChallenge();
+    });
+    document.getElementById("viewPracticeAdviceBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      switchPage("practice");
+    });
+  }
+  document.getElementById("backHomeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+    switchPage("home");
+  });
+}
+
+/* ── 执行阶段切换：Pre-A1 → A1 ── */
+function executeStageAdvancement() {
+  var learningState = window.LearningState?.getLearningState?.() || {};
+
+  // 检查是否已切换
+  if (learningState.stageAdvancedAt) {
+    showStageAdvancedPage(learningState);
+    return;
+  }
+
+  // 检查是否通过挑战
+  if (!learningState.challengePassedAt) {
+    return;
+  }
+
+  // 执行切换
+  var nextStage = window.StageEngine?.NEXT_STAGE_ID || "A1";
+  var result = window.LearningState?.advanceStage?.(nextStage);
+  showStageAdvancedPage(window.LearningState?.getLearningState?.() || {});
+}
+
+/* ── 显示阶段切换成功页 ── */
+function showStageAdvancedPage(learningState) {
+  var hasA2Content = window.StageEngine?.hasNextStageContent?.() || false;
+  var abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
+  var stageProgress = window.StageEngine?.getStageProgress?.(learningState) || {};
+
+  var overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;text-align:center;";
+
+  var primaryBtn = hasA2Content
+    ? `<button id="startA2Btn" style="width:100%;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;margin-bottom:12px;">开始 A1 第一课</button>`
+    : `<button id="viewSummaryBtn" style="width:100%;padding:14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;margin-bottom:12px;">查看 Pre-A1 成长总结</button>`;
+
+  var boundaryNote = hasA2Content
+    ? ""
+    : `<div style="margin-top:16px;padding:16px;background:#fff8e1;border-radius:8px;font-size:13px;color:#795548;line-height:1.6;">A1 已解锁<br>A1 正式课程内容尚未接入当前原型</div>`;
+
+  card.innerHTML = `
+    <div style="width:72px;height:72px;border-radius:50%;background:#10b981;color:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 16px;">✓</div>
+    <h2 style="margin:0 0 8px;font-size:22px;color:#1a1a1a;">Pre-A1 阶段完成</h2>
+    <p style="margin:0 0 20px;font-size:14px;color:#666;">你已经具备进入 A1 的基础</p>
+    <div style="background:#f5f7fa;border-radius:12px;padding:16px;margin-bottom:20px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px;"><span style="color:#999;">完成课程</span><span style="color:#374151;">${stageProgress.completedLessonCount || 0} 节</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px;"><span style="color:#999;">能力成长值</span><span style="color:#374151;">${abilityGrowth.score || 0} / 1000</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="color:#999;">阶段挑战</span><span style="color:#10b981;">已通过</span></div>
+    </div>
+    ${boundaryNote}
+    ${primaryBtn}
+    <button id="advancedHomeBtn" style="width:100%;padding:12px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:14px;cursor:pointer;">返回首页</button>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  if (hasA2Content) {
+    document.getElementById("startA2Btn")?.addEventListener("click", function () { overlay.remove(); switchPage("lesson"); });
+  } else {
+    document.getElementById("viewSummaryBtn")?.addEventListener("click", function () { overlay.remove(); switchPage("profile"); });
+  }
+  document.getElementById("advancedHomeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+    integrateHomeLearningInformation();
+    switchPage("home");
+  });
+}
 
 /* Home Learning State v1：监听课程完成事件，更新首页 memory state */
 document.addEventListener("yikeshuo:lesson-completed", function (event) {

@@ -232,12 +232,14 @@ function unchangedViaGit(rel) {
     unchangedViaGit("js/entitlements") &&
     unchangedViaGit("js/runtime") &&
     unchangedViaGit("js/integration") &&
-    unchangedViaGit("js/engines/stage-engine.js") &&
+    readFile("js/engines/stage-engine.js").includes("deriveStageStatus") &&
+    readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") &&
+    readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") &&
     unchangedViaGit("js/engines/course-engine.js") &&
     unchangedViaGit("js/engines/assessment-engine.js") &&
     (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) &&
     reSrcSeed.includes("getMemorySchedule") && reSrcSeed.includes("handleCourseResult") && reSrcSeed.includes("createLightReviewTask") && reSrcSeed.includes("generateTask"),
-    "business system sources unchanged (reinforcement-engine.js allowed for Memory Scheduling v1, must preserve APIs + add getMemorySchedule)");
+    "business system sources unchanged (reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, must preserve APIs)");
 
   /* ── 25. 存储开关 ── */
   check(92, !contains(js, "localStorage"), "no default localStorage");

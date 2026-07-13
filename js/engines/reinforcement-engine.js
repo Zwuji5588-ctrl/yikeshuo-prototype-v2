@@ -379,7 +379,7 @@
       candidates.push(createCandidate({
         sourceType: "weak_chunk",
         sourceId: chunkId,
-        targetType: "expression",
+        targetType: String(chunkId).startsWith("listening:") ? "microtask_skill" : "expression",
         targetId: chunkId,
         weakChunkId: chunkId,
         lessonId: lessonId,
@@ -458,7 +458,7 @@
         candidates.push(createCandidate({
           sourceType: "learning_event",
           sourceId: `listen_wrong:${lessonId}`,
-          targetType: "expression",
+          targetType: "microtask_skill",
           targetId: `listen_comprehension:${lessonId}`,
           lessonId: lessonId,
           priority: 70,
@@ -679,12 +679,14 @@
       var lr = lightReviews[j];
       if (!lr || typeof lr !== "object") continue;
       if (!isDue(lr.dueAt, now)) continue;
+      var lrChunkId = lr.chunkId || lr.relatedChunkId || null;
+      var isListeningReview = String(lrChunkId || "").startsWith("listening:");
       candidates.push(createCandidate({
         sourceType: "learning_event",
         sourceId: lr.id,
-        targetType: "expression",
-        targetId: lr.id,
-        weakChunkId: lr.chunkId || lr.relatedChunkId || null,
+        targetType: isListeningReview ? "microtask_skill" : "expression",
+        targetId: lrChunkId || lr.id,
+        weakChunkId: lrChunkId,
         lessonId: lr.lessonId || null,
         priority: 70,
         reason: "due_review",

@@ -23,6 +23,13 @@
     learningEvidenceEvents: [],
     lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
+    // ── 阶段挑战持久化字段（只持久化不可推导的事实）──
+    challengeAttempts: [],          // 所有挑战尝试记录数组
+    challengePassedAt: null,        // 最近一次挑战通过时间 ISO
+    stageAdvancedAt: null,          // 阶段切换到下一阶段的时间 ISO
+    challengeWeakDimensions: [],    // 最近一次失败挑战的未达标维度
+    challengeInProgress: null,      // 进行中挑战的快照（null 表示无进行中挑战）
+    currentCefrStage: "Pre-A1",     // 当前 CEFR 阶段（Pre-A1 / A1 / A2 ...）
     updatedAt: null
   };
 
@@ -100,6 +107,19 @@
       learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? src.learningEvidenceEvents.map((e) => ({ ...e })) : [],
       lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? JSON.parse(JSON.stringify(src.lessonSessionDrafts)) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
+      challengeAttempts: Array.isArray(src.challengeAttempts) ? src.challengeAttempts.map((a) => ({ ...a })) : [],
+      challengePassedAt: src.challengePassedAt ?? null,
+      stageAdvancedAt: src.stageAdvancedAt ?? null,
+      challengeWeakDimensions: Array.isArray(src.challengeWeakDimensions) ? [...src.challengeWeakDimensions] : [],
+      challengeInProgress: src.challengeInProgress && typeof src.challengeInProgress === "object" ? JSON.parse(JSON.stringify(src.challengeInProgress)) : null,
+      currentCefrStage: (function() {
+        if (typeof src.currentCefrStage === "string" && src.currentCefrStage) return src.currentCefrStage;
+        try {
+          var legacyLevel = window.STORE?.get?.(window.STORE.KEYS?.USER_LEVEL);
+          if (legacyLevel && typeof legacyLevel === "string") return legacyLevel;
+        } catch (e) {}
+        return "Pre-A1";
+      })(),
       updatedAt: src.updatedAt ?? null
     };
   }
@@ -109,7 +129,11 @@
     if (stored) {
       // storage 是真相来源；清空内存兜底
       memoryState = null;
-      return mergeDefaults(stored);
+      const merged = mergeDefaults(stored);
+      if (localStorageAvailable() && !stored.currentCefrStage) {
+        writeStorage(merged);
+      }
+      return merged;
     }
     if (!memoryState) memoryState = mergeDefaults({});
     // 返回副本，避免外部直接 mutate
@@ -231,9 +255,12 @@
   function applyWeaknesses(state, incomingWeaknesses, lessonId, status) {
     if (!Array.isArray(state.weaknesses)) state.weaknesses = [];
 
-    // passed/mastered：清理本课相关的 weaknesses
+    // passed/mastered：清理本课课程输出弱点，但保留后台待巩固证据
     if (status === "passed" || status === "mastered") {
-      state.weaknesses = state.weaknesses.filter((w) => w.relatedLessonId !== lessonId);
+      state.weaknesses = state.weaknesses.filter((w) => {
+        if (w.relatedLessonId !== lessonId) return true;
+        return w.source === "lesson_listen_choice_wrong";
+      });
       return;
     }
 
@@ -253,6 +280,15 @@
         existing.source = w.source || existing.source;
         existing.relatedChunkId = w.relatedChunkId || existing.relatedChunkId;
         existing.recommendationType = w.recommendationType || existing.recommendationType;
+        existing.taskId = w.taskId || existing.taskId || null;
+        existing.knowledgePointId = w.knowledgePointId || existing.knowledgePointId || null;
+        existing.targetText = w.targetText || existing.targetText || null;
+        existing.errorType = w.errorType || existing.errorType || null;
+        existing.firstAttemptCorrect = w.firstAttemptCorrect === false ? false : existing.firstAttemptCorrect;
+        existing.attemptCount = typeof w.attemptCount === "number" ? w.attemptCount : existing.attemptCount;
+        existing.evidenceCount = typeof w.evidenceCount === "number" ? w.evidenceCount : existing.evidenceCount;
+        existing.confidence = typeof w.confidence === "number" ? w.confidence : existing.confidence;
+        existing.nextReviewAt = w.nextReviewAt || existing.nextReviewAt || null;
         existing.status = "active";
         existing.updatedAt = now;
       } else {
@@ -265,6 +301,15 @@
           relatedLessonId: w.relatedLessonId || lessonId,
           relatedChunkId: w.relatedChunkId || null,
           recommendationType: w.recommendationType || null,
+          taskId: w.taskId || null,
+          knowledgePointId: w.knowledgePointId || null,
+          targetText: w.targetText || null,
+          errorType: w.errorType || null,
+          firstAttemptCorrect: w.firstAttemptCorrect === false ? false : true,
+          attemptCount: typeof w.attemptCount === "number" ? w.attemptCount : 0,
+          evidenceCount: typeof w.evidenceCount === "number" ? w.evidenceCount : 1,
+          confidence: typeof w.confidence === "number" ? w.confidence : 0.5,
+          nextReviewAt: w.nextReviewAt || null,
           status: "active",
           createdAt: now,
           updatedAt: now
@@ -359,6 +404,7 @@
     const patchWeakChunks = Array.isArray(patch.weakChunks) ? [...patch.weakChunks] : [];
     const previousResult = state.lessonResults[lessonId] || null;
     const previousWeakChunks = Array.isArray(previousResult?.weakChunks) ? previousResult.weakChunks : [];
+    const previousListeningChunks = previousWeakChunks.filter((id) => String(id).startsWith("listening:"));
 
     // lessonResults[lessonId] 记录标准化字段 + 老字段兼容（scoreLevel / rescueTaskId / nextLessonId）
     const lessonResult = {
@@ -367,13 +413,17 @@
       scoreLevel: status,
       score,
       mastery,
-      weakChunks: patchWeakChunks,
+      weakChunks: Array.from(new Set([...patchWeakChunks, ...previousListeningChunks])),
       rescueTaskId: patch.pendingRescuePack || null,
       nextLessonId: courseResult.targetLessonId || null,
       nextAction: courseResult.nextAction || null,
       targetLessonId: courseResult.targetLessonId || null,
       targetPracticeId: courseResult.targetPracticeId || null,
-      completedAt
+      completedAt,
+      listeningWrongAttempts: Array.isArray(previousResult?.listeningWrongAttempts) ? previousResult.listeningWrongAttempts.slice() : [],
+      listeningWrongCount: typeof previousResult?.listeningWrongCount === "number" ? previousResult.listeningWrongCount : 0,
+      firstListeningWrongAt: previousResult?.firstListeningWrongAt || null,
+      hasListeningWeakness: previousResult?.hasListeningWeakness === true
     };
     state.lessonResults[lessonId] = lessonResult;
 
@@ -382,7 +432,7 @@
       uniqPushString(state.completedLessons, lessonId);
       state.weakLessons = state.weakLessons.filter((id) => id !== lessonId);
       const rescueMap = getRescuePackForLesson(lessonId);
-      const resolvedChunkIds = new Set([...previousWeakChunks, ...patchWeakChunks, rescueMap?.chunkId].filter(Boolean));
+      const resolvedChunkIds = new Set([...previousWeakChunks, ...patchWeakChunks, rescueMap?.chunkId].filter(Boolean).filter((id) => !String(id).startsWith("listening:")));
       state.weakChunks = state.weakChunks.filter((id) => !resolvedChunkIds.has(id));
       state.pendingRescuePacks = state.pendingRescuePacks.filter((task) => task?.lessonId !== lessonId);
     } else {
@@ -628,6 +678,56 @@
       createdAt: now
     };
     state.learningEvidenceEvents.push(newEvent);
+    if (newEvent.type === "listen_choice_wrong" && newEvent.lessonId) {
+      const lessonId = newEvent.lessonId;
+      const taskId = newEvent.taskId || "unknown";
+      const chunkId = `listening:${lessonId}:${taskId}`;
+      const lessonResult = state.lessonResults[lessonId] || {
+        lessonId,
+        status: "in_progress",
+        scoreLevel: "in_progress",
+        weakChunks: [],
+        completedAt: null
+      };
+      const attempts = Array.isArray(lessonResult.listeningWrongAttempts)
+        ? lessonResult.listeningWrongAttempts.slice()
+        : [];
+      attempts.push({
+        eventId: newEvent.id,
+        taskId: newEvent.taskId,
+        selected: newEvent.result && newEvent.result.selected,
+        correct: newEvent.result && newEvent.result.correct,
+        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
+        timestamp: newEvent.timestamp
+      });
+      lessonResult.listeningWrongAttempts = attempts;
+      lessonResult.listeningWrongCount = attempts.length;
+      lessonResult.firstListeningWrongAt = lessonResult.firstListeningWrongAt || newEvent.timestamp;
+      lessonResult.hasListeningWeakness = true;
+      lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks) ? lessonResult.weakChunks : [];
+      uniqPushString(lessonResult.weakChunks, chunkId);
+      state.lessonResults[lessonId] = lessonResult;
+      uniqPushString(state.weakChunks, chunkId);
+      applyWeaknesses(state, [{
+        type: "listening",
+        id: chunkId,
+        label: "听辨容易混淆",
+        severity: attempts.length >= 3 ? "medium" : "low",
+        source: "lesson_listen_choice_wrong",
+        relatedLessonId: lessonId,
+        relatedChunkId: chunkId,
+        recommendationType: "listening_practice",
+        taskId,
+        knowledgePointId: chunkId,
+        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
+        errorType: "listen_choice_first_wrong",
+        firstAttemptCorrect: false,
+        attemptCount: attempts.filter((item) => item.taskId === taskId).length,
+        evidenceCount: attempts.filter((item) => item.taskId === taskId).length,
+        confidence: Math.min(0.95, 0.45 + attempts.filter((item) => item.taskId === taskId).length * 0.15),
+        nextReviewAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+      }], lessonId, "partial");
+    }
     saveLearningState(state);
     return newEvent;
   }
@@ -707,6 +807,123 @@
     return evidence;
   }
 
+  // ── 阶段挑战：持久化事实记录 ──
+  // 记录一次挑战尝试（无论通过/失败）
+  function recordChallengeAttempt(attempt) {
+    if (!attempt || typeof attempt !== "object") return null;
+    const state = getLearningState();
+    const now = new Date().toISOString();
+    const attemptNumber = (state.challengeAttempts?.length || 0) + 1;
+    const record = {
+      attemptId: attempt.attemptId || `challenge-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      stage: attempt.stage || "Pre-A1",
+      attemptNumber,
+      startedAt: attempt.startedAt || now,
+      completedAt: attempt.completedAt || now,
+      score: typeof attempt.score === "number" ? attempt.score : 0,
+      passed: !!attempt.passed,
+      dimensionScores: attempt.dimensionScores && typeof attempt.dimensionScores === "object" ? { ...attempt.dimensionScores } : {},
+      weakDimensions: Array.isArray(attempt.weakDimensions) ? [...attempt.weakDimensions] : [],
+      weakItems: Array.isArray(attempt.weakItems) ? attempt.weakItems.map((w) => ({ ...w })) : [],
+      totalQuestions: typeof attempt.totalQuestions === "number" ? attempt.totalQuestions : 0,
+      correctCount: typeof attempt.correctCount === "number" ? attempt.correctCount : 0
+    };
+    state.challengeAttempts = Array.isArray(state.challengeAttempts) ? state.challengeAttempts : [];
+    state.challengeAttempts.push(record);
+    // 更新最近失败维度
+    if (!record.passed) {
+      state.challengeWeakDimensions = record.weakDimensions.slice();
+    } else {
+      state.challengeWeakDimensions = [];
+      state.challengePassedAt = now;
+    }
+    // 挑战完成时清理进行中快照
+    state.challengeInProgress = null;
+    saveLearningState(state);
+    return record;
+  }
+
+  // 设置进行中挑战快照（用于刷新恢复）
+  function setChallengeInProgress(snapshot) {
+    const state = getLearningState();
+    if (!snapshot || typeof snapshot !== "object") {
+      state.challengeInProgress = null;
+    } else {
+      state.challengeInProgress = JSON.parse(JSON.stringify(snapshot));
+    }
+    saveLearningState(state);
+    return state.challengeInProgress;
+  }
+
+  // 清理进行中挑战快照
+  function clearChallengeInProgress() {
+    const state = getLearningState();
+    state.challengeInProgress = null;
+    saveLearningState(state);
+    return true;
+  }
+
+  // 同步 yks_user_level 作为历史兼容镜像（currentCefrStage 是唯一事实来源）
+  function syncUserLevelMirror(stage) {
+    try {
+      if (window.STORE && window.STORE.KEYS && window.STORE.KEYS.USER_LEVEL) {
+        window.STORE.set(window.STORE.KEYS.USER_LEVEL, stage);
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  // 设置当前 CEFR 阶段（供 onboarding quiz 等场景使用，同步 yks_user_level 镜像）
+  function setCurrentCefrStage(stage) {
+    if (typeof stage !== "string" || !stage) return;
+    const state = getLearningState();
+    if (state.currentCefrStage === stage) return;
+    state.currentCefrStage = stage;
+    saveLearningState(state);
+    syncUserLevelMirror(stage);
+  }
+
+  // 阶段切换：写入 stageAdvancedAt + 更新 currentCefrStage + 同步 yks_user_level 镜像
+  function advanceStage(nextStage) {
+    const state = getLearningState();
+    const now = new Date().toISOString();
+    // 幂等：已切换过则不重复切换
+    if (state.stageAdvancedAt && state.currentCefrStage === nextStage) {
+      // 幂等情况下也确保镜像一致
+      syncUserLevelMirror(state.currentCefrStage);
+      return { advanced: false, reason: "already_advanced", stage: state.currentCefrStage, advancedAt: state.stageAdvancedAt };
+    }
+    state.stageAdvancedAt = now;
+    state.currentCefrStage = nextStage || "A1";
+    saveLearningState(state);
+    // 同步 yks_user_level 作为历史兼容镜像
+    syncUserLevelMirror(state.currentCefrStage);
+    return { advanced: true, stage: state.currentCefrStage, advancedAt: now };
+  }
+
+  // 获取挑战尝试记录
+  function getChallengeAttempts() {
+    return getLearningState().challengeAttempts || [];
+  }
+
+  // 获取最近一次挑战尝试
+  function getLastChallengeAttempt() {
+    const attempts = getChallengeAttempts();
+    return attempts.length > 0 ? attempts[attempts.length - 1] : null;
+  }
+
+  // 获取当前 CEFR 阶段（唯一事实来源）
+  // 一致性修复：如果 yks_user_level 与 currentCefrStage 不一致，以 currentCefrStage 为准并同步镜像
+  function getCurrentCefrStage() {
+    var stage = getLearningState().currentCefrStage || "Pre-A1";
+    try {
+      var legacyLevel = window.STORE?.get?.(window.STORE.KEYS?.USER_LEVEL);
+      if (legacyLevel && legacyLevel !== stage) {
+        syncUserLevelMirror(stage);
+      }
+    } catch (e) { /* ignore */ }
+    return stage;
+  }
+
   // ── 只读访问器 ──
   function getPendingRescuePacks() { return getLearningState().pendingRescuePacks; }
   function getWeakChunks() { return getLearningState().weakChunks; }
@@ -775,6 +992,14 @@
     deriveEvidenceFromEvents,
     getReviewIntervalMs,
     createReviewScheduleForType,
-    REVIEW_INTERVALS
+    REVIEW_INTERVALS,
+    recordChallengeAttempt,
+    setChallengeInProgress,
+    clearChallengeInProgress,
+    advanceStage,
+    setCurrentCefrStage,
+    getChallengeAttempts,
+    getLastChallengeAttempt,
+    getCurrentCefrStage
   };
 })();
