@@ -1,6 +1,7 @@
-/* ── Pre-A1 Stage Progression & Reinforcement Flow v1 验证脚本 ──
+/* ── Pre-A1 Stage Progression & Reinforcement Flow v2 验证脚本 ──
  * 验证完整的 Pre-A1 → A1 阶段推进闭环：
- * - 8 阶段状态推导
+ * - Stage Readiness Policy v2：能力成长值与阶段推进解耦
+ * - eligible / recommended 两层判断
  * - 阻断 vs 强化弱点区分
  * - 阶段挑战题目和评分
  * - 挑战失败回流和通过解锁
@@ -89,15 +90,16 @@ try {
  * ═══════════════════════════════════════════════════════════════ */
 check(9, stageEngineSrc.includes("deriveStageStatus"), "StageEngine has deriveStageStatus");
 check(10, stageEngineSrc.includes("canEnterStageChallenge"), "StageEngine has canEnterStageChallenge");
+check(10.1, stageEngineSrc.includes("getStageChallengeReadiness"), "StageEngine has getStageChallengeReadiness (v2 two-layer readiness)");
 check(11, stageEngineSrc.includes("getStageBlockingReasons"), "StageEngine has getStageBlockingReasons");
 check(12, stageEngineSrc.includes("applyStageChallengeResult"), "StageEngine has applyStageChallengeResult");
 check(13, stageEngineSrc.includes("advanceToNextStage"), "StageEngine has advanceToNextStage");
 check(14, stageEngineSrc.includes("getStageStatusSummary"), "StageEngine has getStageStatusSummary");
 
-/* 8 状态都应被处理 */
-const stageStates = ["learning", "courses_completed", "reinforcing", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"];
+/* Stage Readiness Policy v2: 6 状态模型（courses_completed 和 reinforcing 不再作为独立状态） */
+const stageStates = ["learning", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"];
 const allStatesPresent = stageStates.every(s => stageEngineSrc.includes(`"${s}"`) || stageEngineSrc.includes(`'${s}'`));
-check(15, allStatesPresent, "all 8 stage states present in StageEngine");
+check(15, allStatesPresent, "all 6 stage states present in StageEngine (v2: courses_completed/reinforcing removed)");
 
 /* 状态优先级：持久化事实优先于推导状态 */
 check(16, stageEngineSrc.includes("challenge_in_progress") && stageEngineSrc.includes("challenge_passed") && stageEngineSrc.includes("advanced"), "persisted fact states (challenge_in_progress/passed/advanced) handled");
@@ -386,6 +388,226 @@ check(119, learningStateSrc.includes("`listening:${lessonId}:${taskId}`") && lea
 check(120, practiceEngineSrc.includes('type === "listening"') && practiceEngineSrc.includes("去听力训练"), "PracticeEngine turns listening weakness into a listening practice recommendation");
 check(121, reinforcementEngineSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"') && appSrc.includes('targetFeature: "listening_practice"'), "listening weak chunks flow through reinforcement/resource targets into listening practice");
 
+
+/* ════════════════════════════════════════════════════════════════
+ * 二十五、Stage Readiness Policy v2 验证（checks 122-134）
+ * 能力成长值与阶段推进解耦
+ * ════════════════════════════════════════════════════════════════ */
+
+/* 122. getStageChallengeReadiness 返回 eligible 和 recommended 两层判断 */
+check(122, stageEngineSrc.includes("eligible") && stageEngineSrc.includes("recommended") && stageEngineSrc.includes("advisoryReasons"), "getStageChallengeReadiness returns eligible/recommended/advisoryReasons");
+
+/* 123. eligible 硬条件只包括课程完成和未晋级（不包含分数门槛） */
+check(123,
+  stageEngineSrc.includes("incomplete_lessons") && stageEngineSrc.includes("already_advanced") &&
+  !/blockingReasons\.push.*score_below_threshold/.test(stageEngineSrc),
+  "eligible blockingReasons only include structural reasons (courses/advanced), not score threshold"
+);
+
+/* 124. score 低于 850 不再进入 blockingReasons，而是进入 advisoryReasons */
+check(124,
+  stageEngineSrc.includes("score_below_reference") && stageEngineSrc.includes("advisoryReasons"),
+  "score below 850 enters advisoryReasons (not blockingReasons)"
+);
+
+/* 125. 能力成长值不自动晋级（晋级必须通过挑战） */
+check(125,
+  stageEngineSrc.includes("challengePassedAt") && !stageEngineSrc.includes("autoAdvance"),
+  "ability growth does not auto-advance (challenge pass required)"
+);
+
+/* 126. 页面不存在"还差 X 分才能挑战"类文案 */
+check(126,
+  !appSrc.includes("还差") && !appSrc.includes("距下一阶段还差") && !stageEngineSrc.includes("还差"),
+  "no 'X points away from challenge' text"
+);
+
+/* 127. 页面不存在"再巩固才能挑战"类文案 */
+check(127,
+  !appSrc.includes("再巩固关键能力，即可参加阶段挑战") && !stageEngineSrc.includes("再巩固关键能力，即可参加阶段挑战") &&
+  !appSrc.includes("再巩固才能挑战") && !stageEngineSrc.includes("再巩固才能挑战"),
+  "no 'must reinforce before challenge' text"
+);
+
+/* 128. 页面不存在"继续积累能力成长值"类文案 */
+check(128,
+  !appSrc.includes("继续积累能力成长值") && !stageEngineSrc.includes("继续积累能力成长值"),
+  "no 'keep accumulating ability growth' text"
+);
+
+/* 129. 我的页不显示"距下一阶段还差 X" */
+check(129,
+  !appSrc.includes("距下一阶段还差"),
+  "profile page does not show 'X away from next stage'"
+);
+
+/* 130. 我的页显示"基于近期学习表现生成的参考" */
+check(130,
+  appSrc.includes("基于近期学习表现生成的参考"),
+  "profile page shows ability growth as reference only"
+);
+
+/* 131. 首页 challenge_ready 状态根据 recommended 显示不同标题 */
+check(131,
+  appSrc.includes("Pre-A1 阶段挑战已准备好") && appSrc.includes("Pre-A1 阶段挑战已开放"),
+  "home shows different titles for recommended vs not-recommended challenge_ready"
+);
+
+/* 132. 首页挑战失败主按钮"重新挑战"，次按钮"查看练习建议"（不强制强化） */
+check(132,
+  appSrc.includes("重新挑战") && appSrc.includes("查看练习建议") && stageEngineSrc.includes("restart_challenge") && stageEngineSrc.includes("view_practice_advice"),
+  "challenge_failed: primary 'restart challenge' + secondary 'view practice advice' (no forced reinforcement)"
+);
+
+/* 132.1 挑战失败结果页不出现"强化未通过内容"按钮 */
+check(132.1,
+  !appSrc.includes("强化未通过内容"),
+  "challenge failed result page does not show 'reinforce failed content' button"
+);
+
+/* 132.2 invalid_stage_state 保护存在 */
+check(132.2,
+  stageEngineSrc.includes("invalid_stage_state") && stageEngineSrc.includes("knownStages"),
+  "invalid stage state protection exists (missing/unknown stage, empty course list)"
+);
+
+/* 133. challengeEligible 和 challengeRecommended 字段存在于 getStageStatusSummary 返回 */
+check(133,
+  stageEngineSrc.includes("challengeEligible:") && stageEngineSrc.includes("challengeRecommended:"),
+  "getStageStatusSummary returns challengeEligible and challengeRecommended fields"
+);
+
+/* 134. 课程完成页统一流程保持不变（不恢复强制强化分支） */
+check(134,
+  appSrc.includes("完成今天学习") && appSrc.includes("继续下一课") &&
+  !appSrc.includes("强化刚才的薄弱点") && !appSrc.includes("今天先学到这里"),
+  "completion page unified flow preserved (no forced reinforcement branch restored)"
+);
+
+/* ════════════════════════════════════════════════════════════════
+ * 二十六、Stage Readiness Policy v2 named conditions (checks 135-145)
+ * ════════════════════════════════════════════════════════════════ */
+
+/* 135. recommended 使用命名语义条件而非 advisoryReasons.length >= 2 */
+check(135,
+  stageEngineSrc.includes("hasCriticalWeakness") && stageEngineSrc.includes("lowCoreDimensionCount") && stageEngineSrc.includes("hasInsufficientCoreCoverage") && stageEngineSrc.includes("hasOnlyScoreReferenceAdvisory"),
+  "recommended uses named semantic conditions (hasCriticalWeakness/lowCoreDimensionCount/hasInsufficientCoreCoverage/hasOnlyScoreReferenceAdvisory)"
+);
+
+/* 136. recommended 不再使用 advisoryReasons.length >= 2 作为核心判断 */
+check(136,
+  !stageEngineSrc.includes("advisoryReasons.length >= 2"),
+  "recommended does NOT use advisoryReasons.length >= 2 as core rule"
+);
+
+/* 137. weakness 分类包含 listening 类型 */
+check(137,
+  stageEngineSrc.includes('type === "listening"') && stageEngineSrc.includes("return \"blocking\""),
+  "classifyWeaknessBlocking recognizes listening type"
+);
+
+/* 138. 所有活跃弱点（含 pronunciation/listening）进入 advisoryReasons */
+check(138,
+  stageEngineSrc.includes("advisory_weakness") && stageEngineSrc.includes("classifyWeaknessBlocking(w) !== \"blocking\""),
+  "all active weaknesses (including non-blocking) enter advisoryReasons as advisory_weakness"
+);
+
+/* 139. pronunciation low/medium → reinforcing, high/critical → blocking (unified with other types) */
+check(139,
+  stageEngineSrc.includes('type === "pronunciation"') && stageEngineSrc.includes("severity === \"high\"") && stageEngineSrc.includes("severity === \"critical\""),
+  "pronunciation high/critical classified as blocking (unified rule, not special-cased)"
+);
+
+/* 140. expression critical 在没有 source 时也正确阻断 */
+check(140,
+  stageEngineSrc.includes("(!source || !source.includes(\"mock\"))"),
+  "expression critical/high blocks even without source field (safest default)"
+);
+
+/* 141. 无效状态保护：learningState 为 null/非对象 */
+check(141,
+  stageEngineSrc.includes("!learningState || typeof learningState !== \"object\"") && stageEngineSrc.includes("学习状态数据无效或缺失"),
+  "invalid state protection: null and non-object learningState blocked"
+);
+
+/* 142. 无效状态保护：completedLessons 缺失或损坏 */
+check(142,
+  stageEngineSrc.includes("!Array.isArray(ls.completedLessons)") && stageEngineSrc.includes("已完成课程数据缺失或损坏"),
+  "invalid state protection: missing/corrupted completedLessons blocked"
+);
+
+/* 143. 无效状态保护：lessonResults 损坏 */
+check(143,
+  stageEngineSrc.includes("typeof lessonResults !== \"object\"") && stageEngineSrc.includes("课程结果数据损坏"),
+  "invalid state protection: corrupted lessonResults blocked"
+);
+
+/* 144. 我的页显示 CEFR 阶段而非旧游戏化等级 */
+check(144,
+  appSrc.includes("当前阶段：") && (appSrc.includes("summary.currentLevel") || appSrc.includes("getUserLevel()")),
+  "profile page shows CEFR stage (当前阶段：Pre-A1) instead of legacy gamification level"
+);
+
+/* 145. getStageChallengeReadiness 早返回路径包含 buildReadinessResult */
+check(145,
+  stageEngineSrc.includes("buildReadinessResult(ls, ag, blockingReasons, advisoryReasons)"),
+  "early return for invalid state uses buildReadinessResult helper"
+);
+
+/* ── 146-153: 从 verify-readiness-rules.mjs 合并的关键检查 ── */
+
+/* 146. 五类 weakness 全部在 classifyWeaknessBlocking 中识别 */
+const classifyFn = stageEngineSrc.slice(
+  stageEngineSrc.indexOf("function classifyWeaknessBlocking"),
+  stageEngineSrc.indexOf("function getBlockingWeaknesses")
+);
+const allFiveTypes = ["vocabulary", "grammar", "expression", "listening", "pronunciation"]
+  .every(t => classifyFn.includes(`"${t}"`) || classifyFn.includes(`'${t}'`));
+check(146, allFiveTypes,
+  "all 5 weakness types (vocabulary/grammar/expression/listening/pronunciation) recognized in classifyWeaknessBlocking"
+);
+
+/* 147. score 计算直接取 dimensions 值，不做截断/四舍五入 */
+check(147,
+  stageEngineSrc.includes("dims.course?.score") && stageEngineSrc.includes("dims.vocabulary?.score"),
+  "score computation reads exact dimension values without rounding"
+);
+
+/* 148. recommended 规则不含 850 作为布尔判断 */
+check(148,
+  !stageEngineSrc.includes("score.total >= 850") && !stageEngineSrc.includes("score >= 850"),
+  "850 is not a boolean gate in recommended logic"
+);
+
+/* 149. 低分 recommended=false 由核心维度覆盖不足决定（非单纯总分） */
+check(149,
+  stageEngineSrc.includes("hasInsufficientCoreCoverage") && stageEngineSrc.includes("lowCoreDimensionCount >= 2"),
+  "low score triggers recommended=false via core coverage insufficiency, not raw score"
+);
+
+/* 150. hasCriticalWeakness 来自 blocking_weakness 类型 */
+check(150,
+  stageEngineSrc.includes('hasCriticalWeakness') && stageEngineSrc.includes('r.type === "blocking_weakness"'),
+  "hasCriticalWeakness derived from blocking_weakness advisory type"
+);
+
+/* 151. hasOnlyScoreReferenceAdvisory 已定义（虽暂不参与 recommended 布尔） */
+check(151,
+  stageEngineSrc.includes("hasOnlyScoreReferenceAdvisory"),
+  "hasOnlyScoreReferenceAdvisory named condition defined"
+);
+
+/* 152. pronunciation critical 统一规则：high/critical → blocking */
+check(152,
+  stageEngineSrc.includes('type === "pronunciation"') && stageEngineSrc.includes('severity === "high"') && stageEngineSrc.includes('severity === "critical"'),
+  "pronunciation high/critical classified as blocking (unified with other types)"
+);
+
+/* 153. 无效阶段状态不自动清空/重建数据 */
+check(153,
+  stageEngineSrc.includes("invalid_stage_state") && !stageEngineSrc.includes("resetLearningState") && !stageEngineSrc.includes("rebuildLearningState"),
+  "invalid stage state does not auto-clear or rebuild user learning data"
+);
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

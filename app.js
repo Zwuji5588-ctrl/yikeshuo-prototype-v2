@@ -1439,20 +1439,12 @@ function buildHomeViewModel() {
         heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
         heroActionLabel = stageStatus.primaryActionLabel || "继续下一课";
         break;
-      case "courses_completed":
-        heroTitle = "Pre-A1 课程已完成";
-        heroSubtitle = stageStatus.statusMessage || "继续积累能力成长值";
-        heroActionTarget = "stage_progress";
-        heroActionLabel = stageStatus.primaryActionLabel || "查看阶段进度";
-        break;
-      case "reinforcing":
-        heroTitle = "再巩固关键能力，即可参加阶段挑战";
-        heroSubtitle = stageStatus.statusMessage || "开始阶段强化";
-        heroActionTarget = "practice";
-        heroActionLabel = stageStatus.primaryActionLabel || "开始阶段强化";
-        break;
       case "challenge_ready":
-        heroTitle = "Pre-A1 阶段挑战已准备好";
+        if (stageStatus.challengeRecommended) {
+          heroTitle = "Pre-A1 阶段挑战已准备好";
+        } else {
+          heroTitle = "Pre-A1 阶段挑战已开放";
+        }
         heroSubtitle = stageStatus.statusMessage || "约 5–8 分钟";
         heroActionTarget = "stage_challenge";
         heroActionLabel = stageStatus.primaryActionLabel || "开始 Pre-A1 阶段挑战";
@@ -1464,10 +1456,10 @@ function buildHomeViewModel() {
         heroActionLabel = stageStatus.primaryActionLabel || "继续阶段挑战";
         break;
       case "challenge_failed":
-        heroTitle = "再强化一下，就能重新挑战";
-        heroSubtitle = stageStatus.statusMessage || "强化未通过内容";
-        heroActionTarget = "practice";
-        heroActionLabel = stageStatus.primaryActionLabel || "强化未通过内容";
+        heroTitle = "上次挑战未通过";
+        heroSubtitle = stageStatus.statusMessage || "你可以重新挑战或先强化";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "重新挑战";
         break;
       case "challenge_passed":
         heroTitle = "挑战已通过";
@@ -1550,7 +1542,7 @@ function renderHomeViewModel(viewModel) {
   // 根据阶段状态调整 hero 标题前缀
   const stageStatus = viewModel.stageStatus;
   const heroTitlePrefix = stageStatus
-    ? (["learning", "courses_completed", "reinforcing", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"].includes(stageStatus.status) && stageStatus.status !== "learning"
+    ? (["learning", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"].includes(stageStatus.status) && stageStatus.status !== "learning"
       ? "" : "今日课程：")
     : "今日课程：";
   setText("heroTitle", heroTitlePrefix + viewModel.continueLearningCard.title);
@@ -1576,9 +1568,13 @@ function renderHomeViewModel(viewModel) {
     heroCta.dataset.target = viewModel.continueLearningCard.actionTarget || "lesson";
     heroCta.dataset.lessonSession = viewModel.continueLearningCard.courseId || "pre-a1-001";
     // 更新 CTA 按钮文案
-    const ctaLabel = heroCta.querySelector(".hero-cta-label, .cta-label, .btn-text");
-    if (ctaLabel && viewModel.continueLearningCard.actionLabel) {
-      ctaLabel.textContent = viewModel.continueLearningCard.actionLabel;
+    if (viewModel.continueLearningCard.actionLabel) {
+      const ctaLabel = heroCta.querySelector(".hero-cta-label, .cta-label, .btn-text");
+      if (ctaLabel) {
+        ctaLabel.textContent = viewModel.continueLearningCard.actionLabel;
+      } else {
+        heroCta.textContent = viewModel.continueLearningCard.actionLabel;
+      }
     }
   }
 
@@ -2022,7 +2018,7 @@ function buildProfileViewModel() {
     profileHeader: { ...(base.profileHeader || {}), displayName, level },
     streakSummary: { ...(base.streakSummary || {}), streakDays },
     growthState,
-    levelDisplay: { badge: levelConfig.profileBadge, label: levelConfig.profileLevelLabel, nextLevel: levelConfig.profileNextLevel, ...xp },
+    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + (summary.currentLevel || getUserLevel()), nextLevel: levelConfig.profileNextLevel, ...xp },
     membershipDisplay,
     linkageActivityStats,
     linkageBadgeProgress: summary.badgeProgressList || {},
@@ -2048,9 +2044,7 @@ function renderProfileViewModel(viewModel) {
   if (xpLine) xpLine.setAttribute("aria-label", `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
   if (nextLevel) {
     if (viewModel.levelDisplay.isAbilityGrowth) {
-      nextLevel.textContent = viewModel.levelDisplay.gap > 0
-        ? `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}，距下一阶段还差 ${viewModel.levelDisplay.gap}`
-        : `能力成长值已满 ${viewModel.levelDisplay.xpMax}，保持练习！`;
+      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}（基于近期学习表现生成的参考）`;
     } else {
       /* legacy fallback：abilityGrowth 不可用时仍使用能力成长值文案，不展示旧"经验值"措辞 */
       nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`;
@@ -5387,6 +5381,8 @@ if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
 
 if (initialPage && document.querySelector(`[data-page="${initialPage}"]`)) {
   setTimeout(() => switchPage(initialPage, { silent: true }), 0);
+} else {
+  pageHooks.home?.onEnter?.();
 }
 
 /* Ensure hash is set so history.back() always lands on a known page */
@@ -12683,8 +12679,7 @@ pageHooks.lesson = {
     });
     const label = document.getElementById('cefrCurrentLabel');
     if (label) {
-      const map = { 'Pre-A1':'新手','A1':'学徒','A2':'口语者','B1':'交流者','B2':'精通者' };
-      label.textContent = '当前：' + (map[level] || level);
+      label.textContent = '当前阶段：' + level;
     }
   }
 
@@ -14927,7 +14922,11 @@ function showStageChallengeResult(result, challengeState) {
 
   var primaryBtn = result.passed
     ? `<button id="advanceStageBtn" style="flex:1;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">进入 A1</button>`
-    : `<button id="reinforceFailedBtn" style="flex:1;padding:14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">强化未通过内容</button>`;
+    : `<button id="restartChallengeBtn" style="flex:1;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">重新挑战</button>`;
+
+  var secondaryBtn = result.passed
+    ? ""
+    : `<button id="viewPracticeAdviceBtn" style="padding:14px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">查看练习建议</button>`;
 
   card.innerHTML = `
     <div style="text-align:center;margin-bottom:20px;">
@@ -14942,6 +14941,7 @@ function showStageChallengeResult(result, challengeState) {
     <p style="margin:16px 0;font-size:12px;color:#999;text-align:center;">发音部分为体验项，不计入评分</p>
     <div style="display:flex;gap:12px;">
       ${primaryBtn}
+      ${secondaryBtn}
       <button id="backHomeBtn" style="padding:14px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">返回首页</button>
     </div>
   `;
@@ -14955,7 +14955,11 @@ function showStageChallengeResult(result, challengeState) {
       executeStageAdvancement();
     });
   } else {
-    document.getElementById("reinforceFailedBtn")?.addEventListener("click", function () {
+    document.getElementById("restartChallengeBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      startStageChallenge();
+    });
+    document.getElementById("viewPracticeAdviceBtn")?.addEventListener("click", function () {
       overlay.remove();
       switchPage("practice");
     });

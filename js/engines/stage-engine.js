@@ -457,9 +457,7 @@
   // 弱点阻断级分类：blocking / reinforcing / resolved
   // 规则：
   //   - pronunciation 类型 → 永远 reinforcing（单个音标/随机发音 mock 不阻断）
-  //   - vocabulary 类型且 severity=high → blocking（核心词汇长期无法识别）
-  //   - grammar 类型且 severity=high → blocking（A1 核心语法未掌握）
-  //   - expression 类型且 severity=high 且 source 非 mock → blocking（高频结构失败）
+  //   - vocabulary / grammar / expression / listening 且 severity=high|critical → blocking
   //   - challenge 来源的弱点 → blocking（挑战明确失败的核心能力）
   //   - status !== "active" → resolved
   function classifyWeaknessBlocking(weakness) {
@@ -472,15 +470,17 @@
     // 挑战来源的弱点一律阻断
     if (source === "stage_challenge" || source === "challenge_failed") return "blocking";
 
-    // 发音类型永远不阻断（spec: 随机发音 mock 不得创建 blocking 弱点；单个音标默认只能是 reinforcing）
-    if (type === "pronunciation") return "reinforcing";
+    // 发音类型：high/critical 严重度进入 blocking_weakness 使 recommended=false，但不阻止挑战
+    if (type === "pronunciation") {
+      return (severity === "high" || severity === "critical") ? "blocking" : "reinforcing";
+    }
 
-    // 高严重度的词汇/语法弱点阻断
-    if (type === "vocabulary" && severity === "high") return "blocking";
-    if (type === "grammar" && severity === "high") return "blocking";
-
-    // 高严重度表达弱点，且非 mock 来源，阻断
-    if (type === "expression" && severity === "high" && source && !source.includes("mock")) return "blocking";
+    // 高/危急严重度的核心能力弱点阻断
+    const isHighSeverity = severity === "high" || severity === "critical";
+    if (isHighSeverity) {
+      if (type === "vocabulary" || type === "grammar" || type === "listening") return "blocking";
+      if (type === "expression" && (!source || !source.includes("mock"))) return "blocking";
+    }
 
     return "reinforcing";
   }
@@ -527,119 +527,252 @@
     };
   }
 
-  // 挑战准备门槛检查：返回 canEnter + blockingReasons
-  function canEnterStageChallenge(learningState, abilityGrowth) {
+  // ── Stage Readiness Policy v2：能力成长值与阶段推进解耦 ──
+  // challengeEligible：是否允许参加挑战（硬条件只看课程完成、未晋级、状态正常）
+  // challengeRecommended：系统是否认为现在适合挑战（参考能力成长值、弱点等，只影响建议不阻止）
+  // 850 保留为"准备充分"参考信号，不再作为准入门槛。
+
+  // 两层判断：返回 eligible / recommended / advisoryReasons / blockingReasons / abilityReference
+  function getStageChallengeReadiness(learningState, abilityGrowth) {
     const ls = learningState || {};
     const ag = abilityGrowth || {};
     const blockingReasons = [];
+    const advisoryReasons = [];
 
-    // 1. A1 必修课程完成度 = 100%
-    const progress = getStageProgress(ls);
+    // ── 0. 无效状态保护：learningState 损坏 ──
+    if (!learningState || typeof learningState !== "object") {
+      blockingReasons.push({
+        type: "invalid_stage_state",
+        message: "学习状态数据无效或缺失",
+        received: learningState === null ? "null" : typeof learningState
+      });
+      return buildReadinessResult(ls, ag, blockingReasons, advisoryReasons);
+    }
+
+    // 0.1 completedLessons 缺失或损坏
+    if (!Array.isArray(ls.completedLessons)) {
+      blockingReasons.push({
+        type: "invalid_stage_state",
+        message: "已完成课程数据缺失或损坏",
+        received: typeof ls.completedLessons
+      });
+    }
+
+    // 0.2 lessonResults 损坏
+    const lessonResults = ls.lessonResults;
+    if (lessonResults !== undefined && lessonResults !== null && typeof lessonResults !== "object") {
+      blockingReasons.push({
+        type: "invalid_stage_state",
+        message: "课程结果数据损坏",
+        received: typeof lessonResults
+      });
+    }
+
+    const progress = blockingReasons.length === 0 ? getStageProgress(ls) : { completedLessonCount: 0, totalLessonCount: 0, progress: 0, averageMastery: 0 };
+    const score = computeNonChallengeScore(ag);
+    const blockingWeaknesses = getBlockingWeaknesses(ls);
+    const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    const dueReviews = getDueReviews(ls);
+
+    // ── A. challengeEligible 硬条件：只有结构性原因才能阻止挑战 ──
+    // 0. 无效阶段状态保护：currentStage 缺失/未知、课程目录缺失、课程总数为 0
+    const knownStages = ["Pre-A1", "A1", "A2", "B1", "B2"];
+    const currentStageValue = ls.currentCefrStage;
+    if (!currentStageValue || !knownStages.includes(currentStageValue)) {
+      blockingReasons.push({
+        type: "invalid_stage_state",
+        message: "当前阶段状态无效或缺失",
+        current: currentStageValue || null
+      });
+    }
+
+    // 0.1 课程目录缺失或课程总数为 0 时不得误判为"全部完成"
+    if (!STAGE_LESSONS || STAGE_LESSONS.length === 0) {
+      blockingReasons.push({
+        type: "invalid_stage_state",
+        message: "阶段课程目录缺失，无法判断完成状态"
+      });
+    }
+
+    // 1. 当前阶段课程已经全部完成
     if (progress.completedLessonCount < progress.totalLessonCount) {
       blockingReasons.push({
         type: "incomplete_lessons",
-        message: "A1 必修课程未全部完成",
+        message: "课程尚未全部完成",
         current: progress.completedLessonCount,
         required: progress.totalLessonCount
       });
     }
 
-    // 2. 非挑战维度总分 >= 850/950
-    const score = computeNonChallengeScore(ag);
-    if (score.total < CHALLENGE_READINESS_THRESHOLD) {
+    // 2. 当前阶段尚未正式晋级（已晋级不应再挑战）
+    if (ls.stageAdvancedAt) {
       blockingReasons.push({
-        type: "score_below_threshold",
-        message: "能力成长值未达到挑战门槛",
+        type: "already_advanced",
+        message: "当前阶段已晋级，无需再次挑战",
+        stage: ls.currentCefrStage || NEXT_STAGE_ID
+      });
+    }
+
+    // 3. 挑战进行中允许继续（不阻止）
+    // 4. 挑战失败后允许重新参加（不阻止）
+    // 以上均为允许挑战，不加入 blockingReasons
+
+    const eligible = blockingReasons.length === 0;
+
+    // ── B. challengeRecommended：系统建议是否现在适合挑战 ──
+    // 以下条件只进入 advisoryReasons，不影响 eligible
+
+    // 1. 能力成长值参考信号（850 只是参考，不作为门槛）
+    if (score.total < CHALLENGE_READINESS_THRESHOLD) {
+      advisoryReasons.push({
+        type: "score_below_reference",
+        message: "能力成长值低于准备充分参考线，可以先巩固再挑战",
         current: score.total,
-        required: CHALLENGE_READINESS_THRESHOLD,
+        reference: CHALLENGE_READINESS_THRESHOLD,
         maxPossible: NON_CHALLENGE_MAX
       });
     }
 
-    // 3. 课程掌握维度 >= 75%
+    // 2. 核心能力维度检查
     if (score.course / 500 < MIN_COURSE_RATIO) {
-      blockingReasons.push({
+      advisoryReasons.push({
         type: "low_course_dimension",
-        message: "课程掌握维度未达标",
+        message: "课程掌握维度偏低",
         current: score.course,
         max: 500,
         ratio: score.course / 500,
-        required: MIN_COURSE_RATIO
+        reference: MIN_COURSE_RATIO
       });
     }
 
-    // 4. 词汇掌握维度 >= 60%
     if (score.vocab / 180 < MIN_VOCAB_RATIO) {
-      blockingReasons.push({
+      advisoryReasons.push({
         type: "low_vocabulary_dimension",
-        message: "词汇掌握维度未达标",
+        message: "词汇掌握维度偏低",
         current: score.vocab,
         max: 180,
         ratio: score.vocab / 180,
-        required: MIN_VOCAB_RATIO
+        reference: MIN_VOCAB_RATIO
       });
     }
 
-    // 5. 语法掌握维度 >= 60%
     if (score.grammar / 150 < MIN_GRAMMAR_RATIO) {
-      blockingReasons.push({
+      advisoryReasons.push({
         type: "low_grammar_dimension",
-        message: "语法掌握维度未达标",
+        message: "语法掌握维度偏低",
         current: score.grammar,
         max: 150,
         ratio: score.grammar / 150,
-        required: MIN_GRAMMAR_RATIO
+        reference: MIN_GRAMMAR_RATIO
       });
     }
 
-    // 6. 无阻断级关键弱点
-    const blockingWeaknesses = getBlockingWeaknesses(ls);
+    // 3. 阻断级弱点（含 vocabulary/grammar/expression/listening high|critical）
     if (blockingWeaknesses.length > 0) {
-      blockingReasons.push({
+      advisoryReasons.push({
         type: "blocking_weakness",
-        message: "存在阻断级关键弱点",
+        message: "存在关键弱点，强烈建议先巩固",
         count: blockingWeaknesses.length,
         weaknesses: blockingWeaknesses.map((w) => ({ type: w.type, id: w.id, label: w.label, severity: w.severity }))
       });
     }
 
-    // 7. 无未完成强化任务（pendingRescuePacks）
-    const pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    // 4. 非阻断级活跃弱点（单独不导致 recommended=false）
+    const allActiveWeaknesses = (Array.isArray(ls.weaknesses) ? ls.weaknesses : [])
+      .filter((w) => w && w.status === "active" && classifyWeaknessBlocking(w) !== "blocking");
+    for (const w of allActiveWeaknesses) {
+      advisoryReasons.push({
+        type: "advisory_weakness",
+        weaknessType: w.type,
+        severity: w.severity || "low",
+        label: w.label || "",
+        message: "存在" + (w.label || w.type) + "弱点，建议巩固后挑战"
+      });
+    }
+
+    // 5. 未完成强化任务
     if (pendingRescuePacks.length > 0) {
-      blockingReasons.push({
+      advisoryReasons.push({
         type: "pending_reinforcement",
         message: "有未完成的强化任务",
         count: pendingRescuePacks.length
       });
     }
 
-    // 8. 到期强化任务已处理到允许进入挑战的范围
-    const dueReviews = getDueReviews(ls);
+    // 6. 到期复习任务
     if (dueReviews.length > 0) {
-      blockingReasons.push({
+      advisoryReasons.push({
         type: "due_review",
-        message: "有到期的复习任务需要处理",
+        message: "有到期的复习任务",
         count: dueReviews.length
       });
     }
 
+    // ── C. recommended：基于明确语义的命名条件 ──
+    // 1. hasCriticalWeakness：存在阻断级弱点（vocabulary/grammar/expression/listening high|critical）
+    const hasCriticalWeakness = advisoryReasons.some((r) => r.type === "blocking_weakness");
+
+    // 2. lowCoreDimensionCount：核心能力维度（课程/词汇/语法）低于参考线的数量
+    const coreDimensionTypes = ["low_course_dimension", "low_vocabulary_dimension", "low_grammar_dimension"];
+    const lowCoreDimensionCount = advisoryReasons.filter((r) => coreDimensionTypes.includes(r.type)).length;
+
+    // 3. hasInsufficientCoreCoverage：两个或以上核心维度不足
+    const hasInsufficientCoreCoverage = lowCoreDimensionCount >= 2;
+
+    // 4. hasOnlyScoreReferenceAdvisory：只有 score_below_reference 一项建议
+    const hasOnlyScoreReferenceAdvisory = advisoryReasons.length === 1
+      && advisoryReasons[0].type === "score_below_reference";
+
+    // recommended 规则：
+    // - eligible=false → recommended=false
+    // - hasCriticalWeakness → recommended=false（存在关键弱点）
+    // - hasInsufficientCoreCoverage → recommended=false（2+核心维度不足）
+    // - 仅 score_below_reference → recommended=true（850 不是门槛）
+    // - 普通 weakness/到期复习/未完成强化 单独 → recommended=true
+    const recommended = eligible
+      && !hasCriticalWeakness
+      && !hasInsufficientCoreCoverage;
+
+    return buildReadinessResult(ls, ag, blockingReasons, advisoryReasons, score, recommended);
+  }
+
+  function buildReadinessResult(ls, ag, blockingReasons, advisoryReasons, score, recommended) {
+    const s = score || computeNonChallengeScore(ag);
     return {
-      canEnter: blockingReasons.length === 0,
+      eligible: blockingReasons.length === 0,
+      recommended: recommended !== undefined ? recommended : false,
+      currentStage: (ls && ls.currentCefrStage) || "Pre-A1",
+      nextStage: NEXT_STAGE_ID,
+      advisoryReasons,
       blockingReasons,
-      nonChallengeScore: score.total,
+      abilityReference: {
+        score: s.total,
+        max: NON_CHALLENGE_MAX,
+        reference: CHALLENGE_READINESS_THRESHOLD
+      },
+      canEnter: blockingReasons.length === 0,
+      nonChallengeScore: s.total,
       threshold: CHALLENGE_READINESS_THRESHOLD,
       maxPossible: NON_CHALLENGE_MAX
     };
   }
 
-  // 获取阶段阻断原因（canEnterStageChallenge 的别名，语义更清晰）
-  function getStageBlockingReasons(learningState, abilityGrowth) {
-    return canEnterStageChallenge(learningState, abilityGrowth).blockingReasons;
+  // 兼容旧调用方：canEnterStageChallenge 保留，语义改为 eligible
+  function canEnterStageChallenge(learningState, abilityGrowth) {
+    return getStageChallengeReadiness(learningState, abilityGrowth);
   }
 
-  // 推导当前阶段状态（8 状态模型）
-  // 可推导状态：learning / courses_completed / reinforcing / challenge_ready
+  // 获取阶段阻断原因（只有结构性原因）
+  function getStageBlockingReasons(learningState, abilityGrowth) {
+    return getStageChallengeReadiness(learningState, abilityGrowth).blockingReasons;
+  }
+
+  // 推导当前阶段状态（Stage Readiness Policy v2）
+  // 可推导状态：learning / challenge_ready
   // 持久化事实：challenge_in_progress / challenge_failed / challenge_passed / advanced
+  // 注：courses_completed 和 reinforcing 不再作为独立状态出现
+  //   - 课程完成即可挑战（eligible），无论能力成长值高低
+  //   - 低分/弱点只影响 recommended（建议），不改变状态
   function deriveStageStatus(learningState, abilityGrowth) {
     const ls = learningState || {};
     const ag = abilityGrowth || {};
@@ -673,25 +806,9 @@
       return "learning";
     }
 
-    // 6. 课程已完成，检查挑战准备条件
-    const readiness = canEnterStageChallenge(ls, ag);
-    if (readiness.canEnter) {
-      return "challenge_ready";
-    }
-
-    // 7. 区分 reinforcing 和 courses_completed
-    // reinforcing：有需要立即处理的任务（阻断弱点/待强化/到期复习/维度不达标）
-    // courses_completed：分数不足但没有立即到期的强化任务（边缘状态）
-    const hasActiveReinforcement = readiness.blockingReasons.some((r) =>
-      ["blocking_weakness", "pending_reinforcement", "due_review",
-       "low_course_dimension", "low_vocabulary_dimension", "low_grammar_dimension"].includes(r.type)
-    );
-    if (hasActiveReinforcement) {
-      return "reinforcing";
-    }
-
-    // 仅分数不足但无活跃强化任务
-    return "courses_completed";
+    // 6. 课程已完成即可挑战（eligible = true）
+    //    能力成长值和弱点不再阻止挑战，只影响 recommended（advisoryReasons）
+    return "challenge_ready";
   }
 
   // 应用阶段挑战结果：持久化挑战结果到 LearningState
@@ -770,7 +887,7 @@
     const ag = abilityGrowth || {};
     const status = deriveStageStatus(ls, ag);
     const progress = getStageProgress(ls);
-    const readiness = canEnterStageChallenge(ls, ag);
+    const readiness = getStageChallengeReadiness(ls, ag);
     const score = computeNonChallengeScore(ag);
     const blockingWeaknesses = getBlockingWeaknesses(ls);
     const dueReviews = getDueReviews(ls);
@@ -789,20 +906,15 @@
         primaryActionTarget = getNextRecommendation(ls).lessonId || null;
         statusMessage = "Pre-A1 · 第 " + (progress.completedLessonCount + 1) + " 课";
         break;
-      case "courses_completed":
-        primaryActionLabel = "查看阶段进度";
-        primaryAction = "view_stage_progress";
-        statusMessage = "Pre-A1 课程已完成，继续积累能力成长值";
-        break;
-      case "reinforcing":
-        primaryActionLabel = "开始阶段强化";
-        primaryAction = "start_reinforcement";
-        statusMessage = "再巩固关键能力，即可参加阶段挑战";
-        break;
       case "challenge_ready":
         primaryActionLabel = "开始 Pre-A1 阶段挑战";
         primaryAction = "start_challenge";
-        statusMessage = "约 5–8 分钟";
+        if (readiness.recommended) {
+          statusMessage = "Pre-A1 阶段挑战已准备好";
+        } else {
+          statusMessage = "你可以现在开始挑战，也可以先完成推荐练习";
+          secondaryAction = { label: "查看练习建议", action: "view_practice_advice" };
+        }
         break;
       case "challenge_in_progress":
         primaryActionLabel = "继续阶段挑战";
@@ -811,11 +923,11 @@
         statusMessage = "已完成 " + (ls.challengeInProgress?.completedQuestions || 0) + " / " + (ls.challengeInProgress?.totalQuestions || 0);
         break;
       case "challenge_failed":
-        primaryActionLabel = "强化未通过内容";
-        primaryAction = "reinforce_failed";
-        secondaryAction = { label: "查看挑战结果", action: "view_challenge_result" };
+        primaryActionLabel = "重新挑战";
+        primaryAction = "restart_challenge";
+        secondaryAction = { label: "查看练习建议", action: "view_practice_advice" };
         const weakDims = ls.challengeWeakDimensions || [];
-        statusMessage = weakDims.length > 0 ? "当前建议：" + weakDims.join("、") : "再强化一下，就能重新挑战";
+        statusMessage = weakDims.length > 0 ? "上次挑战未通过，建议先强化：" + weakDims.join("、") : "上次挑战未通过，你可以重新挑战或先强化";
         break;
       case "challenge_passed":
         primaryActionLabel = "进入 A1";
@@ -849,7 +961,10 @@
       nonChallengeScore: score.total,
       nonChallengeMax: NON_CHALLENGE_MAX,
       challengeThreshold: CHALLENGE_READINESS_THRESHOLD,
-      canEnterChallenge: readiness.canEnter,
+      challengeEligible: readiness.eligible,
+      challengeRecommended: readiness.recommended,
+      advisoryReasons: readiness.advisoryReasons,
+      canEnterChallenge: readiness.eligible,
       blockingReasons: readiness.blockingReasons,
       blockingWeaknessCount: blockingWeaknesses.length,
       dueReviewCount: dueReviews.length,
@@ -870,8 +985,9 @@
     getNextRecommendation,
     getNextStagePlaceholder,
     getStageAdvanceResult,
-    // ── 阶段状态推导与挑战逻辑（A1 Stage Progression v1）──
+    // ── 阶段状态推导与挑战逻辑（Stage Readiness Policy v2）──
     deriveStageStatus,
+    getStageChallengeReadiness,
     canEnterStageChallenge,
     getStageBlockingReasons,
     applyStageChallengeResult,
