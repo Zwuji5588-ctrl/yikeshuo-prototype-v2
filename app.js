@@ -2036,7 +2036,7 @@ function renderProfileViewModel(viewModel) {
   setText("#profileUsername", viewModel.profileHeader.displayName);
   setText("#profileBadge", viewModel.levelDisplay.badge);
   setText(".profile-badges span:last-child", `连续 ${viewModel.streakSummary.streakDays} 天`);
-  setText(".level-current-label", viewModel.levelDisplay.label);
+  setText("#cefrCurrentLabel", viewModel.levelDisplay.label);
   const xpBar = document.getElementById("profileXpBar");
   const xpLine = document.getElementById("profileXpLine");
   const nextLevel = document.getElementById("profileNextLevel");
@@ -5379,11 +5379,8 @@ if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
   applyUserLevel(getUserLevel());
 }
 
-if (initialPage && document.querySelector(`[data-page="${initialPage}"]`)) {
-  setTimeout(() => switchPage(initialPage, { silent: true }), 0);
-} else {
-  pageHooks.home?.onEnter?.();
-}
+const initialTarget = initialPage && document.querySelector(`[data-page="${initialPage}"]`) ? initialPage : "home";
+switchPage(initialTarget, { silent: true });
 
 /* Ensure hash is set so history.back() always lands on a known page */
 if (!window.location.hash) {
