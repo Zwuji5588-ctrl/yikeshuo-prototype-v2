@@ -90,6 +90,27 @@
     return writeStorageValue(STORAGE_KEY, state);
   }
 
+  function getCourseContentDomain() {
+    if (typeof window !== "undefined" && window.CourseContentDomain) return window.CourseContentDomain;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/course-content/course-content-domain.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function resolveEvidenceContext(event) {
+    const domain = getCourseContentDomain();
+    if (!domain || typeof domain.resolveEvidenceContext !== "function") return null;
+    return domain.resolveEvidenceContext({
+      lessonId: event && event.lessonId,
+      taskId: event && event.taskId
+    });
+  }
+
   // 合并缺失字段，避免旧数据结构不完整
   function mergeDefaults(state) {
     const src = state && typeof state === "object" ? state : {};
@@ -662,15 +683,18 @@
     if (!event || typeof event.type !== "string") return null;
     const state = getLearningState();
     const now = new Date().toISOString();
+    const evidenceContext = resolveEvidenceContext(event) || {};
     const newEvent = {
       id: event.id || `evt-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
       type: event.type,
       timestamp: event.timestamp || now,
       source: event.source || "learning_state",
-      lessonId: event.lessonId || null,
-      taskId: event.taskId || null,
-      taskType: event.taskType || null,
-      targetText: event.targetText || null,
+      lessonId: event.lessonId || evidenceContext.lessonId || null,
+      taskId: event.taskId || evidenceContext.taskId || null,
+      taskType: event.taskType || evidenceContext.taskType || null,
+      targetText: event.targetText || evidenceContext.targetText || null,
+      knowledgePointIds: Array.isArray(event.knowledgePointIds) ? event.knowledgePointIds.slice() : (Array.isArray(evidenceContext.knowledgePointIds) ? evidenceContext.knowledgePointIds.slice() : []),
+      suggestedPracticeType: event.suggestedPracticeType || evidenceContext.suggestedPracticeType || null,
       learningObjective: event.learningObjective || null,
       internalLearningPhase: event.internalLearningPhase || null,
       result: event.result || null,
@@ -718,7 +742,8 @@
         relatedChunkId: chunkId,
         recommendationType: "listening_practice",
         taskId,
-        knowledgePointId: chunkId,
+        knowledgePointId: (newEvent.knowledgePointIds && newEvent.knowledgePointIds[0]) || chunkId,
+        knowledgePointIds: newEvent.knowledgePointIds || [],
         targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
         errorType: "listen_choice_first_wrong",
         firstAttemptCorrect: false,

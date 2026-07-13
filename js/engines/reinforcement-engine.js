@@ -901,7 +901,7 @@
     if (seriesMatched) score += 25;
     if (expressionMatched) score += 40;
     if (lessonMatched) score += 20;
-    if (candidate.reason === "weak_chunk") score += 35;
+    if (candidate.reason === "weak_chunk") score += 80;
     if (candidate.reason === "recent_wrong") score += 30;
     if (candidate.reason === "high_value_expression") score += 20;
     if (unrelatedScenario) score -= 120;
@@ -1035,6 +1035,39 @@
     for (var i = 0; i < ranked.length && enhancements.length < budget.maxEnhancements; i++) {
       enhancements.push(buildCurriculumEnhancement(ranked[i].candidate, ranked[i].match, context, enhancements.length));
       selectedIds.add(ranked[i].candidate.id);
+    }
+    var hasWeakEnhancement = enhancements.some(function (item) { return item.reason === "weak_chunk"; });
+    if (!hasWeakEnhancement) {
+      var weakRanked = ranked.find(function (item) { return item.candidate.reason === "weak_chunk"; });
+      if (!weakRanked) {
+        var weakChunks = Array.isArray(state?.weakChunks) ? state.weakChunks : [];
+        var weakChunkId = weakChunks[0] || null;
+        if (weakChunkId) {
+          var weakCandidate = createCandidate({
+            sourceType: "weak_chunk",
+            sourceId: weakChunkId,
+            targetType: String(weakChunkId).startsWith("listening:") ? "microtask_skill" : "expression",
+            targetId: weakChunkId,
+            weakChunkId: weakChunkId,
+            lessonId: context.lessonId,
+            priority: 100,
+            reason: "weak_chunk",
+            suggestedSurface: "practice",
+            difficultyWeight: 0.7,
+            lastSeenAt: nowIso(),
+            dueAt: (opts.now instanceof Date ? opts.now : new Date()).toISOString()
+          });
+          weakRanked = { candidate: weakCandidate, match: scoreCurriculumCandidate(weakCandidate, context, domain) };
+        }
+      }
+      if (weakRanked) {
+        var replaceIndex = enhancements.length > 0 ? Math.max(0, enhancements.length - 1) : 0;
+        if (enhancements[replaceIndex]) selectedIds.delete(enhancements[replaceIndex].candidateId);
+        var weakEnhancement = buildCurriculumEnhancement(weakRanked.candidate, weakRanked.match, context, replaceIndex);
+        if (enhancements.length > 0) enhancements[replaceIndex] = weakEnhancement;
+        else enhancements.push(weakEnhancement);
+        selectedIds.add(weakRanked.candidate.id);
+      }
     }
 
     var reviewSeconds = 0;

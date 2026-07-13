@@ -26,6 +26,17 @@
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
+  function getLessonTaskCount(lessonId, fallback) {
+    try {
+      var domain = window.CourseContentDomain;
+      if (domain && typeof domain.getTasksByLesson === "function") {
+        var tasks = domain.getTasksByLesson(lessonId);
+        if (Array.isArray(tasks) && tasks.length > 0) return tasks.length;
+      }
+    } catch (e) {}
+    return fallback;
+  }
+
   /* ── 获取当前课程进度 ── */
   function getCurrentLessonProgress() {
     try {
@@ -64,6 +75,7 @@
       } catch (e) {}
 
       if (currentLessonProgressPercent >= 100) currentLessonProgressPercent = 100;
+      currentLessonTotalSteps = getLessonTaskCount(currentLessonId, currentLessonTotalSteps);
 
       return {
         currentLessonId: currentLessonId,
@@ -78,7 +90,7 @@
         currentLessonTitle: "Pre-A1 · 第一课",
         currentLessonProgressPercent: 0,
         currentLessonCompletedSteps: 0,
-        currentLessonTotalSteps: 18,
+        currentLessonTotalSteps: getLessonTaskCount("pre-a1-001", 18),
       };
     }
   }

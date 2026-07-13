@@ -314,6 +314,26 @@
     return null;
   }
 
+  function getCourseContentDomain() {
+    if (typeof window !== "undefined" && window.CourseContentDomain) {
+      return window.CourseContentDomain;
+    }
+    if (typeof require !== "undefined") {
+      try {
+        return require("../domain/course-content/course-content-domain.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function findDomainLessonById(lessonId) {
+    var domain = getCourseContentDomain();
+    if (!domain || typeof domain.getLesson !== "function") return null;
+    return domain.getLesson(lessonId);
+  }
+
   function findLessonById(courseContent, lessonId) {
     if (!isPlainObject(courseContent) || !Array.isArray(courseContent.stages)) {
       return null;
@@ -1432,12 +1452,12 @@
     if (!lesson) {
       var courseContent = getCourseContentModule();
       var lessonId = opts.lessonId || "pre-a1-001";
-      lesson = findLessonById(courseContent, lessonId);
+      lesson = findDomainLessonById(lessonId) || findLessonById(courseContent, lessonId);
     }
     if (!lesson) {
       // This task model currently ships one engineered sample lesson only.
       // Keep stale/local recommendations from leaving an empty overlay.
-      lesson = findLessonById(getCourseContentModule(), "pre-a1-001");
+      lesson = findDomainLessonById("pre-a1-001") || findLessonById(getCourseContentModule(), "pre-a1-001");
     }
     if (!lesson) {
       throw new Error("Lesson Session Shell: sample lesson not found");

@@ -297,7 +297,8 @@ function contains(haystack, needle) {
   const bizModified = businessFiles.filter((f) => !unchangedViaGit(f));
   const allowedRuntimeLinkageFiles = [
     "js/engines/practice-engine.js",
-    "js/engines/reinforcement-engine.js"
+    "js/engines/reinforcement-engine.js",
+    "js/content/course-content-domain.js"
   ];
   const unexpectedBizModified = bizModified.filter((f) => !allowedRuntimeLinkageFiles.includes(f));
   const practiceSrc = readFile("js/engines/practice-engine.js");
