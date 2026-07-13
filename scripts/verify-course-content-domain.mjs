@@ -118,7 +118,7 @@ check(65, !/const\s+STAGE_LESSONS|var\s+STAGE_LESSONS|let\s+STAGE_LESSONS/.test(
 check(66, verifyAllSrc.includes("scripts/verify-course-content-domain.mjs"), "verify-all includes domain validation");
 check(67, !verifyAllSrc.includes("scripts/verify-course-content-domain-runtime-binding.mjs"), "verify-all has no separate runtime-binding script");
 check(68, !runnerSrc.includes("scripts/verify-course-content-domain-runtime-binding.mjs"), "runner guard has no separate runtime-binding script");
-check(69, runnerSrc.includes("expectedScripts.length === 41"), "runner guard expects the actual 41 registered scripts");
+check(69, runnerSrc.includes("expectedScripts.length === 42"), "runner guard expects the actual 42 registered scripts");
 check(70, !/git checkout --(ours|theirs)|\|\| true|process\.exit\(0\);\s*$/m.test(read("scripts/verify-course-content-domain.mjs")), "domain verification has no broad bypass");
 check(71, !/var\s+lessons\s*=\s*\[|const\s+lessons\s*=\s*\[|let\s+lessons\s*=\s*\[/.test(legacyDomainSrc), "legacy js/content domain no longer owns independent lesson seed");
 check(72, !!domain.resolveEvidenceContext({ lessonId: "pre-a1-001", taskId: "listen_choice" }), "old evidence can resolve from taskId");
