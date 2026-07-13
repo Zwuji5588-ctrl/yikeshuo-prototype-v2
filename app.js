@@ -453,6 +453,361 @@ function goCurrentReinforcementTask() {
   }
   switchPage(task.targetPage || "lesson");
 }
+
+/* ── 今日推荐强化区：复用 PracticeEngine.getRecommendations(learningState) ──
+ * 五引擎闭环：learningState(weakChunks/pendingRescuePacks) → PracticeEngine 推荐 → 练习页展示
+ * 仅展示 PracticeEngine 结果，不在 app.js 重新写推荐逻辑
+ */
+let todayRecCurrent = null;
+let todayPracticeRecommendationViewModel = null;
+
+function buildPracticeRecommendationsViewModel() {
+  const runtimeViewModel = window.PracticeRuntimeWiring?.getPracticeRecommendationViewModel?.();
+  if (runtimeViewModel && !runtimeViewModel.fallbackUsed) return runtimeViewModel;
+
+  // Explicit display fallback for older cached runtimes; it is not a backend or AI recommendation.
+  const learningState = window.LearningState?.getLearningState?.() || {
+    pendingRescuePacks: [],
+    weakChunks: [],
+    completedRescuePacks: [],
+    lightReviews: [],
+  };
+
+  // ── 阶段状态优先推荐（A1 Stage Progression v1）──
+  // 优先级：1. 挑战失败弱点 → 2. 阻断级弱点 → 3. 到期强化 → 4. 最低能力维度 → 5. 普通弱点 → 6. 其他推荐
+  const stageRecommendation = getStageAwareRecommendation(learningState);
+
+  const recommendations = window.PracticeEngine?.getRecommendations?.(learningState) || [];
+
+  // 如果有阶段优先推荐，插入到最前面
+  let topRecommendation = stageRecommendation || recommendations[0] || null;
+  let allRecommendations = stageRecommendation
+    ? [stageRecommendation, ...recommendations]
+    : recommendations;
+
+  return {
+    source: stageRecommendation ? "stage_aware" : "display_fallback",
+    fallbackUsed: !stageRecommendation,
+    recommendations: allRecommendations,
+    topRecommendation,
+    continueTask: topRecommendation ? {
+      taskId: topRecommendation.taskId || topRecommendation.practiceId || "",
+      type: topRecommendation.type || "default",
+      actionLabel: topRecommendation.actionLabel || "",
+      canStart: true,
+    } : null,
+    pendingRescuePacks: learningState.pendingRescuePacks || [],
+    weakChunks: learningState.weakChunks || [],
+    reviewHistory: learningState.reviewHistory?.length
+      ? [...learningState.reviewHistory]
+      : [...(learningState.completedRescuePacks || []), ...(learningState.lightReviews || [])],
+    pendingTask: window.ReinforcementEngine?.getPendingTask?.() || null,
+    stageRecommendation: stageRecommendation,
+    cleanupPolicy: {
+      rescuePack: "ReinforcementEngine.resolveTask + LearningState.completeRescuePack",
+      lightReview: "ReinforcementEngine.resolveTask + LearningState.resolveWeakChunk",
+    },
+  };
+}
+
+/* ── 阶段感知推荐：根据阶段状态返回最高优先级强化任务 ── */
+function getStageAwareRecommendation(learningState) {
+  const ls = learningState || {};
+  const stageEngine = window.StageEngine;
+  if (!stageEngine) return null;
+
+  const abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
+  const stageStatus = stageEngine.deriveStageStatus?.(ls, abilityGrowth);
+
+  // 优先级 1：挑战失败后的关键弱点
+  const weakDimensions = Array.isArray(ls.challengeWeakDimensions) ? ls.challengeWeakDimensions : [];
+  if (stageStatus === "challenge_failed" && weakDimensions.length > 0) {
+    const dimLabels = {
+      vocabulary: "词汇",
+      grammar: "语法",
+      comprehension: "理解与表达"
+    };
+    const dimLabel = weakDimensions.map(d => dimLabels[d] || d).join("、");
+    return {
+      taskId: "stage_challenge_reinforcement",
+      practiceId: "stage_challenge_reinforcement",
+      type: "stage_reinforcement",
+      title: "强化挑战未通过内容",
+      actionLabel: "开始强化",
+      reason: `上次挑战未通过的维度：${dimLabel}`,
+      priority: "high",
+      source: "stage_challenge_failed",
+      weakDimensions: weakDimensions
+    };
+  }
+
+  // 优先级 2：阻断级弱点
+  const blockingWeaknesses = stageEngine.getBlockingWeaknesses?.(ls) || [];
+  if (blockingWeaknesses.length > 0) {
+    const w = blockingWeaknesses[0];
+    return {
+      taskId: `blocking_${w.type}_${w.id}`,
+      practiceId: `blocking_${w.type}_${w.id}`,
+      type: "blocking_weakness",
+      title: w.label || "关键弱点强化",
+      actionLabel: "开始强化",
+      reason: "基础能力仍影响阶段挑战",
+      priority: "high",
+      source: "blocking_weakness",
+      weakness: w
+    };
+  }
+
+  // 优先级 3：到期强化任务
+  const dueReviews = stageEngine.getDueReviews?.(ls) || [];
+  if (dueReviews.length > 0) {
+    const review = dueReviews[0];
+    return {
+      taskId: review.id,
+      practiceId: review.id,
+      type: review.type === "rescue_pack" ? "rescue_pack" : "light_review",
+      title: "到期复习",
+      actionLabel: "开始复习",
+      reason: "这个内容到了该复习的时候",
+      priority: "medium",
+      source: "due_review",
+      review: review
+    };
+  }
+
+  // 优先级 4：最低能力维度
+  const dims = abilityGrowth.dimensions || {};
+  const courseScore = dims.course?.score || 0;
+  const vocabScore = dims.vocabulary?.score || 0;
+  const grammarScore = dims.grammar?.score || 0;
+  const reinforcementScore = dims.reinforcement?.score || 0;
+  const dimRatios = [
+    { key: "course", ratio: courseScore / 500, label: "课程掌握" },
+    { key: "vocabulary", ratio: vocabScore / 180, label: "词汇掌握" },
+    { key: "grammar", ratio: grammarScore / 150, label: "语法掌握" },
+    { key: "reinforcement", ratio: reinforcementScore / 120, label: "强化稳定性" },
+  ].filter(d => isFinite(d.ratio));
+  dimRatios.sort((a, b) => a.ratio - b.ratio);
+  if (dimRatios.length > 0 && dimRatios[0].ratio < 0.6) {
+    const lowest = dimRatios[0];
+    return {
+      taskId: `dimension_${lowest.key}`,
+      practiceId: `dimension_${lowest.key}`,
+      type: "dimension_practice",
+      title: `提升${lowest.label}`,
+      actionLabel: "开始练习",
+      reason: `${lowest.label}是当前最需要提升的能力`,
+      priority: "medium",
+      source: "lowest_dimension",
+      dimension: lowest.key
+    };
+  }
+
+  // 优先级 5/6：交给 PracticeEngine 处理普通弱点
+  return null;
+}
+
+function renderTodayRecommendations() {
+  const kicker = document.getElementById("aiBuddyKicker");
+  const hint = document.getElementById("aiBuddyHint");
+  const btn = document.getElementById("aiBuddyBtn");
+  if (!hint || !btn) return;
+
+  const viewModel = buildPracticeRecommendationsViewModel();
+  const rec = viewModel.topRecommendation;
+  todayPracticeRecommendationViewModel = viewModel;
+  todayRecCurrent = rec || null;
+  btn.disabled = false;
+
+  const speakingCopy = hint.parentElement;
+  speakingCopy?.querySelector(".practice-rec-meta")?.remove();
+  if (!rec) return;
+
+  if (isListeningRecommendation(rec)) {
+    if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
+    hint.textContent = rec.reason || rec.title || "\u521a\u624d\u7684\u542c\u8fa8\u9898\u9700\u8981\u518d\u5de9\u56fa\u4e00\u6b21";
+    btn.textContent = rec.actionLabel || "\u53bb\u542c\u529b\u8bad\u7ec3";
+  } else if (rec.type === "rescue_pack") {
+    if (kicker) kicker.textContent = "继续强化";
+    hint.textContent = rec.title || "强化任务";
+    btn.textContent = "继续练习";
+  } else if (rec.type === "light_review") {
+    if (kicker) kicker.textContent = "轻复习";
+    hint.textContent = rec.title || "轻复习";
+    btn.textContent = "开始复习";
+  } else if (rec.type === "listening" || rec.targetType === "listening") {
+    if (kicker) kicker.textContent = "听辨强化";
+    hint.textContent = rec.reason || rec.title || "刚才的听辨题需要再巩固一次";
+    btn.textContent = rec.actionLabel || "去听力训练";
+  } else {
+    if (kicker) kicker.textContent = "今日发音小练习";
+    hint.textContent = "练一个重点元音";
+    btn.textContent = "开始练习";
+  }
+}
+
+/* ── 阶段完成：接入 StageEngine.getStageAdvanceResult(learningState) ──
+ * 当 Pre-A1 五课完成、mastery 足够、无弱点时，直接替换首页 hero-card 内容为阶段完成信息。
+ * canAdvance === false 时恢复 hero-card 原始内容。
+ */
+function integratePracticeInformation() {
+  const eyebrow = document.querySelector(".page-practice .speaking-eyebrow");
+  if (eyebrow) eyebrow.textContent = "今日强化推荐";
+  document.querySelector(".page-practice .practice-subtitle")?.remove();
+
+  const kicker = document.getElementById("aiBuddyKicker");
+  const hint = document.getElementById("aiBuddyHint");
+  const speakingCopy = kicker?.closest(".speaking-copy");
+  let focus = document.getElementById("practiceFocus");
+  document.getElementById("practiceTodayState")?.remove();
+  if (!focus && speakingCopy) {
+    focus = document.createElement("p");
+    focus.id = "practiceFocus";
+    focus.className = "practice-focus";
+    speakingCopy.appendChild(focus);
+  }
+  const rec = todayRecCurrent;
+  const isListeningRec = isListeningRecommendation(rec);
+  const recommendationTitle = rec?.title || "I'm... 自我介绍表达";
+  const focusText = rec?.type === "rescue_pack" ? "表达 · 发音" : "发音 · 听力";
+
+  if (kicker) kicker.textContent = "继续强化：" + recommendationTitle;
+  if (hint) {
+    hint.textContent = "";
+    hint.hidden = true;
+  }
+  if (focus) focus.textContent = "重点强化：" + focusText;
+
+  const button = document.getElementById("aiBuddyBtn");
+  if (button) {
+    button.textContent = "继续练习";
+    button.disabled = false;
+  }
+
+  if (isListeningRec) {
+    if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
+    if (focus) focus.textContent = rec?.reason || "\u91cd\u70b9\u5f3a\u5316\uff1a\u542c\u529b";
+    if (button) button.textContent = "\u53bb\u542c\u529b\u8bad\u7ec3";
+  }
+
+  const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
+  if (sectionTitles[0]) sectionTitles[0].textContent = "核心训练";
+  if (sectionTitles[1]) sectionTitles[1].textContent = "趣味训练";
+
+  document.querySelector(".page-practice .practice-rec-meta")?.remove();
+  document.querySelector(".page-practice .practice-framework-container")?.remove();
+}
+
+let stageAdvanceView = null; // null | "complete" | "placeholder"
+let stageAdvanceResult = null;
+let heroBodyOriginalHTML = null;
+
+function renderStageAdvanceCard() {
+  const learningState = window.LearningState?.getLearningState?.() || {};
+  const homeState = window.HomeLearningState?.getCurrentHomeLearningState?.() || {};
+  const result = window.StageEngine?.getStageAdvanceResult?.(learningState);
+  const heroBody = document.querySelector(".page-home .hero-card .hero-body");
+  if (!heroBody) return;
+
+  const shouldShowStageAdvance = Boolean(
+    result &&
+    result.canAdvance &&
+    homeState.currentCourse?.status === "completed_today"
+  );
+
+  if (!shouldShowStageAdvance) {
+    // 恢复原始 hero-card 内容
+    if (heroBodyOriginalHTML !== null) {
+      heroBody.innerHTML = heroBodyOriginalHTML;
+      heroBodyOriginalHTML = null;
+    }
+    heroBody.classList.remove("hero-body--stage-advance");
+    stageAdvanceView = null;
+    stageAdvanceResult = null;
+    return;
+  }
+
+  // 首次进入阶段完成：保存原始内容
+  if (heroBodyOriginalHTML === null) {
+    heroBodyOriginalHTML = heroBody.innerHTML;
+  }
+
+  stageAdvanceResult = result;
+  stageAdvanceView = "complete";
+  paintStageAdvanceCard();
+}
+
+function paintStageAdvanceCard() {
+  const heroBody = document.querySelector(".page-home .hero-card .hero-body");
+  if (!heroBody || !stageAdvanceResult) return;
+
+  let label, title, desc, btnLabel, nextView;
+  if (stageAdvanceView === "complete") {
+    label = "阶段完成";
+    title = stageAdvanceResult.title;
+    desc = stageAdvanceResult.message;
+    btnLabel = stageAdvanceResult.actionLabel || "查看下一阶段";
+    nextView = "placeholder";
+  } else if (stageAdvanceView === "placeholder" && stageAdvanceResult.nextStage) {
+    const ns = stageAdvanceResult.nextStage;
+    label = "下一阶段";
+    title = ns.stageName;
+    desc = ns.unitName + " · " + (ns.reason || "下一阶段内容即将开放");
+    btnLabel = "知道了";
+    nextView = "complete";
+  } else {
+    return;
+  }
+
+  heroBody.classList.toggle("hero-body--stage-advance", stageAdvanceView !== null);
+  heroBody.innerHTML = "";
+  const meta = document.createElement("div");
+  meta.className = "hero-meta";
+  const level = document.createElement("span");
+  level.className = "hero-meta-level";
+  level.textContent = label;
+  meta.appendChild(level);
+  const titleEl = document.createElement("h2");
+  titleEl.className = "hero-title";
+  titleEl.textContent = title;
+  const descEl = document.createElement("p");
+  descEl.className = "hero-desc";
+  descEl.textContent = desc;
+  const btn = document.createElement("button");
+  btn.className = "hero-cta";
+  btn.type = "button";
+  btn.textContent = btnLabel;
+  btn.addEventListener("click", () => {
+    stageAdvanceView = nextView;
+    paintStageAdvanceCard();
+  });
+  heroBody.append(meta, titleEl, descEl, btn);
+}
+
+function goTodayRecommendation() {
+  const rec = todayPracticeRecommendationViewModel?.topRecommendation || todayRecCurrent;
+  const continueTask = todayPracticeRecommendationViewModel?.continueTask;
+  const taskId = continueTask?.taskId || rec?.taskId || rec?.practiceId || "";
+  if (!rec) { goCurrentReinforcementTask(); return; }
+  if (isListeningRecommendation(rec)) {
+    window.currentLearningTarget = {
+      targetFeature: "listening_practice",
+      targetId: rec.targetId || rec.relatedChunkId || taskId || "listening_review",
+      source: rec.source || "weakness",
+      sourceLessonId: rec.relatedLessonId || rec.lessonId || null,
+      lessonId: rec.relatedLessonId || rec.lessonId || null
+    };
+    switchPage("listening-daily");
+    return;
+  }
+  if ((rec.type === "rescue_pack" || rec.type === "light_review") && taskId) {
+    window.MvpLearningLoop?.openMvpPractice?.(taskId);
+    return;
+  }
+  // default 或明确的展示 fallback 继续使用现有训练入口
+  goCurrentReinforcementTask();
+}
+
 function updateTrainingBadges() {
   const queue = renderReinforcementCard();
   if (queue && (!queue.empty || queue.done)) return;
@@ -539,6 +894,14 @@ function updateTrainingBadges() {
    ══════════════════════════════════════════ */
 let currentPage = "home";
 
+function isReadingDiagnosticsEnabled() {
+  const params = new URLSearchParams(window.location.search || "");
+  return params.get("readingDebug") === "1" ||
+    params.get("debugReading") === "1" ||
+    params.get("engineLinkage") === "1" ||
+    params.get("diagnostics") === "reading";
+}
+
 const pageHooks = {
   "word-practice": {
     onEnter() { wpBar?.removeAttribute("hidden"); },
@@ -579,29 +942,49 @@ const pageHooks = {
   },
   practice: {
     onEnter() {
-      const el = document.getElementById("practiceRecommend") || document.getElementById("aiBuddyHint");
-      if (!el) return;
       const weakRecommendation = getPhonemeWeakRecommendation();
       if (weakRecommendation) {
-        el.textContent = weakRecommendation.text;
         recommendedPhonemes = weakRecommendation.phonemes;
-        updateTrainingBadges();
-        return;
+      } else {
+        const texts = [
+          { phonemes: ["m", "n"] },
+          { phonemes: ["iː", "ɪ"] },
+          { phonemes: ["θ", "ð"] },
+          { phonemes: ["æ"] },
+          { phonemes: ["ʃ", "ʒ"] },
+        ];
+        const todayIdx = Math.floor(Date.now() / 86400000) % texts.length;
+        recommendedPhonemes = texts[todayIdx].phonemes;
       }
-      const texts = [
-        { phonemes: ["m", "n"], text: "先练 /m/ 和 /n/，你的自我介绍会更稳。" },
-        { phonemes: ["iː", "ɪ"], text: "区分 /iː/ 和 /ɪ/ 能让你的发音更地道。" },
-        { phonemes: ["θ", "ð"], text: "/θ/ 和 /ð/ 是中文母语者最容易混的音。" },
-        { phonemes: ["æ"], text: "/æ/ 出现在大量日常词里，值得专项练。" },
-        { phonemes: ["ʃ", "ʒ"], text: "掌握 /ʃ/ 和 /ʒ/，你的口语会自然很多。" },
-      ];
-      const todayIdx = Math.floor(Date.now() / 86400000) % texts.length;
-      const rec = texts[todayIdx];
-      el.textContent = rec.text;
-      recommendedPhonemes = rec.phonemes;
-
-      // 更新训练徽章数字
-      updateTrainingBadges();
+      try { updateTrainingBadges(); } catch {}
+      renderTodayRecommendations();
+      integratePracticeInformation();
+    },
+  },
+  reading: {
+    onEnter() {
+      try {
+        const framework = window.ReadingModuleFramework;
+        const viewModel = buildReadingViewModel();
+        const readingPage = document.querySelector(".page-reading");
+        readingPage?.querySelector(".reading-framework-container")?.remove();
+        if (isReadingDiagnosticsEnabled() && framework && typeof framework.renderReadingModuleFramework === "function" && readingPage) {
+          const container = document.createElement("div");
+          container.className = "reading-framework-container";
+          const articleListContainer = readingPage.querySelector("#articleListContainer");
+          if (articleListContainer) articleListContainer.parentNode.insertBefore(container, articleListContainer);
+          else readingPage.insertBefore(container, readingPage.firstChild.nextSibling);
+          framework.renderReadingModuleFramework(container, viewModel.frameworkState || framework.getCurrentReadingModuleFrameworkState());
+        }
+        renderReadingViewModel(viewModel);
+        if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
+      } catch (e) {
+        console.warn("Reading view model unavailable", e);
+      }
+    },
+    onLeave() {
+      document.querySelectorAll(".reading-filter-chips .chip").forEach((chip) => chip.classList.remove("active"));
+      document.querySelectorAll(".reading-filter-chips .chip")[0]?.classList.add("active");
     },
   },
   lesson: {
@@ -793,11 +1176,11 @@ const UserState = {
       if (pd && typeof pd.progress === "number") progress = pd.progress;
     } catch {}
     const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
-    const level = STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+    const level = (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
     return { level, streak, theme, themeIdx, progress, xp };
   },
 
-  /** 累加经验值（红心 → XP） */
+  /** @deprecated 旧 XP 累加，仅兼容保留。不影响能力成长值、阶段、推荐和页面进度。 */
   addXp(amount) {
     try {
       const current = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
@@ -806,14 +1189,27 @@ const UserState = {
     } catch { return 0; }
   },
 
-  /** 获取经验条数据（百分比、当前值、最大值、差距） */
+  /** 获取能力成长值数据（替代旧 XP 条） */
   getXpBarData(levelConfig) {
+    const abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || null;
+    if (abilityGrowth) {
+      return {
+        xpCurrent: abilityGrowth.score,
+        xpMax: abilityGrowth.maxScore,
+        xpPercent: abilityGrowth.progressPercent,
+        gap: abilityGrowth.remainingScore,
+        stage: abilityGrowth.stage,
+        weakestDimension: abilityGrowth.weakestDimension,
+        isAbilityGrowth: true,
+        legacyXp: parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0,
+      };
+    }
     const xp = parseInt(STORE.get(STORE.KEYS.LESSON_XP)) || 0;
     const xpMax = (levelConfig && levelConfig.profileXpMax) || 2000;
-    const xpCurrent = xp > 0 ? xp : (levelConfig && levelConfig.profileXpCurrent) || 0;
+    const xpCurrent = xp;
     const xpPercent = Math.min(Math.round((xpCurrent / xpMax) * 100), 100);
     const gap = xpMax - xpCurrent;
-    return { xpCurrent, xpMax, xpPercent, gap };
+    return { xpCurrent, xpMax, xpPercent, gap, isAbilityGrowth: false };
   },
 };
 
@@ -914,7 +1310,7 @@ function syncHomeProgress() {
     Object.values(store).forEach(w => {
       if (w.lastSeen > today) todayMins += 0.5;
     });
-    todayMins = Math.max(1, Math.round(todayMins));
+    todayMins = Math.max(0, Math.round(todayMins));
   } catch {}
   const mpMins = document.getElementById("mpMins");
   if (mpMins) mpMins.textContent = todayMins;
@@ -968,12 +1364,240 @@ function syncHomeProgress() {
   } catch {}
 
   renderHomeLearningPath(levelContentMap[getUserLevel()] || levelContentMap["Pre-A1"], UserState.build());
+
+  // 阶段完成卡片：如果 canAdvance，在 hero-card 下方插入阶段完成结果
+  renderStageAdvanceCard();
 }
 
 /* 进入首页时刷新数据 */
+function buildHomeViewModel() {
+  const runtime = window.HomeRuntimeWiring;
+  const homeStateApi = window.HomeLearningState;
+  let base = {};
+  try {
+    base = runtime?.mapHomeRuntimeToViewModel?.() || runtime?.getHomeFallbackData?.() || {};
+  } catch (e) {
+    console.warn("HomeRuntimeWiring unavailable", e);
+  }
+
+  const homeState = homeStateApi?.getCurrentHomeLearningState?.() || {};
+  const learningState = window.LearningState?.getLearningState?.() || {};
+  const userState = UserState.build();
+  const levelConfig = levelContentMap[userState.level] || levelContentMap["Pre-A1"];
+  const plan = typeof LearningPathStore !== "undefined"
+    ? LearningPathStore.build({ level: userState.level, levelConfig, state: userState })
+    : null;
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+
+  // ── 阶段状态摘要（A1 Stage Progression v1）──
+  const stageStatus = summary.stageStatusSummary || null;
+  const stageStatusType = stageStatus?.status || "learning";
+
+  const phaseStepMap = {
+    word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
+    sentence: 1, guided: 1, swap: 1, prompted: 1, key_expression: 1, understand: 1, extract: 1, multi_view: 1,
+    dialogue: 2, semi_free: 2, exchange: 2, choose_view: 2, expand_view: 2, free: 2, structure: 2, rebuttal: 2, stance: 2, impromptu: 2,
+    full: 3, natural: 3, discuss: 3, meeting: 3, debate: 3, complete: 3, long_answer: 3, deep_followup: 3,
+  };
+  const phase = STORE.get(STORE.KEYS.PHASE) || "";
+  const currentStepIndex = phaseStepMap[phase] ?? 0;
+  const stepLabels = ["建立信心", "形成表达", "真实场景", "情景确认"];
+  const course = homeState.currentCourse || {};
+  const runtimeCourse = base.continueLearningCard || {};
+  const learningResults = Object.values(learningState.lessonResults || {})
+    .filter((result) => result && ["passed", "mastered"].includes(result.status || result.completionStatus))
+    .sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || "")));
+  const recent = learningResults[0]
+    || (Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null);
+  const storedProgress = STORE.getJSON(STORE.KEYS.THEME_PROGRESS, {});
+  const isReady = course.status === "ready" && Number(homeState.today?.completedLessonCount || 0) === 0;
+  const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? summary.currentLessonProgressPercent ?? 0);
+  const todayMinutes = Number(homeState.today?.studyMinutes || summary.todayMinutes || 0);
+
+  let nextSuggestion = null;
+  try {
+    nextSuggestion = window.StageEngine?.recommendFromLearningState?.(learningState)
+      || window.StageEngine?.getNextRecommendation?.(learningState)
+      || null;
+  } catch (e) {}
+
+  // ── 根据阶段状态决定首页主动作 ──
+  let heroTitle = "";
+  let heroSubtitle = "";
+  let heroActionTarget = "lesson";
+  let heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
+  let heroActionLabel = "继续学习";
+
+  if (stageStatus) {
+    switch (stageStatusType) {
+      case "learning":
+        heroTitle = nextSuggestion?.type === "next_lesson"
+          ? (nextSuggestion.title || course.lessonTitle)
+          : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
+        heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
+        heroActionTarget = "lesson";
+        heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
+        heroActionLabel = stageStatus.primaryActionLabel || "继续下一课";
+        break;
+      case "challenge_ready":
+        if (stageStatus.challengeRecommended) {
+          heroTitle = "Pre-A1 阶段挑战已准备好";
+        } else {
+          heroTitle = "Pre-A1 阶段挑战已开放";
+        }
+        heroSubtitle = stageStatus.statusMessage || "约 5–8 分钟";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "开始 Pre-A1 阶段挑战";
+        break;
+      case "challenge_in_progress":
+        heroTitle = "继续 Pre-A1 阶段挑战";
+        heroSubtitle = stageStatus.statusMessage || "继续挑战";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "继续阶段挑战";
+        break;
+      case "challenge_failed":
+        heroTitle = "上次挑战未通过";
+        heroSubtitle = stageStatus.statusMessage || "你可以重新挑战或先强化";
+        heroActionTarget = "stage_challenge";
+        heroActionLabel = stageStatus.primaryActionLabel || "重新挑战";
+        break;
+      case "challenge_passed":
+        heroTitle = "挑战已通过";
+        heroSubtitle = stageStatus.statusMessage || "准备进入 A1";
+        heroActionTarget = "advance_stage";
+        heroActionLabel = stageStatus.primaryActionLabel || "进入 A1";
+        break;
+      case "advanced":
+        if (stageStatus.hasNextStageContent) {
+          heroTitle = "A1 已解锁";
+          heroSubtitle = "开始 A1 第一课";
+          heroActionTarget = "lesson";
+          heroActionLabel = "开始 A1 第一课";
+        } else {
+          heroTitle = "A1 已解锁";
+          heroSubtitle = stageStatus.statusMessage || "A1 正式课程内容尚未接入当前原型";
+          heroActionTarget = "a1_summary";
+          heroActionLabel = stageStatus.primaryActionLabel || "查看 Pre-A1 成长总结";
+        }
+        break;
+    }
+  } else {
+    // 降级：无阶段状态时使用原有逻辑
+    heroTitle = nextSuggestion?.type === "next_lesson"
+      ? (nextSuggestion.title || course.lessonTitle)
+      : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
+    heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
+    heroActionTarget = ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson";
+    heroActionLabel = "继续学习";
+  }
+
+  return {
+    ...base,
+    greeting: (() => { const hour = new Date().getHours(); return hour >= 5 && hour < 12 ? "\u65e9\u4e0a\u597d" : hour >= 12 && hour < 18 ? "\u4e0b\u5348\u597d" : "\u665a\u4e0a\u597d"; })(),
+    displayName: (STORE.getJSON("yks_user_profile", {}) || {}).nickname || "\u53ef\u53ef",
+    subtitle: todayMinutes > 0 ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程` : "今天又是进步的一天",
+    today: {
+      minutes: todayMinutes,
+      streakDays: summary.streakDays || getStreak() || Number(base.progressSnapshot?.streakDays || 0),
+      vocabularyCount: summary.vocabularyLearnedCount || Object.keys(STORE.getJSON(STORE.KEYS.WORDS, {})).length,
+      xp: summary.xp || Number(homeState.today?.xp || userState.xp || 0),
+    },
+    continueLearningCard: {
+      ...runtimeCourse,
+      title: heroTitle,
+      subtitle: heroSubtitle,
+      courseId: heroCourseId,
+      actionTarget: heroActionTarget,
+      actionLabel: heroActionLabel,
+      canStart: true,
+      progress,
+      progressLabel: `今日进度 ${progress}%`,
+      levelLabel: levelConfig.heroLevel,
+      dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
+    },
+    stageStatus: stageStatus,
+    currentStep: { index: currentStepIndex, label: stepLabels[currentStepIndex], labels: stepLabels },
+    recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
+    nextSuggestion,
+    learningStateSummary: {
+      completedLessons: summary.courseCompletedCount || (Array.isArray(learningState.completedLessons) ? learningState.completedLessons.length : 0),
+      weakChunkCount: summary.weakChunks ? summary.weakChunks.length : (Array.isArray(learningState.weakChunks) ? learningState.weakChunks.length : 0),
+      pendingRescuePackCount: summary.pendingRescuePacks ? summary.pendingRescuePacks.length : 0,
+      reviewHistoryCount: summary.reviewHistoryCount || 0,
+    },
+  };
+}
+
+function renderHomeViewModel(viewModel) {
+  if (!viewModel) return;
+  const setText = (id, value) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  };
+
+  setText("greeting", viewModel.greeting);
+  setText("homeLearningSubtitle", viewModel.subtitle);
+  setText("heroLevel", viewModel.continueLearningCard.levelLabel);
+  setText("heroDay", viewModel.continueLearningCard.dayLabel);
+  // 根据阶段状态调整 hero 标题前缀
+  const stageStatus = viewModel.stageStatus;
+  const heroTitlePrefix = stageStatus
+    ? (["learning", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"].includes(stageStatus.status) && stageStatus.status !== "learning"
+      ? "" : "今日课程：")
+    : "今日课程：";
+  setText("heroTitle", heroTitlePrefix + viewModel.continueLearningCard.title);
+  setText("heroDesc", viewModel.continueLearningCard.subtitle);
+  setText("heroCurrentStep", "当前步骤：" + viewModel.currentStep.label);
+  setText("heroProgressText", viewModel.continueLearningCard.progressLabel);
+  setText("mpStreak", viewModel.today.streakDays);
+  setText("mpWords", viewModel.today.vocabularyCount);
+  setText("mpMins", viewModel.today.minutes);
+
+  const progress = document.getElementById("heroProgressFill");
+  if (progress) progress.style.width = viewModel.continueLearningCard.progress + "%";
+  progress?.closest(".hero-progress")?.setAttribute("aria-label", viewModel.continueLearningCard.progressLabel);
+
+  const recentText = document.getElementById("heroRecentLesson");
+  if (recentText) {
+    recentText.textContent = viewModel.recentLearning ? "最近完成：" + viewModel.recentLearning.title : "";
+    recentText.hidden = !viewModel.recentLearning;
+  }
+
+  const heroCta = document.querySelector(".hero-cta");
+  if (heroCta) {
+    heroCta.dataset.target = viewModel.continueLearningCard.actionTarget || "lesson";
+    heroCta.dataset.lessonSession = viewModel.continueLearningCard.courseId || "pre-a1-001";
+    // 更新 CTA 按钮文案
+    if (viewModel.continueLearningCard.actionLabel) {
+      const ctaLabel = heroCta.querySelector(".hero-cta-label, .cta-label, .btn-text");
+      if (ctaLabel) {
+        ctaLabel.textContent = viewModel.continueLearningCard.actionLabel;
+      } else {
+        heroCta.textContent = viewModel.continueLearningCard.actionLabel;
+      }
+    }
+  }
+
+  viewModel.currentStep.labels.forEach((label, index) => {
+    const step = document.getElementById("homeStep" + (index + 1));
+    if (!step) return;
+    const text = step.querySelector(".sf-step-label");
+    if (text) text.textContent = label;
+    step.classList.toggle("sf-step-done", index < viewModel.currentStep.index);
+    step.classList.toggle("sf-step-current", index === viewModel.currentStep.index);
+  });
+
+  document.getElementById("homeLearningStatePanel")?.remove();
+}
+
+function integrateHomeLearningInformation() {
+  renderHomeViewModel(buildHomeViewModel());
+}
+
 pageHooks.home = {
   onEnter() {
     syncHomeProgress();
+    integrateHomeLearningInformation();
   },
   onLeave() {
     // 清理首页的状态
@@ -1025,13 +1649,25 @@ function syncProfileStats() {
    成长记录统一模块
    ══════════════════════════════════════════ */
 
-/* 模拟数据生成 */
-const growthData = {
-  pronunciation: { week: [62,68,71,65,74,78,76], month: [58,62,55,60,64,68,65,70,71,66,69,74,72,76,78,75,79,82,78,80,83,79,81,84,82,85,87,84,86,88], all: [52,55,50,58,54,60,56,62,59,65,63,68,64,70,67,72,69,74,71,76,73,78,75,79,77,81,79,82,80,83,82,85,84,87,86,88] },
-  fluency:    { week: [55,58,61,60,65,69,70], month: [50,53,49,55,58,60,59,63,65,62,66,68,65,70,72,69,73,75,72,76,78,74,77,79,76,80,82,78,81,83], all: [45,48,44,50,47,53,49,55,52,58,55,60,57,62,60,65,63,67,65,70,68,72,70,74,73,77,75,79,78,81,80,83,82,85,84,86] },
-  duration:   { week: [3,5,4,6,8,7,9], month: [2,3,2,4,3,5,4,5,6,5,7,6,7,8,7,8,9,8,9,10,9,10,11,10,11,12,11,12,13,12], all: [1,2,1,3,2,3,2,4,3,4,3,5,4,5,4,6,5,6,5,7,6,7,6,8,7,9,8,10,9,10,9,11,10,12,11,13] },
-  vocabulary: { week: [12,16,18,22,20,24,26], month: [10,13,11,15,14,18,16,20,22,19,21,23,20,24,26,23,25,27,24,28,30,26,29,31,28,32,34,30,33,35], all: [5,8,6,10,8,12,10,14,12,16,14,18,16,20,18,22,20,24,22,26,24,28,26,30,28,32,30,34,33,35,32,36,34,38,36,40] }
-};
+/* 从真实数据获取成长曲线 */
+function getGrowthChartData(metric, range) {
+  const series = window.RuntimeProgressSummary?.buildProgressSummary?.()?.growthSeries?.[metric] || [];
+  if (!series || !series.length) return [];
+
+  var result = [];
+  var today = new Date();
+  var maxPoints = range === "week" ? 7 : (range === "month" ? 30 : 36);
+  var startDay = maxPoints - 1;
+
+  for (var i = startDay; i >= 0; i--) {
+    var expectedDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    var dateStr = expectedDate.toISOString().slice(0, 10);
+    var point = series.find(function (p) { return p.date === dateStr; });
+    result.push(point ? point.value : 0);
+  }
+
+  return result;
+}
 
 const growthLabels = {
   week: ['一','二','三','四','五','六','日'],
@@ -1046,10 +1682,10 @@ const growthLabels = {
 })();
 
 function renderGrowthChart(metric, range, prefix) {
-  const data = growthData[metric]?.[range] || [];
+  const data = getGrowthChartData(metric, range);
   const labels = growthLabels[range] || [];
   const W = 320, H = 100, padX = 16, padY = 14;
-  const maxV = Math.max(...data, 1);
+  const maxV = (data && data.length) ? Math.max(...data.filter(function(v) { return v > 0; }), 1) : 1;
   const minV = Math.min(...data, maxV);
   const rangeV = maxV - minV || 1;
   
@@ -1059,8 +1695,8 @@ function renderGrowthChart(metric, range, prefix) {
     return { x, y, v };
   });
   
-  const lineD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ');
-  const areaD = lineD + ' L' + points[points.length - 1].x.toFixed(1) + ' ' + (H - padY) + ' L' + points[0].x.toFixed(1) + ' ' + (H - padY) + ' Z';
+  const lineD = points.length > 0 ? points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ') : '';
+  const areaD = points.length > 0 ? lineD + ' L' + points[points.length - 1].x.toFixed(1) + ' ' + (H - padY) + ' L' + points[0].x.toFixed(1) + ' ' + (H - padY) + ' Z' : '';
   
   const lineEl = document.getElementById(prefix + 'Line');
   const areaEl = document.getElementById(prefix + 'Area');
@@ -1296,11 +1932,160 @@ function closeGrowthDetail() {
 }
 
 /* 进入我的页时刷新数据 */
+function buildProfileViewModel() {
+  const runtime = window.ProfileRuntimeWiring;
+  const growthSummary = window.ProfileGrowthSummary;
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  let base = {};
+  try {
+    base = runtime?.mapProfileRuntimeToViewModel?.() || runtime?.getProfileFallbackData?.() || {};
+  } catch (e) {
+    console.warn("ProfileRuntimeWiring unavailable", e);
+  }
+
+  let growthState = null;
+  try {
+    growthState = growthSummary?.createProfileGrowthSnapshot?.({
+      state: growthSummary.getCurrentProfileGrowthSummaryState?.(),
+      homeState: window.HomeLearningState?.getCurrentHomeLearningState?.() || null,
+      practiceSummary: window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null,
+      readingSummary: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
+      learningState: window.LearningState?.getLearningState?.() || null,
+    }) || null;
+    if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
+  } catch (e) {
+    console.warn("ProfileGrowthSummary unavailable", e);
+  }
+
+  if (growthState && typeof summary.streakDays === "number") {
+    growthState.streak.currentDays = summary.streakDays;
+    growthState.streak.bestDays = Math.max(growthState.streak.bestDays, summary.streakDays);
+  }
+
+  const level = summary.currentLevel || getUserLevel();
+  const levelConfig = levelContentMap[level] || levelContentMap["Pre-A1"];
+  const savedProfile = STORE.getJSON("yks_user_profile", {}) || {};
+  const displayName = savedProfile.nickname || document.getElementById("profileUsername")?.textContent?.trim() || base.profileHeader?.displayName || "可可";
+  const streakDays = Math.max(summary.streakDays || getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
+  const xp = UserState.getXpBarData(levelConfig);
+  if (!xp.isAbilityGrowth) {
+    const learningXp = summary.xp || Number(growthState?.growthStats?.totalMockXp || 0);
+    if (learningXp > xp.xpCurrent) {
+      xp.xpCurrent = learningXp;
+      xp.xpPercent = Math.min(Math.round((learningXp / xp.xpMax) * 100), 100);
+      xp.gap = Math.max(0, xp.xpMax - learningXp);
+    }
+  }
+
+  let membershipDisplay = { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
+  if (typeof Membership !== "undefined" && Membership.isMember()) {
+    const remainingDays = Membership.getRemainingDays();
+    const source = Membership.getSource();
+    if (source === "trial" || remainingDays <= 30) {
+      membershipDisplay = { planClass: "trial", title: "👑 试用中", subtitle: `剩余 ${remainingDays} 天` };
+    } else if (remainingDays <= 365) {
+      const expireDate = Membership.getStatus().expireDate;
+      const date = expireDate ? new Date(expireDate) : null;
+      const formatted = date && !Number.isNaN(date.getTime()) ? `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}` : "";
+      membershipDisplay = { planClass: "yearly", title: "👑 年度会员", subtitle: formatted ? `有效期至 ${formatted}` : `剩余 ${remainingDays} 天` };
+    } else {
+      membershipDisplay = { planClass: "lifetime", title: "👑 终身会员", subtitle: "已解锁全部学习权益" };
+    }
+  } else if (typeof InviteService !== "undefined") {
+    const invitedCount = Number(InviteService.getRecords?.().invitedCount || 0);
+    if (invitedCount > 0) membershipDisplay.subtitle = `已邀请 ${invitedCount} 位好友`;
+  }
+
+  const linkageActivityStats = window.LearningContextLinker?.getActivityStats?.() || {};
+
+  if (growthState && Array.isArray(summary.badgeProgressList)) {
+    const badgeMap = {};
+    summary.badgeProgressList.forEach(function(b) { badgeMap[b.id] = b; });
+    if (Array.isArray(growthState.badges)) {
+      growthState.badges = growthState.badges.map(function(badge) {
+        var realBadge = badgeMap[badge.id];
+        if (realBadge) {
+          badge.progress = realBadge.progress;
+          badge.status = realBadge.status;
+        }
+        return badge;
+      });
+    }
+  }
+
+  return {
+    ...base,
+    profileHeader: { ...(base.profileHeader || {}), displayName, level },
+    streakSummary: { ...(base.streakSummary || {}), streakDays },
+    growthState,
+    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + (summary.currentLevel || getUserLevel()), nextLevel: levelConfig.profileNextLevel, ...xp },
+    membershipDisplay,
+    linkageActivityStats,
+    linkageBadgeProgress: summary.badgeProgressList || {},
+    displayFallback: !base.runtimeAvailable,
+    summary,
+  };
+}
+
+function renderProfileViewModel(viewModel) {
+  if (!viewModel) return;
+  const setText = (selector, value) => {
+    const node = document.querySelector(selector);
+    if (node) node.textContent = value;
+  };
+  setText("#profileUsername", viewModel.profileHeader.displayName);
+  setText("#profileBadge", viewModel.levelDisplay.badge);
+  setText(".profile-badges span:last-child", `连续 ${viewModel.streakSummary.streakDays} 天`);
+  setText("#cefrCurrentLabel", viewModel.levelDisplay.label);
+  const xpBar = document.getElementById("profileXpBar");
+  const xpLine = document.getElementById("profileXpLine");
+  const nextLevel = document.getElementById("profileNextLevel");
+  if (xpBar) xpBar.style.width = viewModel.levelDisplay.xpPercent + "%";
+  if (xpLine) xpLine.setAttribute("aria-label", `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
+  if (nextLevel) {
+    if (viewModel.levelDisplay.isAbilityGrowth) {
+      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}（基于近期学习表现生成的参考）`;
+    } else {
+      /* legacy fallback：abilityGrowth 不可用时仍使用能力成长值文案，不展示旧"经验值"措辞 */
+      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`;
+    }
+  }
+  const memberCard = document.querySelector(".member-center-card");
+  if (memberCard) {
+    memberCard.classList.remove("free", "trial", "yearly", "lifetime");
+    memberCard.classList.add(viewModel.membershipDisplay.planClass);
+  }
+  setText("#memberStatus", viewModel.membershipDisplay.title);
+  setText("#memberSubtitle", viewModel.membershipDisplay.subtitle);
+}
+
 pageHooks.profile = {
   onEnter() {
     syncProfileStats();
     syncGrowthRecord();
     loadUserAvatar();
+    try {
+      const growthSummary = window.ProfileGrowthSummary;
+      if (growthSummary && typeof growthSummary.renderProfileGrowthSummary === "function") {
+        const profilePage = document.querySelector(".page-profile");
+        let container = document.getElementById("profileGrowthSummaryPanel");
+        if (!container && profilePage) {
+          container = document.createElement("div");
+          container.id = "profileGrowthSummaryPanel";
+          container.className = "profile-growth-container";
+          const memberCard = profilePage.querySelector(".member-center-card");
+          if (memberCard && memberCard.parentNode) memberCard.parentNode.insertBefore(container, memberCard.nextSibling);
+          else profilePage.insertBefore(container, profilePage.firstChild);
+        }
+
+        const viewModel = buildProfileViewModel();
+        renderProfileViewModel(viewModel);
+        if (container && viewModel.growthState) growthSummary.renderProfileGrowthSummary(container, viewModel.growthState);
+      }
+    } catch (e) {
+      console.warn("ProfileGrowthSummary unavailable", e);
+    }
+    document.getElementById("vocabularyReviewPanel")?.remove();
   },
 };
 
@@ -2109,6 +2894,19 @@ const LISTENING_SENTENCES = [
   "Is it far from here?",
   "No, it's about five minutes' walk."
 ];
+
+function getLinkedListeningSentences() {
+  const target = window.currentLearningTarget;
+  const fromTarget = Array.isArray(target?.sentences)
+    ? target.sentences.map((item) => item.text || item.sentence || item).filter(Boolean)
+    : [];
+  if (fromTarget.length) return fromTarget;
+  const context = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  const fromCourse = Array.isArray(context?.currentCourseSentences)
+    ? context.currentCourseSentences.map((item) => item.text || item.sentence || item).filter(Boolean)
+    : [];
+  return fromCourse.length ? fromCourse : LISTENING_SENTENCES;
+}
 let listeningPracticePlayToken = 0;
 let listeningPracticeTimers = [];
 
@@ -2157,9 +2955,9 @@ function lpShowDone() {
   });
 }
 
-/* 今日强化卡片：智能跳转到对应练习 */
+/* 今日推荐强化卡片：由 PracticeEngine 驱动，点击进入对应 rescue_pack / light_review / 默认练习 */
 document.getElementById("aiBuddyBtn")?.addEventListener("click", () => {
-  goCurrentReinforcementTask();
+  goTodayRecommendation();
 });
 
 /* ══════════════════════════════════════════
@@ -2178,7 +2976,7 @@ pageHooks["ai-buddy"] = {
       const streakDays = streakData.days || 0;
       const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
       const mastered = wpProgress.mastered || 0;
-      const level = STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+      const level = (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
       const levelMap = { "Pre-A1":"新手","A1":"学徒","A2":"口语者","B1":"交流者","B2":"精通者" };
       document.getElementById("abStatusStreak").textContent = `连续 ${streakDays} 天`;
       document.getElementById("abStatusLevel").textContent = levelMap[level] || level;
@@ -2358,11 +3156,12 @@ pageHooks["listening-practice"] = {
 
       const playNext = () => {
         if (playToken !== listeningPracticePlayToken) return;
-        if (i >= LISTENING_SENTENCES.length) {
+        const linkedSentences = getLinkedListeningSentences();
+        if (i >= linkedSentences.length) {
           finish();
           return;
         }
-        const u = new SpeechSynthesisUtterance(LISTENING_SENTENCES[i]);
+        const u = new SpeechSynthesisUtterance(linkedSentences[i]);
         u.lang = getSettingsAccent() === "us" ? "en-US" : "en-GB";
         u.rate = 0.8;
         u.onend = () => {
@@ -2439,6 +3238,19 @@ pageHooks["listening-practice"] = {
     if (finishBtn) {
       finishBtn.onclick = () => {
         stopListeningPracticePlayback({ resetUi: true });
+        window.LearningContextLinker?.recordActivity?.("listening_practice", {
+          targetFeature: "listening_practice",
+          targetId: window.currentLearningTarget?.targetId || "current_listening",
+          sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
+        });
+        window.LearningContextLinker?.recordActivity?.("practice_completed", {
+          targetFeature: "listening_practice",
+          targetId: window.currentLearningTarget?.targetId || "current_listening",
+          sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
+        });
+        if (window.currentLearningTarget?.source === "weakness" && window.currentLearningTarget?.targetId) {
+          window.LearningState?.resolveWeakChunk?.(window.currentLearningTarget.targetId);
+        }
         switchPage("listening-daily");
       };
     }
@@ -2452,6 +3264,8 @@ pageHooks["listening-practice"] = {
    每日挑战页数据同步
    ══════════════════════════════════════════ */
 function syncDailyChallenge() {
+  const challengeContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  window.currentDailyChallengeContext = window.LearningContextLinker?.getFunTrainingPlan?.(challengeContext)?.dailyChallenge || null;
   /* 本周挑战记录 */
   let challengeData = { week: [false, false, false, false, false, false, false], history: [] };
   try {
@@ -3078,6 +3892,7 @@ function getCurrentGrammarCat() {
 function getSortedGrammarQuestions(mode) {
   const all = grammarQuestions[mode] || [];
   const selectedCat = getCurrentGrammarCat();
+  const runtimeTarget = window.currentLearningTarget;
   
   /* 将薄弱语法点名称转为分类值集合 */
   const weakCats = new Set();
@@ -3095,6 +3910,13 @@ function getSortedGrammarQuestions(mode) {
     filtered = all.filter(q => q.tag === targetTag);
     /* 如果该分类题目不足，补充其他题目 */
     if (filtered.length === 0) filtered = all;
+  }
+
+  /* A typed error-book target must repair that pattern, not reopen an
+     unrelated first question in the generic grammar page. */
+  if (runtimeTarget?.targetFeature === "grammar_practice" && runtimeTarget.targetId === "simple_past") {
+    const pastOnly = filtered.filter((q) => /yesterday|went|past|played/i.test([q.question, q.example, q.hint].filter(Boolean).join(" ")));
+    if (pastOnly.length) filtered = pastOnly;
   }
   
   /* 薄弱点题目优先排序 */
@@ -3217,12 +4039,21 @@ function showGrammarFeedback(isCorrect, question) {
 /* 语法训练答题记录：委托给 GrammarStore */
 function saveGrammarResult(isCorrect, category) {
   GrammarStore.recordResult(isCorrect, category);
+  if (isCorrect) {
+    window.LearningContextLinker?.recordActivity?.("practice_completed", {
+      targetFeature: "grammar_practice",
+      targetId: window.currentLearningTarget?.targetId || category || "sentence_pattern_repair",
+      sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
+    });
+  }
 }
 
 /* ══════════════════════════════════════════
    单词消消乐页数据同步
    ══════════════════════════════════════════ */
 function syncWordMatch() {
+  const wordMatchContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  window.currentWordMatchContext = window.LearningContextLinker?.getFunTrainingPlan?.(wordMatchContext)?.wordMatch || null;
   /* 单词主题选择 */
   let matchData = { theme: "course", mastered: 0 };
   try {
@@ -3470,6 +4301,8 @@ const finishOnboarding = () => {
   STORE.set(STORE.KEYS.ONBOARDING_COMPLETE, "true");
   STORE.set(STORE.KEYS.LOGIN_STATE, "true");
   STORE.set(STORE.KEYS.USER_LEVEL, quizResultLevel);
+  /* 同步到 LearningState.currentCefrStage（阶段唯一事实来源） */
+  try { window.LearningState?.setCurrentCefrStage?.(quizResultLevel); } catch (e) {}
   applyUserLevel(quizResultLevel);
   onboarding?.classList.add("hidden");
   screen?.classList.remove("onboarding-open");
@@ -4437,7 +5270,7 @@ const levelContentMap = {
 };
 
 const getUserLevel = () => {
-  return STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
+  return (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
 };
 
 const applyUserLevel = (level) => {
@@ -4496,11 +5329,9 @@ const applyUserLevel = (level) => {
 
   renderHomeLearningPath(c, state);
 
-  /* ── 个人页等级标签 ── */
-  const profileLabel = document.querySelector(".level-current-label");
-  if (profileLabel) profileLabel.textContent = c.profileLevelLabel;
-
-  /* ── 个人页 CEFR 阶梯 ── */
+  /* ── 个人页 CEFR 阶梯样式（仅阶段视觉标记，不渲染能力成长值） ── */
+  /* 个人页能力成长值、等级标签、徽章、进度条统一由 renderProfileViewModel() 渲染，
+     此处不再写入，避免与 renderProfileViewModel 产生顺序覆盖依赖。 */
   const ladder = document.getElementById("levelLadder");
   const labels = document.getElementById("levelLabels");
   const cefrOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
@@ -4517,26 +5348,6 @@ const applyUserLevel = (level) => {
     labels.querySelectorAll("span").forEach((span) => {
       span.classList.toggle("active", span.dataset.cefr === level);
     });
-  }
-
-  /* ── 个人页顶部卡片 ── */
-  const badge = document.getElementById("profileBadge");
-  const xpBar = document.getElementById("profileXpBar");
-  const xpLine = document.getElementById("profileXpLine");
-  const nextLevel = document.getElementById("profileNextLevel");
-
-  if (badge) badge.textContent = c.profileBadge;
-
-  /* 联动红心数据到经验条：统一通过 UserState 获取 */
-  const xpData = UserState.getXpBarData(c);
-  if (xpBar) xpBar.style.width = xpData.xpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", "经验值 " + xpData.xpCurrent + "/" + xpData.xpMax);
-  if (nextLevel) {
-    if (c.profileNextLevel) {
-      nextLevel.textContent = xpData.gap > 0 ? "还差 " + xpData.gap + " 经验值升到" + c.profileNextLevel : "已达最高等级，保持练习！";
-    } else {
-      nextLevel.textContent = "已达最高等级，保持练习！";
-    }
   }
 };
 
@@ -4568,9 +5379,8 @@ if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
   applyUserLevel(getUserLevel());
 }
 
-if (initialPage && document.querySelector(`[data-page="${initialPage}"]`)) {
-  setTimeout(() => switchPage(initialPage, { silent: true }), 0);
-}
+const initialTarget = initialPage && document.querySelector(`[data-page="${initialPage}"]`) ? initialPage : "home";
+switchPage(initialTarget, { silent: true });
 
 /* Ensure hash is set so history.back() always lands on a known page */
 if (!window.location.hash) {
@@ -5226,7 +6036,100 @@ scenarioList?.addEventListener("click", (e) => {
 });
 
 /* ── 继续阅读卡片：记住最近阅读的文章 ── */
-const lastReadArticle = { title: "A cup of coffee, please", progress: 42 };
+const lastReadArticle = { title: "", progress: 0 };
+
+function buildReadingViewModel() {
+  const runtime = window.ReadingRuntimeWiring;
+  let viewModel = runtime?.getReadingPageViewModel?.(READER_ARTICLES) || null;
+  if (!viewModel) {
+    viewModel = {
+      pageName: "reading",
+      source: "display_fallback",
+      fallbackUsed: true,
+      frameworkState: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
+      categories: [],
+      levels: [],
+      articleCards: READER_ARTICLES.map((item, index) => ({
+        ...item,
+        description: item.desc,
+        category: item.cat,
+        categoryLabel: item.sub,
+        vocabulary: item.vocab || [],
+        isRead: !!item.read,
+        isFavorite: false,
+        progress: 0,
+        detailTarget: "reader",
+        source: "display_fallback",
+        originalIndex: index,
+      })),
+      dictionaryBoundary: { longPressEnabled: true, source: "mock_dictionary_fallback", realDictionaryApiConnected: false },
+    };
+  }
+
+  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const knownWords = new Set(Object.keys(wordStore).map((word) => word.toLowerCase()));
+  const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
+  const storedFavorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+  const favoriteKeys = new Set(storedFavorites.filter((item) => item.category === "article").flatMap((item) => [item.term, item.source, item.articleId]).filter(Boolean));
+
+  viewModel.articleCards = (viewModel.articleCards || []).map((item, index) => {
+    const vocabulary = item.vocabulary || item.vocab || [];
+    const progress = Number(storedProgress[item.title] ?? item.progress ?? 0);
+    return {
+      ...item,
+      description: item.description || item.desc || "",
+      category: item.category || item.cat || "all",
+      categoryLabel: item.categoryLabel || item.sub || "",
+      vocabulary,
+      newWordCount: vocabulary.filter((word) => !knownWords.has(String(word).toLowerCase())).length,
+      readMinutes: calcReadingTime(item.wordCount || 0),
+      progress,
+      isRead: !!item.isRead || !!item.read || progress >= 100,
+      isFavorite: !!item.isFavorite || favoriteKeys.has(item.id) || favoriteKeys.has(item.title),
+      detailTarget: "reader",
+      originalIndex: Number(item.originalIndex ?? index),
+    };
+  });
+
+  const inProgress = viewModel.articleCards.find((item) => item.progress > 0 && item.progress < 100);
+  viewModel.continueReading = inProgress || viewModel.continueReading || viewModel.articleCards[0] || null;
+  if (viewModel.continueReading && storedProgress[viewModel.continueReading.title] != null) {
+    viewModel.continueReading.progress = Number(storedProgress[viewModel.continueReading.title]);
+  }
+  const readingRuntime = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  viewModel.summary = {
+    progressPercent: Number(readingRuntime.todayReadingProgressPercent || 0),
+    newWordCount: Number(readingRuntime.todayNewWords || 0),
+    readingMinutes: Number(readingRuntime.readingMinutes || 0),
+    favoriteCount: viewModel.articleCards.filter((item) => item.isFavorite).length,
+  };
+  return viewModel;
+}
+
+function renderReadingViewModel(viewModel) {
+  if (!viewModel) return;
+  const container = getArticleList();
+  if (container) {
+    renderArticleCards(container, viewModel.articleCards);
+    articleList = container;
+    const visibleCount = container.querySelectorAll(".article-card:not([hidden])").length;
+    document.querySelector(".reading-empty")?.toggleAttribute("hidden", visibleCount > 0);
+  }
+  const continueItem = viewModel.continueReading;
+  const title = document.querySelector(".continue-reading .cr-body h2");
+  const progress = document.querySelector(".continue-reading .cr-progress");
+  if (title && continueItem) title.textContent = continueItem.title;
+  if (progress && continueItem) progress.textContent = `读到 ${Number(continueItem.progress || 0)}%`;
+
+  const progressStat = document.getElementById("readingStatProgress");
+  const newWordsStat = document.getElementById("readingStatNewWords");
+  const timeStat = document.getElementById("readingStatTime");
+  if (progressStat) progressStat.textContent = viewModel.summary.progressPercent + "%";
+  if (newWordsStat) newWordsStat.textContent = viewModel.summary.newWordCount;
+  if (timeStat) timeStat.textContent = viewModel.summary.readingMinutes + "m";
+}
+
+
 
 const updateContinueReading = () => {
   const titleEl = document.querySelector(".continue-reading .cr-body h2");
@@ -5237,14 +6140,10 @@ const updateContinueReading = () => {
 
 /* 更新阅读统计面板（进度、新词、预计时长） */
 function updateReadingStats() {
-  const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
-  const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
-  const totalArticles = READER_ARTICLES.length;
-  const readCount = READER_ARTICLES.filter(a => a.read).length;
-  const progress = totalArticles > 0 ? Math.round((readCount / totalArticles) * 100) : 0;
-  const totalNewWords = READER_ARTICLES.reduce((sum, a) =>
-    sum + a.vocab.filter(w => !knownWords.has(w.toLowerCase())).length, 0);
-  const totalTime = READER_ARTICLES.reduce((sum, a) => sum + calcReadingTime(a.wordCount), 0);
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  const progress = summary.todayReadingProgressPercent || 0;
+  const totalNewWords = summary.todayNewWords || 0;
+  const totalTime = summary.readingMinutes || 0;
 
   const progressEl = document.getElementById("readingStatProgress");
   const newWordsEl = document.getElementById("readingStatNewWords");
@@ -5259,11 +6158,13 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
   const card = e.target.closest(".article-card");
   if (!card) return;
   const articleId = card.dataset.articleId || "";
+  window.LearningContextLinker?.recordActivity?.("article_read", { articleId });
   const articleIdx = parseInt(card.dataset.articleIndex || "0", 10);
   const h2 = card.querySelector("h2");
   if (h2) {
     lastReadArticle.title = h2.textContent;
-    lastReadArticle.progress = Math.floor(Math.random() * 61) + 20;
+    const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
+    lastReadArticle.progress = Number(storedProgress[h2.textContent] || 0);
     // 按 articleId 匹配，fallback 到 index
     const chIdx = readerChapters.findIndex(c => c.id === articleId);
     const idx = chIdx >= 0 ? chIdx : articleIdx;
@@ -5294,26 +6195,6 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
     }
   }
 });
-
-/* 进入阅读列表页时刷新 */
-pageHooks.reading = {
-  onEnter() {
-    // 动态渲染文章卡片（生词数、阅读时间均从真实数据计算）
-    const container = getArticleList();
-    if (container) {
-      renderArticleCards(container);
-      articleList = container;
-    }
-    updateReadingStats();
-    updateContinueReading();
-    if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
-  },
-  onLeave() {
-    // 清理阅读列表页的状态
-    document.querySelectorAll(".reading-filter-chips .chip").forEach(c => c.classList.remove("active"));
-    document.querySelectorAll(".reading-filter-chips .chip")[0]?.classList.add("active");
-  },
-};
 
 /* 阅读进度条 + 点击显隐顶部/底部栏 */
 const readerPage = document.querySelector(".page-reader");
@@ -5570,7 +6451,7 @@ const READER_ARTICLES = [
   { id:"article_003", title:"Where is the station?",    desc:"用简单句问路，理解方向词和地点表达。",         level:"A1", cat:"travel",   cover:"street",  sub:"旅行",  vocab:["station","confused","traffic","officer","straight","ahead","direction"], wordCount:110, read:false },
   { id:"article_004", title:"At the airport",           desc:"在机场办理登机、托运行李，听懂广播通知。",     level:"A2", cat:"travel",   cover:"cafe",    sub:"旅行",  vocab:["airport","checkin","luggage","boarding","departure","passport","security","terminal","counter","announcement"], wordCount:200, read:false },
   { id:"article_005", title:"A small dinner",           desc:"邀请朋友来家里吃饭，聊食材、做法和口味。",     level:"A1", cat:"food",     cover:"home",    sub:"美食",  vocab:["dinner","invite","recipe","ingredient","taste","delicious","flavor","prepare"], wordCount:150, read:false },
-  { id:"article_006", title:"Ordering at a restaurant", desc:"在西餐厅看菜单、点前菜主菜、礼貌地提需求。",   level:"A2", cat:"food",     cover:"street",  sub:"美食",  vocab:["restaurant","menu","appetizer","maincourse","waiter","order","dessert","bill","recommend"], wordCount:170, read:true },
+  { id:"article_006", title:"Ordering at a restaurant", desc:"在西餐厅看菜单、点前菜主菜、礼貌地提需求。",   level:"A2", cat:"food",     cover:"street",  sub:"美食",  vocab:["restaurant","menu","appetizer","maincourse","waiter","order","dessert","bill","recommend"], wordCount:170, read:false },
   { id:"article_007", title:"Spring Festival morning",  desc:"用英语介绍中国新年习俗，贴春联、包饺子、拜年。", level:"A2", cat:"culture",  cover:"cafe",    sub:"文化",  vocab:["festival","spring","tradition","couplet","dumpling","celebrate","custom","blessing"], wordCount:160, read:false },
   { id:"article_008", title:"The old library",          desc:"一座百年图书馆的故事，感受文字与时光的交汇。",   level:"B1", cat:"culture",  cover:"home",    sub:"文化",  vocab:["library","century","ancient","knowledge","literature","treasure","silence","wisdom","manuscript","scholar","architecture","preserve"], wordCount:220, read:false },
   { id:"article_009", title:"My first day at work",     desc:"入职第一天，认识同事、听懂办公室日常用语。",     level:"A2", cat:"work",     cover:"street",  sub:"职场",  vocab:["colleague","manager","office","meeting","introduce","department","schedule","task","training"], wordCount:180, read:false },
@@ -5600,17 +6481,21 @@ function calcReadingTime(wordCount) {
   return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
 }
 
-function renderArticleCards(container) {
+function renderArticleCards(container, articles = READER_ARTICLES) {
   if (!container) return;
+  const readingContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  const recommendedArticles = window.LearningContextLinker?.getReadingRecommendations?.(articles, readingContext);
+  articles = recommendedArticles?.length ? recommendedArticles : articles.filter((article) => article.level === "A1");
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
 
-  container.innerHTML = READER_ARTICLES.map((a, i) => {
-    const newWordCount = a.vocab.filter(w => !knownWords.has(w.toLowerCase())).length;
-    const readTime = calcReadingTime(a.wordCount);
-    const isRead = a.read;
+  container.innerHTML = articles.map((a, i) => {
+    const vocabulary = a.vocabulary || a.vocab || [];
+    const newWordCount = a.newWordCount ?? vocabulary.filter(w => !knownWords.has(String(w).toLowerCase())).length;
+    const readTime = a.readMinutes ?? calcReadingTime(a.wordCount);
+    const isRead = a.isRead ?? a.read;
     return `
-      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.cat}" data-article-id="${a.id}" data-article-index="${i}">
+      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.category || a.cat}" data-article-id="${a.id}" data-article-index="${i}">
         <div class="article-cover cover-${a.cover}" aria-hidden="true">
           <span class="cover-${a.cover === 'cafe' ? 'cup' : a.cover === 'home' ? 'lamp' : 'road'}"></span>
           <span class="cover-${a.cover === 'cafe' ? 'window' : a.cover === 'home' ? 'book' : 'sign'}"></span>
@@ -5618,10 +6503,10 @@ function renderArticleCards(container) {
         <div class="article-copy">
           <div class="article-tags">
             <span>${a.level}</span>
-            <span>${a.sub}</span>
+            <span>${a.categoryLabel || a.sub}</span>
           </div>
           <h2>${a.title}</h2>
-          <p>${a.desc}</p>
+          <p>${a.description || a.desc}</p>
           <div class="article-meta">
             <span>${isRead ? '已读' : readTime + ' 分钟'}</span>
             <span>${newWordCount} 个生词</span>
@@ -5633,6 +6518,7 @@ function renderArticleCards(container) {
 
   // 更新 articleList 引用到新生成的内容
   const cards = container.querySelectorAll(".article-card");
+  document.querySelector(".reading-empty")?.toggleAttribute("hidden", cards.length > 0);
   return cards;
 }
 
@@ -6578,6 +7464,16 @@ const finishWPDeck = () => {
     completeReinforcementTask("word");
     switchPage("practice");
   } else {
+    window.LearningContextLinker?.recordActivity?.("vocabulary_review", {
+      targetFeature: "vocabulary_practice",
+      targetId: window.currentLearningTarget?.targetId || wpDeck[0]?.word || "vocabulary_deck",
+      sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
+    });
+    window.LearningContextLinker?.recordActivity?.("practice_completed", {
+      targetFeature: "vocabulary_practice",
+      targetId: window.currentLearningTarget?.targetId || wpDeck[0]?.word || "vocabulary_deck",
+      sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
+    });
     switchPage("vocab");
   }
 };
@@ -7323,6 +8219,7 @@ const checkWMMatch = () => {
           const bestStreak = Math.max(...wmRoundScores.map((r) => r.streak), wmState.bestStreak);
           const m = Math.floor(totalTime / 60);
           const ss = String(totalTime % 60).padStart(2, "0");
+          completeFunRuntime("word_match");
           if (wmComplete) {
             wmComplete.querySelector(".wm-final-time").textContent = `${m}:${ss}`;
             wmComplete.querySelector(".wm-final-acc").textContent = `${totalAcc}%`;
@@ -7488,7 +8385,8 @@ function renderErrorbookCards(ebData, filterCat) {
   const list = document.querySelector(".eb-list");
   if (!list) return;
 
-  const errors = ebData.errors || [];
+  const context = window.LearningContextLinker?.buildCurrentLearningContext?.({ mistakeItems: ebData.errors || [] });
+  const errors = window.LearningContextLinker?.enrichMistakeItems?.(ebData.errors || [], context) || ebData.errors || [];
   const visible = errors.filter(e => !e.mastered && (filterCat === "all" || !filterCat || e.cat === filterCat));
 
   const catLabels = { grammar: "语法", pronounce: "发音", spell: "拼写", colloc: "搭配" };
@@ -7497,7 +8395,7 @@ function renderErrorbookCards(ebData, filterCat) {
     const phonemeMatch = e.cat === 'pronounce' ? e.mistake.match(/^([θðfvszʃʒhptkbdɡtʃdʒtrdrtstdzmnŋlrwj]|iː|ɪ|e|æ|ɜː|ə|ʌ|uː|ʊ|ɔː|ɒ|ɑː|eɪ|aɪ|ɔɪ|əʊ|aʊ|ɪə|eə|ʊə)/) : null;
     const phoneme = phonemeMatch ? phonemeMatch[1] : '';
     return `
-    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}" ${phoneme ? `data-eb-phoneme="${phoneme}"` : ''}>
+    <article class="eb-card" data-eb-cat="${e.cat}" data-eb-id="${e.id}" data-target-feature="${e.targetFeature || ''}" data-target-id="${e.targetId || ''}" data-practice-target="${e.practiceTarget || ''}" ${phoneme ? `data-eb-phoneme="${phoneme}"` : ''}>
       <div class="eb-card-head">
         <span class="eb-type-tag">${catLabels[e.cat] || e.cat}</span>
         <span class="eb-date">${e.date}</span>
@@ -7597,29 +8495,23 @@ document.querySelector(".eb-list")?.addEventListener("click", (e) => {
           }
           STORE.setJSON(STORE.KEYS.ERRORBOOK, ebData);
           if (err?.cat === "grammar") completeReinforcementTask("grammar");
+          const repairedTarget = window.LearningContextLinker?.enrichMistakeItems?.([err || {}], window.LearningContextLinker?.buildCurrentLearningContext?.())?.[0];
+          window.LearningContextLinker?.recordActivity?.("mistake_repaired", {
+            targetFeature: repairedTarget?.targetFeature || "mistake_book",
+            targetId: repairedTarget?.targetId || ebId,
+            sourceLessonId: repairedTarget?.sourceLessonId || null,
+          });
         }
       } catch {}
       syncErrorbook();
     }, 350);
   } else if (text === "重新练习") {
-    const ebCat = card?.dataset?.ebCat;
-    const phoneme = card?.dataset?.ebPhoneme;
-
-    if (ebCat === 'pronounce' && phoneme) {
-      /* 发音错误 → 跳转对应音标练习页 */
-      switchPage("phonetics");
-      setTimeout(() => {
-        const phonemeBtn = document.querySelector(`.phonetics-phonemes button[data-phoneme="${phoneme}"]`);
-        if (phonemeBtn) {
-          phonemeBtn.click();
-        }
-      }, 300);
-    } else if (ebCat === 'grammar') {
-      /* 语法错误 → 跳转语法训练页 */
-      switchPage("grammar-training");
-    } else {
-      /* 单词/拼写/搭配错误 → 跳转单词练习页 */
-      switchPage("word-practice");
+    const ebData = STORE.getJSON(STORE.KEYS.ERRORBOOK, { errors: [] });
+    const raw = (ebData.errors || []).find((item) => item.id === ebId) || {};
+    const context = window.LearningContextLinker?.buildCurrentLearningContext?.({ mistakeItems: [raw] });
+    const target = window.LearningContextLinker?.enrichMistakeItems?.([raw], context)?.[0];
+    if (target) {
+      openLearningRuntimeTarget(target);
     }
   }
 });
@@ -8496,6 +9388,16 @@ document.querySelector(".word-detail-card")?.addEventListener("click", (e) => {
     document.querySelector(".word-list")?.removeAttribute("hidden");
     document.querySelector(".vocab-tabs")?.removeAttribute("hidden");
     document.querySelector(".vocab-source-tabs")?.removeAttribute("hidden");
+
+    const detail = document.querySelector(".word-detail-card");
+    const selectedWord = detail?.querySelector(".detail-head strong")?.textContent?.trim() || "";
+    if (selectedWord) {
+      const targetIndex = wpDeck.findIndex(w => w.word === selectedWord);
+      if (targetIndex >= 0) {
+        wpIndex = targetIndex;
+      }
+    }
+
     switchPage("word-practice");
   }
 });
@@ -8901,6 +9803,10 @@ document.querySelector("#coachBackBtn")?.addEventListener("click", (e) => {
       backToPractice.textContent = "返回练习页";
       backToPractice.dataset.target = "practice";
     }
+  }
+  if (window.pendingDailyChallengeCompletion) {
+    completeFunRuntime("daily_challenge");
+    window.pendingDailyChallengeCompletion = false;
   }
 });
 
@@ -11130,8 +12036,8 @@ function showToast(msg, duration) {
     showToast(doneGoal ? "完成：" + doneGoal + " 🎉" : "太棒了！完成一课 🎉", 2200);
     navigator.vibrate?.([10, 60, 10, 60, 10]);
 
-    /* 保存累积经验值（红心数量联动到我的页经验条） */
-    UserState.addXp(energy);
+    /* @deprecated 旧 XP 写入已冻结。保留历史数据，不再产生新 legacy XP。不影响能力成长值。 */
+    // UserState.addXp(energy); // frozen: legacy XP write stopped
 
     /* 停顿后进入下一课 */
     setTimeout(() => {
@@ -11447,10 +12353,11 @@ pageHooks.lesson = {
     } catch (e) {}
     
     setTimeout(() => {
-      if (currentIndex + 1 < scenes.length) {
-        loadScene(currentIndex + 1);
-      } else {
-        answerWrap.hidden = true;
+        if (currentIndex + 1 < scenes.length) {
+          loadScene(currentIndex + 1);
+        } else {
+          completeFunRuntime("scenario_speaking");
+          answerWrap.hidden = true;
         timerWrap.style.display = "none";
         speakBtn.style.display = "none";
         resultWrap.hidden = false;
@@ -11599,6 +12506,7 @@ pageHooks.lesson = {
         if (currentIndex + 1 < rounds.length) {
           loadRound(currentIndex + 1);
         } else {
+          completeFunRuntime("expression_challenge");
           answerWrap.hidden = true;
           speakBtn.style.display = "none";
           resultWrap.hidden = false;
@@ -11726,6 +12634,7 @@ pageHooks.lesson = {
     if (currentSentence + 1 < sentences.length) {
       loadSentence(currentSentence + 1);
     } else {
+      completeFunRuntime("accent_challenge");
       nextWrap.hidden = true;
       resultWrap.hidden = false;
     }
@@ -11767,8 +12676,7 @@ pageHooks.lesson = {
     });
     const label = document.getElementById('cefrCurrentLabel');
     if (label) {
-      const map = { 'Pre-A1':'新手','A1':'学徒','A2':'口语者','B1':'交流者','B2':'精通者' };
-      label.textContent = '当前：' + (map[level] || level);
+      label.textContent = '当前阶段：' + level;
     }
   }
 
@@ -12052,7 +12960,9 @@ rootDetailBackBtn?.addEventListener("click", () => {
   document.getElementById("nextRootBtn")?.addEventListener("click", () => {
     // 标记当前词根为已学
     if (currentRootId) {
+      const wasLearned = getLearnedRoots().includes(currentRootId);
       markRootAsLearned(currentRootId);
+      if (!wasLearned) completeFunRuntime("word_root_practice", { targetId: currentRootId, targetFeature: "root_practice" });
       // 更新列表页的已学状态
       updateRootListStatus();
     }
@@ -12681,11 +13591,7 @@ window.refreshArticleCard = refreshArticleCard;
 /* 初始渲染文章卡片 */
 (function initArticleCards() {
   const container = getArticleList();
-  if (container) {
-    renderArticleCards(container);
-    articleList = container;
-  }
-  updateReadingStats();
+  if (container) renderReadingViewModel(buildReadingViewModel());
 })();
 window.showUpgradeModal = showUpgradeModal;
 window.onLessonComplete = onLessonComplete;
@@ -12898,51 +13804,7 @@ window.updateHomeDailyStats = updateHomeDailyStats;
 
 /* ── 会员中心卡片更新逻辑 ── */
 const updateMemberCenterCard = () => {
-  const card = document.querySelector(".member-center-card");
-  const statusEl = document.getElementById("memberStatus");
-  const subtitleEl = document.getElementById("memberSubtitle");
-  if (!card || !statusEl || !subtitleEl) return;
-
-  const isMember = Membership.isMember();
-  const remainingDays = Membership.getRemainingDays();
-  const source = Membership.getSource();
-  const invitedCount = InviteService.getRecords().invitedCount;
-
-  // 清除所有状态类
-  card.classList.remove("free", "trial", "yearly", "lifetime");
-
-  if (!isMember) {
-    // 免费版
-    card.classList.add("free");
-    statusEl.textContent = "👑 免费版";
-    if (invitedCount > 0) {
-      subtitleEl.textContent = `已邀请 ${invitedCount} 位好友`;
-    } else {
-      subtitleEl.textContent = "解锁全部课程与训练";
-    }
-  } else if (source === "trial" || remainingDays <= 30) {
-    // 试用中（7天试用）
-    card.classList.add("trial");
-    statusEl.textContent = "👑 试用中";
-    subtitleEl.textContent = `剩余 ${remainingDays} 天`;
-  } else if (remainingDays > 30 && remainingDays <= 365) {
-    // 年度会员
-    card.classList.add("yearly");
-    statusEl.textContent = "👑 年度会员";
-    const expireDate = Membership.getStatus().expireDate;
-    if (expireDate) {
-      const date = new Date(expireDate);
-      const formatted = `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
-      subtitleEl.textContent = `有效期至 ${formatted}`;
-    } else {
-      subtitleEl.textContent = `剩余 ${remainingDays} 天`;
-    }
-  } else if (remainingDays > 365) {
-    // 终身会员（假设超过365天视为终身）
-    card.classList.add("lifetime");
-    statusEl.textContent = "👑 终身会员";
-    subtitleEl.textContent = "已解锁全部学习权益";
-  }
+  renderProfileViewModel(buildProfileViewModel());
 };
 
 /* ── Profile页面进入时更新会员中心卡片 ── */
@@ -12958,3 +13820,1310 @@ pageHooks['profile'] = {
 document.addEventListener("DOMContentLoaded", updateMemberCenterCard);
 
 window.updateMemberCenterCard = updateMemberCenterCard;
+
+/* MVP learning loop: five-engine side path for pre-a1-001 only. */
+(function () {
+  let mvpMode = null;
+  let hintPending = false;
+  let practiceHintTimer = null;
+  let practiceResultPending = null;
+  let courseResultPending = null;
+
+  const lessonPage = () => document.querySelector(".page-lesson-detail");
+  const lessonCard = () => document.querySelector(".page-lesson-detail .ls-card");
+  const micButton = () => document.querySelector(".page-lesson-detail .ls-mic");
+  const micHint = () => document.querySelector(".page-lesson-detail .ls-mic-hint");
+  const progressFill = () => document.getElementById("lessonProgressFill");
+  const lessonEnergy = () => document.getElementById("lessonEnergy");
+
+  function setText(selector, value) {
+    const el = document.querySelector(selector);
+    if (el) el.textContent = value;
+  }
+
+  function readableWeakChunks(weakChunks = []) {
+    const labels = { chunk_hello: "Hello / \u6253\u62db\u547c", chunk_im: "I'm... / \u4ecb\u7ecd\u81ea\u5df1", chunk_nice_to_meet_you: "Nice to meet you. / \u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60", chunk_i_like: "I like... / \u6211\u559c\u6b22", chunk_i_want: "I want... / \u6211\u60f3\u8981", chunk_coffee: "coffee / \u5496\u5561", chunk_thank_you: "Thank you / \u8c22\u8c22\u4f60" };
+    return weakChunks.map((chunk) => labels[chunk]).filter(Boolean);
+  }
+
+  function getSettlementMode(step) {
+    const assessment = step.assessment;
+    if (assessment?.recallPassed) return "success";
+    if (assessment?.coreChunkCoverage > 0) return "partial";
+    return "failed";
+  }
+
+  function names() { return window.MvpLearningData?.names || ["Zhang", "Li", "Wang"]; }
+
+  function renderNameChips(activeName) {
+    return `<div class="mvp-shell-options">${names().map((name) => `<button class="mvp-shell-chip${name === activeName ? " active" : ""}" type="button" data-mvp-name="${name}">${name}</button>`).join("")}</div>`;
+  }
+
+  const meaningChoices = ["\u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60", "\u6211\u8981\u4e00\u676f\u5496\u5561"];
+  const fillLikeChoices = ["like", "want", "am"];
+  const fillWantChoices = ["want", "like", "am"];
+  const fillThankChoices = ["Thank", "Hello", "Sorry"];
+
+  function renderOutputInput(placeholder) {
+    return `<textarea class="mvp-shell-input" id="mvpTextInput" rows="2" placeholder="${placeholder || "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang."}"></textarea>`;
+  }
+
+  function setShell({ title, subtitle, progress, energy, cardClass = "", cardBody, primary, hint }) {
+    if (practiceHintTimer) {
+      clearTimeout(practiceHintTimer);
+      practiceHintTimer = null;
+    }
+    lessonPage()?.setAttribute("data-mvp-active", mvpMode || "course");
+    setText(".page-lesson-detail #lessonTitle", title || "Hello, I'm...");
+    setText(".page-lesson-detail .lesson-copy p", subtitle || "Pre-A1 MVP");
+    const fill = progressFill();
+    if (fill) fill.style.width = `${Math.max(0, Math.min(100, progress || 0))}%`;
+    const energyEl = lessonEnergy();
+    if (energyEl) energyEl.textContent = String(energy ?? 3);
+    const card = lessonCard();
+    if (card) {
+      card.className = `ls-card mvp-shell-card ${cardClass}`.trim();
+      card.innerHTML = cardBody;
+    }
+    const mic = micButton();
+    if (mic) {
+      mic.classList.remove("recording");
+      mic.setAttribute("data-mvp-primary", "true");
+      mic.innerHTML = `<span>${primary || "\u7ee7\u7eed"}</span>`;
+    }
+    const hintEl = micHint();
+    if (hintEl) hintEl.textContent = hint || "";
+    document.querySelectorAll(".page-lesson-detail .ls-act-btn").forEach((btn) => btn.classList.remove("active"));
+  }
+
+  const LESSON_UI = {
+    "pre-a1-001": {
+      title: "\u6253\u62db\u547c\u5e76\u4ecb\u7ecd\u81ea\u5df1",
+      failChunks: ["chunk_hello"],
+      steps: {
+        warmup: { label: "\u70ed\u8eab\u5f15\u5165", primary: "\u7ee7\u7eed", hint: "\u8f7b\u9009\u62e9\u4efb\u52a1", sentence: "\u542c\u5230 Hello\uff0c\u4f60\u89c9\u5f97\u5bf9\u65b9\u5728\u505a\u4ec0\u4e48\uff1f", trans: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u7528\u6cd5\u3002", options: ["\u6253\u62db\u547c", "\u9053\u522b"] },
+        goal_scene: { label: "\u76ee\u6807 + \u573a\u666f\u8f93\u5165", primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", dialogue: ["A: Hello.", "B: Hello, I'm Zhang."], trans: "\u76ee\u6807\uff1a\u7528\u82f1\u8bed\u6253\u62db\u547c\uff0c\u5e76\u4ecb\u7ecd\u81ea\u5df1\u662f\u8c01\u3002" },
+        chunk_breakdown: { label: "\u6838\u5fc3\u8868\u8fbe + \u62c6\u89e3", primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", chunks: [["Hello", "\u6253\u62db\u547c"], ["I'm...", "\u4ecb\u7ecd\u81ea\u5df1"]], sentence: "Hello, I'm Zhang." },
+        shadowing: { label: "\u8ddf\u8bfb\u6210\u53e5", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", repeat: ["1. Hello", "2. I'm Zhang.", "3. Hello, I'm Zhang."], trans: "\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002" },
+        substitution: { label: "\u66ff\u6362\u7ec3\u4e60", primary: "\u5b8c\u6210\u66ff\u6362", hint: "\u9009\u4e00\u4e2a\u540d\u5b57\u66ff\u6362\u7ec3\u4e60", nameSubstitution: true, trans: "\u6362\u4e00\u4e2a\u540d\u5b57\u8bd5\u8bd5\u3002" },
+        scene_output: { label: "\u4e3b\u52a8\u56de\u5fc6 + \u573a\u666f\u8f93\u51fa", primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", dialogue: ["A: Hello.", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aHello, I'm Zhang." }
+      },
+      result: {
+        success: { title: "\u5b8c\u6210\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528\u82f1\u8bed\u5b8c\u6210\u7b2c\u4e00\u6b21\u81ea\u6211\u4ecb\u7ecd\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+        partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 Hello\uff0c\u63a5\u4e0b\u6765\u518d\u7ec3\u4e00\u4e0b I'm...\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+        failed: { title: "\u5148\u4ece Hello \u5f00\u59cb", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u628a\u6253\u62db\u547c\u7ec3\u7a33\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+      }
+    },
+    "pre-a1-002": {
+      title: "\u56de\u5e94\u4ecb\u7ecd",
+      failChunks: ["chunk_nice_to_meet_you"],
+      steps: {
+        warmup: { label: "Warm up", primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u56de\u5e94", sentence: "\u542c\u5230\u522b\u4eba\u8bf4 \u201cI'm Zhang\u201d\uff0c\u4f60\u53ef\u4ee5\u600e\u4e48\u56de\u5e94\uff1f", trans: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u56de\u5e94\u3002", options: ["Nice to meet you", "Goodbye"] },
+        goal_scene: { label: "Goal", primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", dialogue: ["A: Hello, I'm Zhang.", "B: Nice to meet you."], trans: "\u76ee\u6807\uff1a\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u7528\u82f1\u8bed\u793c\u8c8c\u56de\u5e94\u3002" },
+        chunk_breakdown: { label: "Chunks", primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", chunks: [["Nice", "\u53cb\u597d\u3001\u793c\u8c8c"], ["meet you", "\u8ba4\u8bc6\u4f60"]], sentence: "Nice to meet you.", trans: "\u5f88\u9ad8\u5174\u8ba4\u8bc6\u4f60" },
+        shadowing: { label: "Repeat", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", repeat: ["1. Nice", "2. meet you", "3. Nice to meet you."], trans: "\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002" },
+        substitution: { label: "Practice", primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u53ef\u4ee5\u8fd9\u6837\u793c\u8c8c\u56de\u5e94", dialogue: ["A: Hello, I'm Zhang.", "B: Nice to meet you."], trans: "\u542c\u5230\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u53ef\u4ee5\u8fd9\u6837\u793c\u8c8c\u56de\u5e94\u3002" },
+        scene_output: { label: "Output", primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", dialogue: ["A: Hello, I'm Zhang.", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aNice to meet you." }
+      },
+      result: {
+        success: { title: "\u56de\u5e94\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u5728\u522b\u4eba\u4ecb\u7ecd\u81ea\u5df1\u540e\uff0c\u7528\u82f1\u8bed\u793c\u8c8c\u56de\u5e94\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+        partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bb0\u4f4f\u4e86\u4e00\u90e8\u5206\uff0c\u63a5\u4e0b\u6765\u518d\u628a\u5b8c\u6574\u8868\u8fbe Nice to meet you \u7ec3\u7a33\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+        failed: { title: "\u5148\u628a\u56de\u5e94\u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece Nice to meet you \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+      }
+    },
+    "pre-a1-003": {
+      title: "\u8868\u8fbe\u559c\u6b22",
+      failChunks: ["chunk_i_like"],
+      steps: {
+        warmup: { label: "Warm up", primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe", sentence: "\u4f60\u60f3\u8bf4\u201c\u6211\u559c\u6b22\u5496\u5561\u201d\uff0c\u5e94\u8be5\u600e\u4e48\u8bf4\uff1f", trans: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe\u3002", options: ["I like coffee", "I want coffee"] },
+        goal_scene: { label: "Goal", primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", dialogue: ["A: What do you like?", "B: I like coffee."], trans: "\u76ee\u6807\uff1a\u5b66\u4f1a\u7528 I like... \u8868\u8fbe\u81ea\u5df1\u559c\u6b22\u7684\u4e1c\u897f\u3002" },
+        chunk_breakdown: { label: "Chunks", primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", chunks: [["I", "\u6211"], ["like", "\u559c\u6b22"], ["coffee", "\u5496\u5561"]], sentence: "I like coffee.", trans: "\u6211\u559c\u6b22\u5496\u5561" },
+        shadowing: { label: "Repeat", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", repeat: ["1. I", "2. like", "3. coffee", "4. I like coffee."], trans: "\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002" },
+        substitution: { label: "Practice", primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u7528 I like... \u8bf4\u8bf4\u4f60\u559c\u6b22\u7684\u4e1c\u897f", repeat: ["I like tea.", "I like music.", "I like English."], trans: "\u7528 I like... \u8bf4\u8bf4\u4f60\u559c\u6b22\u7684\u4e1c\u897f\u3002" },
+        scene_output: { label: "Output", primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", dialogue: ["A: What do you like?", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI like coffee." }
+      },
+      result: {
+        success: { title: "\u8868\u8fbe\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528 I like... \u8868\u8fbe\u81ea\u5df1\u559c\u6b22\u7684\u4e1c\u897f\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+        partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 like\uff0c\u518d\u52a0\u4e0a I \u5c31\u5b8c\u6574\u4e86\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+        failed: { title: "\u5148\u628a I like \u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece I like... \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+      }
+    },
+    "pre-a1-004": {
+      title: "\u8868\u8fbe\u60f3\u8981",
+      failChunks: ["chunk_i_want"],
+      steps: {
+        warmup: { label: "Warm up", primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe", sentence: "\u4f60\u60f3\u8bf4\u201c\u6211\u60f3\u8981\u5496\u5561\u201d\uff0c\u5e94\u8be5\u600e\u4e48\u8bf4\uff1f", trans: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe\u3002", options: ["I want coffee", "I like coffee"] },
+        goal_scene: { label: "Goal", primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", dialogue: ["A: What do you want?", "B: I want coffee."], trans: "\u76ee\u6807\uff1a\u5b66\u4f1a\u8868\u8fbe\u81ea\u5df1\u60f3\u8981\u7684\u4e1c\u897f\u3002" },
+        chunk_breakdown: { label: "Chunks", primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", chunks: [["I", "\u6211"], ["want", "\u60f3\u8981"], ["coffee", "\u5496\u5561"]], sentence: "I want coffee.", trans: "\u6211\u60f3\u8981\u5496\u5561" },
+        shadowing: { label: "Repeat", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", repeat: ["1. I", "2. want", "3. coffee", "4. I want coffee."], trans: "\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002" },
+        substitution: { label: "Practice", primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u7528 I want... \u8bf4\u8bf4\u4f60\u60f3\u8981\u7684\u4e1c\u897f", repeat: ["I want tea.", "I want water.", "I want milk."], trans: "\u7528 I want... \u8bf4\u8bf4\u4f60\u60f3\u8981\u7684\u4e1c\u897f\u3002" },
+        scene_output: { label: "Output", primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", dialogue: ["A: What do you want?", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aI want coffee." }
+      },
+      result: {
+        success: { title: "\u8868\u8fbe\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528 I want... \u8868\u8fbe\u81ea\u5df1\u60f3\u8981\u7684\u4e1c\u897f\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+        partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 want\uff0c\u518d\u52a0\u4e0a I \u5c31\u5b8c\u6574\u4e86\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+        failed: { title: "\u5148\u628a I want \u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece I want... \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+      }
+    },
+    "pre-a1-005": {
+      title: "\u611f\u8c22\u4e0e\u56de\u5e94",
+      failChunks: ["chunk_thank_you"],
+      steps: {
+        warmup: { label: "Warm up", primary: "\u7ee7\u7eed", hint: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe", sentence: "\u522b\u4eba\u628a\u4e1c\u897f\u9012\u7ed9\u4f60\uff0c\u4f60\u60f3\u8bf4\u201c\u8c22\u8c22\u4f60\u201d\uff0c\u5e94\u8be5\u600e\u4e48\u8bf4\uff1f", trans: "\u9009\u4e00\u4e2a\u4f60\u89c9\u5f97\u6700\u5408\u9002\u7684\u8868\u8fbe\u3002", options: ["Thank you", "I want coffee"] },
+        goal_scene: { label: "Goal", primary: "\u5f00\u59cb\u5b66", hint: "\u6162\u901f\u53ef\u6a21\u62df\u542c\u5bf9\u8bdd", dialogue: ["A: Here you are.", "B: Thank you."], trans: "\u76ee\u6807\uff1a\u5b66\u4f1a\u8868\u8fbe\u611f\u8c22\u3002" },
+        chunk_breakdown: { label: "Chunks", primary: "\u660e\u767d\u4e86", hint: "\u63d0\u793a\u4f1a\u9ad8\u4eae\u8868\u8fbe\u5757", chunks: [["Thank", "\u611f\u8c22"], ["you", "\u4f60"]], sentence: "Thank you.", trans: "\u8c22\u8c22\u4f60" },
+        shadowing: { label: "Repeat", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", repeat: ["1. Thank", "2. you", "3. Thank you."], trans: "\u5148\u5206\u5f00\u8ddf\u8bfb\uff0c\u518d\u5408\u6210\u4e00\u53e5\u3002" },
+        substitution: { label: "Practice", primary: "\u5b8c\u6210\u7ec3\u4e60", hint: "\u7528\u4e0d\u540c\u65b9\u5f0f\u8868\u8fbe\u611f\u8c22", repeat: ["Thank you.", "Thanks.", "Thank you very much."], trans: "\u7528\u4e0d\u540c\u65b9\u5f0f\u8868\u8fbe\u611f\u8c22\u3002" },
+        scene_output: { label: "Output", primary: "\u5b8c\u6210\u8f93\u51fa", hint: "\u9700\u8981\u65f6\u53ef\u70b9\u63d0\u793a", dialogue: ["A: Here you are.", "B: ________"], placeholder: "\u8f93\u5165\u4f60\u7684\u56de\u7b54\uff0c\u4f8b\u5982\uff1aThank you." }
+      },
+      result: {
+        success: { title: "\u8868\u8fbe\u5f97\u5f88\u597d", body: "<p>\u4f60\u5df2\u7ecf\u53ef\u4ee5\u7528 Thank you. \u8868\u8fbe\u611f\u8c22\u3002</p>", action: "\u67e5\u770b\u4e0b\u4e00\u6b65" },
+        partial: { title: "\u8fd8\u5dee\u4e00\u70b9", body: "<p>\u4f60\u5df2\u7ecf\u8bf4\u51fa\u4e86 Thank\uff0c\u518d\u52a0\u4e0a you \u5c31\u5b8c\u6574\u4e86\u3002</p>", action: "\u53bb\u5f3a\u5316\u4e00\u4e0b" },
+        failed: { title: "\u5148\u628a Thank you \u7ec3\u7a33", body: "<p>\u6ca1\u5173\u7cfb\uff0c\u5148\u4ece Thank you. \u8fd9\u53e5\u8bdd\u5f00\u59cb\u3002</p>", action: "\u91cd\u65b0\u7ec3\u4e60" }
+      }
+    }
+  };
+
+  const RESCUE_UI = {
+    rescue_pack_pre_a1_001_im: {
+      title: "\u518d\u7ec3\u4e00\u6b21 I'm...",
+      steps: {
+        fill_im: { label: "\u8865\u5168 I'm ___", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u62e9\u4e00\u4e2a\u540d\u5b57", kicker: "", sentence: "I'm ___", trans: "\u8865\u4e0a\u540d\u5b57\u3002", nameChoices: true },
+        repeat_im: { label: "\u8ddf\u8bfb I'm Zhang", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u6309\u94ae\u6a21\u62df\u5b8c\u6210\u8ddf\u8bfb", kicker: "", sentence: "I'm Zhang.", trans: "I'm... / \u4ecb\u7ecd\u81ea\u5df1" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, sentence: "Hello, I'm Zhang.", smallSentence: true, hintExample: "可以说：Hello, I'm Zhang.", spokenAnswer: "Hello, I'm Zhang." }
+      }
+    },
+    rescue_pack_pre_a1_002_nice_to_meet_you: {
+      steps: {
+        select_meaning: { label: "\u9009\u62e9\u542b\u4e49", primary: "\u5b8c\u6210\u9009\u62e9", hint: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", kicker: "", sentence: "Nice to meet you.", trans: "Nice to meet you. \u662f\u4ec0\u4e48\u610f\u601d\uff1f", choices: meaningChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "Nice to meet you.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Hello, I'm Zhang.", "B: ________"], hintExample: "可以说：Nice to meet you.", spokenAnswer: "Nice to meet you." }
+      }
+    },
+    rescue_pack_pre_a1_003_i_like: {
+      steps: {
+        fill_like: { label: "\u8865\u5168 I like...", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "", sentence: "I ___ coffee.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillLikeChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "I like coffee.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you like?", "B: ________"], hintExample: "可以说：I like coffee.", spokenAnswer: "I like coffee." }
+      }
+    },
+    rescue_pack_pre_a1_004_i_want: {
+      steps: {
+        fill_want: { label: "\u8865\u5168 I want...", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "", sentence: "I ___ coffee.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillWantChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "I want coffee.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you want?", "B: ________"], hintExample: "可以说：I want coffee.", spokenAnswer: "I want coffee." }
+      }
+    },
+    rescue_pack_pre_a1_005_thank_you: {
+      steps: {
+        fill_thank: { label: "\u8865\u5168 Thank you", primary: "\u5b8c\u6210\u586b\u7a7a", hint: "\u9009\u51fa\u6b63\u786e\u7684\u8bcd", kicker: "", sentence: "____ you.", trans: "\u8865\u4e0a\u6b63\u786e\u7684\u8bcd\u3002", choices: fillThankChoices },
+        repeat_phrase: { label: "\u8ddf\u8bfb", primary: "\u5b8c\u6210\u8ddf\u8bfb", hint: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd", kicker: "", sentence: "Thank you.", trans: "\u8ddf\u8bfb\u8fd9\u53e5\u8bdd\u3002" },
+        combined_output: { label: "合成输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Here you are.", "B: ________"], hintExample: "可以说：Thank you.", spokenAnswer: "Thank you." }
+      }
+    }
+  };
+
+  // ── light_review MVP UI 配置（与 rescue_pack 区分：2 步，文案统一为“轻复习”）──
+  // step1 lr_recall：看中文选英文表达（choice）
+  // step2 lr_output：主动输出核心表达（口语回答优先）
+  const LIGHT_REVIEW_UI = {
+    "light_review_chunk_im": {
+      title: "Hello, I'm... 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "你好，我是张。", trans: "选择对应的英文表达。", choices: ["Hello, I'm Zhang.", "Nice to meet you.", "Thank you."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Hi!", "B: ________"], hintExample: "可以说：Hello, I'm Zhang.", spokenAnswer: "Hello, I'm Zhang." }
+      }
+    },
+    "light_review_chunk_nice_to_meet_you": {
+      title: "Nice to meet you 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "很高兴认识你。", trans: "选择对应的英文表达。", choices: ["Nice to meet you.", "Hello.", "See you."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Hello, I'm Zhang.", "B: ________"], hintExample: "可以说：Nice to meet you.", spokenAnswer: "Nice to meet you." }
+      }
+    },
+    "light_review_chunk_i_like": {
+      title: "I like... 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "我喜欢咖啡。", trans: "选择对应的英文表达。", choices: ["I like coffee.", "I want coffee.", "I have coffee."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you like?", "B: ________"], hintExample: "可以说：I like coffee.", spokenAnswer: "I like coffee." }
+      }
+    },
+    "light_review_chunk_i_want": {
+      title: "I want... 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "我想要咖啡。", trans: "选择对应的英文表达。", choices: ["I want coffee.", "I like coffee.", "I have coffee."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: What do you want?", "B: ________"], hintExample: "可以说：I want coffee.", spokenAnswer: "I want coffee." }
+      }
+    },
+    "light_review_chunk_thank_you": {
+      title: "Thank you 轻复习",
+      steps: {
+        lr_recall: { label: "快速识别", primary: "完成选择", hint: "选择对应的英文表达", kicker: "", sentence: "谢谢你。", trans: "选择对应的英文表达。", choices: ["Thank you.", "Sorry.", "Hello."] },
+        lr_output: { label: "主动输出", primary: "按住回答", hint: "", kicker: "", spokenOutput: true, dialogue: ["A: Here you are.", "B: ________"], hintExample: "可以说：Thank you.", spokenAnswer: "Thank you." }
+      }
+    }
+  };
+
+  function lessonUi(lessonId) {
+    return LESSON_UI[lessonId] || LESSON_UI["pre-a1-001"];
+  }
+
+  function rescueUi(taskId) {
+    // 同时支持 rescue_pack 与 light_review 任务 ID
+    return RESCUE_UI[taskId] || LIGHT_REVIEW_UI[taskId] || RESCUE_UI.rescue_pack_pre_a1_001_im;
+  }
+
+  function stepBase(step, ui) {
+    return {
+      title: ui.title || step.lesson?.displayTitle || step.lesson?.title || "Hello, I'm...",
+      progress: Math.round(((step.index + 1) / step.total) * 100),
+      energy: 3
+    };
+  }
+
+  function stepSubtitle(step, label) {
+    return `${step.index + 1} / ${step.total} \u00b7 ${label}`;
+  }
+
+  function renderChipOptions(choices = [], activeValue = choices[0], attr = "", className = "") {
+    return `<div class="mvp-shell-options${className ? ` ${className}` : ""}">${choices.map((choice) => `<button class="mvp-shell-chip${choice === activeValue ? " active" : ""}" type="button"${attr ? ` ${attr}="${choice}"` : ""}>${choice}</button>`).join("")}</div>`;
+  }
+
+  function renderDialogue(lines = []) {
+    return `<div class="mvp-dialogue">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
+  }
+
+  function renderRepeatList(lines = []) {
+    return `<div class="mvp-repeat-list">${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
+  }
+
+  function renderChunkList(chunks = []) {
+    return `<div class="mvp-chunk-list">${chunks.map(([text, meaning]) => `<div><strong>${text}</strong><span>${meaning}</span></div>`).join("")}</div>`;
+  }
+
+  function renderCommonCard(config, extra = "") {
+    const main = config.dialogue ? renderDialogue(config.dialogue) : config.repeat ? renderRepeatList(config.repeat) : config.chunks ? renderChunkList(config.chunks) : `<div class="ls-card-sentence${config.smallSentence ? " small" : ""}">${config.sentence || ""}</div>`;
+    const needsDivider = config.kicker === "Goal" || (config.kicker === "Practice" && (config.dialogue || config.repeat));
+    const divider = needsDivider ? `<div class="ls-card-divider"></div>` : "";
+    const trans = config.trans ? `<div class="ls-card-trans">${config.trans}</div>` : "";
+    const kicker = config.kicker ? '<div class="mvp-shell-kicker">' + config.kicker + '</div>' : "";
+    return kicker + main + divider + trans + extra;
+  }
+
+  function renderWarmupStep(step, ui, base) {
+    const config = ui.steps.warmup;
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: renderCommonCard({ ...config, kicker: "Warm up" }, renderChipOptions(config.options)) };
+  }
+
+  function renderGoalStep(step, ui, base) {
+    const config = ui.steps.goal_scene;
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: renderCommonCard({ ...config, kicker: "Goal" }) };
+  }
+
+  function renderChunksStep(step, ui, base) {
+    const config = ui.steps.chunk_breakdown;
+    const sentence = config.sentence ? `<div class="ls-card-sentence small">${config.sentence}</div>` : "";
+    const trans = config.trans ? `<div class="ls-card-trans">${config.trans}</div>` : "";
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: `<div class="mvp-shell-kicker">Chunks</div>${renderChunkList(config.chunks)}<div class="ls-card-divider"></div>${sentence}${trans}` };
+  }
+
+  function renderRepeatStep(step, ui, base) {
+    const config = ui.steps.shadowing;
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: renderCommonCard({ ...config, kicker: "Repeat" }) };
+  }
+
+  function renderPracticeLessonStep(step, ui, base) {
+    const config = ui.steps.substitution;
+    if (config.nameSubstitution) {
+      const substitutionName = step.selectedName && step.selectedName !== "Zhang" ? step.selectedName : "Li";
+      return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: `<div class="mvp-shell-kicker">Substitution</div><div class="ls-card-sentence" data-mvp-substitution-sentence>Hello, I'm ${substitutionName}.</div><div class="ls-card-trans">${config.trans}</div>${renderNameChips(substitutionName)}` };
+    }
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: renderCommonCard({ ...config, kicker: "Practice" }) };
+  }
+
+  function renderOutputStep(step, ui, base) {
+    const config = ui.steps.scene_output;
+    const feedback = step.assessment ? `<div class="mvp-shell-feedback">${step.assessment.feedbackText}</div>` : "";
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardBody: `<div class="mvp-shell-kicker">Output</div>${renderDialogue(config.dialogue)}${renderOutputInput(config.placeholder)}${feedback}` };
+  }
+
+  function renderLessonResult(step, ui) {
+    const mode = getSettlementMode(step);
+    const weakLabels = mode === "failed" ? readableWeakChunks(ui.failChunks) : readableWeakChunks(step.assessment?.weakChunks);
+    const weakHtml = weakLabels.length ? `<div class="mvp-weak-list"><span>\u9700\u8981\u5f3a\u5316\uff1a</span>${weakLabels.map((label) => `<strong>${label}</strong>`).join("")}</div>` : "";
+    const tpl = ui.result[mode];
+    return { title: ui.title, subtitle: `7 / ${step.total} \u00b7 \u53cd\u9988\u7ed3\u7b97`, progress: 100, energy: mode === "failed" ? 1 : 3, primary: tpl.action, hint: "\u53cd\u9988\u7ed3\u7b97", cardClass: mode, cardBody: `<div class="ls-card-sentence">${tpl.title}</div><div class="ls-card-divider"></div><div class="ls-card-trans">${tpl.body}</div>${weakHtml}` };
+  }
+
+  function renderLessonStep(step) {
+    const ui = lessonUi(step.lesson?.id);
+    const base = stepBase(step, ui);
+    if (step.id === "warmup") return renderWarmupStep(step, ui, base);
+    if (step.id === "goal_scene") return renderGoalStep(step, ui, base);
+    if (step.id === "chunk_breakdown") return renderChunksStep(step, ui, base);
+    if (step.id === "shadowing") return renderRepeatStep(step, ui, base);
+    if (step.id === "substitution") return renderPracticeLessonStep(step, ui, base);
+    if (step.id === "scene_output") return renderOutputStep(step, ui, base);
+    return renderLessonResult(step, ui);
+  }
+
+  function renderPlaceholderLesson(step) {
+    return { title: step.title, subtitle: "\u4e0b\u4e00\u8bfe", progress: 100, energy: 3, primary: "\u56de\u5230\u9996\u9875", hint: "\u4e0b\u4e00\u8bfe\u4ec5\u5360\u4f4d\uff0c\u4e0d\u5c55\u5f00\u8bfe\u7a0b", cardBody: `<div class="mvp-shell-kicker">Next</div><div class="ls-card-sentence">\u4e0b\u4e00\u8bfe\uff1a${step.title}</div><div class="ls-card-trans">\u8fd9\u8282\u8bfe\u6682\u65f6\u4ec5\u4f5c\u4e3a\u4e0b\u4e00\u6b65\u5360\u4f4d\u3002</div>` };
+  }
+
+  function renderCourseStep() {
+    const step = window.CourseEngine.getCurrentStep();
+    setShell(step.placeholder ? renderPlaceholderLesson(step) : renderLessonStep(step));
+  }
+
+  function renderRescueStep(step) {
+    const taskId = step.task?.id || step.task?.taskId;
+    const ui = rescueUi(taskId);
+    const config = ui.steps[step.id] || ui.steps.combined_output;
+    const base = { title: step.task?.title || ui.title || "\u518d\u7ec3\u4e00\u6b21 I'm...", progress: Math.round(((step.index + 1) / step.total) * 100), energy: 3 };
+    let extra = "";
+    if (config.nameChoices) extra = renderNameChips(step.selectedName || "Zhang");
+    if (config.choices) extra = renderChipOptions(config.choices, step.selectedChoice, "data-mvp-choice", "meaning");
+    if (config.dialogue && !config.spokenOutput) extra += renderOutputInput(config.placeholder);
+    if (!config.dialogue && step.id === "combined_output" && !config.spokenOutput) extra += renderOutputInput(config.placeholder);
+    if (config.spokenOutput && config.hintExample) {
+      extra += '<div class="mvp-spoken-hint" data-mvp-spoken-hint hidden>' + config.hintExample + '</div>';
+    }
+    const cardBody = renderCommonCard(config, extra);
+    return { ...base, subtitle: stepSubtitle(step, config.label), primary: config.primary, hint: config.hint, cardClass: config.spokenOutput ? "spoken-output" : "", cardBody };
+  }
+
+  function renderPracticeStep() { setShell(renderRescueStep(window.PracticeEngine.getCurrentStep())); }
+
+  function renderRescueResult(result) {
+    const resolved = readableWeakChunks(result.resolvedWeakChunks);
+    // light_review 与 rescue_pack 区分：文案统一为“轻复习”，不显示“强化”
+    const isLightReview = result.type === "light_review" || (result.practiceId && String(result.practiceId).startsWith("light_review_"));
+    if (isLightReview) {
+      return { title: "\u8f7b\u590d\u4e60\u7ed3\u679c", subtitle: "\u8f7b\u590d\u4e60\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u56de\u5230\u7ec3\u4e60", hint: "\u8f7b\u590d\u4e60\u5b8c\u6210\u540e\u56de\u5230\u7ec3\u4e60\u9875", cardClass: result.status === "passed" ? "passed" : "failed", cardBody: `<div class="ls-card-sentence">${result.status === "passed" ? "\u4eca\u65e5\u8f7b\u590d\u4e60\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u590d\u4e60\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
+    }
+    return { title: "\u5f3a\u5316\u7ed3\u679c", subtitle: "\u5f3a\u5316\u7ec3\u4e60 \u00b7 \u53cd\u9988\u7ed3\u7b97", progress: 100, energy: 3, primary: "\u67e5\u770b\u4e0b\u4e00\u6b65", hint: "\u5f3a\u5316\u5b8c\u6210\u540e\u56de\u5230\u9636\u6bb5\u5f15\u64ce", cardClass: "passed", cardBody: `<div class="ls-card-sentence">${["passed", "reinforced"].includes(result.status) ? "\u4eca\u65e5\u5f3a\u5316\u5b8c\u6210" : "\u8fd8\u9700\u8981\u518d\u7ec3\u4e00\u6b21"}</div><div class="ls-card-trans">\u5df2\u5f3a\u5316\uff1a${resolved.join("\u3001") || "\u6682\u65e0"}</div>` };
+  }
+
+  function renderPracticeResult(result) {
+    setShell(renderRescueResult(result));
+  }
+
+  function openMvpCourse(lessonId) { mvpMode = "course"; practiceResultPending = null; courseResultPending = null; hintPending = false; window.CourseEngine.startLesson(lessonId || "pre-a1-001"); switchPage("lesson"); renderCourseStep(); }
+  function openMvpPractice(task) { mvpMode = "practice"; practiceResultPending = null; courseResultPending = null; hintPending = false; window.PracticeEngine.startPractice(task || "rescue_pack_pre_a1_001_im"); switchPage("lesson"); renderPracticeStep(); }
+  function enterMvpRecommendation() {
+    const learningState = window.LearningState?.getLearningState?.() || {};
+    const recommendation = window.StageEngine?.recommendFromLearningState?.(learningState)
+      || window.StageEngine?.getNextRecommendation?.(learningState)
+      || window.StageEngine?.recommendNext?.();
+    if (recommendation.type === "practice") { openMvpPractice(recommendation.task || recommendation.taskId || recommendation.practiceId); return; }
+    openMvpCourse(recommendation.lessonId || "pre-a1-001");
+  }
+  function activeName() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active")?.dataset.mvpName; }
+  function activeChoice() { return document.querySelector(".page-lesson-detail .mvp-shell-chip.active[data-mvp-choice]")?.dataset.mvpChoice; }
+  function textInputValue() { return document.getElementById("mvpTextInput")?.value || ""; }
+
+  function submitCourseStep() {
+    const step = window.CourseEngine.getCurrentStep();
+    if (step.placeholder) { mvpMode = null; lessonPage()?.removeAttribute("data-mvp-active"); switchPage("home"); return; }
+    if (step.id === "settlement") {
+      // Result 页面已在 scene_output 提交时生成并写入状态；这里只做导航
+      const result = courseResultPending;
+      courseResultPending = null;
+      if (result && result.completionStatus === "failed") { openMvpCourse("pre-a1-001"); return; }
+      enterMvpRecommendation();
+      return;
+    }
+    window.CourseEngine.submitStep(step.id, { name: activeName(), userInputText: textInputValue(), usedHint: hintPending });
+    hintPending = false;
+    // scene_output 是最后一个输入步：提交后立即 complete() 并写入状态，
+    // 这样 Result 页面出现时 weakChunks / pendingRescuePacks / completedLessons 已就绪
+    if (step.id === "scene_output") {
+      const result = window.CourseEngine.complete();
+      const ls = window.LearningState;
+      if (ls && typeof ls.applyCourseResult === "function" && result && result.statePatch) {
+        ls.applyCourseResult(result);
+      } else {
+        ls?.recordLessonResult?.(result);
+      }
+      window.ReinforcementEngine.handleCourseResult(result);
+      window.StageEngine.handleCourseResult(result);
+      courseResultPending = result;
+    }
+    window.CourseEngine.advance();
+    renderCourseStep();
+  }
+
+  function submitPracticeStep() {
+    if (practiceResultPending) {
+      // light_review 完成后回到练习页（推荐会在 onEnter 中刷新），rescue_pack 走原 enterMvpRecommendation
+      const wasLightReview = practiceResultPending.type === "light_review" || (practiceResultPending.practiceId && String(practiceResultPending.practiceId).startsWith("light_review_"));
+      practiceResultPending = null;
+      if (wasLightReview) {
+        mvpMode = null;
+        lessonPage()?.removeAttribute("data-mvp-active");
+        switchPage("practice");
+        return;
+      }
+      enterMvpRecommendation();
+      return;
+    }
+    const step = window.PracticeEngine.getCurrentStep();
+    const isChoiceStep = step.id === "select_meaning" || step.id === "fill_like" || step.id === "fill_want" || step.id === "fill_thank" || step.id === "lr_recall";
+    const taskId = step.task?.id || step.task?.taskId;
+    const practiceUi = rescueUi(taskId);
+    const practiceConfig = practiceUi.steps[step.id] || practiceUi.steps.combined_output;
+    const payload = isChoiceStep
+      ? { choice: activeChoice() }
+      : { name: activeName(), userInputText: practiceConfig.spokenOutput ? practiceConfig.spokenAnswer : textInputValue() };
+    window.PracticeEngine.submitStep(step.id, payload);
+    // lr_output 是 light_review 的最后一步；combined_output 是 rescue_pack 的最后一步
+    if (step.id === "combined_output" || step.id === "lr_output") {
+      const result = window.PracticeEngine.complete();
+      const isLightReview = result.type === "light_review" || (result.practiceId && String(result.practiceId).startsWith("light_review_"));
+      if (isLightReview) {
+        // light_review：调用 resolveWeakChunk 清理 weakChunk（不走 completeRescuePack）
+        window.ReinforcementEngine.resolveTask(result.practiceId, result);
+        window.StageEngine.handlePracticeResult?.(result);
+        window.LearningState?.resolveWeakChunk?.(result.chunkId || (result.targetChunkIds && result.targetChunkIds[0]));
+        practiceResultPending = result;
+        renderPracticeResult(result);
+        return;
+      }
+      // rescue_pack 原路径
+      window.ReinforcementEngine.resolveTask(result.practiceId, result);
+      window.StageEngine.handlePracticeResult(result);
+      window.LearningState?.completeRescuePack?.(result.practiceId);
+      practiceResultPending = result;
+      renderPracticeResult(result);
+      return;
+    }
+    window.PracticeEngine.advance();
+    renderPracticeStep();
+  }
+
+  document.addEventListener("click", (event) => { const entry = event.target.closest("[data-mvp-entry]"); if (!entry) return; event.preventDefault(); event.stopPropagation(); enterMvpRecommendation(); }, true);
+  document.addEventListener("click", (event) => {
+    if (!mvpMode || !event.target.closest(".page-lesson-detail")) return;
+    const close = event.target.closest(".ls-close");
+    if (close) { event.preventDefault(); event.stopPropagation(); mvpMode = null; lessonPage()?.removeAttribute("data-mvp-active"); switchPage("home"); return; }
+    const fill = event.target.closest("[data-mvp-fill]");
+    if (fill) { event.preventDefault(); event.stopPropagation(); const input = document.getElementById("mvpTextInput"); if (input) input.value = fill.dataset.mvpFill || ""; return; }
+    const nameButton = event.target.closest("[data-mvp-name]");
+    if (nameButton) { event.preventDefault(); event.stopPropagation(); nameButton.parentElement?.querySelectorAll(".mvp-shell-chip").forEach((button) => button.classList.remove("active")); nameButton.classList.add("active"); const substitutionSentence = document.querySelector("[data-mvp-substitution-sentence]"); if (substitutionSentence) substitutionSentence.textContent = `Hello, I'm ${nameButton.dataset.mvpName}.`; return; }
+    const choiceButton = event.target.closest("[data-mvp-choice]");
+    if (choiceButton) { event.preventDefault(); event.stopPropagation(); choiceButton.parentElement?.querySelectorAll(".mvp-shell-chip").forEach((button) => button.classList.remove("active")); choiceButton.classList.add("active"); return; }
+    const actionButton = event.target.closest(".ls-act-btn");
+    if (actionButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      actionButton.classList.add("active");
+      setTimeout(() => actionButton.classList.remove("active"), 260);
+      if (actionButton.classList.contains("ls-follow")) {
+        hintPending = true;
+        const spokenHint = document.querySelector(".page-lesson-detail [data-mvp-spoken-hint]");
+        if (spokenHint) {
+          const shouldShow = spokenHint.hidden;
+          spokenHint.hidden = !shouldShow;
+          if (practiceHintTimer) clearTimeout(practiceHintTimer);
+          if (shouldShow) {
+            practiceHintTimer = setTimeout(() => {
+              spokenHint.hidden = true;
+              practiceHintTimer = null;
+            }, 1800);
+          }
+          return;
+        }
+        const input = document.getElementById("mvpTextInput");
+        if (input && !input.value) input.value = "Hello, I'm Zhang";
+      }
+      return;
+    }
+    const primary = event.target.closest(".ls-mic[data-mvp-primary]");
+    if (primary) { event.preventDefault(); event.stopPropagation(); if (mvpMode === "course") submitCourseStep(); if (mvpMode === "practice") submitPracticeStep(); }
+  }, true);
+
+
+  const legacyLessonHook = pageHooks.lesson || {};
+  pageHooks.lesson = {
+    ...legacyLessonHook,
+    onEnter() {
+      if (mvpMode === "course") {
+        renderCourseStep();
+        return;
+      }
+      if (mvpMode === "practice") {
+        renderPracticeStep();
+        return;
+      }
+      const recommendation = window.StageEngine?.recommendNext?.();
+      if (recommendation?.type === "practice") {
+        mvpMode = "practice";
+        practiceResultPending = null;
+        hintPending = false;
+        window.PracticeEngine.startPractice(recommendation.task || recommendation.practiceId);
+        renderPracticeStep();
+        return;
+      }
+      if (recommendation?.type === "lesson" && ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005", "pre-a1-006"].includes(recommendation.lessonId)) {
+        mvpMode = "course";
+        practiceResultPending = null;
+        hintPending = false;
+        window.CourseEngine.startLesson(recommendation.lessonId || "pre-a1-001");
+        renderCourseStep();
+        return;
+      }
+      legacyLessonHook.onEnter?.();
+    }
+  };
+
+  window.MvpLearningLoop = { enterMvpRecommendation, openMvpCourse, openMvpPractice };
+})();
+
+/* ══════════════════════════════════════════
+   Lesson Session Shell v1
+   课程会话外壳：使用 Seven-Step Lesson Runner 展示 7 步流程
+   只做 shell，不写入 LearningState / UserData / Growth
+   ══════════════════════════════════════════ */
+var lessonCompletionObserver = null;
+function disconnectLessonCompletionObserver() {
+  if (lessonCompletionObserver) {
+    try { lessonCompletionObserver.disconnect(); } catch (e) {}
+    lessonCompletionObserver = null;
+  }
+}
+function showLessonSessionShell(lessonId) {
+  var shell = window.LessonSessionShell;
+  if (!shell) {
+    console.warn("LessonSessionShell not loaded");
+    return;
+  }
+  /* 销毁已有外壳 */
+  try { shell.destroyLessonSessionShell(); } catch (e) {}
+  /* 清理旧 Observer，确保同一时间只有一个有效 Observer */
+  disconnectLessonCompletionObserver();
+
+  /* 创建全屏覆盖容器 */
+  var overlay = document.createElement("div");
+  overlay.className = "lesson-session-overlay";
+  overlay.setAttribute("aria-label", "课程会话");
+  var screen = document.querySelector(".screen");
+  if (screen) {
+    screen.appendChild(overlay);
+  } else {
+    document.body.appendChild(overlay);
+  }
+
+  shell.renderLessonSessionShell(overlay, {
+    lessonId: lessonId || "pre-a1-001",
+    onExit: function () {
+      disconnectLessonCompletionObserver();
+      try { shell.destroyLessonSessionShell(); } catch (e) {}
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      try { switchPage("home"); } catch (e) {}
+    },
+    onComplete: function () {
+      disconnectLessonCompletionObserver();
+      /* 第 7 步完成：显示占位反馈后返回首页 */
+      try { shell.destroyLessonSessionShell(); } catch (e) {}
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      try { switchPage("home"); } catch (e) {}
+    },
+  });
+
+  /* 返回按钮（顶部 topbar 的返回）由 shell 内部处理步骤回退；
+   * 这里提供长按 / 键盘 ESC 退出整个会话的兜底 */
+  overlay.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      disconnectLessonCompletionObserver();
+      try { shell.destroyLessonSessionShell(); } catch (err) {}
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    }
+  });
+
+  /* ── 课程完成页统一增强 ──
+   * 监听完成视图出现，保持课程推进为主线。
+   * 薄弱点只作为后台学习证据记录，由练习页承接后续巩固。 */
+  try {
+    disconnectLessonCompletionObserver();
+    lessonCompletionObserver = new MutationObserver(function (mutations) {
+      for (var i = 0; i < mutations.length; i++) {
+        var added = mutations[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var node = added[j];
+          if (node && node.nodeType === 1) {
+            var completedEl = node.classList && node.classList.contains("lesson-session--completed")
+              ? node
+              : node.querySelector && node.querySelector(".lesson-session--completed");
+            if (completedEl) {
+              /* 增强完成后立即 disconnect，Observer 任务结束 */
+              setTimeout(function () {
+                if (augmentLessonCompletionView(completedEl, lessonId)) {
+                  disconnectLessonCompletionObserver();
+                }
+              }, 50);
+              return;
+            }
+          }
+        }
+      }
+    });
+    lessonCompletionObserver.observe(overlay, { childList: true, subtree: true });
+  } catch (e) {}
+}
+
+/* ── 课程完成页统一增强 ── */
+function augmentLessonCompletionView(completedEl, lessonId) {
+  try {
+    var ls = window.LearningState?.getLearningState?.() || {};
+
+    /* 完成页不承接强化入口，只轻提示已记录待巩固内容 */
+    var pendingRescuePacks = Array.isArray(ls.pendingRescuePacks) ? ls.pendingRescuePacks : [];
+    var lessonRescuePacks = pendingRescuePacks.filter(function (rp) {
+      return rp && rp.sourceLessonId === lessonId;
+    });
+    var weakChunks = Array.isArray(ls.weakChunks) ? ls.weakChunks : [];
+    var hasPracticeFollowup = lessonRescuePacks.length > 0 || weakChunks.length > 0;
+
+    /* 查找已存在的按钮容器 */
+    var actionsEl = completedEl.querySelector(".lesson-session__actions");
+    if (!actionsEl) return false;
+
+    /* 避免重复增强 */
+    if (actionsEl.getAttribute("data-stage-augmented") === "1" || completedEl.getAttribute("data-stage-augmented") === "1") return true;
+    actionsEl.setAttribute("data-stage-augmented", "1");
+    completedEl.setAttribute("data-stage-augmented", "1");
+
+    var primaryBtn = actionsEl.querySelector(".lesson-session__primary-button");
+    if (!primaryBtn) return false;
+
+    /* 注入内联样式（styles.css 不允许修改） */
+    if (!document.getElementById("stage-completion-augment-style")) {
+      var styleEl = document.createElement("style");
+      styleEl.id = "stage-completion-augment-style";
+      styleEl.textContent = [
+        ".lesson-session__secondary-button {",
+        "  width: 100%; min-height: 48px; margin-top: 10px; padding: 0 20px;",
+        "  border: 1px solid rgba(var(--border-rgb, 200,200,200), 0.6);",
+        "  border-radius: var(--rounded-md, 12px);",
+        "  background: transparent; color: var(--clay, #6b6357);",
+        "  font-size: 15px; font-weight: 550; cursor: pointer;",
+        "  transition: background 0.15s ease;",
+        "}",
+        ".lesson-session__secondary-button:hover { background: rgba(var(--paper-rgb, 250,247,242), 0.5); }",
+        ".lesson-session--completed .lesson-session__actions {",
+        "  padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)) !important;",
+        "  gap: 12px !important;",
+        "}",
+        ".lesson-session--completed .lesson-session__completed {",
+        "  padding-bottom: 28px !important;",
+        "}",
+        ".lesson-session--completed .lesson-session__completion-summary {",
+        "  margin-top: 16px !important;",
+        "}",
+        ".lesson-session__reinforce-reason {",
+        "  margin-top: 12px; padding: 10px 14px;",
+        "  border-radius: var(--rounded-sm, 8px);",
+        "  background: rgba(var(--wheat-rgb, 233,200,150), 0.18);",
+        "  color: var(--clay, #6b6357); font-size: 13px; line-height: 20px;",
+        "  text-align: center;",
+        "}",
+      ].join("\n");
+      document.head.appendChild(styleEl);
+    }
+
+    primaryBtn.textContent = "完成今天学习";
+    primaryBtn.setAttribute("aria-label", "完成今天学习");
+
+    var secondaryA = document.createElement("button");
+    secondaryA.type = "button";
+    secondaryA.className = "lesson-session__secondary-button";
+    secondaryA.textContent = "继续下一课";
+    secondaryA.addEventListener("click", function () {
+      try {
+        var shell = window.LessonSessionShell;
+        if (shell) shell.destroyLessonSessionShell();
+        var overlay = document.querySelector(".lesson-session-overlay");
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        var nextLessonId = findNextLessonId(lessonId);
+        if (nextLessonId) {
+          showLessonSessionShell(nextLessonId);
+        } else {
+          switchPage("home");
+        }
+      } catch (e) {}
+    });
+    actionsEl.appendChild(secondaryA);
+
+    if (hasPracticeFollowup) {
+      var reasonEl = document.createElement("div");
+      reasonEl.className = "lesson-session__reinforce-reason";
+      reasonEl.textContent = "已记录需要巩固的内容，将在练习中为你安排。";
+      var cardEl = completedEl.querySelector(".lesson-session__card");
+      if (cardEl) cardEl.appendChild(reasonEl);
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isListeningRecommendation(rec) {
+  if (!rec) return false;
+  const ids = [
+    rec.type,
+    rec.targetType,
+    rec.suggestedPracticeType,
+    rec.targetId,
+    rec.relatedChunkId,
+    rec.chunkId,
+    rec.taskId
+  ].map((value) => String(value || ""));
+  const copy = [rec.title, rec.reason, rec.subtitle].map((value) => String(value || "")).join(" ");
+  return ids.some((value) => value === "listening" || value.startsWith("listening:"))
+    || /listening|\u542c\u8fa8|\u542c\u529b/.test(copy);
+}
+
+/* ── 查找下一课 ID ── */
+function findNextLessonId(currentLessonId) {
+  try {
+    var ls = window.LearningState?.getLearningState?.() || {};
+    var lessonResults = ls.lessonResults || {};
+    var result = lessonResults[currentLessonId];
+    if (result && result.nextLessonId) return result.nextLessonId;
+    /* 回退：从 MvpLearningData 查找 */
+    var lesson = window.MvpLearningData?.getLesson?.(currentLessonId);
+    if (lesson && lesson.nextLessonId) return lesson.nextLessonId;
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* Lesson Session Shell 入口：首页"继续学习"按钮 */
+document.addEventListener("click", function (event) {
+  var entry = event.target.closest("[data-lesson-session]");
+  if (!entry) return;
+  event.preventDefault();
+  event.stopPropagation();
+  showLessonSessionShell(entry.getAttribute("data-lesson-session") || "pre-a1-001");
+}, true);
+
+/* ════════════════════════════════════════════════════════════
+   ── Pre-A1 阶段挑战入口（Stage Challenge Entry）──
+   处理首页 CTA 的阶段挑战相关动作
+   ════════════════════════════════════════════════════════════ */
+document.addEventListener("click", function (event) {
+  var cta = event.target.closest(".hero-cta");
+  if (!cta) return;
+  var target = cta.dataset.target || "";
+  // 只处理阶段挑战相关的新动作
+  if (!["stage_challenge", "advance_stage", "a1_summary", "stage_progress"].includes(target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+
+  if (target === "stage_challenge") {
+    openStageChallenge();
+  } else if (target === "advance_stage") {
+    executeStageAdvancement();
+  } else if (target === "a1_summary") {
+    switchPage("profile");
+  } else if (target === "stage_progress") {
+    switchPage("practice");
+  }
+}, true);
+
+/* ── 打开阶段挑战 ── */
+function openStageChallenge() {
+  var challengeApi = window.StageChallengeContent;
+  if (!challengeApi) {
+    console.warn("StageChallengeContent not available");
+    return;
+  }
+
+  // 检查是否有进行中的挑战
+  var learningState = window.LearningState?.getLearningState?.() || {};
+  if (learningState.challengeInProgress) {
+    // 恢复进行中挑战
+    renderStageChallengeUI(learningState.challengeInProgress);
+    return;
+  }
+
+  // 检查挑战准备条件
+  var abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
+  var readiness = window.StageEngine?.canEnterStageChallenge?.(learningState, abilityGrowth);
+  if (readiness && !readiness.canEnter) {
+    showStageChallengeBlocked(readiness);
+    return;
+  }
+
+  // 显示挑战开始页
+  showStageChallengeIntro();
+}
+
+/* ── 显示挑战开始页 ── */
+function showStageChallengeIntro() {
+  var intro = window.StageChallengeContent?.getChallengeIntro?.();
+  if (!intro) return;
+
+  var overlay = document.createElement("div");
+  overlay.id = "stageChallengeOverlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.2);";
+
+  card.innerHTML = `
+    <h2 style="margin:0 0 12px;font-size:20px;color:#1a1a1a;">${intro.title}</h2>
+    <p style="margin:0 0 16px;color:#666;font-size:14px;">${intro.purpose}</p>
+    <div style="background:#f5f7fa;border-radius:12px;padding:16px;margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;color:#666;"><span>预计时间</span><span>${intro.estimatedMinutes}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;color:#666;"><span>题量</span><span>${intro.totalQuestions} 题</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:13px;color:#666;"><span>总分</span><span>${intro.totalScore} 分</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:#666;"><span>通过线</span><span>${intro.passScore} 分</span></div>
+    </div>
+    <div style="margin-bottom:16px;">
+      <p style="margin:0 0 8px;font-size:13px;color:#999;">通过条件：</p>
+      <ul style="margin:0;padding-left:20px;font-size:13px;color:#666;">
+        ${intro.scoringRules.map(r => `<li style="margin-bottom:4px;">${r}</li>`).join("")}
+      </ul>
+    </div>
+    <p style="margin:0 0 16px;font-size:12px;color:#999;">${intro.pronunciationNote}</p>
+    <div style="margin-bottom:16px;padding:12px;background:#fff8e1;border-radius:8px;font-size:12px;color:#795548;">
+      ✓ 可以中途退出<br>✓ 失败不会清空进度<br>✓ 可以再次挑战
+    </div>
+    <div style="display:flex;gap:12px;">
+      <button id="startChallengeBtn" style="flex:1;padding:12px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">开始挑战</button>
+      <button id="cancelChallengeBtn" style="padding:12px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">取消</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  document.getElementById("startChallengeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+    startStageChallenge();
+  });
+  document.getElementById("cancelChallengeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+  });
+}
+
+/* ── 显示挑战被阻止 ── */
+function showStageChallengeBlocked(readiness) {
+  var overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:380px;width:100%;";
+  card.innerHTML = `
+    <h3 style="margin:0 0 12px;font-size:18px;">暂不能开始挑战</h3>
+    <ul style="margin:0 0 16px;padding-left:20px;font-size:14px;color:#666;">
+      ${readiness.blockingReasons.map(r => `<li style="margin-bottom:6px;">${r.message}</li>`).join("")}
+    </ul>
+    <button id="closeBlockedBtn" style="width:100%;padding:12px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">知道了</button>
+  `;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+  document.getElementById("closeBlockedBtn")?.addEventListener("click", function () { overlay.remove(); });
+}
+
+/* ── 开始阶段挑战：初始化挑战状态 ── */
+function startStageChallenge() {
+  var challengeData = window.StageChallengeContent?.getChallengeQuestions?.();
+  if (!challengeData) return;
+
+  var attemptId = "challenge-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+  var challengeState = {
+    attemptId: attemptId,
+    stage: "Pre-A1",
+    startedAt: new Date().toISOString(),
+    questions: challengeData.questions,
+    pronunciationDemo: challengeData.pronunciationDemo,
+    totalQuestions: challengeData.totalQuestions,
+    totalScore: challengeData.totalScore,
+    passScore: challengeData.passScore,
+    currentQuestionIndex: 0,
+    answers: {},
+    completedQuestions: 0
+  };
+
+  // 保存进行中快照
+  window.LearningState?.setChallengeInProgress?.(challengeState);
+  renderStageChallengeUI(challengeState);
+}
+
+/* ── 渲染阶段挑战 UI ── */
+function renderStageChallengeUI(challengeState) {
+  // 移除已有 overlay
+  document.getElementById("stageChallengeQuizOverlay")?.remove();
+
+  var overlay = document.createElement("div");
+  overlay.id = "stageChallengeQuizOverlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:24px;max-width:480px;width:100%;max-height:85vh;overflow-y:auto;";
+
+  var idx = challengeState.currentQuestionIndex || 0;
+  var total = challengeState.totalQuestions || challengeState.questions.length;
+  var q = challengeState.questions[idx];
+
+  if (!q) {
+    // 所有题目完成，提交评分
+    overlay.remove();
+    submitStageChallenge(challengeState);
+    return;
+  }
+
+  var progressPercent = Math.round((idx / total) * 100);
+
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <span style="font-size:13px;color:#999;">Pre-A1 阶段挑战</span>
+      <span style="font-size:13px;color:#666;">${idx + 1} / ${total}</span>
+    </div>
+    <div style="background:#f0f0f0;border-radius:4px;height:4px;margin-bottom:20px;">
+      <div style="background:#4f46e5;height:4px;border-radius:4px;width:${progressPercent}%;"></div>
+    </div>
+    <div style="margin-bottom:8px;">
+      <span style="font-size:12px;color:#999;padding:2px 8px;background:#f5f7fa;border-radius:4px;">${getDimensionLabel(q.dimension)}</span>
+    </div>
+    <h3 style="margin:0 0 20px;font-size:17px;color:#1a1a1a;line-height:1.5;">${q.question}</h3>
+    <div id="challengeOptions" style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px;">
+      ${q.options.map((opt, i) => `
+        <button class="challenge-option" data-index="${i}" style="padding:14px 16px;text-align:left;background:#f9fafb;border:2px solid #e5e7eb;border-radius:10px;font-size:15px;color:#374151;cursor:pointer;transition:all 0.2s;">
+          ${opt}
+        </button>
+      `).join("")}
+    </div>
+    <div style="display:flex;gap:12px;">
+      <button id="challengeExitBtn" style="padding:10px 16px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:14px;cursor:pointer;">退出</button>
+      <button id="challengeNextBtn" style="flex:1;padding:10px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:14px;cursor:pointer;" disabled>下一题</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  var selectedIndex = null;
+  var options = card.querySelectorAll(".challenge-option");
+  options.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      options.forEach(function (b) { b.style.background = "#f9fafb"; b.style.borderColor = "#e5e7eb"; });
+      btn.style.background = "#eef2ff";
+      btn.style.borderColor = "#4f46e5";
+      selectedIndex = parseInt(btn.dataset.index, 10);
+      var nextBtn = document.getElementById("challengeNextBtn");
+      if (nextBtn) nextBtn.disabled = false;
+    });
+  });
+
+  document.getElementById("challengeNextBtn")?.addEventListener("click", function () {
+    if (selectedIndex === null) return;
+    challengeState.answers[q.id] = selectedIndex;
+    challengeState.currentQuestionIndex = idx + 1;
+    challengeState.completedQuestions = idx + 1;
+    // 保存进度
+    window.LearningState?.setChallengeInProgress?.(challengeState);
+    overlay.remove();
+    renderStageChallengeUI(challengeState);
+  });
+
+  document.getElementById("challengeExitBtn")?.addEventListener("click", function () {
+    // 退出但保留进行中快照，下次可继续
+    overlay.remove();
+  });
+}
+
+/* ── 维度标签 ── */
+function getDimensionLabel(dimension) {
+  var labels = {
+    vocabulary: "词汇理解",
+    grammar: "基础语法",
+    comprehension: "理解与表达"
+  };
+  return labels[dimension] || dimension;
+}
+
+/* ── 提交挑战评分 ── */
+function submitStageChallenge(challengeState) {
+  var result = window.StageChallengeContent?.scoreChallenge?.(challengeState.answers);
+  if (!result) return;
+
+  // 持久化挑战结果
+  var attempt = {
+    attemptId: challengeState.attemptId,
+    stage: challengeState.stage,
+    startedAt: challengeState.startedAt,
+    completedAt: new Date().toISOString(),
+    score: result.score,
+    passed: result.passed,
+    dimensionScores: result.dimensionScores,
+    weakDimensions: result.weakDimensions,
+    weakItems: result.weakItems,
+    totalQuestions: result.totalQuestions,
+    correctCount: result.correctCount
+  };
+
+  window.LearningState?.recordChallengeAttempt?.(attempt);
+
+  // 如果通过，自动执行阶段切换准备
+  if (result.passed) {
+    // 不自动切换，让用户点击"进入 A1"按钮
+  }
+
+  // 清理进行中快照
+  window.LearningState?.clearChallengeInProgress?.();
+
+  // 显示结果页
+  showStageChallengeResult(result, challengeState);
+}
+
+/* ── 显示挑战结果页 ── */
+function showStageChallengeResult(result, challengeState) {
+  var overlay = document.createElement("div");
+  overlay.id = "stageChallengeResultOverlay";
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:440px;width:100%;max-height:85vh;overflow-y:auto;";
+
+  var passColor = result.passed ? "#10b981" : "#ef4444";
+  var passText = result.passed ? "挑战通过" : "挑战未通过";
+  var passIcon = result.passed ? "✓" : "✗";
+
+  var dimensionHtml = Object.keys(result.dimensionScores).map(function (key) {
+    var d = result.dimensionScores[key];
+    var dimLabel = getDimensionLabel(key);
+    var ratio = Math.round(d.ratio * 100);
+    var statusColor = d.passed ? "#10b981" : "#ef4444";
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f0f0f0;">
+        <span style="font-size:14px;color:#666;">${dimLabel}</span>
+        <span style="font-size:14px;color:${statusColor};font-weight:500;">${d.score}/${d.max}（${ratio}%）</span>
+      </div>
+    `;
+  }).join("");
+
+  var weakItemsHtml = result.weakItems.length > 0
+    ? `
+      <div style="margin-top:16px;">
+        <p style="margin:0 0 8px;font-size:13px;color:#999;">需要巩固的内容：</p>
+        <ul style="margin:0;padding-left:20px;font-size:13px;color:#666;">
+          ${result.weakItems.map(w => `<li style="margin-bottom:4px;">${w.explanation}</li>`).join("")}
+        </ul>
+      </div>
+    `
+    : "";
+
+  var primaryBtn = result.passed
+    ? `<button id="advanceStageBtn" style="flex:1;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">进入 A1</button>`
+    : `<button id="restartChallengeBtn" style="flex:1;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;">重新挑战</button>`;
+
+  var secondaryBtn = result.passed
+    ? ""
+    : `<button id="viewPracticeAdviceBtn" style="padding:14px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">查看练习建议</button>`;
+
+  card.innerHTML = `
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="width:64px;height:64px;border-radius:50%;background:${passColor};color:#fff;display:flex;align-items:center;justify-content:center;font-size:32px;margin:0 auto 12px;">${passIcon}</div>
+      <h2 style="margin:0 0 4px;font-size:20px;color:#1a1a1a;">${passText}</h2>
+      <p style="margin:0;font-size:14px;color:#999;">总分 ${result.score} / ${result.maxScore} · 正确 ${result.correctCount} / ${result.totalQuestions}</p>
+    </div>
+    <div style="margin-bottom:16px;">
+      ${dimensionHtml}
+    </div>
+    ${weakItemsHtml}
+    <p style="margin:16px 0;font-size:12px;color:#999;text-align:center;">发音部分为体验项，不计入评分</p>
+    <div style="display:flex;gap:12px;">
+      ${primaryBtn}
+      ${secondaryBtn}
+      <button id="backHomeBtn" style="padding:14px 20px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:15px;cursor:pointer;">返回首页</button>
+    </div>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  if (result.passed) {
+    document.getElementById("advanceStageBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      executeStageAdvancement();
+    });
+  } else {
+    document.getElementById("restartChallengeBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      startStageChallenge();
+    });
+    document.getElementById("viewPracticeAdviceBtn")?.addEventListener("click", function () {
+      overlay.remove();
+      switchPage("practice");
+    });
+  }
+  document.getElementById("backHomeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+    switchPage("home");
+  });
+}
+
+/* ── 执行阶段切换：Pre-A1 → A1 ── */
+function executeStageAdvancement() {
+  var learningState = window.LearningState?.getLearningState?.() || {};
+
+  // 检查是否已切换
+  if (learningState.stageAdvancedAt) {
+    showStageAdvancedPage(learningState);
+    return;
+  }
+
+  // 检查是否通过挑战
+  if (!learningState.challengePassedAt) {
+    return;
+  }
+
+  // 执行切换
+  var nextStage = window.StageEngine?.NEXT_STAGE_ID || "A1";
+  var result = window.LearningState?.advanceStage?.(nextStage);
+  showStageAdvancedPage(window.LearningState?.getLearningState?.() || {});
+}
+
+/* ── 显示阶段切换成功页 ── */
+function showStageAdvancedPage(learningState) {
+  var hasA2Content = window.StageEngine?.hasNextStageContent?.() || false;
+  var abilityGrowth = window.RuntimeProgressSummary?.getAbilityGrowth?.() || {};
+  var stageProgress = window.StageEngine?.getStageProgress?.(learningState) || {};
+
+  var overlay = document.createElement("div");
+  overlay.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;";
+
+  var card = document.createElement("div");
+  card.style.cssText = "background:#fff;border-radius:16px;padding:28px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;text-align:center;";
+
+  var primaryBtn = hasA2Content
+    ? `<button id="startA2Btn" style="width:100%;padding:14px;background:#10b981;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;margin-bottom:12px;">开始 A1 第一课</button>`
+    : `<button id="viewSummaryBtn" style="width:100%;padding:14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;font-size:15px;cursor:pointer;margin-bottom:12px;">查看 Pre-A1 成长总结</button>`;
+
+  var boundaryNote = hasA2Content
+    ? ""
+    : `<div style="margin-top:16px;padding:16px;background:#fff8e1;border-radius:8px;font-size:13px;color:#795548;line-height:1.6;">A1 已解锁<br>A1 正式课程内容尚未接入当前原型</div>`;
+
+  card.innerHTML = `
+    <div style="width:72px;height:72px;border-radius:50%;background:#10b981;color:#fff;display:flex;align-items:center;justify-content:center;font-size:36px;margin:0 auto 16px;">✓</div>
+    <h2 style="margin:0 0 8px;font-size:22px;color:#1a1a1a;">Pre-A1 阶段完成</h2>
+    <p style="margin:0 0 20px;font-size:14px;color:#666;">你已经具备进入 A1 的基础</p>
+    <div style="background:#f5f7fa;border-radius:12px;padding:16px;margin-bottom:20px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px;"><span style="color:#999;">完成课程</span><span style="color:#374151;">${stageProgress.completedLessonCount || 0} 节</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;font-size:14px;"><span style="color:#999;">能力成长值</span><span style="color:#374151;">${abilityGrowth.score || 0} / 1000</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="color:#999;">阶段挑战</span><span style="color:#10b981;">已通过</span></div>
+    </div>
+    ${boundaryNote}
+    ${primaryBtn}
+    <button id="advancedHomeBtn" style="width:100%;padding:12px;background:#f5f5f5;color:#666;border:none;border-radius:8px;font-size:14px;cursor:pointer;">返回首页</button>
+  `;
+
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  if (hasA2Content) {
+    document.getElementById("startA2Btn")?.addEventListener("click", function () { overlay.remove(); switchPage("lesson"); });
+  } else {
+    document.getElementById("viewSummaryBtn")?.addEventListener("click", function () { overlay.remove(); switchPage("profile"); });
+  }
+  document.getElementById("advancedHomeBtn")?.addEventListener("click", function () {
+    overlay.remove();
+    integrateHomeLearningInformation();
+    switchPage("home");
+  });
+}
+
+/* Home Learning State v1：监听课程完成事件，更新首页 memory state */
+document.addEventListener("yikeshuo:lesson-completed", function (event) {
+  try {
+    var detail = (event && event.detail) || {};
+    var completedLessonId = detail.completionResult?.lessonId || "pre-a1-001";
+    window.LearningContextLinker?.recordActivity?.("course_completed", {
+      targetFeature: "lesson",
+      targetId: completedLessonId,
+      sourceLessonId: completedLessonId,
+    });
+    var HomeLearningState = window.HomeLearningState;
+    if (!HomeLearningState || typeof HomeLearningState.applyLessonCompletionToHomeState !== "function") return;
+    var state = HomeLearningState.getCurrentHomeLearningState();
+    HomeLearningState.applyLessonCompletionToHomeState({
+      state: state,
+      completionResult: detail.completionResult || null,
+      speechSummary: detail.speechSummary || null,
+    });
+  } catch (e) {}
+});
+
+/* Typed runtime targets bridge cards, error-book items and actual training
+   pages. The existing page shells remain unchanged; only their content source
+   becomes traceable to the current lesson, weakness or mistake. */
+function applyLearningRuntimeTarget(target) {
+  const resolved = window.LearningContextLinker?.resolveFeatureTarget?.(target) || target;
+  if (!resolved) return null;
+  window.currentLearningTarget = resolved;
+  if (resolved.targetFeature === "pronunciation_practice") {
+    recommendedPhonemes = [resolved.phonemeId || resolved.targetId].filter(Boolean);
+  }
+  if (["vocabulary_practice", "spelling_practice"].includes(resolved.targetFeature)) {
+    const wanted = String(resolved.correctWord || resolved.targetId || "").toLowerCase();
+    const index = wpDeck.findIndex((word) => String(word.word).toLowerCase() === wanted);
+    if (index >= 0) wpIndex = index;
+  }
+  return resolved;
+}
+
+function openLearningRuntimeTarget(target) {
+  const resolved = applyLearningRuntimeTarget(target);
+  if (!resolved) return;
+  window.LearningContextLinker?.setActiveLearningTarget?.(resolved);
+  switchPage(resolved.targetPage || "practice");
+}
+
+function completeFunRuntime(kind, overrideTarget) {
+  const context = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  const fun = window.LearningContextLinker?.getFunTrainingPlan?.(context) || {};
+  const targets = {
+    daily_challenge: fun.dailyChallenge,
+    word_match: fun.wordMatch,
+    expression_challenge: fun.expressionPass,
+    word_root_practice: fun.rootLearn,
+    scenario_speaking: fun.situationSpeak,
+    accent_challenge: fun.accentChallenge,
+  };
+  const target = Object.assign({}, targets[kind] || {}, overrideTarget || {});
+  window.LearningContextLinker?.completeFunTraining?.(kind, target);
+  /* @deprecated 旧 XP 写入已冻结。保留历史数据，不再产生新 legacy XP。不影响能力成长值。 */
+  // window.UserState?.addXp?.(10); // frozen: legacy XP write stopped
+  return target;
+}
+
+document.addEventListener("click", function (event) {
+  const entry = event.target.closest("[data-target]");
+  if (!entry || entry.classList.contains("tab")) return;
+  const context = window.LearningContextLinker?.buildCurrentLearningContext?.();
+  const core = window.LearningContextLinker?.getCoreTrainingPlan?.(context) || {};
+  const fun = window.LearningContextLinker?.getFunTrainingPlan?.(context) || {};
+  const targetMap = {
+    phonetics: core.pronunciation,
+    vocab: core.vocabulary,
+    "word-practice": core.vocabulary,
+    "grammar-training": core.grammar,
+    "listening-daily": core.listening,
+    "daily-challenge": fun.dailyChallenge,
+    "word-match": fun.wordMatch,
+    "expression-pass": fun.expressionPass,
+    "root-learn": fun.rootLearn,
+    "situation-speak": fun.situationSpeak,
+    "accent-challenge": fun.accentChallenge,
+  };
+  const plannedTarget = targetMap[entry.dataset.target];
+  if (plannedTarget) applyLearningRuntimeTarget(plannedTarget);
+}, true);
+
+document.querySelector('.page-daily-challenge [data-target="coach"]')?.addEventListener("click", function () {
+  window.pendingDailyChallengeCompletion = true;
+});

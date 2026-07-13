@@ -3,3 +3,8 @@ node_modules/
 *.docx
 _tmp.txt
 .DS_Store
+test-syntax*.js
+test_app.txt
+preview.err.log
+preview.out.log
+push_output.txt
