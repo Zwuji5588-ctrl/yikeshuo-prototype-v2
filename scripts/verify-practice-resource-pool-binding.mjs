@@ -25,6 +25,9 @@ global.window.STORE = {
 };
 for (const rel of [
   "js/data/mvp-learning-data.js",
+  "js/data/pre-a1-001-microtasks.js",
+  "js/domain/course-content/pre-a1-content.js",
+  "js/domain/course-content/course-content-domain.js",
   "js/engines/assessment-engine.js",
   "js/engines/reinforcement-engine.js",
   "js/engines/learning-state.js",

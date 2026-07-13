@@ -195,7 +195,12 @@ function loadLearningStateWithThrowingStorage() {
     untrackedFiles = "";
   }
   const untrackedLines = untrackedFiles.split("\n").filter(Boolean);
-  const hasNewCourseContent = untrackedLines.some((l) => /course/i.test(l) && /content/i.test(l) && !/course-content-domain/.test(l));
+  const allowedCourseDomainFiles = new Set([
+    "js/domain/course-content/pre-a1-content.js",
+    "js/domain/course-content/course-content-domain.js",
+    "scripts/verify-course-content-domain-runtime-binding.mjs"
+  ]);
+  const hasNewCourseContent = untrackedLines.some((l) => /course/i.test(l) && /content/i.test(l) && !/course-content-domain/.test(l) && !allowedCourseDomainFiles.has(l.replace(/\\/g, "/")));
   const hasNewWordContent = untrackedLines.some((l) => /vocab|word/i.test(l) && /content/i.test(l));
   const hasNewReadingContent = untrackedLines.some((l) => /reading/i.test(l) && /content/i.test(l));
   const hasNewPracticeContent = untrackedLines.some((l) => /practice/i.test(l) && /content/i.test(l));

@@ -40,7 +40,13 @@ global.window.STORE = {
   },
 };
 
-for (const rel of ["js/engines/reinforcement-engine.js", "js/content/course-content-domain.js"]) {
+for (const rel of [
+  "js/data/pre-a1-001-microtasks.js",
+  "js/domain/course-content/pre-a1-content.js",
+  "js/domain/course-content/course-content-domain.js",
+  "js/engines/reinforcement-engine.js",
+  "js/content/course-content-domain.js"
+]) {
   // eslint-disable-next-line no-eval
   eval(read(rel));
 }

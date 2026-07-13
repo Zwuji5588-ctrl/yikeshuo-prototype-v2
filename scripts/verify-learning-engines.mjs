@@ -73,6 +73,9 @@ global.window.STORE = {
 // ────────────────────────────────────────────────────────────────────────────
 // 顺序很重要：被依赖的先加载。
 const ENGINE_FILES = [
+  "data/pre-a1-001-microtasks.js",
+  "domain/course-content/pre-a1-content.js",
+  "domain/course-content/course-content-domain.js",
   "data/mvp-learning-data.js", // window.MvpLearningData（数据源，最先）
   "engines/assessment-engine.js", // window.AssessmentEngine（被 CourseEngine 依赖）
   "engines/course-engine.js", // window.CourseEngine
