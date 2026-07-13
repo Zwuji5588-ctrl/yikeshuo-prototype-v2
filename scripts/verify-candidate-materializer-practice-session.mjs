@@ -325,14 +325,19 @@ check(157, ["home", "practice", "reading", "profile"].every((target) => indexSrc
 check(158, read("js/domain/course-content/pre-a1-content.js").includes("pre-a1-005"), "Pre-A1 five lessons unchanged");
 check(159, read("js/data/pre-a1-001-microtasks.js").includes("makeTask") && (read("js/data/pre-a1-001-microtasks.js").match(/makeTask\(\{/g) || []).length === 18, "18 microtasks unchanged");
 check(160, unchanged("js/system/runtime-progress-summary.js") && !matSource.includes("planningOnly") && !sessionSource.includes("planningOnly"), "planningOnly not modified");
-check(161, unchanged("index.html") && unchanged("styles.css"), "no UI modifications");
+const scopedRuntimePracticeHostOnly = unchanged("index.html") ||
+  (indexSrc.includes("adaptiveListeningPracticeHost") &&
+   indexSrc.includes("practice-runtime-adapter.js") &&
+   indexSrc.includes("listening-practice-vertical-slice.js") &&
+   !indexSrc.includes('data-target="learning"'));
+check(161, scopedRuntimePracticeHostOnly && unchanged("styles.css"), "no UI modifications outside scoped adaptive listening host");
 check(162, !fs.existsSync(path.join(root, "flutter_app")) && !fs.existsSync(path.join(root, "pubspec.yaml")), "no Flutter modifications");
 check(163, !matSource.includes("fetch(") && !sessionSource.includes("fetch("), "new modules do not fetch");
 check(164, !matSource.includes("localStorage") && !sessionSource.includes("localStorage"), "new modules do not access localStorage");
 check(165, !matSource.includes("STORE") && !sessionSource.includes("STORE"), "new modules do not access STORE");
 check(166, !matSource.includes("crypto.randomUUID") && !sessionSource.includes("crypto.randomUUID"), "new modules do not use crypto.randomUUID");
 check(167, read("scripts/verify-all.mjs").includes("scripts/verify-candidate-materializer-practice-session.mjs"), "verify-all includes new candidate/session script");
-check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 43"), "verify runner expects 43 scripts");
+check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 44"), "verify runner expects 44 scripts");
 check(169, hasNoPracticeDomainWildcard(read("scripts/verify-small-content-seed-framework.mjs")) && read("scripts/verify-small-content-seed-framework.mjs").includes("js/domain/practice/candidate-materializer.js"), "small content guard precisely allows candidate/session files");
 check(170, hasNoPracticeDomainWildcard(read("scripts/verify-content-style-schema-standard.mjs")) && read("scripts/verify-content-style-schema-standard.mjs").includes("js/domain/practice/practice-session-generator.js"), "content style guard precisely allows candidate/session files");
 

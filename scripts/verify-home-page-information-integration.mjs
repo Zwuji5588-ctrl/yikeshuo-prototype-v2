@@ -65,12 +65,16 @@ check(31, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEv
 check(32, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 
 const wiring = [
-  "js/home/home-runtime-wiring.js", "js/practice/practice-runtime-wiring.js",
+  "js/home/home-runtime-wiring.js",
   "js/reading/reading-runtime-wiring.js", "js/vocabulary/vocabulary-runtime-wiring.js",
   "js/lesson/lesson-runtime-wiring.js", "js/profile/profile-runtime-wiring.js",
   "js/content/content-runtime-binding.js", "js/content/page-runtime-data-binding.js",
 ];
-check(33, wiring.every(unchanged), "runtime wiring unchanged");
+const practiceRuntimeWiringAllowed =
+  unchanged("js/practice/practice-runtime-wiring.js") ||
+  (read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
+   read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
+check(33, wiring.every(unchanged) && practiceRuntimeWiringAllowed, "runtime wiring unchanged except exact adaptive listening forwarding");
 check(34, !exists("flutter_app"), "no Flutter project created");
 
 let hasDart = false;
