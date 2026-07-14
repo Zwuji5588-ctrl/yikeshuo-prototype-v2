@@ -32,6 +32,8 @@ const registry = require("../js/domain/practice/practice-resource-registry.js");
 const materializer = require("../js/domain/practice/candidate-materializer.js");
 const sessionGenerator = require("../js/domain/practice/practice-session-generator.js");
 const runtimeAdapter = require("../js/practice/practice-runtime-adapter.js");
+const schedulerMod = require("../js/domain/practice/adaptive-reinforcement-scheduler.js");
+const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine });
 
 const context = {
   weaknessKey: "listening:pre-a1-001:listen-choice-2",
@@ -342,7 +344,9 @@ function makeAdapter(learningState) {
     candidateMaterializer: materializer,
     practiceSessionGenerator: sessionGenerator,
     reinforcementReassessmentStateMachine: stateMachine,
+    adaptiveReinforcementScheduler: adaptiveScheduler,
     nowProvider: () => "2026-07-14T14:00:00.000Z",
+    timezoneOffsetProvider: () => 0,
     sessionIdProvider: () => "session-test"
   });
 }

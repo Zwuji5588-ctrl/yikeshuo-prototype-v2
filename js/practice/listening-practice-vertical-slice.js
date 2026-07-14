@@ -143,12 +143,22 @@
       var viewModel = adapter.getListeningViewModel();
       if (!viewModel.visible) {
         var opportunity = adapter.inspectListeningOpportunity();
-        if (!opportunity || opportunity.available !== true) return renderUnavailable();
         viewModel = adapter.getListeningViewModel();
+        if (!viewModel.visible && (!opportunity || opportunity.available !== true)) return renderUnavailable();
       }
 
       if (!viewModel.visible || viewModel.status === "available") {
         return renderEntry(el, "\u5f00\u59cb");
+      }
+      if (viewModel.deferred) {
+        el.hidden = false;
+        el.innerHTML = [
+          '<article class="adaptive-listening-card" data-adaptive-listening-card>',
+          '<div class="adaptive-listening-title">', escapeHtml(viewModel.title), '</div>',
+          '<p class="adaptive-listening-subtitle">', escapeHtml(viewModel.subtitle), '</p>',
+          '</article>'
+        ].join("");
+        return { rendered: true, visible: true, mode: "deferred" };
       }
       if (viewModel.completed && viewModel.nextActionLabel) {
         el.hidden = false;

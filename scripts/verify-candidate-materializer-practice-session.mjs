@@ -1,4 +1,4 @@
-﻿import fs from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -337,7 +337,7 @@ check(164, !matSource.includes("localStorage") && !sessionSource.includes("local
 check(165, !matSource.includes("STORE") && !sessionSource.includes("STORE"), "new modules do not access STORE");
 check(166, !matSource.includes("crypto.randomUUID") && !sessionSource.includes("crypto.randomUUID"), "new modules do not use crypto.randomUUID");
 check(167, read("scripts/verify-all.mjs").includes("scripts/verify-candidate-materializer-practice-session.mjs"), "verify-all includes new candidate/session script");
-check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 45"), "verify runner expects 45 scripts");
+check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 46"), "verify runner expects 46 scripts");
 check(169, hasNoPracticeDomainWildcard(read("scripts/verify-small-content-seed-framework.mjs")) && read("scripts/verify-small-content-seed-framework.mjs").includes("js/domain/practice/candidate-materializer.js"), "small content guard precisely allows candidate/session files");
 check(170, hasNoPracticeDomainWildcard(read("scripts/verify-content-style-schema-standard.mjs")) && read("scripts/verify-content-style-schema-standard.mjs").includes("js/domain/practice/practice-session-generator.js"), "content style guard precisely allows candidate/session files");
 

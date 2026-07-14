@@ -48,6 +48,8 @@ const registry = requireFresh("js/domain/practice/practice-resource-registry.js"
 const materializer = requireFresh("js/domain/practice/candidate-materializer.js");
 const sessionGenerator = requireFresh("js/domain/practice/practice-session-generator.js");
 const stateMachine = requireFresh("js/domain/practice/reinforcement-reassessment-state-machine.js");
+const schedulerMod = requireFresh("js/domain/practice/adaptive-reinforcement-scheduler.js");
+const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine });
 const adapterSrc = read("js/practice/practice-runtime-adapter.js");
 const uiSrc = read("js/practice/listening-practice-vertical-slice.js");
 const indexSrc = read("index.html");
@@ -149,7 +151,9 @@ function makeHarness(overrides = {}) {
     candidateMaterializer: overrides.candidateMaterializer || materializer,
     practiceSessionGenerator: wrappedGenerator,
     reinforcementReassessmentStateMachine: overrides.reinforcementReassessmentStateMachine || stateMachine,
+    adaptiveReinforcementScheduler: overrides.adaptiveReinforcementScheduler || adaptiveScheduler,
     nowProvider: overrides.nowProvider || (() => "2026-07-14T02:00:00.000Z"),
+    timezoneOffsetProvider: overrides.timezoneOffsetProvider || (() => 0),
     sessionIdProvider: overrides.sessionIdProvider || (() => "runtime-session-001")
   });
   return { adapter, written, calls, evidenceEvents, candidates };
@@ -230,7 +234,9 @@ const validDeps = {
   candidateMaterializer: materializer,
   practiceSessionGenerator: sessionGenerator,
   reinforcementReassessmentStateMachine: stateMachine,
+  adaptiveReinforcementScheduler: adaptiveScheduler,
   nowProvider: () => "2026-07-14T02:00:00.000Z",
+  timezoneOffsetProvider: () => 0,
   sessionIdProvider: () => "s"
 };
 check(5, initFails({ ...validDeps, learningState: null }, "practice_runtime_learning_state_missing"), "LearningState missing fails");
@@ -259,7 +265,7 @@ const multiEvidence = [
   { ...baseEvidence, id: "old", timestamp: "2026-07-14T00:00:00.000Z", taskId: "listen-choice-2" },
   { ...baseEvidence, id: "new", timestamp: "2026-07-14T03:00:00.000Z", taskId: "listen-choice-2" }
 ];
-const multiOpp = makeHarness({ evidenceEvents: multiEvidence }).adapter.inspectListeningOpportunity();
+const multiOpp = makeHarness({ evidenceEvents: multiEvidence, nowProvider: () => "2026-07-14T04:00:00.000Z" }).adapter.inspectListeningOpportunity();
 check(22, multiOpp.sourceEvidenceEvent.id === "new", "multiple events choose latest valid event");
 check(23, multiOpp.sourceEvidenceEvent.id !== "invalid-latest", "invalid timestamp does not sort first");
 check(24, makeHarness({ evidenceEvents: [] }).adapter.inspectListeningOpportunity().reason !== "eligible_listening_wrong_evidence", "adapter does not infer KP from listen_comprehension string");
@@ -339,7 +345,7 @@ const duplicate = hWrong.adapter.submitListeningAnswer({ sessionId: "runtime-ses
 check(72, duplicate.reason === "session_already_completed", "completed session cannot submit again");
 check(73, hWrong.written.length === 2, "duplicate submit does not write evidence");
 check(74, hWrong.calls.completeRescuePack === 0 && hWrong.calls.resolveWeakChunk === 0, "correct answer does not clear weakness");
-check(75, !JSON.stringify(hWrong.written).includes("nextReviewAt") && !JSON.stringify(hWrong.written).includes("scheduler"), "correct answer does not update scheduler");
+check(75, !JSON.stringify(hWrong.written).includes("nextReviewAt") && !JSON.stringify(hWrong.written).includes("schedulerUpdated"), "correct answer does not update scheduler state");
 
 const wrongEvent = hWrong.written[0];
 check(76, wrongEvent.lessonId === "pre-a1-001", "event.lessonId is stable source lesson");
@@ -493,7 +499,7 @@ function makeReconciliationHarness(options = {}) {
       return { resolved: true, alreadyResolved: false, reason: "resolved" };
     }
   };
-  const harness = makeHarness({ learningState });
+  const harness = makeHarness({ learningState, nowProvider: options.nowProvider });
   Object.defineProperty(harness, "resolutionCalls", { get: () => resolutionCalls });
   Object.defineProperty(harness, "active", { get: () => active });
   harness.events = events;
@@ -503,7 +509,8 @@ function makeReconciliationHarness(options = {}) {
 
 const hFirstResolutionFail = makeHarness({
   evidenceEvents: [baseEvidence, runtimeCorrectEvidence("rf-first-fail", "reinforcement")],
-  resolutionResult: { resolved: false, reason: "proof_failed" }
+  resolutionResult: { resolved: false, reason: "proof_failed" },
+  nowProvider: () => "2026-07-14T02:06:00.000Z"
 });
 const firstFailRun = startAndPlay(hFirstResolutionFail);
 const firstFailSubmit = hFirstResolutionFail.adapter.submitListeningAnswer({ sessionId: "runtime-session-001", taskId: firstFailRun.task.taskId, selectedAnswer: correctOption(firstFailRun.task) });
@@ -533,9 +540,177 @@ const newRawAfterResolutionEvents = [
   runtimeCorrectEvidence("ra-old-cycle", "reassessment"),
   Object.assign({}, baseEvidence, { id: "source-evidence-new-cycle", timestamp: "2026-07-14T03:00:00.000Z" })
 ];
-const hNewRaw = makeReconciliationHarness({ events: newRawAfterResolutionEvents });
+const hNewRaw = makeReconciliationHarness({ events: newRawAfterResolutionEvents, nowProvider: () => "2026-07-15T04:00:00.000Z" });
 const newRawOpportunity = hNewRaw.adapter.inspectListeningOpportunity();
 check("105.6", newRawOpportunity.available === true && newRawOpportunity.nextPurpose === "reinforcement", "new raw wrong reopens reinforcement opportunity after old resolved cycle");
+
+check("105.7", initFails({ ...validDeps, adaptiveReinforcementScheduler: null }, "practice_runtime_adaptive_scheduler_missing"), "missing Adaptive Scheduler initialization fails");
+check("105.8", initFails({ ...validDeps, timezoneOffsetProvider: null }, "practice_runtime_timezone_provider_missing"), "missing timezone provider initialization fails");
+let nowCallCount = 0;
+makeHarness({ nowProvider: () => { nowCallCount += 1; return "2026-07-14T02:00:00.000Z"; } }).adapter.inspectListeningOpportunity();
+check("105.9", nowCallCount === 1, "inspect reads now once");
+let schedulerSawWeaknessCount = 0;
+const spyScheduler = {
+  createSchedule(input) {
+    schedulerSawWeaknessCount = input.weaknesses.length;
+    return adaptiveScheduler.createSchedule(input);
+  },
+  getNextItem(schedule) { return schedule.nextItem; }
+};
+makeHarness({ activeWeaknesses: [
+  {
+    type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-2", taskId: "listen-choice-2", knowledgePointIds: ["kp-pre-a1-001-listening-variants"], status: "active", updatedAt: "2026-07-14T01:00:00.000Z"
+  },
+  {
+    type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-3", taskId: "listen-choice-3", knowledgePointIds: ["kp-pre-a1-001-listening-variants"], status: "active", updatedAt: "2026-07-14T01:01:00.000Z"
+  }
+], evidenceEvents: [baseEvidence, { ...baseEvidence, id: "source-evidence-task3", taskId: "listen-choice-3" }], adaptiveReinforcementScheduler: spyScheduler }).adapter.inspectListeningOpportunity();
+check("105.10", schedulerSawWeaknessCount === 2, "all active listening weaknesses are passed to Scheduler");
+
+function fakeScheduleForItems(items, overrides = {}) {
+  return {
+    schedulerVersion: "adaptive-reinforcement-scheduler-v1",
+    generatedAt: "2026-07-14T02:00:00.000Z",
+    localDayKey: "2026-07-14",
+    policy: schedulerMod.DEFAULT_ADAPTIVE_REINFORCEMENT_POLICY,
+    usage: { localDayKey: "2026-07-14", totalSessions: 0, reinforcementSessions: 0, reassessmentSessions: 0, byWeakness: {}, remaining: { totalSessions: 5, reinforcementSessions: 3, reassessmentSessions: 2 }, diagnostics: [] },
+    items,
+    eligibleItems: items,
+    deferredItems: [],
+    resolutionPendingItems: [],
+    selectedItems: items,
+    nextItem: items[0] || null,
+    summary: { activeWeaknessCount: items.length, eligibleCount: items.length, notDueCount: 0, budgetBlockedCount: 0, resolutionPendingCount: 0, invalidCount: 0, selectedCount: items.length, earliestNextEligibleAt: null },
+    diagnostics: [],
+    ...overrides
+  };
+}
+
+function scheduleItem(weaknessKey, taskId, kp = "kp-pre-a1-001-listening-variants", extra = {}) {
+  return {
+    scheduleItemId: `adaptive-schedule:v1:weakness=${encodeURIComponent(weaknessKey)}:cycle=1:purpose=reinforcement`,
+    weaknessKey,
+    lessonId: "pre-a1-001",
+    sourceTaskId: taskId,
+    knowledgePointIds: [kp],
+    flowState: "reinforcement_required",
+    purpose: "reinforcement",
+    status: "eligible",
+    dueAt: "2026-07-14T01:00:00.000Z",
+    dueReason: "raw_wrong",
+    priorityScore: extra.priorityScore || 100,
+    rank: extra.rank || 1,
+    consecutiveReinforcementFailures: 0,
+    reassessmentFailureCount: 0,
+    dailyWeaknessSessionCount: 0,
+    excludeResourceIds: [],
+    excludeSurfaceVariantIds: [],
+    projectedState: { status: "reinforcement_required", resolutionEligible: false },
+    nextPracticePlan: { available: true, purpose: "reinforcement", excludeResourceIds: [], excludeSurfaceVariantIds: [] },
+    ...extra
+  };
+}
+
+const secondWeakness = {
+  type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-3", taskId: "listen-choice-3", knowledgePointIds: ["kp-pre-a1-001-listening-variants"], status: "active", updatedAt: "2026-07-14T00:30:00.000Z"
+};
+const fakeSchedulerSecond = {
+  createSchedule() {
+    return fakeScheduleForItems([scheduleItem("listening:pre-a1-001:listen-choice-3", "listen-choice-3", "kp-pre-a1-001-listening-variants", { rank: 1 })]);
+  },
+  getNextItem(schedule) { return schedule.nextItem; }
+};
+const secondOpp = makeHarness({ activeWeaknesses: [makeHarness().adapter.getRuntimeState().activeWeakness || {
+  type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-2", taskId: "listen-choice-2", knowledgePointIds: ["kp-pre-a1-001-listening-variants"], status: "active", updatedAt: "2026-07-14T01:00:00.000Z"
+}, secondWeakness], evidenceEvents: [baseEvidence, { ...baseEvidence, id: "source-task3", taskId: "listen-choice-3" }], adaptiveReinforcementScheduler: fakeSchedulerSecond }).adapter.inspectListeningOpportunity();
+check("105.11", secondOpp.weaknessKey === "listening:pre-a1-001:listen-choice-3", "Adapter uses Scheduler selected item rather than latest weakness");
+
+const fakeSchedulerSkipFirst = {
+  createSchedule() {
+    return fakeScheduleForItems([
+      scheduleItem("listening:pre-a1-001:listen-choice-999", "listen-choice-999", "kp-missing", { rank: 1 }),
+      scheduleItem("listening:pre-a1-001:listen-choice-2", "listen-choice-2", "kp-pre-a1-001-listening-variants", { rank: 2 })
+    ]);
+  },
+  getNextItem(schedule) { return schedule.nextItem; }
+};
+const skipFirstWeakness = { type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-999", taskId: "listen-choice-999", knowledgePointIds: ["kp-missing"], status: "active", updatedAt: "2026-07-14T01:10:00.000Z" };
+const skipOpp = makeHarness({ activeWeaknesses: [skipFirstWeakness, {
+  type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-2", taskId: "listen-choice-2", knowledgePointIds: ["kp-pre-a1-001-listening-variants"], status: "active", updatedAt: "2026-07-14T01:00:00.000Z"
+}], evidenceEvents: [{ ...baseEvidence, id: "missing-kp-evidence", taskId: "listen-choice-999", knowledgePointIds: ["kp-missing"] }, baseEvidence], adaptiveReinforcementScheduler: fakeSchedulerSkipFirst }).adapter.inspectListeningOpportunity();
+check("105.12", skipOpp.available === true && skipOpp.weaknessKey === "listening:pre-a1-001:listen-choice-2", "first scheduler item without resource is skipped");
+
+let materializeCount = 0;
+let sessionCreateCount = 0;
+let deferredWriteCount = 0;
+const deferredScheduler = {
+  createSchedule() {
+    const item = scheduleItem("listening:pre-a1-001:listen-choice-2", "listen-choice-2", "kp-pre-a1-001-listening-variants", { status: "not_due", dueAt: "2026-07-14T02:30:00.000Z", dueReason: "reinforcement_failed" });
+    return fakeScheduleForItems([], { items: [item], eligibleItems: [], selectedItems: [], nextItem: null, deferredItems: [item], summary: { activeWeaknessCount: 1, eligibleCount: 0, notDueCount: 1, budgetBlockedCount: 0, resolutionPendingCount: 0, invalidCount: 0, selectedCount: 0, earliestNextEligibleAt: "2026-07-14T02:30:00.000Z" } });
+  },
+  getNextItem(schedule) { return schedule.nextItem; }
+};
+const hDeferred = makeHarness({
+  adaptiveReinforcementScheduler: deferredScheduler,
+  candidateMaterializer: { materializeCandidate() { materializeCount += 1; return materializer.materializeCandidate(...arguments); } },
+  practiceSessionGenerator: { ...sessionGenerator, createPracticeSession() { sessionCreateCount += 1; return sessionGenerator.createPracticeSession(...arguments); } },
+  learningState: {
+    getLearningState() { return clone({ learningEvidenceEvents: [baseEvidence], weaknesses: [{
+      type: "listening", source: "lesson_listen_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "listening:pre-a1-001:listen-choice-2", taskId: "listen-choice-2", knowledgePointIds: ["kp-pre-a1-001-listening-variants"], status: "active"
+    }], weaknessResolutionHistory: [] }); },
+    getLearningEvidenceEvents() { return clone([baseEvidence]); },
+    recordLearningEvidenceEvent() { deferredWriteCount += 1; return {}; },
+    resolveListeningWeaknessAfterReassessment() { return { resolved: false }; },
+    getWeaknessResolutionHistory() { return []; }
+  }
+});
+const deferredOpp = hDeferred.adapter.inspectListeningOpportunity();
+const deferredStart = hDeferred.adapter.startListeningPractice();
+check("105.13", deferredOpp.deferred === true && deferredOpp.reason === "adaptive_reinforcement_not_due", "not_due returns deferred opportunity");
+check("105.14", materializeCount === 0 && deferredStart.started === false, "deferred does not create materialization");
+check("105.15", sessionCreateCount === 0, "deferred does not create session");
+check("105.16", deferredWriteCount === 0, "deferred does not write evidence");
+
+function budgetScheduler(reason) {
+  return {
+    createSchedule() {
+      const item = scheduleItem("listening:pre-a1-001:listen-choice-2", "listen-choice-2", "kp-pre-a1-001-listening-variants", { status: "budget_blocked", dueReason: reason });
+      return fakeScheduleForItems([], { items: [item], eligibleItems: [], selectedItems: [], nextItem: null, deferredItems: [item], summary: { activeWeaknessCount: 1, eligibleCount: 0, notDueCount: 0, budgetBlockedCount: 1, resolutionPendingCount: 0, invalidCount: 0, selectedCount: 0, earliestNextEligibleAt: null } });
+    },
+    getNextItem(schedule) { return schedule.nextItem; }
+  };
+}
+check("105.17", makeHarness({ adaptiveReinforcementScheduler: budgetScheduler("daily_total_budget_exhausted") }).adapter.inspectListeningOpportunity().reason === "daily_total_budget_exhausted", "daily total budget exhausted is deferred");
+check("105.18", makeHarness({ adaptiveReinforcementScheduler: budgetScheduler("daily_reinforcement_budget_exhausted") }).adapter.inspectListeningOpportunity().reason === "daily_reinforcement_budget_exhausted", "purpose budget exhausted is deferred");
+check("105.19", makeHarness({ adaptiveReinforcementScheduler: budgetScheduler("daily_weakness_budget_exhausted") }).adapter.inspectListeningOpportunity().reason === "daily_weakness_budget_exhausted", "per weakness budget exhausted is deferred");
+
+const hSchedulerMeta = makeHarness();
+const metaRun = startAndPlay(hSchedulerMeta);
+const metaSubmit = hSchedulerMeta.adapter.submitListeningAnswer({ sessionId: "runtime-session-001", taskId: metaRun.task.taskId, selectedAnswer: wrongOption(metaRun.task), scheduleItemId: "ui-pollution" });
+check("105.20", !!metaSubmit.evidenceEvent.metadata.scheduleItemId && !!metaSubmit.evidenceEvent.metadata.schedulerVersion && !!metaSubmit.evidenceEvent.metadata.localDayKey, "evidence metadata contains scheduler fields");
+check("105.21", metaSubmit.evidenceEvent.metadata.scheduleItemId !== "ui-pollution", "scheduler metadata cannot be overwritten by UI payload");
+
+let resolvedSchedulerCalls = 0;
+const hNoActiveScheduler = makeHarness({
+  activeWeaknesses: [],
+  adaptiveReinforcementScheduler: {
+    createSchedule(input) { resolvedSchedulerCalls += 1; return adaptiveScheduler.createSchedule(input); },
+    getNextItem(schedule) { return schedule.nextItem; }
+  }
+});
+check("105.22", hNoActiveScheduler.adapter.inspectListeningOpportunity().reason === "no_active_listening_weakness" && resolvedSchedulerCalls === 0, "resolved/no active weakness does not enter Scheduler");
+
+let scheduleCallCount = 0;
+const hReconcileSchedule = makeReconciliationHarness({
+  nowProvider: () => "2026-07-14T03:00:00.000Z"
+});
+hReconcileSchedule.adapter.inspectListeningOpportunity();
+check("105.23", hReconcileSchedule.resolutionCalls === 1, "resolution_pending coordinates before rescheduling");
+const mutationHarness = makeHarness();
+mutationHarness.adapter.inspectListeningOpportunity();
+const stateBeforeMutation = mutationHarness.adapter.getRuntimeState();
+stateBeforeMutation.schedulerSchedule.selectedItems[0].scheduleItemId = "pollution";
+check("105.24", mutationHarness.adapter.getRuntimeState().schedulerSchedule.selectedItems[0].scheduleItemId !== "pollution", "Scheduler return object mutation does not pollute Adapter state");
 
 const fakeHost = makeFakeHost();
 const fakeDoc = makeFakeDocument(fakeHost);
@@ -629,10 +804,10 @@ check(131, !statusLinesForFlutter.some((file) => /^flutter\//.test(file) || /^js
 check(132, !/fetch\s*\(|XMLHttpRequest|WebSocket|indexedDB|sessionStorage|localStorage\s*\./.test(adapterSrc + "\n" + uiSrc), "no network or direct browser storage dependencies");
 check(133, !/completeRescuePack|resolveWeakChunk|removeWeakChunk|markLessonCompleted|completeRescuePack|applyWeaknesses/.test(adapterSrc + "\n" + uiSrc), "Adapter/UI do not call weakness cleanup APIs");
 check(134, !/recordLearningEvidenceEvent/.test(uiSrc) && adapterSrc.includes("recordLearningEvidenceEvent"), "only Adapter writes learning evidence");
-check(135, indexSrc.indexOf("course-content-domain.js") < indexSrc.indexOf("listening-practice-resources.js") && indexSrc.indexOf("listening-practice-resources.js") < indexSrc.indexOf("practice-resource-registry.js") && indexSrc.indexOf("practice-resource-registry.js") < indexSrc.indexOf("candidate-materializer.js") && indexSrc.indexOf("candidate-materializer.js") < indexSrc.indexOf("practice-session-generator.js") && indexSrc.indexOf("practice-session-generator.js") < indexSrc.indexOf("practice-runtime-adapter.js") && indexSrc.indexOf("practice-runtime-adapter.js") < indexSrc.indexOf("listening-practice-vertical-slice.js"), "script loading order is dependency-safe");
+check(135, indexSrc.indexOf("course-content-domain.js") < indexSrc.indexOf("listening-practice-resources.js") && indexSrc.indexOf("listening-practice-resources.js") < indexSrc.indexOf("practice-resource-registry.js") && indexSrc.indexOf("practice-resource-registry.js") < indexSrc.indexOf("candidate-materializer.js") && indexSrc.indexOf("candidate-materializer.js") < indexSrc.indexOf("practice-session-generator.js") && indexSrc.indexOf("practice-session-generator.js") < indexSrc.indexOf("reinforcement-reassessment-state-machine.js") && indexSrc.indexOf("reinforcement-reassessment-state-machine.js") < indexSrc.indexOf("adaptive-reinforcement-scheduler.js") && indexSrc.indexOf("adaptive-reinforcement-scheduler.js") < indexSrc.indexOf("practice-runtime-adapter.js") && indexSrc.indexOf("practice-runtime-adapter.js") < indexSrc.indexOf("listening-practice-vertical-slice.js"), "script loading order is dependency-safe");
 check(136, read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") && read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"), "PracticeRuntimeWiring exposes adaptive listening forwarding APIs");
 check(137, read("scripts/verify-all.mjs").includes("scripts/verify-practice-runtime-adapter-listening-slice.mjs"), "verify-all includes runtime adapter listening slice script");
-check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 45"), "verify runner expects 45 scripts");
+check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 46"), "verify runner expects 46 scripts");
 check(139, !read("scripts/verify-small-content-seed-framework.mjs").includes('startsWith("js/practice/') && !read("scripts/verify-content-style-schema-standard.mjs").includes('startsWith("js/practice/'), "guards do not use js/practice directory wildcard");
 check(140, read("scripts/verify-small-content-seed-framework.mjs").includes("js/practice/practice-runtime-adapter.js") && read("scripts/verify-content-style-schema-standard.mjs").includes("js/practice/listening-practice-vertical-slice.js"), "guards precisely allow runtime adapter files");
 

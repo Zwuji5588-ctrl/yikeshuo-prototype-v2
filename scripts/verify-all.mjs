@@ -49,6 +49,7 @@ const SCRIPTS = [
   "scripts/verify-candidate-materializer-practice-session.mjs",
   "scripts/verify-practice-runtime-adapter-listening-slice.mjs",
   "scripts/verify-reinforcement-reassessment-state-machine.mjs",
+  "scripts/verify-adaptive-reinforcement-scheduler.mjs",
   "scripts/verify-mock-capability-boundary.mjs",
   "scripts/verify-flutter-ready-model-extraction.mjs",
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",

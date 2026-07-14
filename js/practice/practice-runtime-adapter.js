@@ -5,7 +5,7 @@
   var VALID_STATUSES = [
     "idle", "available", "active", "awaiting_playback", "awaiting_answer",
     "awaiting_retry", "completed", "unavailable", "error",
-    "reinforcement_required", "reassessment_ready", "resolved"
+    "reinforcement_required", "reassessment_ready", "resolved", "deferred"
   ];
 
   function PracticeRuntimeAdapterInitializationError(code, message) {
@@ -99,6 +99,11 @@
       projectedState: null,
       nextPracticePlan: null,
       resolutionResult: null,
+      schedulerSchedule: null,
+      schedulerItem: null,
+      nextEligibleAt: null,
+      deferReason: null,
+      dailyUsage: null,
       error: null
     };
   }
@@ -129,8 +134,10 @@
     requireApi(deps.candidateMaterializer, ["materializeCandidate"], "practice_runtime_materializer_missing", "candidateMaterializer");
     requireApi(deps.practiceSessionGenerator, ["createPracticeSession", "evaluatePracticeTaskResponse"], "practice_runtime_session_generator_missing", "practiceSessionGenerator");
     requireApi(deps.reinforcementReassessmentStateMachine, ["projectListeningWeaknessState", "buildNextPracticePlan"], "practice_runtime_state_machine_missing", "reinforcementReassessmentStateMachine");
+    requireApi(deps.adaptiveReinforcementScheduler, ["createSchedule", "getNextItem"], "practice_runtime_adaptive_scheduler_missing", "adaptiveReinforcementScheduler");
     if (typeof deps.nowProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_clock_missing", "nowProvider is required");
     if (typeof deps.sessionIdProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_session_id_provider_missing", "sessionIdProvider is required");
+    if (typeof deps.timezoneOffsetProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_timezone_provider_missing", "timezoneOffsetProvider is required");
 
     var state = buildDefaultState();
 
@@ -141,9 +148,10 @@
       return clone(state.opportunity);
     }
 
-    function getScheduleCandidates(learningStateSnapshot) {
+    function getScheduleCandidates(learningStateSnapshot, now) {
       var schedule = deps.reinforcementEngine.getMemorySchedule(learningStateSnapshot, {
-        domain: deps.courseContentDomain || null
+        domain: deps.courseContentDomain || null,
+        now: now
       });
       if (!schedule || !Array.isArray(schedule.candidates)) return null;
       return schedule.candidates;
@@ -178,6 +186,17 @@
       })[0];
     }
 
+    function getActiveListeningWeaknesses(learningStateSnapshot) {
+      return asArray(learningStateSnapshot && learningStateSnapshot.weaknesses)
+        .filter(isActiveListeningWeakness)
+        .sort(function (a, b) {
+          var at = parseTimestamp(a.updatedAt) || 0;
+          var bt = parseTimestamp(b.updatedAt) || 0;
+          if (bt !== at) return bt - at;
+          return String(getWeaknessKey(a)).localeCompare(String(getWeaknessKey(b)));
+        });
+    }
+
     function findPurposeBackedKnowledgePoints(knowledgePointIds, purpose) {
       var getter = purpose === "reassessment" ? "getReassessmentResources" : "getReinforcementResources";
       return uniqueStrings(knowledgePointIds).filter(function (knowledgePointId) {
@@ -185,6 +204,22 @@
           modality: "listening",
           practiceType: "listen_choice",
           purpose: purpose
+        });
+        return resources.length > 0;
+      });
+    }
+
+    function findAvailablePurposeBackedKnowledgePoints(knowledgePointIds, purpose, excludeResourceIds, excludeSurfaceVariantIds) {
+      var getter = purpose === "reassessment" ? "getReassessmentResources" : "getReinforcementResources";
+      var excludedResources = new Set(uniqueStrings(excludeResourceIds));
+      var excludedSurfaces = new Set(uniqueStrings(excludeSurfaceVariantIds));
+      return uniqueStrings(knowledgePointIds).filter(function (knowledgePointId) {
+        var resources = deps.practiceResourceRegistry[getter](knowledgePointId, {
+          modality: "listening",
+          practiceType: "listen_choice",
+          purpose: purpose
+        }).filter(function (resource) {
+          return !excludedResources.has(resource.resourceId) && !excludedSurfaces.has(resource.surfaceVariantId);
         });
         return resources.length > 0;
       });
@@ -202,6 +237,52 @@
 
     function findEvidenceById(events, eventId) {
       return asArray(events).find(function (event) { return event && event.id === eventId; }) || null;
+    }
+
+    function findWeaknessByKey(weaknesses, weaknessKey) {
+      return asArray(weaknesses).find(function (weakness) { return getWeaknessKey(weakness) === weaknessKey; }) || null;
+    }
+
+    function getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses) {
+      if (typeof deps.learningState.getLearningEvidenceEvents === "function") {
+        return asArray(deps.learningState.getLearningEvidenceEvents());
+      }
+      var seen = new Set();
+      var events = [];
+      asArray(activeWeaknesses).forEach(function (weakness) {
+        getEvidenceEvents(deps.learningState, weakness.relatedLessonId).forEach(function (event) {
+          var key = event && event.id || JSON.stringify(event);
+          if (!seen.has(key)) {
+            seen.add(key);
+            events.push(event);
+          }
+        });
+      });
+      return events.length ? events : asArray(learningStateSnapshot && learningStateSnapshot.learningEvidenceEvents);
+    }
+
+    function hasMatchingListeningCandidate(candidates, activeWeaknesses) {
+      return asArray(activeWeaknesses).some(function (weakness) {
+        return asArray(candidates).some(function (candidate) {
+          return isListeningWrongCandidate(candidate) && candidate.lessonId === weakness.relatedLessonId;
+        });
+      });
+    }
+
+    function preflightEvidenceForWeaknesses(activeWeaknesses, allEvents) {
+      var hasEvidence = false;
+      var hasIntersectingKp = false;
+      asArray(activeWeaknesses).forEach(function (weakness) {
+        var evidence = matchingWrongEvidence(allEvents, weakness.relatedLessonId, weakness.taskId);
+        if (!evidence) return;
+        hasEvidence = true;
+        if (intersectStrings(getWeaknessKps(weakness), evidence.knowledgePointIds).length) {
+          hasIntersectingKp = true;
+        }
+      });
+      if (!hasEvidence) return { valid: false, reason: "no_matching_evidence_event" };
+      if (!hasIntersectingKp) return { valid: false, reason: "evidence_missing_knowledge_point" };
+      return { valid: true };
     }
 
     function reconcileResolvedListeningWeakness(activeWeakness, projected, allEvents) {
@@ -222,82 +303,105 @@
       }
     }
 
-    function inspectListeningOpportunity() {
-      var learningStateSnapshot;
-      try {
-        learningStateSnapshot = deps.learningState.getLearningState();
-      } catch (error) {
-        return setUnavailable("learning_state_unavailable");
-      }
-      var candidates;
-      try {
-        candidates = getScheduleCandidates(learningStateSnapshot);
-      } catch (error) {
-        return setUnavailable("memory_schedule_unavailable");
-      }
-      if (!Array.isArray(candidates)) return setUnavailable("memory_schedule_unavailable");
+    function setDeferred(reason, schedule, nextEligibleAt) {
+      state.status = "deferred";
+      state.opportunity = {
+        available: false,
+        deferred: true,
+        reason: reason,
+        nextEligibleAt: nextEligibleAt || null,
+        scheduleSummary: clone(schedule && schedule.summary || null),
+        dailyUsage: clone(schedule && schedule.usage || null)
+      };
+      state.schedulerSchedule = clone(schedule);
+      state.schedulerItem = null;
+      state.nextEligibleAt = nextEligibleAt || null;
+      state.deferReason = reason;
+      state.dailyUsage = clone(schedule && schedule.usage || null);
+      state.error = null;
+      return clone(state.opportunity);
+    }
 
-      var activeWeakness = selectActiveListeningWeakness(learningStateSnapshot);
-      if (!activeWeakness) return setUnavailable("no_active_listening_weakness");
+    function deferredReasonFromSchedule(schedule) {
+      var deferredItems = asArray(schedule && schedule.deferredItems);
+      var budgetBlocked = deferredItems.find(function (item) { return item.status === "budget_blocked"; });
+      if (budgetBlocked) return budgetBlocked.dueReason || "daily_total_budget_exhausted";
+      var notDue = deferredItems.find(function (item) { return item.status === "not_due"; });
+      if (notDue) return "adaptive_reinforcement_not_due";
+      return "adaptive_reinforcement_not_due";
+    }
 
-      var candidate = candidates.find(function (item) {
-        return isListeningWrongCandidate(item) && item.lessonId === activeWeakness.relatedLessonId;
+    function earliestNextEligibleAt(schedule) {
+      var candidates = asArray(schedule && schedule.deferredItems)
+        .filter(function (item) { return item.status === "not_due" && isNonEmptyString(item.dueAt); })
+        .map(function (item) { return item.dueAt; })
+        .sort();
+      return candidates[0] || (schedule && schedule.summary && schedule.summary.earliestNextEligibleAt) || null;
+    }
+
+    function buildWeaknessContext(activeWeakness) {
+      return {
+        weaknessKey: getWeaknessKey(activeWeakness),
+        lessonId: activeWeakness.relatedLessonId,
+        sourceTaskId: activeWeakness.taskId,
+        knowledgePointIds: getWeaknessKps(activeWeakness),
+        status: activeWeakness.status || "active",
+        modality: "listening",
+        practiceType: "listen_choice"
+      };
+    }
+
+    function reconcilePendingItems(schedule, activeWeaknesses, allEvents) {
+      var resolvedAny = false;
+      var failures = [];
+      asArray(schedule && schedule.resolutionPendingItems).forEach(function (item) {
+        var activeWeakness = findWeaknessByKey(activeWeaknesses, item.weaknessKey);
+        if (!activeWeakness) return;
+        var reconciliation = reconcileResolvedListeningWeakness(activeWeakness, item.projectedState || item.projected, allEvents);
+        if (reconciliation && reconciliation.resolved === true) {
+          resolvedAny = true;
+        } else {
+          failures.push({ weaknessKey: item.weaknessKey, reason: reconciliation && reconciliation.reason || "weakness_resolution_failed" });
+        }
+      });
+      return { resolvedAny: resolvedAny, failures: failures };
+    }
+
+    function createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes) {
+      return deps.adaptiveReinforcementScheduler.createSchedule({
+        weaknesses: activeWeaknesses,
+        evidenceEvents: allEvents,
+        resolutionHistory: deps.learningState.getWeaknessResolutionHistory(),
+        now: now,
+        timezoneOffsetMinutes: timezoneOffsetMinutes
+      });
+    }
+
+    function findOpportunityForItem(item, activeWeaknesses, candidates, allEvents) {
+      var activeWeakness = findWeaknessByKey(activeWeaknesses, item.weaknessKey);
+      if (!activeWeakness) return null;
+      var candidate = candidates.find(function (candidateItem) {
+        return isListeningWrongCandidate(candidateItem) && candidateItem.lessonId === activeWeakness.relatedLessonId;
       }) || null;
-      if (!candidate) return setUnavailable("no_listening_wrong_candidate");
-
-      var allEvents = getEvidenceEvents(deps.learningState, activeWeakness.relatedLessonId);
+      if (!candidate) return null;
       var evidence = matchingWrongEvidence(allEvents, activeWeakness.relatedLessonId, activeWeakness.taskId);
-      if (!evidence) return setUnavailable("no_matching_evidence_event");
-
+      if (!evidence) return null;
       var weaknessKps = getWeaknessKps(activeWeakness);
       var eventKps = uniqueStrings(evidence.knowledgePointIds);
       var knowledgePointIds = intersectStrings(weaknessKps, eventKps);
-      if (!knowledgePointIds.length) return setUnavailable("evidence_missing_knowledge_point");
-
-      var projected = deps.reinforcementReassessmentStateMachine.projectListeningWeaknessState({
-        weakness: {
-          weaknessKey: getWeaknessKey(activeWeakness),
-          lessonId: activeWeakness.relatedLessonId,
-          sourceTaskId: activeWeakness.taskId,
-          knowledgePointIds: weaknessKps,
-          status: activeWeakness.status || "active",
-          modality: "listening",
-          practiceType: "listen_choice"
-        },
-        evidenceEvents: allEvents,
-        resolutionHistory: deps.learningState.getWeaknessResolutionHistory()
-      });
-      if (projected && projected.status === "resolved" && projected.resolutionEligible === true) {
-        var reconciliation = reconcileResolvedListeningWeakness(activeWeakness, projected, allEvents);
-        state.resolutionResult = clone(reconciliation);
-        if (reconciliation && reconciliation.resolved === true) {
-          var refreshedState = deps.learningState.getLearningState();
-          var stillActive = selectActiveListeningWeakness(refreshedState);
-          if (!stillActive || getWeaknessKey(stillActive) !== getWeaknessKey(activeWeakness)) {
-            return setUnavailable("weakness_resolved");
-          }
-        }
-        state.status = "unavailable";
-        state.opportunity = null;
-        state.error = {
-          reason: "weakness_resolution_pending",
-          resolutionFailureReason: reconciliation && reconciliation.reason || "weakness_resolution_failed"
-        };
-        return {
-          available: false,
-          reason: "weakness_resolution_pending",
-          resolutionFailureReason: state.error.resolutionFailureReason
-        };
-      }
-      var plan = deps.reinforcementReassessmentStateMachine.buildNextPracticePlan(projected);
-      if (!plan || plan.available !== true) return setUnavailable(plan && plan.reason || "practice_not_available");
-
-      var purpose = plan.purpose || "reinforcement";
-      var resourceBackedKnowledgePointIds = findPurposeBackedKnowledgePoints(knowledgePointIds, purpose);
-      if (!resourceBackedKnowledgePointIds.length) return setUnavailable("no_registered_listening_resource");
-
+      if (!knowledgePointIds.length) return null;
+      var purpose = item.purpose || (item.nextPracticePlan && item.nextPracticePlan.purpose) || "reinforcement";
+      var excludeResourceIds = uniqueStrings(asArray(item.excludeResourceIds).concat(item.nextPracticePlan && item.nextPracticePlan.excludeResourceIds || []));
+      var excludeSurfaceVariantIds = uniqueStrings(asArray(item.excludeSurfaceVariantIds).concat(item.nextPracticePlan && item.nextPracticePlan.excludeSurfaceVariantIds || []));
+      var resourceBackedKnowledgePointIds = findAvailablePurposeBackedKnowledgePoints(
+        knowledgePointIds,
+        purpose,
+        excludeResourceIds,
+        excludeSurfaceVariantIds
+      );
+      if (!resourceBackedKnowledgePointIds.length) return null;
       var getter = purpose === "reassessment" ? "getReassessmentResources" : "getReinforcementResources";
-      var opportunity = {
+      return {
         available: true,
         reason: "eligible_listening_wrong_evidence",
         candidate: clone(candidate),
@@ -307,29 +411,114 @@
         knowledgePointIds: resourceBackedKnowledgePointIds,
         weaknessKey: getWeaknessKey(activeWeakness),
         activeWeakness: clone(activeWeakness),
-        flowState: projected.status,
+        flowState: item.flowState,
         nextPurpose: purpose,
-        resolutionEligible: !!projected.resolutionEligible,
-        excludeResourceIds: clone(plan.excludeResourceIds || []),
-        excludeSurfaceVariantIds: clone(plan.excludeSurfaceVariantIds || []),
-        projectedState: clone(projected),
-        nextPracticePlan: clone(plan),
+        resolutionEligible: !!(item.projectedState && item.projectedState.resolutionEligible),
+        excludeResourceIds: clone(excludeResourceIds),
+        excludeSurfaceVariantIds: clone(excludeSurfaceVariantIds),
+        projectedState: clone(item.projectedState),
+        nextPracticePlan: clone(item.nextPracticePlan),
+        schedulerVersion: item.schedulerVersion || (state.schedulerSchedule && state.schedulerSchedule.schedulerVersion) || null,
+        scheduleItemId: item.scheduleItemId,
+        schedulerRank: item.rank,
+        schedulerPriorityScore: item.priorityScore,
+        scheduledDueAt: item.dueAt,
+        scheduledReason: item.dueReason,
+        localDayKey: state.schedulerSchedule && state.schedulerSchedule.localDayKey || null,
+        dailyUsage: clone(state.schedulerSchedule && state.schedulerSchedule.usage || null),
+        scheduleSummary: clone(state.schedulerSchedule && state.schedulerSchedule.summary || null),
         availableResourceCount: resourceBackedKnowledgePointIds.reduce(function (count, kp) {
           return count + deps.practiceResourceRegistry[getter](kp, {
             modality: "listening",
             practiceType: "listen_choice",
             purpose: purpose
+          }).filter(function (resource) {
+            return excludeResourceIds.indexOf(resource.resourceId) === -1 &&
+              excludeSurfaceVariantIds.indexOf(resource.surfaceVariantId) === -1;
           }).length;
         }, 0)
       };
+    }
+
+    function inspectListeningOpportunity() {
+      var learningStateSnapshot;
+      var now;
+      var timezoneOffsetMinutes;
+      try {
+        learningStateSnapshot = deps.learningState.getLearningState();
+        now = deps.nowProvider();
+        timezoneOffsetMinutes = deps.timezoneOffsetProvider();
+      } catch (error) {
+        return setUnavailable("learning_state_unavailable");
+      }
+      var candidates;
+      try {
+        candidates = getScheduleCandidates(learningStateSnapshot, now);
+      } catch (error) {
+        return setUnavailable("memory_schedule_unavailable");
+      }
+      if (!Array.isArray(candidates)) return setUnavailable("memory_schedule_unavailable");
+
+      var activeWeaknesses = getActiveListeningWeaknesses(learningStateSnapshot);
+      if (!activeWeaknesses.length) return setUnavailable("no_active_listening_weakness");
+
+      var allEvents = getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses);
+      if (!hasMatchingListeningCandidate(candidates, activeWeaknesses)) return setUnavailable("no_listening_wrong_candidate");
+      var evidencePreflight = preflightEvidenceForWeaknesses(activeWeaknesses, allEvents);
+      if (!evidencePreflight.valid) return setUnavailable(evidencePreflight.reason);
+      var schedule = createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes);
+      state.schedulerSchedule = clone(schedule);
+      state.dailyUsage = clone(schedule && schedule.usage || null);
+
+      var reconciliationResult = reconcilePendingItems(schedule, activeWeaknesses, allEvents);
+      if (reconciliationResult.resolvedAny) {
+        learningStateSnapshot = deps.learningState.getLearningState();
+        activeWeaknesses = getActiveListeningWeaknesses(learningStateSnapshot);
+        if (!activeWeaknesses.length) return setUnavailable("weakness_resolved");
+        allEvents = getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses);
+        schedule = createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes);
+        state.schedulerSchedule = clone(schedule);
+        state.dailyUsage = clone(schedule && schedule.usage || null);
+      }
+
+      if (asArray(schedule && schedule.resolutionPendingItems).length && !asArray(schedule && schedule.selectedItems).length) {
+        if (reconciliationResult.failures.length) {
+          state.status = "unavailable";
+          state.opportunity = null;
+          state.error = {
+            reason: "weakness_resolution_pending",
+            resolutionFailureReason: reconciliationResult.failures[0].reason
+          };
+          return {
+            available: false,
+            reason: "weakness_resolution_pending",
+            resolutionFailureReason: reconciliationResult.failures[0].reason
+          };
+        }
+      }
+
+      var opportunity = null;
+      asArray(schedule && schedule.selectedItems).some(function (item) {
+        state.schedulerItem = clone(item);
+        opportunity = findOpportunityForItem(item, activeWeaknesses, candidates, allEvents);
+        return !!opportunity;
+      });
+
+      if (!opportunity) {
+        if (asArray(schedule && schedule.selectedItems).length) return setUnavailable("no_registered_listening_resource");
+        return setDeferred(deferredReasonFromSchedule(schedule), schedule, earliestNextEligibleAt(schedule));
+      }
 
       state.status = "available";
       state.opportunity = clone(opportunity);
-      state.candidate = clone(candidate);
-      state.activeWeakness = clone(activeWeakness);
-      state.flowState = projected.status;
-      state.projectedState = clone(projected);
-      state.nextPracticePlan = clone(plan);
+      state.candidate = clone(opportunity.candidate);
+      state.activeWeakness = clone(opportunity.activeWeakness);
+      state.flowState = opportunity.flowState;
+      state.projectedState = clone(opportunity.projectedState);
+      state.nextPracticePlan = clone(opportunity.nextPracticePlan);
+      state.schedulerItem = clone(state.schedulerItem);
+      state.nextEligibleAt = null;
+      state.deferReason = null;
       state.error = null;
       return clone(opportunity);
     }
@@ -403,6 +592,11 @@
       state.flowState = purpose === "reassessment" ? "reassessment_in_progress" : "reinforcement_in_progress";
       state.nextPracticePlan = clone(opportunity.nextPracticePlan);
       state.projectedState = clone(opportunity.projectedState);
+      state.schedulerItem = clone(state.schedulerItem);
+      state.schedulerSchedule = clone(state.schedulerSchedule);
+      state.nextEligibleAt = null;
+      state.deferReason = null;
+      state.dailyUsage = clone(opportunity.dailyUsage || state.dailyUsage);
       state.resolutionResult = null;
       state.error = null;
       return { started: true, reason: "started", state: getRuntimeState(), viewModel: getListeningViewModel() };
@@ -497,7 +691,12 @@
           attemptNumber: attemptNumber,
           purpose: task.purpose,
           surfaceVariantId: task.surfaceVariantId,
-          variantGroupId: task.variantGroupId
+          variantGroupId: task.variantGroupId,
+          schedulerVersion: state.opportunity && state.opportunity.schedulerVersion || null,
+          scheduleItemId: state.opportunity && state.opportunity.scheduleItemId || null,
+          scheduledDueAt: state.opportunity && state.opportunity.scheduledDueAt || null,
+          scheduledReason: state.opportunity && state.opportunity.scheduledReason || null,
+          localDayKey: state.opportunity && state.opportunity.localDayKey || null
         }
       };
     }
@@ -613,14 +812,19 @@
     function getListeningViewModel() {
       var task = getCurrentTask();
       var visible = state.status !== "idle" && state.status !== "unavailable" && state.status !== "error";
+      var isDeferred = state.status === "deferred";
+      var budgetDeferred = ["daily_total_budget_exhausted", "daily_reinforcement_budget_exhausted", "daily_reassessment_budget_exhausted", "daily_weakness_budget_exhausted"].indexOf(state.deferReason) !== -1;
       return clone({
         visible: visible,
         status: state.status,
+        deferred: isDeferred,
         flowState: state.flowState,
         currentPurpose: state.currentPurpose,
         nextPurpose: state.opportunity && state.opportunity.nextPurpose || null,
-        title: state.currentPurpose === "reassessment" ? "\u542c\u8fa8\u590d\u6d4b" : "\u542c\u8fa8\u5f3a\u5316",
-        subtitle: state.currentPurpose === "reassessment"
+        title: isDeferred ? (budgetDeferred ? "\u4eca\u65e5\u542c\u8fa8\u5f3a\u5316\u5df2\u5b8c\u6210" : "\u542c\u8fa8\u5de9\u56fa\u4e2d") :
+          state.currentPurpose === "reassessment" ? "\u542c\u8fa8\u590d\u6d4b" : "\u542c\u8fa8\u5f3a\u5316",
+        subtitle: isDeferred ? (budgetDeferred ? "\u4eca\u5929\u5df2\u7ecf\u7ec3\u5f97\u591f\u624e\u5b9e\u4e86\uff0c\u660e\u5929\u7ee7\u7eed\u3002" : "\u8fd9\u9879\u7ec3\u4e60\u9700\u8981\u7559\u4e00\u70b9\u95f4\u9694\uff0c\u7a0d\u540e\u518d\u7ee7\u7eed\u3002") :
+          state.currentPurpose === "reassessment"
           ? "\u6362\u4e00\u9053\u9898\uff0c\u786e\u8ba4\u8fd9\u53e5\u5df2\u7ecf\u80fd\u5206\u8fa8\u3002"
           : "\u6839\u636e\u521a\u624d\u5bb9\u6613\u6df7\u6dc6\u7684\u53e5\u5b50\uff0c\u518d\u542c\u4e00\u6b21\u3002",
         sessionId: state.session ? state.session.sessionId : null,
@@ -635,6 +839,9 @@
         attemptCount: state.attemptCount,
         feedback: getFeedback(),
         completed: state.status === "completed",
+        nextEligibleAt: state.nextEligibleAt,
+        deferReason: state.deferReason,
+        dailyUsage: clone(state.dailyUsage),
         nextActionLabel: state.flowState === "reassessment_ready" ? "\u5f00\u59cb\u590d\u6d4b" :
           state.flowState === "reinforcement_required" && state.status === "completed" ? "\u91cd\u65b0\u5f3a\u5316" : ""
       });
@@ -670,7 +877,11 @@
       candidateMaterializer: w.CandidateMaterializer,
       practiceSessionGenerator: w.PracticeSessionGenerator,
       reinforcementReassessmentStateMachine: w.ReinforcementReassessmentStateMachine,
+      adaptiveReinforcementScheduler: w.AdaptiveReinforcementScheduler && w.AdaptiveReinforcementScheduler.createAdaptiveReinforcementScheduler({
+        stateMachine: w.ReinforcementReassessmentStateMachine
+      }),
       nowProvider: function () { return new Date().toISOString(); },
+      timezoneOffsetProvider: function () { return new Date().getTimezoneOffset(); },
       sessionIdProvider: function () {
         if (w.crypto && typeof w.crypto.randomUUID === "function") {
           return "adaptive-listening-" + w.crypto.randomUUID();

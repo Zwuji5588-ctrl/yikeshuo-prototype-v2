@@ -210,13 +210,14 @@ const shell = readFileSync(path.join(root, "js", "lesson-session", "lesson-sessi
 ok(ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && shell.includes("recordEvidenceEvent"), "95 lesson-session-shell.js and learning-state.js modified for learning evidence events");
 const assessmentSrcFwk = readFileSync(path.join(root, "js/engines/assessment-engine.js"), "utf8");
 const assessmentApiOkFwk = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness","function buildEvidenceAttribution("].every(k => assessmentSrcFwk.includes(k));
-const evidenceGuardRegisteredFwk = existsSync(path.join(root, "scripts/verify-evidence-attribution-guard.mjs")) && readFileSync(path.join(root, "scripts/verify-all.mjs"), "utf8").includes("verify-evidence-attribution-guard.mjs") && readFileSync(path.join(root, "scripts/verify-verify-all-runner.mjs"), "utf8").includes("expectedScripts.length === 45");
+const evidenceGuardRegisteredFwk = existsSync(path.join(root, "scripts/verify-evidence-attribution-guard.mjs")) && readFileSync(path.join(root, "scripts/verify-all.mjs"), "utf8").includes("verify-evidence-attribution-guard.mjs") && readFileSync(path.join(root, "scripts/verify-verify-all-runner.mjs"), "utf8").includes("expectedScripts.length === 46");
 const allowedPracticeDomainFilesFwk = new Set([
   "js/domain/practice/listening-practice-resources.js",
   "js/domain/practice/practice-resource-registry.js",
   "js/domain/practice/candidate-materializer.js",
   "js/domain/practice/practice-session-generator.js",
   "js/domain/practice/reinforcement-reassessment-state-machine.js",
+  "js/domain/practice/adaptive-reinforcement-scheduler.js",
   "js/practice/practice-runtime-adapter.js",
   "js/practice/listening-practice-vertical-slice.js",
   "js/practice/practice-runtime-wiring.js"
