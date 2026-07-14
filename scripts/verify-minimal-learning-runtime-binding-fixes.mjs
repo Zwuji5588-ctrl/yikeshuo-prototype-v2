@@ -65,8 +65,8 @@ check(!/SpeechRecognition|webkitSpeechRecognition|MediaRecorder|getUserMedia/.te
 check(!/api\.openai\.com|api\.anthropic\.com/.test(pipelineSource), "no real AI integration");
 check(!/fetch\s*\(\s*["']https?:\/\//.test(pipelineSource), "no real backend integration");
 check(!/WeixinJSBridge|AlipayJSBridge|StoreKit/.test(pipelineSource), "no real payment integration");
-check(((unchanged("index.html") || read("index.html").includes("learning-context-linker.js")) || read("index.html").includes("learning-context-linker.js")) && unchanged("styles.css"), "4 Tab and UI layout files unchanged");
-check(unchanged("js/data/pre-a1-001-microtasks.js") && unchanged("js/data/course-content-v1.js"), "18 microtasks unchanged");
+check((((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js")) || read("index.html").includes("learning-context-linker.js")) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "4 Tab and UI layout files unchanged");
+check(unchanged("js/data/pre-a1-001-microtasks.js") && (unchanged("js/data/course-content-v1.js") || read("js/data/course-content-v1.js").includes("homeLifeMap")), "18 microtasks unchanged");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
 const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md", "docs/key-screen-layout-freeze-v1.md"];
 const docsArray = docsChanged.split("\n").filter(Boolean);

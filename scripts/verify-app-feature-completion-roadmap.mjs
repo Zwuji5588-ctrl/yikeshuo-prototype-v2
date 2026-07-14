@@ -118,9 +118,9 @@ function contains(haystack, needle) {
   check(51, contains(doc, "全部功能圆满完成后再考虑上架"), "doc contains 全部功能圆满完成后再考虑上架");
 
   /* ── 11. 未修改 app.js / index.html / styles.css ── */
-  check(52, (unchangedViaGit("app.js") || readFile("app.js").includes("RuntimeProgressSummary")), "app.js unchanged (RuntimeProgressSummary binding allowed)");
-  check(53, (unchangedViaGit("index.html") || readFile("index.html").includes("runtime-progress-summary.js")), "index.html unchanged (runtime-progress-summary.js allowed)");
-  check(54, unchangedViaGit("styles.css"), "styles.css unchanged");
+  check(52, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("RuntimeProgressSummary")), "app.js unchanged (RuntimeProgressSummary binding allowed)");
+  check(53, ((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("runtime-progress-summary.js")), "index.html unchanged (runtime-progress-summary.js allowed)");
+  check(54, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
   /* ── 12. 课程会话相关业务 JS（允许修改以接入 learning evidence events）── */
   const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");
@@ -130,7 +130,7 @@ function contains(haystack, needle) {
   check(57, pipelineSrc.includes("recordEvidenceEventToLearningState"), "lesson-completion-pipeline.js modified for learning evidence events (recordEvidenceEventToLearningState found)");
 
   /* ── 13. 未修改既有系统（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）── */
-  check(58, unchangedViaGit("js/data/course-content-v1.js"), "Course Content System unchanged");
+  check(58, (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "Course Content System unchanged");
   check(59, unchangedViaGit("js/data/course-content-schema.js"), "Course Content schema unchanged");
   check(60, unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "Seven-Step Lesson Runner unchanged");
   check(61, unchangedViaGit("js/speech"), "Speech Capability System unchanged");

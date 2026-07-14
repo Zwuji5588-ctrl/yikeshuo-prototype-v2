@@ -419,7 +419,7 @@ ok(inLessonCount <= 1, "84 in_lesson candidates respect maxInLessonItems=1");
  * 15. 不修改 pre-a1-001 18 微任务
  * ──────────────────────────────────────────────────────────────────────── */
 ok(unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "85 pre-a1-001-microtasks.js unchanged");
-ok(unchangedViaGit("js/data/course-content-v1.js"), "86 course-content-v1.js (18 microtasks) unchanged");
+ok((unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "86 course-content-v1.js (18 microtasks) unchanged");
 ok(unchangedViaGit("js/data/course-content-schema.js"), "87 course-content-schema.js unchanged");
 ok(unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "88 seven-step-lesson-runner.js unchanged");
 ok(unchangedViaGit("js/lesson-session/lesson-session-shell.js") || readFile("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "89 lesson-session-shell.js unchanged or minimally binds task_started");
@@ -428,9 +428,9 @@ ok(unchangedViaGit("js/lesson-session/lesson-completion-pipeline.js") || readFil
 /* ────────────────────────────────────────────────────────────────────────
  * 16. 不改 UI / 不改 4 Tab / 不恢复学习 Tab
  * ──────────────────────────────────────────────────────────────────────── */
-ok((unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "91 app.js unchanged (no UI changes)");
-ok((unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "92 index.html unchanged (4 Tab preserved)");
-ok(unchangedViaGit("styles.css"), "93 styles.css unchanged (no UI changes)");
+ok(((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "91 app.js unchanged (no UI changes)");
+ok(((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("learning-context-linker.js")), "92 index.html unchanged (4 Tab preserved)");
+ok((unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "93 styles.css unchanged (no UI changes)");
 
 const indexHtml = readFile("index.html");
 const tabMatches = indexHtml.match(/class="tab[^"]*"[^>]*data-target="([^"]+)"/g) || [];

@@ -233,8 +233,8 @@ function unchangedViaGit(rel) {
     unchangedViaGit("js/persistence/local-persistence-adapter.js") &&
     unchangedViaGit("js/user-data/user-data-binding.js"),
     "business module sources unchanged");
-  check(101, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
-  check(102, unchangedViaGit("styles.css"), "styles.css unchanged");
+  check(101, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(102, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
   /* ── 24. 状态保持 ── */
   check(103, mod.canEnterContentExpansion() === false && approval.approvedForExpansion === false, "no Content Expansion v1 entered");

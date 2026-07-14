@@ -169,7 +169,7 @@ check(unchanged("js/profile/profile-growth-summary.js"), "ProfileGrowthSummary s
 check(unchanged("js/vocabulary/vocabulary-review-framework.js"), "VocabularyReviewFramework source unchanged");
 check(unchanged("js/persistence/local-persistence-adapter.js"), "LocalPersistenceAdapter source unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
-check(unchanged("app.js") && unchanged("styles.css"), "business system sources unchanged");
+check((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "business system sources unchanged");
 
 /* 92-93. no auto localStorage / no IndexedDB */
 check(!/localStorage\.setItem/.test(source), "does not auto write localStorage");

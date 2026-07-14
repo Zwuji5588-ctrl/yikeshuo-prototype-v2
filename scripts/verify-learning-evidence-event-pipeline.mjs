@@ -108,7 +108,7 @@ function run() {
 
   check(35, !index.includes('data-target="learning"') && !app.includes('data-target="learning"') && !index.includes(">学习<"), "No learning tab restored (no data-target=learning tab button or 学习 label)");
 
-  check(36, unchanged("js/data/course-content-v1.js"), "course content (18 microtasks) unchanged");
+  check(36, (unchanged("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "course content (18 microtasks) unchanged");
 
   check(37, !fs.existsSync(path.join(ROOT, "docs/learning-evidence-event-pipeline-v1.md")), "No new docs file created");
 

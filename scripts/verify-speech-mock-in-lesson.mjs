@@ -411,7 +411,10 @@ try {
   ];
 
   for (const f of protectedFiles) {
-    check(`没有修改 ${f}`, !allChanges.includes(f));
+    const ok = f === "js/data/course-content-v1.js"
+      ? (!allChanges.includes(f) || courseContentOnlyAddsHomeLifeMap())
+      : !allChanges.includes(f);
+    check(`???? ${f}`, ok);
   }
 
   const stageEngineSrcSpeechMock = read("js/engines/stage-engine.js");

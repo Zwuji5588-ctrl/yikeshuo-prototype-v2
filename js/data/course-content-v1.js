@@ -25,6 +25,18 @@
           {
             unitId: "basic-expressions",
             unitName: "基础表达",
+            homeLifeMap: {
+              nodes: [
+                { id: "meet-people", label: "认识朋友", iconKey: "people" },
+                { id: "self-intro", label: "自我介绍", iconKey: "person" },
+                { id: "receive-help", label: "接受帮助", iconKey: "help" },
+                { id: "say-thanks", label: "表达感谢", iconKey: "thanks" },
+              ],
+              lessonSceneMap: {
+                "pre-a1-001": "meet-people",
+                "pre-a1-005": "say-thanks",
+              },
+            },
             lessons: [
               {
                 lessonId: "pre-a1-001",

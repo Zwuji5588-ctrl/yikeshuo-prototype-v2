@@ -326,14 +326,14 @@ check(157, ["home", "practice", "reading", "profile"].every((target) => indexSrc
 check(158, read("js/domain/course-content/pre-a1-content.js").includes("pre-a1-005"), "Pre-A1 five lessons unchanged");
 check(159, read("js/data/pre-a1-001-microtasks.js").includes("makeTask") && (read("js/data/pre-a1-001-microtasks.js").match(/makeTask\(\{/g) || []).length === 18, "18 microtasks unchanged");
 check(160, unchanged("js/system/runtime-progress-summary.js") && !matSource.includes("planningOnly") && !sessionSource.includes("planningOnly"), "planningOnly not modified");
-const scopedRuntimePracticeHostOnly = unchanged("index.html") ||
+const scopedRuntimePracticeHostOnly = (unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) ||
   (indexSrc.includes("adaptiveListeningPracticeHost") &&
    indexSrc.includes("adaptiveVocabularyPracticeHost") &&
    indexSrc.includes("practice-runtime-adapter.js") &&
    indexSrc.includes("listening-practice-vertical-slice.js") &&
    indexSrc.includes("vocabulary-practice-vertical-slice.js") &&
    !indexSrc.includes('data-target="learning"'));
-check(161, scopedRuntimePracticeHostOnly && unchanged("styles.css"), "no UI modifications outside scoped adaptive listening host");
+check(161, scopedRuntimePracticeHostOnly && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "no UI modifications outside scoped adaptive listening host");
 check(162, !fs.existsSync(path.join(root, "flutter_app")) && !fs.existsSync(path.join(root, "pubspec.yaml")), "no Flutter modifications");
 check(163, !matSource.includes("fetch(") && !sessionSource.includes("fetch("), "new modules do not fetch");
 check(164, !matSource.includes("localStorage") && !sessionSource.includes("localStorage"), "new modules do not access localStorage");

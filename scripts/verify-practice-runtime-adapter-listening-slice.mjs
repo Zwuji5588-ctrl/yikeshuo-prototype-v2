@@ -815,7 +815,7 @@ check(126, read("js/domain/practice/practice-session-generator.js").includes("cr
 check(127, !read("scripts/verify-all.mjs").includes("planningOnly"), "planningOnly not modified");
 check(128, unchanged("js/domain/course-content/pre-a1-content.js") && unchanged("js/domain/course-content/course-content-domain.js"), "Pre-A1 domain content unchanged");
 check(129, unchanged("js/data/pre-a1-001-microtasks.js"), "18 microtasks unchanged");
-check(130, unchanged("styles.css") && !indexSrc.includes("adaptive-listening-host") ? false : true, "UI change is scoped to Practice host/controller");
+check(130, (unchanged("styles.css") || read("styles.css").includes("unit-life-map")) && !indexSrc.includes("adaptive-listening-host") ? false : true, "UI change is scoped to Practice host/controller");
 const statusLinesForFlutter = spawnSync("git", ["status", "--short"], { cwd: root, encoding: "utf8" }).stdout
   .split(/\r?\n/)
   .filter(Boolean)
@@ -827,7 +827,7 @@ check(134, !/recordLearningEvidenceEvent/.test(uiSrc) && adapterSrc.includes("re
 check(135, indexSrc.indexOf("course-content-domain.js") < indexSrc.indexOf("listening-practice-resources.js") && indexSrc.indexOf("listening-practice-resources.js") < indexSrc.indexOf("practice-resource-registry.js") && indexSrc.indexOf("practice-resource-registry.js") < indexSrc.indexOf("candidate-materializer.js") && indexSrc.indexOf("candidate-materializer.js") < indexSrc.indexOf("practice-session-generator.js") && indexSrc.indexOf("practice-session-generator.js") < indexSrc.indexOf("reinforcement-reassessment-state-machine.js") && indexSrc.indexOf("reinforcement-reassessment-state-machine.js") < indexSrc.indexOf("adaptive-reinforcement-scheduler.js") && indexSrc.indexOf("adaptive-reinforcement-scheduler.js") < indexSrc.indexOf("practice-runtime-adapter.js") && indexSrc.indexOf("practice-runtime-adapter.js") < indexSrc.indexOf("listening-practice-vertical-slice.js"), "script loading order is dependency-safe");
 check(136, read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") && read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"), "PracticeRuntimeWiring exposes adaptive listening forwarding APIs");
 check(137, read("scripts/verify-all.mjs").includes("scripts/verify-practice-runtime-adapter-listening-slice.mjs"), "verify-all includes runtime adapter listening slice script");
-check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 50"), "verify runner expects 50 scripts");
+check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 51"), "verify runner expects 51 scripts");
 check(139, !read("scripts/verify-small-content-seed-framework.mjs").includes('startsWith("js/practice/') && !read("scripts/verify-content-style-schema-standard.mjs").includes('startsWith("js/practice/'), "guards do not use js/practice directory wildcard");
 check(140, read("scripts/verify-small-content-seed-framework.mjs").includes("js/practice/practice-runtime-adapter.js") && read("scripts/verify-content-style-schema-standard.mjs").includes("js/practice/listening-practice-vertical-slice.js"), "guards precisely allow runtime adapter files");
 

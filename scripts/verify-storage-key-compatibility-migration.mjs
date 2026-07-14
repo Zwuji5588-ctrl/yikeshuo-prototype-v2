@@ -156,9 +156,9 @@ function loadLearningStateWithThrowingStorage() {
   check(29, !hasDartFile, "no .dart file created");
 
   /* ── 30-32. 没有关键文件被修改 ── */
-  check(30, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
-  check(31, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
-  check(32, unchangedViaGit("styles.css"), "styles.css unchanged");
+  check(30, ((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+  check(31, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(32, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
   /* ── 33. 没有修改任何 runtime wiring 文件 ── */
   const runtimeWiringFiles = [

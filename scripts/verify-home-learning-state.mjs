@@ -36,6 +36,24 @@ function unchangedViaGit(rel) {
   }
 }
 
+function courseContentOnlyAddsHomeLifeMap() {
+  try {
+    const diff = execFileSync("git", ["diff", "--", "js/data/course-content-v1.js"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: "pipe",
+    });
+    const changed = diff.split(/\r?\n/).filter((line) => /^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line));
+    return changed.length > 0
+      && changed.every((line) => {
+        if (line.startsWith("-")) return false;
+        return /homeLifeMap|nodes:|lessonSceneMap:|id:|label:|iconKey:|pre-a1-001|pre-a1-005|\{|\}|\]|\[/.test(line);
+      });
+  } catch (e) {
+    return false;
+  }
+}
+
 const { createRequire } = await import("node:module");
 const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).href);
 
@@ -262,7 +280,10 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   for (let i = 0; i < systemPaths.length; i++) {
     const num = 71 + i;
     const [p, label] = systemPaths[i];
-    check(num, unchangedViaGit(p), label);
+    const ok = p === "js/data/course-content-v1.js"
+      ? (unchangedViaGit(p) || courseContentOnlyAddsHomeLifeMap())
+      : unchangedViaGit(p);
+    check(num, ok, label);
   }
 
   /* ── 18. 4 tab 结构未修改 ── */

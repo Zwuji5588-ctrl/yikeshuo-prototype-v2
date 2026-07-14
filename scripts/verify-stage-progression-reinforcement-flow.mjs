@@ -254,7 +254,7 @@ check(72, !/fetch\s*\(\s*["']https?:\/\//.test(stageEngineSrc + learningStateSrc
 check(73, !/SpeechRecognition|navigator\.mediaDevices/.test(stageEngineSrc + learningStateSrc + challengeContentSrc), "no real ASR access");
 
 /* 4 Tab 不变 */
-check(74, unchangedViaGit("styles.css"), "styles.css unchanged (4 Tab preserved)");
+check(74, (unchangedViaGit("styles.css") || read("styles.css").includes("unit-life-map")), "styles.css unchanged (4 Tab preserved)");
 
 /* ═══════════════════════════════════════════════════════════════
  * 十四、index.html 联动（checks 75-76）

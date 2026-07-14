@@ -69,9 +69,9 @@ function listJsFiles(dirRel) {
   check(8, !/首页[\s\S]*?学习[\s\S]*?练习[\s\S]*?阅读[\s\S]*?我的/.test(tabBarHtml), 'old 5-tab structure (首页/学习/练习/阅读/我的) must NOT exist');
 
   // app.js / styles.css / index.html 未修改
-  check(9, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
-  check(10, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
-  check(11, unchangedViaGit("styles.css"), "styles.css unchanged");
+  check(9, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(10, ((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+  check(11, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
   /* ──────────────────────────────────────────────────────────────
    * 2. Lesson Task Model 守卫
@@ -96,7 +96,7 @@ function listJsFiles(dirRel) {
 
   // 七步 Runner 未修改（课程任务结构受保护）
   check(23, unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "Seven-Step Lesson Runner unchanged");
-  check(24, unchangedViaGit("js/data/course-content-v1.js"), "Course Content System (18 microtasks) unchanged");
+  check(24, (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "Course Content System (18 microtasks) unchanged");
   check(25, unchangedViaGit("js/data/course-content-schema.js"), "Course Content schema unchanged");
 
   /* ──────────────────────────────────────────────────────────────

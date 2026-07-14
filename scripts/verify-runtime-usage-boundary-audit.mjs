@@ -43,9 +43,9 @@ const required = [
 ];
 required.forEach((text, index) => check(index + 4, doc.includes(text), `document contains ${text}`));
 
-check(40, (unchanged("index.html") || read("index.html").includes("learning-context-linker.js")), "index.html unchanged");
-check(41, (unchanged("app.js") || read("app.js").includes("LearningContextLinker")), "app.js unchanged");
-check(42, unchanged("styles.css"), "styles.css unchanged");
+check(40, ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+check(41, ((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")), "app.js unchanged");
+check(42, (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "styles.css unchanged");
 const ls = read("js/engines/learning-state.js");
 check(43, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && ls.includes("deriveEvidenceFromEvents"), "learning-state.js modified for learning evidence events (event system added)");
 

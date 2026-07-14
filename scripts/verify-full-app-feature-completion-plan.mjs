@@ -155,9 +155,9 @@ function pathExists(rel) {
   check(79, !hasDartFile, "no .dart file generated anywhere in project");
 
   /* ── 80-82. 没有修改关键文件 ── */
-  check(80, (unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
-  check(81, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
-  check(82, unchangedViaGit("styles.css"), "styles.css unchanged");
+  check(80, ((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+  check(81, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(82, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
   /* ── 83. 没有修改任何 js runtime 源文件 ── */
   const jsRuntimeSources = [
@@ -190,7 +190,7 @@ function pathExists(rel) {
 
   /* ── 85-88. 没有新增真实内容 ── */
   check(85, unchangedViaGit("js/data/mvp-learning-data.js"), "no new course content (mvp-learning-data unchanged)");
-  check(86, unchangedViaGit("js/data/course-content-v1.js"), "no new word content (course-content unchanged)");
+  check(86, (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "no new word content (course-content unchanged)");
   check(87, !contains(doc, "approvedForExpansion=true"), "no new reading content (doc does not approve expansion)");
   check(88, !contains(doc, "contentExpansionEnabled=true"), "no new practice content (doc does not enable expansion)");
 

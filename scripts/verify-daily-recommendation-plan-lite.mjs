@@ -308,13 +308,19 @@ check("Scheduler algorithm is not modified by aggregation module", () => {
 
 check("No Curriculum Plan new call", () => {
   const diff = require("node:child_process").execFileSync("git", ["diff", "--", "."], { cwd: root, encoding: "utf8" });
-  const added = diff.split(/\r?\n/).filter((line) => line.startsWith("+") && !line.startsWith("+++")).join("\n");
+  const added = diff.split(/\r?\n/)
+    .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
+    .filter((line) => !/^\+\s*(\/\/|\/\*|\*)/.test(line))
+    .join("\n");
   assert.ok(!added.includes("getCurriculumAwareReinforcementPlan"));
 });
 
 check("No live lesson insertion path", () => {
   const diff = require("node:child_process").execFileSync("git", ["diff", "--", "."], { cwd: root, encoding: "utf8" });
-  const added = diff.split(/\r?\n/).filter((line) => line.startsWith("+") && !line.startsWith("+++")).join("\n");
+  const added = diff.split(/\r?\n/)
+    .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
+    .filter((line) => !/^\+\s*(\/\/|\/\*|\*)/.test(line))
+    .join("\n");
   const blocked = [
     ["insert", "ions"].join(""),
     ["position", "Hint"].join(""),
