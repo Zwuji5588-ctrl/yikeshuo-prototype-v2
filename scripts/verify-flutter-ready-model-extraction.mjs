@@ -281,6 +281,7 @@ function contains(haystack, needle) {
   const allowedPracticeDomainJs = new Set([
     "js/domain/practice/candidate-materializer.js",
     "js/domain/practice/practice-session-generator.js",
+    "js/domain/practice/reinforcement-reassessment-state-machine.js",
     "js/practice/practice-runtime-adapter.js",
     "js/practice/listening-practice-vertical-slice.js"
   ]);
@@ -319,7 +320,7 @@ function contains(haystack, needle) {
     reinforcementSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"');
   const assessmentSrcFlutter = readFile("js/engines/assessment-engine.js");
   const assessmentApiOkFlutter = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcFlutter.includes(k));
-  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 44");
+  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 45");
   check(
     102,
     unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage) && assessmentApiOkFlutter && evidenceGuardRegisteredFlutter,

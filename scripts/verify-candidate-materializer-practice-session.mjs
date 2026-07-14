@@ -1,4 +1,4 @@
-import fs from "node:fs";
+﻿import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -308,7 +308,7 @@ check(146, !sessionGenerator.evaluatePracticeTaskResponse(cleanSession, task.tas
 check(147, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
 check(148, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
 check(149, unchanged("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
-check(150, unchanged("js/engines/learning-state.js"), "LearningState unchanged");
+check(150, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment resolution APIs");
 check(151, unchanged("js/domain/practice/practice-resource-registry.js"), "Practice Resource Registry source unchanged");
 check(152, unchanged("js/domain/practice/listening-practice-resources.js"), "Listening resources source unchanged");
 
@@ -337,7 +337,7 @@ check(164, !matSource.includes("localStorage") && !sessionSource.includes("local
 check(165, !matSource.includes("STORE") && !sessionSource.includes("STORE"), "new modules do not access STORE");
 check(166, !matSource.includes("crypto.randomUUID") && !sessionSource.includes("crypto.randomUUID"), "new modules do not use crypto.randomUUID");
 check(167, read("scripts/verify-all.mjs").includes("scripts/verify-candidate-materializer-practice-session.mjs"), "verify-all includes new candidate/session script");
-check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 44"), "verify runner expects 44 scripts");
+check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 45"), "verify runner expects 45 scripts");
 check(169, hasNoPracticeDomainWildcard(read("scripts/verify-small-content-seed-framework.mjs")) && read("scripts/verify-small-content-seed-framework.mjs").includes("js/domain/practice/candidate-materializer.js"), "small content guard precisely allows candidate/session files");
 check(170, hasNoPracticeDomainWildcard(read("scripts/verify-content-style-schema-standard.mjs")) && read("scripts/verify-content-style-schema-standard.mjs").includes("js/domain/practice/practice-session-generator.js"), "content style guard precisely allows candidate/session files");
 

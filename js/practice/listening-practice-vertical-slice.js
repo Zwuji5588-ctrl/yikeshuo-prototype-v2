@@ -4,8 +4,10 @@
   var LISTENING_PRACTICE_VERTICAL_SLICE_VERSION = "listening-practice-vertical-slice-v1";
   var STYLE_ID = "adaptiveListeningPracticeStyles";
 
-  function clone(value) {
-    return value == null ? value : JSON.parse(JSON.stringify(value));
+  function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>]/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch];
+    });
   }
 
   function createSpeechSynthesisAudioProvider(root) {
@@ -97,11 +99,8 @@
         host.id = "adaptiveListeningPracticeHost";
         host.className = "adaptive-listening-host";
         var after = practicePage.querySelector(".ai-buddy-card");
-        if (after && after.parentNode) {
-          after.parentNode.insertBefore(host, after.nextSibling);
-        } else {
-          practicePage.appendChild(host);
-        }
+        if (after && after.parentNode) after.parentNode.insertBefore(host, after.nextSibling);
+        else practicePage.appendChild(host);
       }
       return host;
     }
@@ -120,54 +119,77 @@
       return { rendered: true, visible: false };
     }
 
+    function renderEntry(el, label) {
+      el.hidden = false;
+      el.innerHTML = [
+        '<article class="adaptive-listening-card" data-adaptive-listening-card>',
+        '<div class="adaptive-listening-head">',
+        '<div><div class="adaptive-listening-title">\u542c\u8fa8\u5f3a\u5316</div>',
+        '<p class="adaptive-listening-subtitle">\u6839\u636e\u521a\u624d\u5bb9\u6613\u6df7\u6dc6\u7684\u53e5\u5b50\uff0c\u518d\u542c\u4e00\u6b21\u3002</p></div>',
+        '<button class="adaptive-listening-btn" type="button" data-adaptive-listening-start>',
+        escapeHtml(label || "\u5f00\u59cb"),
+        '</button>',
+        '</div>',
+        '</article>'
+      ].join("");
+      return { rendered: true, visible: true, mode: "entry" };
+    }
+
     function render() {
       var el = getHost();
       if (!el || !adapter) return { rendered: false, reason: "missing_host_or_adapter" };
       ensureStyles(doc);
 
       var viewModel = adapter.getListeningViewModel();
-      var opportunity = null;
       if (!viewModel.visible) {
-        opportunity = adapter.inspectListeningOpportunity();
+        var opportunity = adapter.inspectListeningOpportunity();
         if (!opportunity || opportunity.available !== true) return renderUnavailable();
         viewModel = adapter.getListeningViewModel();
       }
 
       if (!viewModel.visible || viewModel.status === "available") {
+        return renderEntry(el, "\u5f00\u59cb");
+      }
+      if (viewModel.completed && viewModel.nextActionLabel) {
         el.hidden = false;
         el.innerHTML = [
           '<article class="adaptive-listening-card" data-adaptive-listening-card>',
-          '<div class="adaptive-listening-head">',
-          '<div><div class="adaptive-listening-title">听辨强化</div>',
-          '<p class="adaptive-listening-subtitle">根据刚才容易混淆的句子，再听一次。</p></div>',
-          '<button class="adaptive-listening-btn" type="button" data-adaptive-listening-start>开始</button>',
+          '<div class="adaptive-listening-title">', escapeHtml(viewModel.title), '</div>',
+          '<p class="adaptive-listening-subtitle">', escapeHtml(viewModel.subtitle), '</p>',
+          '<div class="adaptive-listening-feedback ', escapeHtml(viewModel.feedback && viewModel.feedback.type || ""), '">',
+          escapeHtml(viewModel.feedback && viewModel.feedback.message || ""),
+          '</div>',
+          '<div class="adaptive-listening-actions">',
+          '<button class="adaptive-listening-btn" type="button" data-adaptive-listening-start>',
+          escapeHtml(viewModel.nextActionLabel),
+          '</button>',
           '</div>',
           '</article>'
         ].join("");
-        return { rendered: true, visible: true, mode: "entry" };
+        return { rendered: true, visible: true, mode: "next" };
       }
 
       var feedback = viewModel.feedback || {};
-      var playLabel = viewModel.playbackCount > 0 ? "重听一次" : "播放句子";
+      var playLabel = viewModel.playbackCount > 0 ? "\u91cd\u542c\u4e00\u6b21" : "\u64ad\u653e\u53e5\u5b50";
       var options = (viewModel.options || []).map(function (option) {
         return '<button class="adaptive-listening-option" type="button" data-adaptive-listening-option="' +
           encodeURIComponent(option) + '"' + (viewModel.completed ? " disabled" : "") + '>' +
-          option.replace(/[&<>]/g, function (ch) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[ch]; }) +
+          escapeHtml(option) +
           '</button>';
       }).join("");
 
       el.hidden = false;
       el.innerHTML = [
         '<article class="adaptive-listening-card" data-adaptive-listening-card>',
-        '<div class="adaptive-listening-title">', viewModel.title, '</div>',
-        '<p class="adaptive-listening-subtitle">', viewModel.subtitle, '</p>',
-        '<p class="adaptive-listening-subtitle">', viewModel.prompt || viewModel.instruction || "", '</p>',
+        '<div class="adaptive-listening-title">', escapeHtml(viewModel.title), '</div>',
+        '<p class="adaptive-listening-subtitle">', escapeHtml(viewModel.subtitle), '</p>',
+        '<p class="adaptive-listening-subtitle">', escapeHtml(viewModel.prompt || viewModel.instruction || ""), '</p>',
         '<div class="adaptive-listening-actions">',
         '<button class="adaptive-listening-btn secondary" type="button" data-adaptive-listening-play ',
         viewModel.canPlay ? "" : "disabled", '>', playLabel, '</button>',
         '</div>',
         '<div class="adaptive-listening-options">', options, '</div>',
-        '<div class="adaptive-listening-feedback ', feedback.type || "", '">', feedback.message || "", '</div>',
+        '<div class="adaptive-listening-feedback ', escapeHtml(feedback.type || ""), '">', escapeHtml(feedback.message || ""), '</div>',
         '</article>'
       ].join("");
       return { rendered: true, visible: true, mode: "session" };

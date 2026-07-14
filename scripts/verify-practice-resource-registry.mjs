@@ -295,7 +295,7 @@ check(101, !/catch\s*\([^)]*\)\s*\{\s*return\s*\[\]\s*;/.test(registrySrc), "reg
 check(102, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
 check(103, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
 check(104, unchanged("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
-check(105, unchanged("js/engines/learning-state.js"), "LearningState unchanged");
+check(105, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment resolution APIs");
 check(106, read("js/engines/reinforcement-engine.js").includes("planningOnly: true"), "planningOnly unchanged");
 
 try {
@@ -318,7 +318,7 @@ check(110, JSON.stringify(tabTargets) === JSON.stringify(["home", "practice", "r
 check(111, read("js/domain/course-content/pre-a1-content.js").includes('"pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"'), "Pre-A1 five lessons unchanged");
 check(112, require(path.join(ROOT, "js/domain/course-content/course-content-domain.js")).getTasksByLesson("pre-a1-001").length === 18, "pre-a1-001 18 microtasks unchanged");
 check(113, verifyAllSrc.includes("scripts/verify-practice-resource-registry.mjs"), "verify-all includes practice resource registry");
-check(114, runnerSrc.includes("expectedScripts.length === 44"), "verify runner expects 44 scripts");
+check(114, runnerSrc.includes("expectedScripts.length === 45"), "verify runner expects 45 scripts");
 check(115, !seedFrameworkSrc.includes("^js\\/domain\\/practice\\/") && !seedFrameworkSrc.includes("startsWith(\"js/domain/practice/") && seedFrameworkSrc.includes("allowedPracticeDomainFilesFwk.has(f)"), "small content seed framework guard precisely allows practice domain files");
 check(116, !styleSchemaSrc.includes("^js\\/domain\\/practice\\/") && !styleSchemaSrc.includes("startsWith(\"js/domain/practice/") && styleSchemaSrc.includes("allowedPracticeDomainFilesStyle.has(f)"), "content style schema guard precisely allows practice domain files");
 const allowedPracticeFiles = [

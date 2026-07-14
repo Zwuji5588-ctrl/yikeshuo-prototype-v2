@@ -20,6 +20,7 @@
     lightReviews: [],
     reviewHistory: [],
     weaknesses: [],
+    weaknessResolutionHistory: [],
     learningEvidenceEvents: [],
     lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
@@ -90,6 +91,10 @@
     return writeStorageValue(STORAGE_KEY, state);
   }
 
+  function deepClone(value) {
+    return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
+
   function getCourseContentDomain() {
     if (typeof window !== "undefined" && window.CourseContentDomain) return window.CourseContentDomain;
     if (typeof require === "function") {
@@ -117,22 +122,23 @@
     return {
       version: 1,
       completedLessons: Array.isArray(src.completedLessons) ? [...src.completedLessons] : [],
-      lessonResults: src.lessonResults && typeof src.lessonResults === "object" ? { ...src.lessonResults } : {},
+      lessonResults: src.lessonResults && typeof src.lessonResults === "object" ? deepClone(src.lessonResults) : {},
       weakChunks: Array.isArray(src.weakChunks) ? [...src.weakChunks] : [],
       weakLessons: Array.isArray(src.weakLessons) ? [...src.weakLessons] : [],
-      pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? [...src.pendingRescuePacks] : [],
-      completedRescuePacks: Array.isArray(src.completedRescuePacks) ? [...src.completedRescuePacks] : [],
-      lightReviews: Array.isArray(src.lightReviews) ? [...src.lightReviews] : [],
-      reviewHistory: Array.isArray(src.reviewHistory) ? src.reviewHistory.map((item) => ({ ...item })) : [],
-      weaknesses: Array.isArray(src.weaknesses) ? src.weaknesses.map((w) => ({ ...w })) : [],
-      learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? src.learningEvidenceEvents.map((e) => ({ ...e })) : [],
-      lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? JSON.parse(JSON.stringify(src.lessonSessionDrafts)) : {},
+      pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? deepClone(src.pendingRescuePacks) : [],
+      completedRescuePacks: Array.isArray(src.completedRescuePacks) ? deepClone(src.completedRescuePacks) : [],
+      lightReviews: Array.isArray(src.lightReviews) ? deepClone(src.lightReviews) : [],
+      reviewHistory: Array.isArray(src.reviewHistory) ? deepClone(src.reviewHistory) : [],
+      weaknesses: Array.isArray(src.weaknesses) ? deepClone(src.weaknesses) : [],
+      weaknessResolutionHistory: Array.isArray(src.weaknessResolutionHistory) ? deepClone(src.weaknessResolutionHistory) : [],
+      learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? deepClone(src.learningEvidenceEvents) : [],
+      lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? deepClone(src.lessonSessionDrafts) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
-      challengeAttempts: Array.isArray(src.challengeAttempts) ? src.challengeAttempts.map((a) => ({ ...a })) : [],
+      challengeAttempts: Array.isArray(src.challengeAttempts) ? deepClone(src.challengeAttempts) : [],
       challengePassedAt: src.challengePassedAt ?? null,
       stageAdvancedAt: src.stageAdvancedAt ?? null,
       challengeWeakDimensions: Array.isArray(src.challengeWeakDimensions) ? [...src.challengeWeakDimensions] : [],
-      challengeInProgress: src.challengeInProgress && typeof src.challengeInProgress === "object" ? JSON.parse(JSON.stringify(src.challengeInProgress)) : null,
+      challengeInProgress: src.challengeInProgress && typeof src.challengeInProgress === "object" ? deepClone(src.challengeInProgress) : null,
       currentCefrStage: (function() {
         if (typeof src.currentCefrStage === "string" && src.currentCefrStage) return src.currentCefrStage;
         try {
@@ -158,7 +164,7 @@
     }
     if (!memoryState) memoryState = mergeDefaults({});
     // 返回副本，避免外部直接 mutate
-    return JSON.parse(JSON.stringify(memoryState));
+    return deepClone(memoryState);
   }
 
   function saveLearningState(nextState) {
@@ -168,7 +174,7 @@
       writeStorage(merged);
       memoryState = null;
     } else {
-      memoryState = JSON.parse(JSON.stringify(merged));
+      memoryState = deepClone(merged);
     }
     return merged;
   }
@@ -303,6 +309,9 @@
         existing.recommendationType = w.recommendationType || existing.recommendationType;
         existing.taskId = w.taskId || existing.taskId || null;
         existing.knowledgePointId = w.knowledgePointId || existing.knowledgePointId || null;
+        existing.knowledgePointIds = Array.isArray(w.knowledgePointIds)
+          ? w.knowledgePointIds.slice()
+          : (Array.isArray(existing.knowledgePointIds) ? existing.knowledgePointIds : (existing.knowledgePointId ? [existing.knowledgePointId] : []));
         existing.targetText = w.targetText || existing.targetText || null;
         existing.errorType = w.errorType || existing.errorType || null;
         existing.firstAttemptCorrect = w.firstAttemptCorrect === false ? false : existing.firstAttemptCorrect;
@@ -324,6 +333,7 @@
           recommendationType: w.recommendationType || null,
           taskId: w.taskId || null,
           knowledgePointId: w.knowledgePointId || null,
+          knowledgePointIds: Array.isArray(w.knowledgePointIds) ? w.knowledgePointIds.slice() : (w.knowledgePointId ? [w.knowledgePointId] : []),
           targetText: w.targetText || null,
           errorType: w.errorType || null,
           firstAttemptCorrect: w.firstAttemptCorrect === false ? false : true,
@@ -771,6 +781,185 @@
     return events.filter((e) => e.lessonId === lessonId);
   }
 
+  function getWeaknessResolutionHistory() {
+    return getLearningState().weaknessResolutionHistory || [];
+  }
+
+  function getReassessmentStateMachine() {
+    if (typeof window !== "undefined" && window.ReinforcementReassessmentStateMachine) {
+      return window.ReinforcementReassessmentStateMachine;
+    }
+    if (typeof require === "function") {
+      try {
+        return require("../domain/practice/reinforcement-reassessment-state-machine.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function getPracticeResourceRegistry() {
+    if (typeof window !== "undefined" && window.PracticeResourceRegistry) return window.PracticeResourceRegistry;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/practice/practice-resource-registry.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function isValidIsoString(value) {
+    return typeof value === "string" &&
+      value.trim() !== "" &&
+      !Number.isNaN(Date.parse(value)) &&
+      new Date(value).toISOString() === value;
+  }
+
+  function normalizeProofKnowledgePointIds(proof) {
+    if (Array.isArray(proof?.knowledgePointIds)) return proof.knowledgePointIds.filter(Boolean);
+    if (proof?.knowledgePointId) return [proof.knowledgePointId];
+    return [];
+  }
+
+  function weaknessMatchesResolutionProof(weakness, proof) {
+    if (!weakness || !proof) return false;
+    const proofKps = new Set(normalizeProofKnowledgePointIds(proof));
+    const weaknessKps = Array.isArray(weakness.knowledgePointIds)
+      ? weakness.knowledgePointIds
+      : (weakness.knowledgePointId ? [weakness.knowledgePointId] : []);
+    const hasKpIntersection = weaknessKps.some((kp) => proofKps.has(kp));
+    return weakness.type === "listening" &&
+      weakness.source === "lesson_listen_choice_wrong" &&
+      weakness.relatedLessonId === proof.lessonId &&
+      weakness.relatedChunkId === proof.weaknessKey &&
+      weakness.taskId === proof.taskId &&
+      hasKpIntersection;
+  }
+
+  function makeResolutionId(proof) {
+    const encode = (value) => encodeURIComponent(value == null ? "" : String(value));
+    return [
+      "resolution:v1",
+      `weakness=${encode(proof.weaknessKey)}`,
+      `reassessmentEvidence=${encode(proof.reassessmentEvidenceEventId)}`
+    ].join(":");
+  }
+
+  function resolveListeningWeaknessAfterReassessment(proof) {
+    if (!proof || typeof proof !== "object") {
+      return { resolved: false, reason: "invalid_resolution_proof" };
+    }
+    const stateMachine = getReassessmentStateMachine();
+    if (!stateMachine || typeof stateMachine.verifyListeningResolutionProof !== "function") {
+      return { resolved: false, reason: "state_machine_unavailable" };
+    }
+    if (typeof stateMachine.projectListeningWeaknessState !== "function") {
+      return { resolved: false, reason: "state_machine_unavailable" };
+    }
+    const registry = getPracticeResourceRegistry();
+    if (!registry || typeof registry.getResourceById !== "function") {
+      return { resolved: false, reason: "practice_resource_registry_unavailable" };
+    }
+    const state = getLearningState();
+    const weaknessKey = proof.weaknessKey;
+    const resolutionId = makeResolutionId(proof);
+    state.weaknessResolutionHistory = Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [];
+    const existingByResolution = state.weaknessResolutionHistory.find((item) =>
+      item.resolutionId === resolutionId ||
+      item.reassessmentEvidenceEventId === proof.reassessmentEvidenceEventId
+    );
+    if (existingByResolution) {
+      return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existingByResolution) };
+    }
+    const activeWeakness = (state.weaknesses || []).find((weakness) => weaknessMatchesResolutionProof(weakness, proof));
+    if (!activeWeakness) {
+      const existing = (state.weaknessResolutionHistory || []).find((item) =>
+        item.reassessmentEvidenceEventId === proof.reassessmentEvidenceEventId &&
+        item.weaknessKey === weaknessKey
+      );
+      if (existing) return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existing) };
+      return { resolved: false, reason: "active_weakness_not_found" };
+    }
+
+    const projected = stateMachine.projectListeningWeaknessState({
+      weakness: activeWeakness,
+      evidenceEvents: state.learningEvidenceEvents || [],
+      resolutionHistory: state.weaknessResolutionHistory || []
+    });
+    if (!projected || projected.status !== "resolved" || projected.resolutionEligible !== true) {
+      return { resolved: false, reason: "projection_not_resolved", projected };
+    }
+    if (projected.reinforcementEvidenceEventId !== proof.reinforcementEvidenceEventId ||
+        projected.reassessmentEvidenceEventId !== proof.reassessmentEvidenceEventId) {
+      return { resolved: false, reason: "resolution_proof_projection_mismatch", projected };
+    }
+
+    const reinforcementEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reinforcementEvidenceEventId);
+    const reassessmentEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reassessmentEvidenceEventId);
+    if (!isValidIsoString(proof.resolvedAt) ||
+        !reassessmentEvent ||
+        !isValidIsoString(reassessmentEvent.timestamp) ||
+        proof.resolvedAt !== reassessmentEvent.timestamp) {
+      return { resolved: false, reason: "invalid_resolution_timestamp" };
+    }
+    const reinforcementResource = reinforcementEvent && reinforcementEvent.metadata
+      ? registry.getResourceById(reinforcementEvent.metadata.resourceId)
+      : null;
+    const reassessmentResource = reassessmentEvent && reassessmentEvent.metadata
+      ? registry.getResourceById(reassessmentEvent.metadata.resourceId)
+      : null;
+    const verification = stateMachine.verifyListeningResolutionProof({
+      weakness: activeWeakness,
+      weaknessKey,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEvent: reinforcementEvent,
+      reassessmentEvidenceEvent: reassessmentEvent,
+      reinforcementResource,
+      reassessmentResource,
+      projectedState: projected
+    });
+    if (!verification || verification.verified !== true) {
+      return { resolved: false, reason: verification?.reason || "resolution_proof_failed", verification };
+    }
+
+    const existingHistory = state.weaknessResolutionHistory.find((item) => item.resolutionId === resolutionId);
+    if (existingHistory) {
+      return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existingHistory) };
+    }
+
+    state.weakChunks = (state.weakChunks || []).filter((chunkId) => chunkId !== weaknessKey);
+    state.weaknesses = (state.weaknesses || []).filter((weakness) => !weaknessMatchesResolutionProof(weakness, proof));
+    const lessonResult = state.lessonResults && state.lessonResults[proof.lessonId];
+    if (lessonResult) {
+      lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks)
+        ? lessonResult.weakChunks.filter((chunkId) => chunkId !== weaknessKey)
+        : [];
+      lessonResult.hasListeningWeakness = lessonResult.weakChunks.some((chunkId) => String(chunkId).startsWith("listening:"));
+      state.lessonResults[proof.lessonId] = lessonResult;
+    }
+
+    const history = {
+      resolutionId,
+      weaknessKey,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEventId: proof.reinforcementEvidenceEventId,
+      reassessmentEvidenceEventId: proof.reassessmentEvidenceEventId,
+      source: "reinforcement_reassessment_state_machine_v1",
+      status: "resolved",
+      resolvedAt: reassessmentEvent.timestamp
+    };
+    state.weaknessResolutionHistory.push(history);
+    saveLearningState(state);
+    return { resolved: true, alreadyResolved: false, reason: "resolved", history: deepClone(history) };
+  }
+
   function deriveEvidenceFromEvents(lessonId) {
     const events = lessonId ? getLearningEvidenceEventsForLesson(lessonId) : getLearningEvidenceEvents();
     const evidence = {
@@ -1014,6 +1203,8 @@
     getLearningEvidenceEvents,
     getLearningEvidenceEventsByType,
     getLearningEvidenceEventsForLesson,
+    resolveListeningWeaknessAfterReassessment,
+    getWeaknessResolutionHistory,
     deriveEvidenceFromEvents,
     getReviewIntervalMs,
     createReviewScheduleForType,

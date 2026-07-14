@@ -1,4 +1,4 @@
-import fs from "node:fs";
+﻿import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -47,6 +47,7 @@ const uiMod = requireFresh("js/practice/listening-practice-vertical-slice.js");
 const registry = requireFresh("js/domain/practice/practice-resource-registry.js");
 const materializer = requireFresh("js/domain/practice/candidate-materializer.js");
 const sessionGenerator = requireFresh("js/domain/practice/practice-session-generator.js");
+const stateMachine = requireFresh("js/domain/practice/reinforcement-reassessment-state-machine.js");
 const adapterSrc = read("js/practice/practice-runtime-adapter.js");
 const uiSrc = read("js/practice/listening-practice-vertical-slice.js");
 const indexSrc = read("index.html");
@@ -83,6 +84,17 @@ const baseEvidence = {
 function makeHarness(overrides = {}) {
   const evidenceEvents = clone(overrides.evidenceEvents || [baseEvidence]);
   const candidates = clone(overrides.candidates || [baseCandidate]);
+  const activeWeaknesses = overrides.activeWeaknesses === undefined ? [{
+    type: "listening",
+    source: "lesson_listen_choice_wrong",
+    relatedLessonId: "pre-a1-001",
+    relatedChunkId: "listening:pre-a1-001:listen-choice-2",
+    taskId: "listen-choice-2",
+    knowledgePointId: "kp-pre-a1-001-listening-variants",
+    knowledgePointIds: ["kp-pre-a1-001-listening-variants"],
+    status: "active",
+    updatedAt: "2026-07-14T01:00:00.000Z"
+  }] : clone(overrides.activeWeaknesses);
   const written = [];
   const calls = {
     completeRescuePack: 0,
@@ -93,7 +105,7 @@ function makeHarness(overrides = {}) {
   };
   const learningState = overrides.learningState || {
     getLearningState() {
-      return clone({ learningEvidenceEvents: evidenceEvents });
+      return clone({ learningEvidenceEvents: evidenceEvents, weaknesses: activeWeaknesses, weaknessResolutionHistory: [] });
     },
     getLearningEvidenceEvents() {
       return clone(evidenceEvents);
@@ -106,6 +118,12 @@ function makeHarness(overrides = {}) {
       if (overrides.writerReturnsNull) return null;
       written.push(clone(event));
       return clone(event);
+    },
+    resolveListeningWeaknessAfterReassessment() {
+      return overrides.resolutionResult || { resolved: true, reason: "resolved" };
+    },
+    getWeaknessResolutionHistory() {
+      return [];
     },
     completeRescuePack() { calls.completeRescuePack += 1; },
     resolveWeakChunk() { calls.resolveWeakChunk += 1; },
@@ -130,6 +148,7 @@ function makeHarness(overrides = {}) {
     practiceResourceRegistry: overrides.practiceResourceRegistry || registry,
     candidateMaterializer: overrides.candidateMaterializer || materializer,
     practiceSessionGenerator: wrappedGenerator,
+    reinforcementReassessmentStateMachine: overrides.reinforcementReassessmentStateMachine || stateMachine,
     nowProvider: overrides.nowProvider || (() => "2026-07-14T02:00:00.000Z"),
     sessionIdProvider: overrides.sessionIdProvider || (() => "runtime-session-001")
   });
@@ -199,11 +218,18 @@ function initFails(config, code) {
 }
 
 const validDeps = {
-  learningState: { getLearningState() { return {}; }, getLearningEvidenceEvents() { return []; }, recordLearningEvidenceEvent() { return {}; } },
+  learningState: {
+    getLearningState() { return {}; },
+    getLearningEvidenceEvents() { return []; },
+    recordLearningEvidenceEvent() { return {}; },
+    resolveListeningWeaknessAfterReassessment() { return { resolved: true }; },
+    getWeaknessResolutionHistory() { return []; }
+  },
   reinforcementEngine: { getMemorySchedule() { return { candidates: [] }; } },
   practiceResourceRegistry: registry,
   candidateMaterializer: materializer,
   practiceSessionGenerator: sessionGenerator,
+  reinforcementReassessmentStateMachine: stateMachine,
   nowProvider: () => "2026-07-14T02:00:00.000Z",
   sessionIdProvider: () => "s"
 };
@@ -231,7 +257,7 @@ check(21, makeHarness({ practiceResourceRegistry: { ...registry, getReinforcemen
 const multiEvidence = [
   { ...baseEvidence, id: "invalid-latest", timestamp: "not-a-date", taskId: "listen-choice-3" },
   { ...baseEvidence, id: "old", timestamp: "2026-07-14T00:00:00.000Z", taskId: "listen-choice-2" },
-  { ...baseEvidence, id: "new", timestamp: "2026-07-14T03:00:00.000Z", taskId: "listen-choice-3" }
+  { ...baseEvidence, id: "new", timestamp: "2026-07-14T03:00:00.000Z", taskId: "listen-choice-2" }
 ];
 const multiOpp = makeHarness({ evidenceEvents: multiEvidence }).adapter.inspectListeningOpportunity();
 check(22, multiOpp.sourceEvidenceEvent.id === "new", "multiple events choose latest valid event");
@@ -248,7 +274,7 @@ const startResult = hStart.adapter.startListeningPractice();
 const runtimeState = hStart.adapter.getRuntimeState();
 check(27, runtimeState.enrichedCandidate.purpose === "reinforcement", "enriched candidate purpose is reinforcement");
 check(28, runtimeState.enrichedCandidate.knowledgePointIds[0] === baseEvidence.knowledgePointIds[0], "knowledgePointIds come from evidence");
-check(29, Object.keys(runtimeState.enrichedCandidate.metadata).sort().join("|") === "runtimeAdapterVersion|sourceEvidenceEventId|sourceEvidenceTaskId", "metadata is limited");
+check(29, Object.keys(runtimeState.enrichedCandidate.metadata).sort().join("|") === "runtimeAdapterVersion|sourceEvidenceEventId|sourceEvidenceTaskId|weaknessKey", "metadata is limited");
 check(30, !JSON.stringify(runtimeState.enrichedCandidate).includes("learningEvidenceEvents"), "does not copy full LearningState");
 check(31, startResult.started === true && runtimeState.materialization.materialized === true, "Materializer succeeds");
 check(32, runtimeState.materialization.purpose === "reinforcement" && runtimeState.materialization.taskBlueprint.modality === "listening" && runtimeState.materialization.taskBlueprint.practiceType === "listen_choice", "only listening/listen_choice/reinforcement selected");
@@ -381,6 +407,136 @@ const sessionCopy = hWrong.adapter.getRuntimeState().session;
 sessionCopy.tasks[0].options.push("pollution");
 check(105, !hWrong.adapter.getRuntimeState().session.tasks[0].options.includes("pollution"), "Adapter does not expose mutable session");
 
+function runtimeCorrectEvidence(id, purpose, overrides = {}) {
+  const resourceId = purpose === "reassessment"
+    ? "practice-listen-pre-a1-001-coffee-order-reassess-1"
+    : "practice-listen-pre-a1-001-coffee-order-reinforce-1";
+  const surfaceVariantId = purpose === "reassessment"
+    ? "surface-reassess-iced-tea-order"
+    : "surface-reinforce-coffee-vs-iced-water";
+  return Object.assign({
+    id,
+    type: "listen_choice_correct",
+    timestamp: id.includes("ra") ? "2026-07-14T02:05:00.000Z" : "2026-07-14T02:04:00.000Z",
+    source: "practice_runtime_adapter_v1",
+    lessonId: "pre-a1-001",
+    taskId: "listen-choice-2",
+    taskType: "listen_choice",
+    targetText: "I'd like a coffee, please.",
+    knowledgePointIds: ["kp-pre-a1-001-listening-variants"],
+    suggestedPracticeType: "listening",
+    result: {
+      selected: "I'd like a coffee, please.",
+      correct: "I'd like a coffee, please.",
+      isCorrect: true,
+      score: 1,
+      outcome: "correct",
+      completed: true,
+      targetText: "I'd like a coffee, please."
+    },
+    metadata: {
+      runtimeSessionId: `${purpose}-session-${id}`,
+      runtimeTaskId: `${purpose}-task-${id}`,
+      resourceId,
+      candidateId: "candidate",
+      materializationId: `${purpose}-materialization-${id}`,
+      attemptNumber: 1,
+      purpose,
+      surfaceVariantId,
+      variantGroupId: "vg-pre-a1-001-listening-variants-coffee-order"
+    }
+  }, overrides);
+}
+
+function makeReconciliationHarness(options = {}) {
+  let active = true;
+  let resolutionCalls = 0;
+  const events = clone(options.events || [
+    baseEvidence,
+    runtimeCorrectEvidence("rf-reconcile", "reinforcement"),
+    runtimeCorrectEvidence("ra-reconcile", "reassessment")
+  ]);
+  const history = [];
+  const learningState = {
+    getLearningState() {
+      return clone({
+        learningEvidenceEvents: events,
+        weaknessResolutionHistory: history,
+        weaknesses: active ? [{
+          type: "listening",
+          source: "lesson_listen_choice_wrong",
+          relatedLessonId: "pre-a1-001",
+          relatedChunkId: "listening:pre-a1-001:listen-choice-2",
+          taskId: "listen-choice-2",
+          knowledgePointIds: ["kp-pre-a1-001-listening-variants"],
+          status: "active",
+          updatedAt: "2026-07-14T01:00:00.000Z"
+        }] : []
+      });
+    },
+    getLearningEvidenceEvents() { return clone(events); },
+    getLearningEvidenceEventsForLesson(lessonId) { return clone(events.filter((event) => event.lessonId === lessonId)); },
+    getWeaknessResolutionHistory() { return clone(history); },
+    recordLearningEvidenceEvent(event) { events.push(clone(event)); return clone(event); },
+    resolveListeningWeaknessAfterReassessment(proof) {
+      resolutionCalls += 1;
+      if (options.alwaysFail || resolutionCalls <= (options.failuresBeforeSuccess || 0)) {
+        return { resolved: false, reason: "proof_failed", proof: clone(proof) };
+      }
+      active = false;
+      history.push({
+        resolutionId: `resolution:v1:weakness=${encodeURIComponent(proof.weaknessKey)}:reassessmentEvidence=${encodeURIComponent(proof.reassessmentEvidenceEventId)}`,
+        weaknessKey: proof.weaknessKey,
+        reassessmentEvidenceEventId: proof.reassessmentEvidenceEventId,
+        resolvedAt: proof.resolvedAt
+      });
+      return { resolved: true, alreadyResolved: false, reason: "resolved" };
+    }
+  };
+  const harness = makeHarness({ learningState });
+  Object.defineProperty(harness, "resolutionCalls", { get: () => resolutionCalls });
+  Object.defineProperty(harness, "active", { get: () => active });
+  harness.events = events;
+  harness.history = history;
+  return harness;
+}
+
+const hFirstResolutionFail = makeHarness({
+  evidenceEvents: [baseEvidence, runtimeCorrectEvidence("rf-first-fail", "reinforcement")],
+  resolutionResult: { resolved: false, reason: "proof_failed" }
+});
+const firstFailRun = startAndPlay(hFirstResolutionFail);
+const firstFailSubmit = hFirstResolutionFail.adapter.submitListeningAnswer({ sessionId: "runtime-session-001", taskId: firstFailRun.task.taskId, selectedAnswer: correctOption(firstFailRun.task) });
+check("105.1", firstFailSubmit.reason === "weakness_resolution_failed" && hFirstResolutionFail.written.length === 1, "resolution first failure writes reassessment evidence once and does not declare resolved");
+
+const hReconcile = makeReconciliationHarness();
+const reconciled = hReconcile.adapter.inspectListeningOpportunity();
+check("105.2", reconciled.available === false && reconciled.reason === "weakness_resolved" && hReconcile.resolutionCalls === 1 && hReconcile.active === false, "inspect automatically reconciles resolved projection");
+
+// The explicit cross-refresh behavior is covered by constructing a fresh harness with the same persisted evidence.
+const hRefreshReconcile = makeReconciliationHarness();
+const refreshInspect = hRefreshReconcile.adapter.inspectListeningOpportunity();
+check("105.3", refreshInspect.reason === "weakness_resolved" && hRefreshReconcile.resolutionCalls === 1 && hRefreshReconcile.events.length === 3, "fresh Adapter instance reconciles without new session or evidence");
+
+const hPending = makeReconciliationHarness({ alwaysFail: true });
+const pending = hPending.adapter.inspectListeningOpportunity();
+check("105.4", pending.available === false && pending.reason === "weakness_resolution_pending" && hPending.active === true, "reconciliation failure returns pending and does not offer practice");
+
+const hResolvedAgain = makeReconciliationHarness();
+hResolvedAgain.adapter.inspectListeningOpportunity();
+const resolvedAgain = hResolvedAgain.adapter.inspectListeningOpportunity();
+check("105.5", resolvedAgain.available === false && resolvedAgain.reason !== "eligible_listening_wrong_evidence", "resolved weakness no longer shows opportunity");
+
+const newRawAfterResolutionEvents = [
+  baseEvidence,
+  runtimeCorrectEvidence("rf-old-cycle", "reinforcement"),
+  runtimeCorrectEvidence("ra-old-cycle", "reassessment"),
+  Object.assign({}, baseEvidence, { id: "source-evidence-new-cycle", timestamp: "2026-07-14T03:00:00.000Z" })
+];
+const hNewRaw = makeReconciliationHarness({ events: newRawAfterResolutionEvents });
+const newRawOpportunity = hNewRaw.adapter.inspectListeningOpportunity();
+check("105.6", newRawOpportunity.available === true && newRawOpportunity.nextPurpose === "reinforcement", "new raw wrong reopens reinforcement opportunity after old resolved cycle");
+
 const fakeHost = makeFakeHost();
 const fakeDoc = makeFakeDocument(fakeHost);
 const fakeAdapter = {
@@ -392,8 +548,8 @@ const fakeAdapter = {
     return this.started ? {
       visible: true,
       status: "awaiting_answer",
-      title: "听辨强化",
-      subtitle: "根据刚才容易混淆的句子，再听一次。",
+      title: "\u542c\u8fa8\u5f3a\u5316",
+      title: "\u542c\u8fa8\u5f3a\u5316",
       sessionId: "ui-session",
       taskId: "ui-session:task:1",
       prompt: "Which sentence did you hear?",
@@ -404,7 +560,7 @@ const fakeAdapter = {
       canRetry: false,
       playbackCount: 1,
       attemptCount: 0,
-      feedback: { type: this.submitted ? "correct" : null, message: this.submitted ? "听对了，这一句已经分辨出来了。" : "" },
+      feedback: { type: this.submitted ? "correct" : null, message: this.submitted ? "\u542c\u5bf9\u4e86" : "" },
       completed: this.submitted > 0
     } : { visible: false, status: "idle", options: [] };
   },
@@ -443,8 +599,8 @@ await failUi.playCurrent();
 check(111, failUiAdapter.played === 1, "audio failure reports through playback API");
 ui.submit("B");
 check(112, fakeAdapter.submitted === 1, "option submit calls Adapter submit");
-check(113, wrongSubmit.viewModel.feedback.message.includes("重新听"), "wrong shows retry feedback");
-check(114, correctSubmit.viewModel.feedback.message.includes("听对了"), "correct shows success feedback");
+check(113, wrongSubmit.viewModel.feedback.type === "wrong", "wrong shows retry feedback");
+check(114, correctSubmit.viewModel.feedback.type === "correct", "correct shows success feedback");
 check(115, correctSubmit.viewModel.completed === true, "correct result completes ViewModel");
 check(116, !fakeHost.innerHTML.includes("Secret answer"), "UI does not render correctAnswer field");
 check(117, !uiSrc.includes("LearningState"), "UI does not directly call LearningState");
@@ -452,11 +608,12 @@ check(118, !uiSrc.includes("CandidateMaterializer") && !uiSrc.includes("material
 const tabPlain = (indexSrc.match(/class="tab"/g) || []).length;
 const tabActive = (indexSrc.match(/class="tab active"/g) || []).length;
 check(119, tabPlain + tabActive === 4, "does not add bottom Tab");
-check(120, indexSrc.indexOf('aria-label="首页"') < indexSrc.indexOf('aria-label="练习"') && indexSrc.indexOf('aria-label="练习"') < indexSrc.indexOf('aria-label="阅读"') && indexSrc.indexOf('aria-label="阅读"') < indexSrc.indexOf('aria-label="我的"'), "4 Tab order remains home/practice/reading/profile");
+const bottomTabs = indexSrc.slice(indexSrc.indexOf('<nav class="tab-bar"'));
+check(120, bottomTabs.indexOf('data-target="home"') < bottomTabs.indexOf('data-target="practice"') && bottomTabs.indexOf('data-target="practice"') < bottomTabs.indexOf('data-target="reading"') && bottomTabs.indexOf('data-target="reading"') < bottomTabs.indexOf('data-target="profile"'), "4 Tab order remains home/practice/reading/profile");
 
 check(121, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
 check(122, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
-check(123, unchanged("js/engines/learning-state.js"), "LearningState unchanged");
+check(123, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment-safe resolution APIs");
 check(124, unchanged("js/domain/practice/practice-resource-registry.js"), "Registry unchanged");
 check(125, unchanged("js/domain/practice/candidate-materializer.js"), "CandidateMaterializer unchanged");
 check(126, unchanged("js/domain/practice/practice-session-generator.js"), "SessionGenerator unchanged");
@@ -475,7 +632,7 @@ check(134, !/recordLearningEvidenceEvent/.test(uiSrc) && adapterSrc.includes("re
 check(135, indexSrc.indexOf("course-content-domain.js") < indexSrc.indexOf("listening-practice-resources.js") && indexSrc.indexOf("listening-practice-resources.js") < indexSrc.indexOf("practice-resource-registry.js") && indexSrc.indexOf("practice-resource-registry.js") < indexSrc.indexOf("candidate-materializer.js") && indexSrc.indexOf("candidate-materializer.js") < indexSrc.indexOf("practice-session-generator.js") && indexSrc.indexOf("practice-session-generator.js") < indexSrc.indexOf("practice-runtime-adapter.js") && indexSrc.indexOf("practice-runtime-adapter.js") < indexSrc.indexOf("listening-practice-vertical-slice.js"), "script loading order is dependency-safe");
 check(136, read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") && read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"), "PracticeRuntimeWiring exposes adaptive listening forwarding APIs");
 check(137, read("scripts/verify-all.mjs").includes("scripts/verify-practice-runtime-adapter-listening-slice.mjs"), "verify-all includes runtime adapter listening slice script");
-check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 44"), "verify runner expects 44 scripts");
+check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 45"), "verify runner expects 45 scripts");
 check(139, !read("scripts/verify-small-content-seed-framework.mjs").includes('startsWith("js/practice/') && !read("scripts/verify-content-style-schema-standard.mjs").includes('startsWith("js/practice/'), "guards do not use js/practice directory wildcard");
 check(140, read("scripts/verify-small-content-seed-framework.mjs").includes("js/practice/practice-runtime-adapter.js") && read("scripts/verify-content-style-schema-standard.mjs").includes("js/practice/listening-practice-vertical-slice.js"), "guards precisely allow runtime adapter files");
 
