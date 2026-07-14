@@ -460,8 +460,104 @@ function goCurrentReinforcementTask() {
  */
 let todayRecCurrent = null;
 let todayPracticeRecommendationViewModel = null;
+let currentDailyRecommendationPlan = null;
+
+function buildAdaptiveScheduleForDailyRecommendationPlan(nowIso, timezoneOffsetMinutes) {
+  try {
+    if (!window.AdaptiveReinforcementScheduler ||
+        !window.ReinforcementReassessmentStateMachine ||
+        !window.LearningState) return null;
+    const state = window.LearningState.getLearningState?.() || {};
+    const scheduler = window.AdaptiveReinforcementScheduler.createAdaptiveReinforcementScheduler({
+      stateMachine: window.ReinforcementReassessmentStateMachine
+    });
+    return scheduler.createSchedule({
+      weaknesses: Array.isArray(state.weaknesses) ? state.weaknesses : [],
+      evidenceEvents: Array.isArray(state.learningEvidenceEvents) ? state.learningEvidenceEvents : [],
+      resolutionHistory: Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [],
+      now: nowIso,
+      timezoneOffsetMinutes
+    });
+  } catch (error) {
+    return null;
+  }
+}
+
+function buildDailyRecommendationPlan(learningPath) {
+  try {
+    if (!window.DailyRecommendationPlan ||
+        typeof window.DailyRecommendationPlan.createDailyRecommendationPlan !== "function") return null;
+    const now = new Date().toISOString();
+    const timezoneOffsetMinutes = new Date().getTimezoneOffset();
+    return window.DailyRecommendationPlan.createDailyRecommendationPlan({
+      now,
+      timezoneOffsetMinutes,
+      learningPath: learningPath || (typeof LearningPathStore !== "undefined" ? LearningPathStore.current?.() : null),
+      adaptiveSchedule: buildAdaptiveScheduleForDailyRecommendationPlan(now, timezoneOffsetMinutes)
+    });
+  } catch (error) {
+    return null;
+  }
+}
+
+function getAdaptiveRecommendationCopy(secondaryTask) {
+  if (!secondaryTask) {
+    return {
+      kicker: "今日强化推荐",
+      hint: "暂无需要强化的自适应练习",
+      button: "暂无任务",
+      disabled: true
+    };
+  }
+  if (secondaryTask.purpose === "reassessment") {
+    return {
+      kicker: "今日复测",
+      hint: "完成已经到位的弱点复测",
+      button: "开始复测",
+      disabled: false
+    };
+  }
+  const labels = {
+    listening: "今日听力强化",
+    vocabulary: "今日词汇强化",
+    grammar: "今日语法强化"
+  };
+  return {
+    kicker: labels[secondaryTask.modality] || "今日强化推荐",
+    hint: "根据当前最需要巩固的弱点安排",
+    button: "开始强化",
+    disabled: false
+  };
+}
 
 function buildPracticeRecommendationsViewModel() {
+  const dailyPlan = buildDailyRecommendationPlan();
+  if (dailyPlan) {
+    currentDailyRecommendationPlan = dailyPlan;
+    const secondaryTask = dailyPlan.secondaryTask || null;
+    const copy = getAdaptiveRecommendationCopy(secondaryTask);
+    return {
+      source: "daily_recommendation_plan_lite_v1",
+      fallbackUsed: false,
+      dailyRecommendationPlan: dailyPlan,
+      recommendations: secondaryTask ? [secondaryTask] : [],
+      topRecommendation: secondaryTask,
+      continueTask: secondaryTask ? {
+        taskId: secondaryTask.scheduleItemId,
+        type: "adaptive_practice",
+        actionLabel: copy.button,
+        canStart: true
+      } : null,
+      pendingRescuePacks: [],
+      weakChunks: [],
+      reviewHistory: [],
+      pendingTask: null,
+      cleanupPolicy: {
+        adaptive: "DailyRecommendationPlan reads AdaptiveReinforcementScheduler.nextItem only"
+      }
+    };
+  }
+
   const runtimeViewModel = window.PracticeRuntimeWiring?.getPracticeRecommendationViewModel?.();
   if (runtimeViewModel && !runtimeViewModel.fallbackUsed) return runtimeViewModel;
 
@@ -621,6 +717,15 @@ function renderTodayRecommendations() {
 
   const speakingCopy = hint.parentElement;
   speakingCopy?.querySelector(".practice-rec-meta")?.remove();
+  if (viewModel.dailyRecommendationPlan) {
+    const copy = getAdaptiveRecommendationCopy(viewModel.dailyRecommendationPlan.secondaryTask);
+    if (kicker) kicker.textContent = copy.kicker;
+    hint.textContent = copy.hint;
+    hint.hidden = false;
+    btn.textContent = copy.button;
+    btn.disabled = !!copy.disabled;
+    return;
+  }
   if (!rec) return;
 
   if (isListeningRecommendation(rec)) {
@@ -682,6 +787,22 @@ function integratePracticeInformation() {
   if (button) {
     button.textContent = "继续练习";
     button.disabled = false;
+  }
+
+  const dailyPlan = todayPracticeRecommendationViewModel?.dailyRecommendationPlan || currentDailyRecommendationPlan;
+  if (dailyPlan) {
+    const secondaryTask = dailyPlan.secondaryTask || null;
+    const copy = getAdaptiveRecommendationCopy(secondaryTask);
+    if (kicker) kicker.textContent = copy.kicker;
+    if (hint) {
+      hint.textContent = copy.hint;
+      hint.hidden = false;
+    }
+    if (focus) focus.textContent = secondaryTask ? "今日只安排一项最需要的巩固练习" : "暂无自适应强化任务";
+    if (button) {
+      button.textContent = copy.button;
+      button.disabled = !!copy.disabled;
+    }
   }
 
   if (isListeningRec) {
@@ -785,6 +906,28 @@ function paintStageAdvanceCard() {
 }
 
 function goTodayRecommendation() {
+  const dailyPlan = todayPracticeRecommendationViewModel?.dailyRecommendationPlan || currentDailyRecommendationPlan;
+  const secondaryTask = dailyPlan?.secondaryTask || null;
+  if (secondaryTask) {
+    const wiring = window.PracticeRuntimeWiring;
+    if (secondaryTask.modality === "listening") {
+      wiring?.startAdaptiveListeningPractice?.();
+      window.__adaptiveListeningPracticeVerticalSlice?.render?.();
+      return;
+    }
+    if (secondaryTask.modality === "vocabulary") {
+      wiring?.startAdaptiveVocabularyPractice?.();
+      window.__adaptiveVocabularyPracticeVerticalSlice?.render?.();
+      return;
+    }
+    if (secondaryTask.modality === "grammar") {
+      wiring?.startAdaptiveGrammarPractice?.();
+      window.__adaptiveGrammarPracticeVerticalSlice?.refresh?.();
+      return;
+    }
+    return;
+  }
+  if (dailyPlan && !secondaryTask) return;
   const rec = todayPracticeRecommendationViewModel?.topRecommendation || todayRecCurrent;
   const continueTask = todayPracticeRecommendationViewModel?.continueTask;
   const taskId = continueTask?.taskId || rec?.taskId || rec?.practiceId || "";
@@ -1387,6 +1530,8 @@ function buildHomeViewModel() {
   const plan = typeof LearningPathStore !== "undefined"
     ? LearningPathStore.build({ level: userState.level, levelConfig, state: userState })
     : null;
+  const dailyRecommendationPlan = buildDailyRecommendationPlan(plan);
+  if (dailyRecommendationPlan) currentDailyRecommendationPlan = dailyRecommendationPlan;
   const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
 
   // ── 阶段状态摘要（A1 Stage Progression v1）──
@@ -1504,10 +1649,10 @@ function buildHomeViewModel() {
     },
     continueLearningCard: {
       ...runtimeCourse,
-      title: heroTitle,
-      subtitle: heroSubtitle,
+      title: dailyRecommendationPlan?.primaryTask?.title || heroTitle,
+      subtitle: dailyRecommendationPlan?.primaryTask?.description || heroSubtitle,
       courseId: heroCourseId,
-      actionTarget: heroActionTarget,
+      actionTarget: dailyRecommendationPlan?.primaryTask?.targetPage || heroActionTarget,
       actionLabel: heroActionLabel,
       canStart: true,
       progress,
@@ -1515,6 +1660,7 @@ function buildHomeViewModel() {
       levelLabel: levelConfig.heroLevel,
       dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
     },
+    dailyRecommendationPlan,
     stageStatus: stageStatus,
     currentStep: { index: currentStepIndex, label: stepLabels[currentStepIndex], labels: stepLabels },
     recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
