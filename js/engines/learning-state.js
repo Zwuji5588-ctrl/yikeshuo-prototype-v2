@@ -107,6 +107,33 @@
     return null;
   }
 
+  function getLearningEvidenceContracts() {
+    try {
+      var contractsModule = null;
+      if (typeof window !== "undefined" && window.LearningEvidenceContracts) contractsModule = window.LearningEvidenceContracts;
+      if (typeof window !== "undefined" &&
+          Object.prototype.hasOwnProperty.call(window, "LearningEvidenceContracts") &&
+          !window.LearningEvidenceContracts) {
+        return null;
+      }
+      if (!contractsModule && typeof require === "function") {
+        try { contractsModule = require("../domain/evidence/learning-evidence-contracts.js"); } catch (e) { contractsModule = null; }
+      }
+      if (!contractsModule) return null;
+      if (typeof contractsModule.createLearningEvidenceContracts === "function") {
+        var practiceContracts = null;
+        if (typeof window !== "undefined" && window.PracticeModalityContracts) practiceContracts = window.PracticeModalityContracts;
+        if (!practiceContracts && typeof require === "function") {
+          try { practiceContracts = require("../domain/practice/practice-modality-contracts.js"); } catch (e) { practiceContracts = null; }
+        }
+        return contractsModule.createLearningEvidenceContracts({ practiceModalityContracts: practiceContracts });
+      }
+      return contractsModule;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function resolveEvidenceContext(event) {
     const domain = getCourseContentDomain();
     if (!domain || typeof domain.resolveEvidenceContext !== "function") return null;
@@ -718,97 +745,83 @@
       createdAt: now
     };
     state.learningEvidenceEvents.push(newEvent);
-    if (newEvent.type === "listen_choice_wrong" && newEvent.lessonId) {
-      const lessonId = newEvent.lessonId;
-      const taskId = newEvent.taskId || "unknown";
-      const chunkId = `listening:${lessonId}:${taskId}`;
-      const lessonResult = state.lessonResults[lessonId] || {
-        lessonId,
-        status: "in_progress",
-        scoreLevel: "in_progress",
-        weakChunks: [],
-        completedAt: null
-      };
-      const attempts = Array.isArray(lessonResult.listeningWrongAttempts)
-        ? lessonResult.listeningWrongAttempts.slice()
-        : [];
-      attempts.push({
-        eventId: newEvent.id,
-        taskId: newEvent.taskId,
-        selected: newEvent.result && newEvent.result.selected,
-        correct: newEvent.result && newEvent.result.correct,
-        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
-        timestamp: newEvent.timestamp
-      });
-      lessonResult.listeningWrongAttempts = attempts;
-      lessonResult.listeningWrongCount = attempts.length;
-      lessonResult.firstListeningWrongAt = lessonResult.firstListeningWrongAt || newEvent.timestamp;
-      lessonResult.hasListeningWeakness = true;
-      lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks) ? lessonResult.weakChunks : [];
-      uniqPushString(lessonResult.weakChunks, chunkId);
-      state.lessonResults[lessonId] = lessonResult;
-      uniqPushString(state.weakChunks, chunkId);
-      applyWeaknesses(state, [{
-        type: "listening",
-        id: chunkId,
-        label: "听辨容易混淆",
-        severity: attempts.length >= 3 ? "medium" : "low",
-        source: "lesson_listen_choice_wrong",
-        relatedLessonId: lessonId,
-        relatedChunkId: chunkId,
-        recommendationType: "listening_practice",
-        taskId,
-        knowledgePointId: (newEvent.knowledgePointIds && newEvent.knowledgePointIds[0]) || chunkId,
-        knowledgePointIds: newEvent.knowledgePointIds || [],
-        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
-        errorType: "listen_choice_first_wrong",
-        firstAttemptCorrect: false,
-        attemptCount: attempts.filter((item) => item.taskId === taskId).length,
-        evidenceCount: attempts.filter((item) => item.taskId === taskId).length,
-        confidence: Math.min(0.95, 0.45 + attempts.filter((item) => item.taskId === taskId).length * 0.15),
-        nextReviewAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-      }], lessonId, "partial");
-    }
-    if (newEvent.type === "vocabulary_choice_wrong" &&
-        newEvent.lessonId &&
-        newEvent.taskId &&
-        newEvent.taskType === "vocabulary_choice" &&
-        newEvent.suggestedPracticeType === "vocabulary" &&
-        newEvent.metadata &&
-        typeof newEvent.metadata.targetId === "string" &&
-        newEvent.metadata.targetId &&
-        Array.isArray(newEvent.knowledgePointIds) &&
-        newEvent.knowledgePointIds.length) {
-      const lessonId = newEvent.lessonId;
-      const taskId = newEvent.taskId;
-      const targetId = newEvent.metadata.targetId;
-      const chunkId = [
-        "vocabulary",
-        `lesson=${encodeURIComponent(lessonId)}`,
-        `task=${encodeURIComponent(taskId)}`,
-        `target=${encodeURIComponent(targetId)}`
-      ].join(":");
-      uniqPushString(state.weakChunks, chunkId);
-      applyWeaknesses(state, [{
-        type: "vocabulary",
-        id: chunkId,
-        label: "单词词义需要巩固",
-        severity: "low",
-        source: "vocabulary_choice_wrong",
-        relatedLessonId: lessonId,
-        relatedChunkId: chunkId,
-        taskId,
-        targetId,
-        targetText: newEvent.targetText || (newEvent.result && newEvent.result.targetText) || null,
-        knowledgePointId: newEvent.knowledgePointIds[0],
-        knowledgePointIds: newEvent.knowledgePointIds || [],
-        modality: "vocabulary",
-        practiceType: "vocabulary_choice",
-        recommendationType: "vocabulary",
-        status: "active",
-        evidenceCount: 1,
-        confidence: 0.45
-      }], lessonId, "partial");
+    try {
+      const contracts = getLearningEvidenceContracts();
+      const classification = contracts && typeof contracts.classifyWeaknessEvidence === "function"
+        ? contracts.classifyWeaknessEvidence(newEvent)
+        : null;
+      if (classification &&
+          classification.valid === true &&
+          classification.canCreateAdaptiveWeakness === true &&
+          contracts &&
+          typeof contracts.buildWeaknessIdentity === "function" &&
+          typeof contracts.calibrateWeaknessEvidence === "function") {
+        const identity = contracts.buildWeaknessIdentity(newEvent);
+        if (identity && identity.valid === true && identity.weaknessKey) {
+          const calibration = contracts.calibrateWeaknessEvidence({
+            weaknessIdentity: identity,
+            evidenceEvents: state.learningEvidenceEvents || [],
+            resolutionHistory: state.weaknessResolutionHistory || []
+          });
+          const lessonId = identity.lessonId;
+          const taskId = identity.sourceTaskId;
+          const chunkId = identity.weaknessKey;
+          const kps = identity.knowledgePointIds || classification.knowledgePointIds || [];
+          uniqPushString(state.weakChunks, chunkId);
+          if (identity.modality === "listening") {
+            const lessonResult = state.lessonResults[lessonId] || {
+              lessonId,
+              status: "in_progress",
+              scoreLevel: "in_progress",
+              weakChunks: [],
+              completedAt: null
+            };
+            const attempts = Array.isArray(lessonResult.listeningWrongAttempts)
+              ? lessonResult.listeningWrongAttempts.slice()
+              : [];
+            attempts.push({
+              eventId: newEvent.id,
+              taskId: newEvent.taskId,
+              selected: newEvent.result && newEvent.result.selected,
+              correct: newEvent.result && newEvent.result.correct,
+              targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
+              timestamp: newEvent.timestamp
+            });
+            lessonResult.listeningWrongAttempts = attempts;
+            lessonResult.listeningWrongCount = attempts.length;
+            lessonResult.firstListeningWrongAt = lessonResult.firstListeningWrongAt || newEvent.timestamp;
+            lessonResult.hasListeningWeakness = true;
+            lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks) ? lessonResult.weakChunks : [];
+            uniqPushString(lessonResult.weakChunks, chunkId);
+            state.lessonResults[lessonId] = lessonResult;
+          }
+          applyWeaknesses(state, [{
+            type: identity.weaknessType,
+            id: chunkId,
+            label: identity.modality === "listening" ? "听辨容易混淆" : "单词词义需要巩固",
+            severity: calibration.severity || "low",
+            source: identity.modality === "listening" ? "lesson_listen_choice_wrong" : "vocabulary_choice_wrong",
+            relatedLessonId: lessonId,
+            relatedChunkId: chunkId,
+            recommendationType: identity.modality === "listening" ? "listening_practice" : "vocabulary",
+            taskId,
+            targetId: identity.targetId || null,
+            targetText: newEvent.targetText || (newEvent.result && newEvent.result.targetText) || null,
+            knowledgePointId: kps[0] || null,
+            knowledgePointIds: kps,
+            modality: identity.modality,
+            practiceType: identity.practiceType,
+            errorType: identity.modality === "listening" ? "listen_choice_first_wrong" : "vocabulary_choice_wrong",
+            firstAttemptCorrect: false,
+            attemptCount: calibration.evidenceCount || 1,
+            evidenceCount: calibration.evidenceCount || 1,
+            confidence: calibration.confidence || 0.45,
+            status: "active"
+          }], lessonId, "partial");
+        }
+      }
+    } catch (e) {
+      // Evidence contracts fail closed for weakness mutation; the event itself remains recorded.
     }
     saveLearningState(state);
     return newEvent;

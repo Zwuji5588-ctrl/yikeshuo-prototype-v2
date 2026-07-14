@@ -60,6 +60,18 @@
     return null;
   }
 
+  function defaultEvidenceContracts() {
+    if (typeof window !== "undefined" && window.LearningEvidenceContracts) return window.LearningEvidenceContracts;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/evidence/learning-evidence-contracts.js");
+      } catch (error) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   function requireApi(value, checks, code, label) {
     if (!value) throw PracticeRuntimeAdapterInitializationError(code, label + " is required");
     var missing = checks.filter(function (name) { return typeof value[name] !== "function"; });
@@ -152,27 +164,38 @@
     if (typeof deps.sessionIdProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_session_id_provider_missing", "sessionIdProvider is required");
     if (typeof deps.timezoneOffsetProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_timezone_provider_missing", "timezoneOffsetProvider is required");
     var modalityContracts = deps.practiceModalityContracts || defaultContracts();
+    var evidenceContractsModule = deps.learningEvidenceContracts || defaultEvidenceContracts();
+    var evidenceContracts = null;
+    try {
+      evidenceContracts = evidenceContractsModule && typeof evidenceContractsModule.createLearningEvidenceContracts === "function"
+        ? evidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: modalityContracts })
+        : evidenceContractsModule;
+    } catch (e) {
+      evidenceContracts = null;
+    }
 
     function getContract(modality) {
-      return modalityContracts && typeof modalityContracts.getPracticeModalityContract === "function"
-        ? modalityContracts.getPracticeModalityContract(modality)
-        : (modality === "listening" ? {
-          modality: "listening",
-          practiceType: "listen_choice",
-          weaknessType: "listening",
-          correctEvidenceType: "listen_choice_correct",
-          wrongEvidenceType: "listen_choice_wrong",
-          suggestedPracticeType: "listening",
-          requiresPlayback: true
-        } : modality === "vocabulary" ? {
-          modality: "vocabulary",
-          practiceType: "vocabulary_choice",
-          weaknessType: "vocabulary",
-          correctEvidenceType: "vocabulary_choice_correct",
-          wrongEvidenceType: "vocabulary_choice_wrong",
-          suggestedPracticeType: "vocabulary",
-          requiresPlayback: false
-        } : null);
+      try {
+        if (!evidenceContracts ||
+            typeof evidenceContracts.isAvailable !== "function" ||
+            evidenceContracts.isAvailable() !== true ||
+            typeof evidenceContracts.getEvidencePolicyByWeaknessType !== "function") return null;
+        var policy = evidenceContracts.getEvidencePolicyByWeaknessType(modality);
+        if (!policy || policy.adaptiveWeaknessCreationEnabled !== true) return null;
+        return {
+          modality: policy.modality,
+          practiceType: policy.adaptiveTaskTypes && policy.adaptiveTaskTypes[0],
+          weaknessType: policy.weaknessType,
+          correctEvidenceType: policy.correctEvidenceType,
+          wrongEvidenceType: policy.wrongEvidenceType,
+          suggestedPracticeType: policy.suggestedPracticeType,
+          requiresPlayback: modalityContracts && modalityContracts.getPracticeModalityContract
+            ? !!(modalityContracts.getPracticeModalityContract(policy.modality) || {}).requiresPlayback
+            : false
+        };
+      } catch (e) {
+        return null;
+      }
     }
 
     var state = buildDefaultState();
@@ -1079,6 +1102,7 @@
       courseContentDomain: w.CourseContentDomain,
       practiceResourceRegistry: w.PracticeResourceRegistry,
       practiceModalityContracts: w.PracticeModalityContracts,
+      learningEvidenceContracts: w.LearningEvidenceContracts,
       candidateMaterializer: w.CandidateMaterializer,
       practiceSessionGenerator: w.PracticeSessionGenerator,
       reinforcementReassessmentStateMachine: w.ReinforcementReassessmentStateMachine,

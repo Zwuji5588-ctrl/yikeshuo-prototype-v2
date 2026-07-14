@@ -33,7 +33,10 @@ const materializer = require("../js/domain/practice/candidate-materializer.js");
 const sessionGenerator = require("../js/domain/practice/practice-session-generator.js");
 const runtimeAdapter = require("../js/practice/practice-runtime-adapter.js");
 const schedulerMod = require("../js/domain/practice/adaptive-reinforcement-scheduler.js");
-const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine });
+const modalityContracts = require("../js/domain/practice/practice-modality-contracts.js");
+const evidenceContractsModule = require("../js/domain/evidence/learning-evidence-contracts.js");
+const evidenceContracts = evidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: modalityContracts });
+const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine, practiceModalityContracts: modalityContracts, learningEvidenceContracts: evidenceContracts });
 
 const context = {
   weaknessKey: "listening:pre-a1-001:listen-choice-2",
@@ -228,6 +231,8 @@ function loadLearningStateWith(stateMachineApi) {
     Date,
     Math,
     window: {
+      PracticeModalityContracts: modalityContracts,
+      LearningEvidenceContracts: evidenceContracts,
       ReinforcementReassessmentStateMachine: stateMachineApi,
       PracticeResourceRegistry: registry,
       localStorage: {
@@ -342,6 +347,8 @@ function makeAdapter(learningState) {
     learningState,
     reinforcementEngine,
     practiceResourceRegistry: registry,
+    practiceModalityContracts: modalityContracts,
+    learningEvidenceContracts: evidenceContracts,
     candidateMaterializer: materializer,
     practiceSessionGenerator: sessionGenerator,
     reinforcementReassessmentStateMachine: stateMachine,

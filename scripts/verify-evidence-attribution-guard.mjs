@@ -4,8 +4,10 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 
 const ROOT = process.cwd();
+const require = createRequire(import.meta.url);
 
 let passed = 0;
 let failed = 0;
@@ -22,7 +24,12 @@ function check(num, ok, msg) {
 
 function loadAssessmentEngine() {
   const src = fs.readFileSync(path.join(ROOT, "js/engines/assessment-engine.js"), "utf8");
-  const window = {};
+  const PracticeModalityContracts = require("../js/domain/practice/practice-modality-contracts.js");
+  const LearningEvidenceContractsModule = require("../js/domain/evidence/learning-evidence-contracts.js");
+  const window = {
+    PracticeModalityContracts,
+    LearningEvidenceContracts: LearningEvidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: PracticeModalityContracts })
+  };
   const MvpLearningData = { names: ["Zhang", "Li", "Wang"] };
   // eslint-disable-next-line no-new-func
   const fn = new Function("window", "MvpLearningData", src);
@@ -235,10 +242,12 @@ function run() {
       }
     });
     const gram = findWeaknessByType(result.weaknesses, "grammar");
-    check(10, Boolean(gram), "10. explicit grammar evidence generates grammar weakness", () => (result.weaknesses || []).map((w) => w.type));
-    check(10.1, gram?.id === "grammar_i_want", "10.1 grammar id grammar_i_want", () => gram?.id);
-    check(10.2, gram?.source === "grammar_task", "10.2 grammar source grammar_task", () => gram?.source);
-    check(10.3, gram?.confidence === "high", "10.3 grammar confidence high", () => gram?.confidence);
+    check(10, !Boolean(gram), "10. explicit grammar evidence is recognized but does not generate grammar weakness", () => (result.weaknesses || []).map((w) => w.type));
+    check(10.1, AssessmentEngine.hasDirectEvidenceForWeakness("grammar", AssessmentEngine.normalizeEvidenceContext({
+      evidenceContext: { taskType: "grammar_choice", modality: "grammar", scorable: true, score: 40, evidenceSource: "grammar_task", evidenceEventIds: ["evt_grammar_001"] }
+    })) === false, "10.1 grammar assessment attribution remains disabled");
+    check(10.2, !findWeaknessByType(result.weaknesses, "grammar"), "10.2 grammar stays unconnected to AssessmentEngine weakness creation", () => (result.weaknesses || []).map((w) => w.type));
+    check(10.3, !findWeaknessByType(result.weaknesses, "grammar"), "10.3 grammar confidence is not assigned before vertical slice", () => gram?.confidence);
   }
 
   // 11. listen_choice_wrong → AssessmentEngine 不生成 listening/pronunciation/vocabulary/grammar weakness

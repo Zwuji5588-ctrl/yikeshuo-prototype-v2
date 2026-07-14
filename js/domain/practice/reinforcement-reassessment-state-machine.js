@@ -37,11 +37,11 @@
     return Number.isInteger(value) && value > 0;
   }
 
-  function loadModalityContracts() {
-    if (typeof window !== "undefined" && window.PracticeModalityContracts) return window.PracticeModalityContracts;
+  function loadLearningEvidenceContracts() {
+    if (typeof window !== "undefined" && window.LearningEvidenceContracts) return window.LearningEvidenceContracts;
     if (typeof require === "function") {
       try {
-        return require("./practice-modality-contracts.js");
+        return require("../evidence/learning-evidence-contracts.js");
       } catch (error) {
         return null;
       }
@@ -49,19 +49,43 @@
     return null;
   }
 
-  var ModalityContracts = loadModalityContracts();
+  var LearningEvidenceContractsModule = loadLearningEvidenceContracts();
 
   function getContract(modality) {
-    return ModalityContracts && typeof ModalityContracts.getPracticeModalityContract === "function"
-      ? ModalityContracts.getPracticeModalityContract(modality)
-      : (modality === "listening" ? {
-        modality: "listening",
-        practiceType: "listen_choice",
-        weaknessType: "listening",
-        correctEvidenceType: "listen_choice_correct",
-        wrongEvidenceType: "listen_choice_wrong",
-        suggestedPracticeType: "listening"
-      } : null);
+    try {
+      var evidenceContracts = getEvidenceContracts();
+      var policy = evidenceContracts && evidenceContracts.getEvidencePolicyByWeaknessType
+        ? evidenceContracts.getEvidencePolicyByWeaknessType(modality)
+        : null;
+      if (!policy || policy.reinforcementEnabled !== true) return null;
+      return {
+        modality: policy.modality,
+        practiceType: policy.adaptiveTaskTypes && policy.adaptiveTaskTypes[0],
+        weaknessType: policy.weaknessType,
+        correctEvidenceType: policy.correctEvidenceType,
+        wrongEvidenceType: policy.wrongEvidenceType,
+        suggestedPracticeType: policy.suggestedPracticeType
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getEvidenceContracts() {
+    try {
+      if (!LearningEvidenceContractsModule) return null;
+      if (typeof LearningEvidenceContractsModule.createLearningEvidenceContracts === "function") {
+        var practiceContracts = null;
+        if (typeof window !== "undefined" && window.PracticeModalityContracts) practiceContracts = window.PracticeModalityContracts;
+        if (!practiceContracts && typeof require === "function") {
+          try { practiceContracts = require("./practice-modality-contracts.js"); } catch (e) { practiceContracts = null; }
+        }
+        return LearningEvidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: practiceContracts });
+      }
+      return LearningEvidenceContractsModule;
+    } catch (e) {
+      return null;
+    }
   }
 
   function uniqueSortedStrings(values) {
@@ -450,21 +474,39 @@
     return event && event.metadata && event.metadata.purpose || null;
   }
 
+  function classifyEvidenceForState(event, state) {
+    var contracts = getEvidenceContracts();
+    if (!contracts ||
+        typeof contracts.classifyWeaknessEvidence !== "function" ||
+        typeof contracts.buildWeaknessIdentity !== "function") {
+      return { valid: false, reason: "learning_evidence_contracts_unavailable" };
+    }
+    var classification = contracts.classifyWeaknessEvidence(event);
+    if (!classification || classification.valid !== true) {
+      return { valid: false, reason: classification && classification.reason || "invalid_evidence" };
+    }
+    var identity = contracts.buildWeaknessIdentity(event);
+    if (!identity || identity.valid !== true || identity.weaknessKey !== state.weaknessKey) {
+      return { valid: false, reason: "evidence_context_mismatch" };
+    }
+    if (!intersects(identity.knowledgePointIds || classification.knowledgePointIds, state.knowledgePointIds)) {
+      return { valid: false, reason: "evidence_context_mismatch" };
+    }
+    return { valid: true, classification: classification, identity: identity };
+  }
+
   function isMatchingGenericEvent(event, state) {
-    var contract = getContract(state.modality);
-    return event &&
-      event.lessonId === state.lessonId &&
-      event.taskId === state.sourceTaskId &&
-      intersects(event.knowledgePointIds, state.knowledgePointIds) &&
-      (event.type === contract.correctEvidenceType || event.type === contract.wrongEvidenceType);
+    return classifyEvidenceForState(event, state).valid === true;
   }
 
   function eventToGenericAnswerSignal(event, state) {
-    var contract = getContract(state.modality);
+    var classified = classifyEvidenceForState(event, state);
+    var classification = classified.classification || {};
     var purpose = eventPurpose(event);
     var type = purpose === "reassessment" ? "reassessment_answered" : "reinforcement_answered";
-    var isCorrectEvent = event.type === contract.correctEvidenceType &&
-      !!(event.result && event.result.isCorrect === true && event.result.completed === true);
+    var isCorrectEvent = classification.isCorrect === true &&
+      classification.outcome === "correct" &&
+      !!(event.result && event.result.completed === true);
     return {
       type: type,
       purpose: purpose,
@@ -479,18 +521,17 @@
   }
 
   function isMatchingEvent(event, state) {
-    return event &&
-      event.lessonId === state.lessonId &&
-      event.taskId === state.sourceTaskId &&
-      intersects(event.knowledgePointIds, state.knowledgePointIds) &&
-      (event.type === "listen_choice_correct" || event.type === "listen_choice_wrong");
+    return classifyEvidenceForState(event, state).valid === true;
   }
 
-  function eventToAnswerSignal(event) {
+  function eventToAnswerSignal(event, state) {
+    var classified = classifyEvidenceForState(event, state);
+    var classification = classified.classification || {};
     var purpose = eventPurpose(event);
     var type = purpose === "reassessment" ? "reassessment_answered" : "reinforcement_answered";
-    var isCorrectEvent = event.type === "listen_choice_correct" &&
-      !!(event.result && event.result.isCorrect === true && event.result.completed === true);
+    var isCorrectEvent = classification.isCorrect === true &&
+      classification.outcome === "correct" &&
+      !!(event.result && event.result.completed === true);
     return {
       type: type,
       purpose: purpose,
@@ -532,8 +573,10 @@
         diagnostics.push({ reason: "malformed_or_unmatched_event_ignored", eventId: event && event.id || null });
         return;
       }
-      var purpose = eventPurpose(event);
-      if (event.type === "listen_choice_wrong" && purpose !== "reinforcement" && purpose !== "reassessment" && event.source !== "practice_runtime_adapter_v1") {
+      var classified = classifyEvidenceForState(event, state);
+      var eventClass = classified.classification || {};
+      var purpose = eventClass.purpose;
+      if (eventClass.isCorrect === false && purpose === "diagnostic") {
         state = createInitialListeningWeaknessState(context).state;
         return;
       }
@@ -541,7 +584,7 @@
         if (state.status !== "reinforcement_in_progress") {
           state = transitionListeningWeaknessState(state, { type: "reinforcement_started", at: event.timestamp }).state;
         }
-        state = transitionListeningWeaknessState(state, eventToAnswerSignal(event)).state;
+        state = transitionListeningWeaknessState(state, eventToAnswerSignal(event, state)).state;
         return;
       }
       if (purpose === "reassessment") {
@@ -555,7 +598,7 @@
             at: event.timestamp
           }).state;
         }
-        state = transitionListeningWeaknessState(state, eventToAnswerSignal(event)).state;
+        state = transitionListeningWeaknessState(state, eventToAnswerSignal(event, state)).state;
       }
     });
     var nextPurpose = state.status === "reassessment_ready" ? "reassessment" :
@@ -615,8 +658,10 @@
         diagnostics.push({ reason: "malformed_or_unmatched_event_ignored", eventId: event && event.id || null });
         return;
       }
-      var purpose = eventPurpose(event);
-      if (event.type === contract.wrongEvidenceType && purpose !== "reinforcement" && purpose !== "reassessment" && event.source !== "practice_runtime_adapter_v1") {
+      var classified = classifyEvidenceForState(event, state);
+      var eventClass = classified.classification || {};
+      var purpose = eventClass.purpose;
+      if (eventClass.isCorrect === false && purpose === "diagnostic") {
         state = createInitialWeaknessState(context).state;
         return;
       }
@@ -691,32 +736,18 @@
   }
 
   function validateRuntimeEvidenceEvent(event, expectedPurpose, state) {
-    if (!event || !isPlainObject(event)) return { valid: false, reason: "missing_evidence" };
+    var classified = classifyEvidenceForState(event, state);
+    if (!classified.valid) return { valid: false, reason: classified.reason };
+    var classification = classified.classification || {};
+    if (expectedPurpose === "reinforcement" && classification.canUseForReinforcement !== true) {
+      return { valid: false, reason: "invalid_reinforcement_evidence" };
+    }
+    if (expectedPurpose === "reassessment" && classification.canUseForResolution !== true) {
+      return { valid: false, reason: "invalid_reassessment_evidence" };
+    }
     if (!isNonEmptyString(event.id)) return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    if (event.type !== "listen_choice_correct") return { valid: false, reason: "invalid_" + expectedPurpose + "_evidence" };
-    if (event.source !== "practice_runtime_adapter_v1") return { valid: false, reason: "invalid_runtime_evidence_source" };
-    if (event.lessonId !== state.lessonId || event.taskId !== state.sourceTaskId) {
-      return { valid: false, reason: "evidence_context_mismatch" };
-    }
-    if (event.taskType !== "listen_choice" || event.suggestedPracticeType !== "listening") {
-      return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    }
-    if (!intersects(event.knowledgePointIds, state.knowledgePointIds)) {
-      return { valid: false, reason: "evidence_context_mismatch" };
-    }
-    if (!isPlainObject(event.result)) return { valid: false, reason: "invalid_runtime_evidence_result" };
-    if (event.result.isCorrect !== true ||
-        event.result.completed !== true ||
-        event.result.outcome !== "correct" ||
-        event.result.score !== 1 ||
-        !isNonEmptyString(event.result.selected) ||
-        !isNonEmptyString(event.result.correct) ||
-        event.result.selected !== event.result.correct) {
-      return { valid: false, reason: "invalid_runtime_evidence_result" };
-    }
     if (!isPlainObject(event.metadata)) return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    if (event.metadata.purpose !== expectedPurpose ||
-        !isNonEmptyString(event.metadata.resourceId) ||
+    if (!isNonEmptyString(event.metadata.resourceId) ||
         !isNonEmptyString(event.metadata.surfaceVariantId) ||
         !isNonEmptyString(event.metadata.variantGroupId) ||
         !isNonEmptyString(event.metadata.materializationId) ||
@@ -729,39 +760,36 @@
   }
 
   function validateGenericRuntimeEvidenceEvent(event, expectedPurpose, state) {
-    var contract = getContract(state.modality);
-    if (!event || !isPlainObject(event) || !contract) return { valid: false, reason: "missing_evidence" };
-    if (!isNonEmptyString(event.id)) return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    if (event.type !== contract.correctEvidenceType) return { valid: false, reason: "invalid_" + expectedPurpose + "_evidence" };
-    if (event.source !== "practice_runtime_adapter_v1") return { valid: false, reason: "invalid_runtime_evidence_source" };
-    if (event.lessonId !== state.lessonId || event.taskId !== state.sourceTaskId) return { valid: false, reason: "evidence_context_mismatch" };
-    if (event.taskType !== contract.practiceType || event.suggestedPracticeType !== contract.suggestedPracticeType) return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    if (!intersects(event.knowledgePointIds, state.knowledgePointIds)) return { valid: false, reason: "evidence_context_mismatch" };
-    if (!isPlainObject(event.result)) return { valid: false, reason: "invalid_runtime_evidence_result" };
-    if (event.result.isCorrect !== true ||
-        event.result.completed !== true ||
-        event.result.outcome !== "correct" ||
-        event.result.score !== 1 ||
-        !isNonEmptyString(event.result.selected) ||
-        !isNonEmptyString(event.result.correct) ||
-        event.result.selected !== event.result.correct) {
-      return { valid: false, reason: "invalid_runtime_evidence_result" };
-    }
-    if (!isPlainObject(event.metadata)) return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    if (event.metadata.purpose !== expectedPurpose ||
-        !isNonEmptyString(event.metadata.resourceId) ||
-        !isNonEmptyString(event.metadata.surfaceVariantId) ||
-        !isNonEmptyString(event.metadata.variantGroupId) ||
-        !isNonEmptyString(event.metadata.materializationId) ||
-        !isNonEmptyString(event.metadata.runtimeSessionId) ||
-        !isNonEmptyString(event.metadata.runtimeTaskId) ||
-        !isPositiveInteger(event.metadata.attemptNumber)) {
-      return { valid: false, reason: "invalid_runtime_evidence_metadata" };
-    }
+    var metadataValidation = validateRuntimeEvidenceEvent(event, expectedPurpose, state);
+    if (!metadataValidation.valid) return metadataValidation;
     if (state.modality === "vocabulary" && event.metadata.targetId !== state.targetId) {
       return { valid: false, reason: "invalid_runtime_evidence_metadata" };
     }
     return { valid: true };
+  }
+
+  function validateResolutionEvidenceWithContracts(state, reinforcement, reassessment, reinforcementResource, reassessmentResource) {
+    var contracts = getEvidenceContracts();
+    if (!contracts || typeof contracts.validateResolutionEvidence !== "function") {
+      return { valid: false, reason: "learning_evidence_contracts_unavailable" };
+    }
+    return contracts.validateResolutionEvidence({
+      weaknessIdentity: {
+        valid: true,
+        weaknessKey: state.weaknessKey,
+        weaknessType: state.weaknessType,
+        modality: state.modality,
+        practiceType: state.practiceType,
+        lessonId: state.lessonId,
+        sourceTaskId: state.sourceTaskId,
+        targetId: state.targetId || null,
+        knowledgePointIds: state.knowledgePointIds
+      },
+      reinforcementEvidenceEvent: reinforcement,
+      reassessmentEvidenceEvent: reassessment,
+      reinforcementResource: reinforcementResource,
+      reassessmentResource: reassessmentResource
+    });
   }
 
   function validateResourceForEvidence(resource, event, expectedPurpose, state) {
@@ -845,6 +873,8 @@
         return { verified: false, reason: "resolution_proof_projection_mismatch" };
       }
     }
+    var contractResolutionValidation = validateResolutionEvidenceWithContracts(initial.state, reinforcement, reassessment, reinforcementResource, reassessmentResource);
+    if (!contractResolutionValidation.valid) return { verified: false, reason: contractResolutionValidation.reason };
     var reinforcementEvidenceValidation = validateRuntimeEvidenceEvent(reinforcement, "reinforcement", initial.state);
     if (!reinforcementEvidenceValidation.valid) return { verified: false, reason: reinforcementEvidenceValidation.reason };
     var reassessmentEvidenceValidation = validateRuntimeEvidenceEvent(reassessment, "reassessment", initial.state);
@@ -900,6 +930,8 @@
         return { verified: false, reason: "resolution_proof_projection_mismatch" };
       }
     }
+    var contractResolutionValidation = validateResolutionEvidenceWithContracts(state, reinforcement, reassessment, reinforcementResource, reassessmentResource);
+    if (!contractResolutionValidation.valid) return { verified: false, reason: contractResolutionValidation.reason };
     var reinforcementEvidenceValidation = validateGenericRuntimeEvidenceEvent(reinforcement, "reinforcement", state);
     if (!reinforcementEvidenceValidation.valid) return { verified: false, reason: reinforcementEvidenceValidation.reason };
     var reassessmentEvidenceValidation = validateGenericRuntimeEvidenceEvent(reassessment, "reassessment", state);

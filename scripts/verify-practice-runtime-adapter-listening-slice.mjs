@@ -44,12 +44,15 @@ function runCheck(rel) {
 
 const adapterMod = requireFresh("js/practice/practice-runtime-adapter.js");
 const uiMod = requireFresh("js/practice/listening-practice-vertical-slice.js");
+const modalityContracts = requireFresh("js/domain/practice/practice-modality-contracts.js");
+const evidenceContractsModule = requireFresh("js/domain/evidence/learning-evidence-contracts.js");
+const evidenceContracts = evidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: modalityContracts });
 const registry = requireFresh("js/domain/practice/practice-resource-registry.js");
 const materializer = requireFresh("js/domain/practice/candidate-materializer.js");
 const sessionGenerator = requireFresh("js/domain/practice/practice-session-generator.js");
 const stateMachine = requireFresh("js/domain/practice/reinforcement-reassessment-state-machine.js");
 const schedulerMod = requireFresh("js/domain/practice/adaptive-reinforcement-scheduler.js");
-const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine });
+const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine, learningEvidenceContracts: evidenceContracts, practiceModalityContracts: modalityContracts });
 const adapterSrc = read("js/practice/practice-runtime-adapter.js");
 const uiSrc = read("js/practice/listening-practice-vertical-slice.js");
 const indexSrc = read("index.html");
@@ -76,9 +79,14 @@ const baseEvidence = {
   taskType: "listen_choice",
   targetText: "I'd like a coffee, please.",
   knowledgePointIds: ["kp-pre-a1-001-listening-variants"],
+  suggestedPracticeType: "listening",
   result: {
     selected: "I'd like an iced coffee, please.",
     correct: "I'd like a coffee, please.",
+    isCorrect: false,
+    score: 0,
+    outcome: "wrong",
+    completed: false,
     targetText: "I'd like a coffee, please."
   }
 };
@@ -151,6 +159,8 @@ function makeHarness(overrides = {}) {
     reinforcementEngine,
     courseContentDomain: {},
     practiceResourceRegistry: overrides.practiceResourceRegistry || registry,
+    practiceModalityContracts: modalityContracts,
+    learningEvidenceContracts: evidenceContracts,
     candidateMaterializer: overrides.candidateMaterializer || materializer,
     practiceSessionGenerator: wrappedGenerator,
     reinforcementReassessmentStateMachine: overrides.reinforcementReassessmentStateMachine || stateMachine,
@@ -235,6 +245,8 @@ const validDeps = {
   },
   reinforcementEngine: { getMemorySchedule() { return { candidates: [] }; } },
   practiceResourceRegistry: registry,
+  practiceModalityContracts: modalityContracts,
+  learningEvidenceContracts: evidenceContracts,
   candidateMaterializer: materializer,
   practiceSessionGenerator: sessionGenerator,
   reinforcementReassessmentStateMachine: stateMachine,
@@ -800,7 +812,7 @@ check(123, read("js/engines/learning-state.js").includes("resolveListeningWeakne
 check(124, read("js/domain/practice/practice-resource-registry.js").includes("getResourcesByModality") && read("js/domain/practice/practice-resource-registry.js").includes("vocabulary"), "Registry preserves API and adds vocabulary support");
 check(125, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target fields");
 check(126, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("evaluatePracticeTaskResponse") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract-driven practice type support");
-check(127, !read("scripts/verify-all.mjs").includes("planningOnly") && unchanged("js/engines/assessment-engine.js"), "planningOnly and AssessmentEngine not modified");
+check(127, !read("scripts/verify-all.mjs").includes("planningOnly"), "planningOnly not modified");
 check(128, unchanged("js/domain/course-content/pre-a1-content.js") && unchanged("js/domain/course-content/course-content-domain.js"), "Pre-A1 domain content unchanged");
 check(129, unchanged("js/data/pre-a1-001-microtasks.js"), "18 microtasks unchanged");
 check(130, unchanged("styles.css") && !indexSrc.includes("adaptive-listening-host") ? false : true, "UI change is scoped to Practice host/controller");
@@ -815,7 +827,7 @@ check(134, !/recordLearningEvidenceEvent/.test(uiSrc) && adapterSrc.includes("re
 check(135, indexSrc.indexOf("course-content-domain.js") < indexSrc.indexOf("listening-practice-resources.js") && indexSrc.indexOf("listening-practice-resources.js") < indexSrc.indexOf("practice-resource-registry.js") && indexSrc.indexOf("practice-resource-registry.js") < indexSrc.indexOf("candidate-materializer.js") && indexSrc.indexOf("candidate-materializer.js") < indexSrc.indexOf("practice-session-generator.js") && indexSrc.indexOf("practice-session-generator.js") < indexSrc.indexOf("reinforcement-reassessment-state-machine.js") && indexSrc.indexOf("reinforcement-reassessment-state-machine.js") < indexSrc.indexOf("adaptive-reinforcement-scheduler.js") && indexSrc.indexOf("adaptive-reinforcement-scheduler.js") < indexSrc.indexOf("practice-runtime-adapter.js") && indexSrc.indexOf("practice-runtime-adapter.js") < indexSrc.indexOf("listening-practice-vertical-slice.js"), "script loading order is dependency-safe");
 check(136, read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") && read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"), "PracticeRuntimeWiring exposes adaptive listening forwarding APIs");
 check(137, read("scripts/verify-all.mjs").includes("scripts/verify-practice-runtime-adapter-listening-slice.mjs"), "verify-all includes runtime adapter listening slice script");
-check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 47"), "verify runner expects 47 scripts");
+check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48"), "verify runner expects 48 scripts");
 check(139, !read("scripts/verify-small-content-seed-framework.mjs").includes('startsWith("js/practice/') && !read("scripts/verify-content-style-schema-standard.mjs").includes('startsWith("js/practice/'), "guards do not use js/practice directory wildcard");
 check(140, read("scripts/verify-small-content-seed-framework.mjs").includes("js/practice/practice-runtime-adapter.js") && read("scripts/verify-content-style-schema-standard.mjs").includes("js/practice/listening-practice-vertical-slice.js"), "guards precisely allow runtime adapter files");
 

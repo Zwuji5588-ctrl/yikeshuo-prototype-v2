@@ -111,14 +111,14 @@ check(58, shellSrc.includes("findDomainLessonById") && shellSrc.includes("Course
 check(59, shellSrc.indexOf("findDomainLessonById(lessonId)") < shellSrc.indexOf("findLessonById(courseContent, lessonId)"), "LessonSessionShell prefers domain lesson before legacy content");
 check(60, learningStateSrc.includes("resolveEvidenceContext") && learningStateSrc.includes("knowledgePointIds"), "LearningState enriches evidence from domain context");
 check(61, learningStateSrc.includes("suggestedPracticeType"), "LearningState records suggestedPracticeType");
-check(62, learningStateSrc.includes("knowledgePointId: (newEvent.knowledgePointIds"), "listening weakness uses domain knowledge point when available");
+check(62, learningStateSrc.includes("knowledgePointId: kps[0]") && learningStateSrc.includes("calibrateWeaknessEvidence"), "listening weakness uses contract-calibrated domain knowledge point when available");
 check(63, runtimeSummarySrc.includes("getLessonTaskCount") && runtimeSummarySrc.includes("CourseContentDomain"), "RuntimeProgressSummary reads lesson task count from domain");
 check(64, !/const\s+STAGE_LESSONS|var\s+STAGE_LESSONS|let\s+STAGE_LESSONS/.test(runtimeSummarySrc), "RuntimeProgressSummary has no parallel course list");
 check(65, !/const\s+STAGE_LESSONS|var\s+STAGE_LESSONS|let\s+STAGE_LESSONS/.test(shellSrc), "LessonSessionShell has no parallel course list");
 check(66, verifyAllSrc.includes("scripts/verify-course-content-domain.mjs"), "verify-all includes domain validation");
 check(67, !verifyAllSrc.includes("scripts/verify-course-content-domain-runtime-binding.mjs"), "verify-all has no separate runtime-binding script");
 check(68, !runnerSrc.includes("scripts/verify-course-content-domain-runtime-binding.mjs"), "runner guard has no separate runtime-binding script");
-check(69, runnerSrc.includes("expectedScripts.length === 47"), "runner guard expects the actual 43 registered scripts");
+check(69, runnerSrc.includes("expectedScripts.length === 48"), "runner guard expects the actual 48 registered scripts");
 check(70, !/git checkout --(ours|theirs)|\|\| true|process\.exit\(0\);\s*$/m.test(read("scripts/verify-course-content-domain.mjs")), "domain verification has no broad bypass");
 check(71, !/var\s+lessons\s*=\s*\[|const\s+lessons\s*=\s*\[|let\s+lessons\s*=\s*\[/.test(legacyDomainSrc), "legacy js/content domain no longer owns independent lesson seed");
 check(72, !!domain.resolveEvidenceContext({ lessonId: "pre-a1-001", taskId: "listen_choice" }), "old evidence can resolve from taskId");

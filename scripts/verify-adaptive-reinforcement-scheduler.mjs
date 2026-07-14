@@ -59,8 +59,10 @@ const rawWrong = {
   source: "lesson_session",
   lessonId: "pre-a1-001",
   taskId: "listen-choice-2",
+  taskType: "listen_choice",
+  suggestedPracticeType: "listening",
   knowledgePointIds: ["kp-pre-a1-001-listening-variants"],
-  result: { selected: "wrong", correct: "right", targetText: "I'd like a coffee, please." }
+  result: { selected: "wrong", correct: "right", isCorrect: false, score: 0, outcome: "wrong", completed: false, targetText: "I'd like a coffee, please." }
 };
 
 function runtimeEvent(id, purpose, correct, timestamp, overrides = {}) {

@@ -34,11 +34,11 @@
     return typeof value === "string" && value.trim() !== "";
   }
 
-  function loadModalityContracts() {
-    if (typeof window !== "undefined" && window.PracticeModalityContracts) return window.PracticeModalityContracts;
+  function loadLearningEvidenceContracts() {
+    if (typeof window !== "undefined" && window.LearningEvidenceContracts) return window.LearningEvidenceContracts;
     if (typeof require === "function") {
       try {
-        return require("./practice-modality-contracts.js");
+        return require("../evidence/learning-evidence-contracts.js");
       } catch (error) {
         return null;
       }
@@ -46,25 +46,24 @@
     return null;
   }
 
-  var ModalityContracts = loadModalityContracts();
+  var LearningEvidenceContractsModule = loadLearningEvidenceContracts();
 
-  function getContractByModality(modality) {
-    return ModalityContracts && typeof ModalityContracts.getPracticeModalityContract === "function"
-      ? ModalityContracts.getPracticeModalityContract(modality)
-      : (modality === "listening" ? {
-        modality: "listening",
-        practiceType: "listen_choice",
-        weaknessType: "listening",
-        correctEvidenceType: "listen_choice_correct",
-        wrongEvidenceType: "listen_choice_wrong",
-        suggestedPracticeType: "listening"
-      } : null);
-  }
-
-  function getContractByPracticeType(practiceType) {
-    return ModalityContracts && typeof ModalityContracts.getPracticeModalityContractByPracticeType === "function"
-      ? ModalityContracts.getPracticeModalityContractByPracticeType(practiceType)
-      : (practiceType === "listen_choice" ? getContractByModality("listening") : null);
+  function createEvidenceContracts(deps) {
+    try {
+      var injected = deps && deps.learningEvidenceContracts;
+      if (injected) return injected;
+      if (LearningEvidenceContractsModule && typeof LearningEvidenceContractsModule.createLearningEvidenceContracts === "function") {
+        var practiceContracts = deps && deps.practiceModalityContracts || null;
+        if (!practiceContracts && typeof window !== "undefined" && window.PracticeModalityContracts) practiceContracts = window.PracticeModalityContracts;
+        if (!practiceContracts && typeof require === "function") {
+          try { practiceContracts = require("./practice-modality-contracts.js"); } catch (e) { practiceContracts = null; }
+        }
+        return LearningEvidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: practiceContracts });
+      }
+      return LearningEvidenceContractsModule;
+    } catch (e) {
+      return null;
+    }
   }
 
   function uniqueStrings(values) {
@@ -147,31 +146,33 @@
     return { valid: errors.length === 0, errors: errors };
   }
 
-  function normalizeWeakness(weakness) {
+  function normalizeWeakness(weakness, evidenceContracts) {
     var lessonId = weakness && weakness.relatedLessonId;
     var taskId = weakness && weakness.taskId;
     var weaknessKey = weakness && (weakness.relatedChunkId || weakness.weaknessKey || weakness.id);
     var kps = uniqueStrings(weakness && (weakness.knowledgePointIds || (weakness.knowledgePointId ? [weakness.knowledgePointId] : [])));
-    var contract = getContractByModality(weakness && (weakness.modality || weakness.type));
-    var expectedKey = contract && contract.modality === "vocabulary"
+    var policy = evidenceContracts && evidenceContracts.getEvidencePolicyByWeaknessType
+      ? evidenceContracts.getEvidencePolicyByWeaknessType(weakness && (weakness.modality || weakness.type))
+      : null;
+    var expectedKey = policy && policy.modality === "vocabulary"
       ? ["vocabulary", "lesson=" + encodeIdPart(lessonId), "task=" + encodeIdPart(taskId), "target=" + encodeIdPart(weakness && weakness.targetId)].join(":")
       : "listening:" + lessonId + ":" + taskId;
-    var valid = weakness && contract &&
-      weakness.type === contract.weaknessType &&
-      ((contract.modality === "listening" && weakness.source === "lesson_listen_choice_wrong") ||
-       (contract.modality === "vocabulary" && weakness.source === "vocabulary_choice_wrong")) &&
+    var valid = weakness && policy && policy.adaptiveWeaknessCreationEnabled === true &&
+      weakness.type === policy.weaknessType &&
+      ((policy.modality === "listening" && weakness.source === "lesson_listen_choice_wrong") ||
+       (policy.modality === "vocabulary" && weakness.source === "vocabulary_choice_wrong")) &&
       (!weakness.status || weakness.status === "active") &&
       isNonEmptyString(lessonId) &&
       isNonEmptyString(taskId) &&
       weaknessKey === expectedKey &&
-      (contract.modality !== "vocabulary" || isNonEmptyString(weakness.targetId)) &&
+      (policy.modality !== "vocabulary" || isNonEmptyString(weakness.targetId)) &&
       kps.length > 0;
     return valid ? {
       original: clone(weakness),
       weaknessKey: weaknessKey,
-      weaknessType: contract.weaknessType,
-      modality: contract.modality,
-      practiceType: contract.practiceType,
+      weaknessType: policy.weaknessType,
+      modality: policy.modality,
+      practiceType: policy.adaptiveTaskTypes[0],
       lessonId: lessonId,
       sourceTaskId: taskId,
       targetId: weakness.targetId || null,
@@ -186,42 +187,45 @@
     return event && event.metadata && event.metadata.purpose || null;
   }
 
-  function isRuntimePracticeEvent(event) {
+  function isRuntimePracticeEvent(event, evidenceContracts) {
     var purpose = eventPurpose(event);
-    var contract = getContractByPracticeType(event && event.taskType);
+    var classification = evidenceContracts && evidenceContracts.classifyWeaknessEvidence
+      ? evidenceContracts.classifyWeaknessEvidence(event)
+      : null;
     return event &&
-      contract &&
+      classification &&
+      classification.valid === true &&
       event.source === "practice_runtime_adapter_v1" &&
       (purpose === "reinforcement" || purpose === "reassessment") &&
       isNonEmptyString(event.metadata && event.metadata.runtimeSessionId) &&
       isNonEmptyString(event.lessonId) &&
       isNonEmptyString(event.taskId) &&
-      (event.type === contract.correctEvidenceType || event.type === contract.wrongEvidenceType) &&
+      (classification.canUseForReinforcement || classification.canUseForReassessment) &&
       strictParseIso(event.timestamp) != null;
   }
 
-  function getWeaknessKeyForEvent(event) {
-    var contract = getContractByPracticeType(event && event.taskType);
-    if (contract && contract.modality === "vocabulary") {
-      return ["vocabulary", "lesson=" + encodeIdPart(event.lessonId), "task=" + encodeIdPart(event.taskId), "target=" + encodeIdPart(event.metadata && event.metadata.targetId)].join(":");
-    }
-    return "listening:" + event.lessonId + ":" + event.taskId;
+  function getWeaknessKeyForEvent(event, evidenceContracts) {
+    var identity = evidenceContracts && evidenceContracts.buildWeaknessIdentity
+      ? evidenceContracts.buildWeaknessIdentity(event)
+      : null;
+    return identity && identity.weaknessKey || null;
   }
 
-  function aggregateSessions(evidenceEvents) {
+  function aggregateSessions(evidenceEvents, evidenceContracts) {
     var sessions = {};
     var diagnostics = [];
     asArray(evidenceEvents).forEach(function (event, index) {
-      if (!isRuntimePracticeEvent(event)) return;
+      if (!isRuntimePracticeEvent(event, evidenceContracts)) return;
       var id = event.metadata.runtimeSessionId;
+      var policy = evidenceContracts.getEvidencePolicyByTaskType(event.taskType);
       if (!sessions[id]) {
         sessions[id] = {
           runtimeSessionId: id,
           purpose: event.metadata.purpose,
           lessonId: event.lessonId,
           sourceTaskId: event.taskId,
-          weaknessKey: getWeaknessKeyForEvent(event),
-          modality: getContractByPracticeType(event.taskType).modality,
+          weaknessKey: getWeaknessKeyForEvent(event, evidenceContracts),
+          modality: policy.modality,
           practiceType: event.taskType,
           knowledgePointIds: uniqueStrings(event.knowledgePointIds),
           events: [],
@@ -242,22 +246,23 @@
       session.lastIndex = index;
       session.lastTimestamp = event.timestamp;
       session.localTime = strictParseIso(event.timestamp);
-      var contract = getContractByPracticeType(event.taskType);
-      session.finalCorrect = event.type === contract.correctEvidenceType && !!(event.result && event.result.isCorrect === true);
+      session.finalCorrect = event.type === policy.correctEvidenceType && !!(event.result && event.result.isCorrect === true);
     });
     return { sessions: Object.keys(sessions).map(function (key) { return sessions[key]; }), diagnostics: diagnostics };
   }
 
-  function currentCycleStartIndex(weakness, evidenceEvents) {
+  function currentCycleStartIndex(weakness, evidenceEvents, evidenceContracts) {
     var index = -1;
-    var contract = getContractByModality(weakness && weakness.modality);
     asArray(evidenceEvents).forEach(function (event, i) {
       var purpose = eventPurpose(event);
+      var classification = evidenceContracts && evidenceContracts.classifyWeaknessEvidence ? evidenceContracts.classifyWeaknessEvidence(event) : null;
+      var identity = evidenceContracts && evidenceContracts.buildWeaknessIdentity ? evidenceContracts.buildWeaknessIdentity(event) : null;
       if (event &&
-          contract &&
-          event.type === contract.wrongEvidenceType &&
-          event.lessonId === weakness.lessonId &&
-          event.taskId === weakness.sourceTaskId &&
+          classification &&
+          classification.valid === true &&
+          classification.isCorrect === false &&
+          identity &&
+          identity.weaknessKey === weakness.weaknessKey &&
           intersects(event.knowledgePointIds, weakness.knowledgePointIds) &&
           purpose !== "reinforcement" &&
           purpose !== "reassessment" &&
@@ -297,17 +302,19 @@
     return { reinforcementFailures: reinforcementFailures, reassessmentFailures: reassessmentFailures };
   }
 
-  function latestRawWrongTime(weakness, evidenceEvents) {
+  function latestRawWrongTime(weakness, evidenceEvents, evidenceContracts) {
     var latest = null;
-    var contract = getContractByModality(weakness && weakness.modality);
     asArray(evidenceEvents).forEach(function (event) {
       var purpose = eventPurpose(event);
       var time = strictParseIso(event && event.timestamp);
+      var classification = evidenceContracts && evidenceContracts.classifyWeaknessEvidence ? evidenceContracts.classifyWeaknessEvidence(event) : null;
+      var identity = evidenceContracts && evidenceContracts.buildWeaknessIdentity ? evidenceContracts.buildWeaknessIdentity(event) : null;
       if (time != null &&
-          contract &&
-          event.type === contract.wrongEvidenceType &&
-          event.lessonId === weakness.lessonId &&
-          event.taskId === weakness.sourceTaskId &&
+          classification &&
+          classification.valid === true &&
+          classification.isCorrect === false &&
+          identity &&
+          identity.weaknessKey === weakness.weaknessKey &&
           intersects(event.knowledgePointIds, weakness.knowledgePointIds) &&
           purpose !== "reinforcement" &&
           purpose !== "reassessment" &&
@@ -327,7 +334,7 @@
     return matching.length ? matching[matching.length - 1] : null;
   }
 
-  function computeDailyUsage(input, policy) {
+  function computeDailyUsage(input, policy, evidenceContracts) {
     var validation = validateScheduleInput(input);
     if (!validation.valid) {
       return {
@@ -343,7 +350,7 @@
     var normalizedPolicy = normalizePolicy(policy);
     var nowMs = strictParseIso(input.now);
     var localDayKey = localDayKeyFromTime(nowMs, input.timezoneOffsetMinutes);
-    var aggregation = aggregateSessions(input.evidenceEvents);
+    var aggregation = aggregateSessions(input.evidenceEvents, evidenceContracts);
     var usage = {
       localDayKey: localDayKey,
       totalSessions: 0,
@@ -417,6 +424,38 @@
       throw AdaptiveReinforcementSchedulerInitializationError("adaptive_scheduler_policy_invalid", "policy is invalid");
     }
     var policy = normalizePolicy(deps.policy || DEFAULT_ADAPTIVE_REINFORCEMENT_POLICY);
+    var evidenceContracts = createEvidenceContracts(deps);
+
+    function contractsAvailable() {
+      try {
+        return evidenceContracts &&
+          typeof evidenceContracts.isAvailable === "function" &&
+          evidenceContracts.isAvailable() === true &&
+          typeof evidenceContracts.classifyWeaknessEvidence === "function" &&
+          typeof evidenceContracts.buildWeaknessIdentity === "function";
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function emptySchedule(input, diagnostics) {
+      var nowMs = strictParseIso(input && input.now);
+      return {
+        schedulerVersion: ADAPTIVE_REINFORCEMENT_SCHEDULER_VERSION,
+        generatedAt: input && input.now || null,
+        localDayKey: nowMs == null || !Number.isInteger(input && input.timezoneOffsetMinutes) ? null : localDayKeyFromTime(nowMs, input.timezoneOffsetMinutes),
+        policy: clone(policy),
+        usage: null,
+        items: [],
+        eligibleItems: [],
+        deferredItems: [],
+        resolutionPendingItems: [],
+        selectedItems: [],
+        nextItem: null,
+        summary: { activeWeaknessCount: 0, eligibleCount: 0, notDueCount: 0, budgetBlockedCount: 0, resolutionPendingCount: 0, invalidCount: 0, selectedCount: 0, earliestNextEligibleAt: null },
+        diagnostics: clone(diagnostics || [{ reason: "evidence_contract_unavailable" }])
+      };
+    }
 
     function buildItem(weakness, input, usage, sessions, nowMs) {
       var projectionInput = {
@@ -438,9 +477,9 @@
         ? deps.stateMachine.projectWeaknessState(projectionInput)
         : deps.stateMachine.projectListeningWeaknessState(projectionInput);
       var plan = deps.stateMachine.buildNextPracticePlan(projected);
-      var cycleStart = currentCycleStartIndex(weakness, input.evidenceEvents);
+      var cycleStart = currentCycleStartIndex(weakness, input.evidenceEvents, evidenceContracts);
       var failures = computeFailureCounts(weakness, sessions, cycleStart);
-      var rawWrong = latestRawWrongTime(weakness, input.evidenceEvents);
+      var rawWrong = latestRawWrongTime(weakness, input.evidenceEvents, evidenceContracts);
       var dueAt = null;
       var dueReason = null;
       var purpose = plan && plan.purpose || projected.nextPurpose || null;
@@ -530,12 +569,13 @@
           diagnostics: validation.errors
         };
       }
+      if (!contractsAvailable()) return emptySchedule(input, [{ reason: "evidence_contract_unavailable" }]);
       var nowMs = strictParseIso(input.now);
-      var aggregation = aggregateSessions(input.evidenceEvents);
-      var usage = computeDailyUsage(input, policy);
+      var aggregation = aggregateSessions(input.evidenceEvents, evidenceContracts);
+      var usage = computeDailyUsage(input, policy, evidenceContracts);
       var diagnostics = clone(usage.diagnostics || []);
       var weaknesses = asArray(input.weaknesses).map(function (weakness) {
-        var normalized = normalizeWeakness(weakness);
+        var normalized = normalizeWeakness(weakness, evidenceContracts);
         if (!normalized) diagnostics.push({ reason: "invalid_or_unsupported_weakness", weaknessKey: weakness && (weakness.relatedChunkId || weakness.id || weakness.weaknessKey) || null });
         return normalized;
       }).filter(Boolean);
@@ -596,7 +636,7 @@
       DEFAULT_ADAPTIVE_REINFORCEMENT_POLICY: clone(policy),
       createSchedule: createSchedule,
       getNextItem: getNextItem,
-      computeDailyUsage: function (input) { return computeDailyUsage(input, policy); },
+      computeDailyUsage: function (input) { return computeDailyUsage(input, policy, evidenceContracts); },
       validatePolicy: validatePolicy,
       validateScheduleInput: validateScheduleInput
     };

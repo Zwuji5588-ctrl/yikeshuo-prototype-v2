@@ -359,9 +359,36 @@
   // ── Evidence Attribution Policy v1 ──
   // 切断没有对应模态证据的错误弱点归因。
   // weakness 必须由直接、可评分、可追溯的学习证据支持。
-  // 文本缺词不能自动推断 pronunciation / vocabulary / grammar。
-  const VOCAB_TASK_TYPES = ["vocabulary_choice", "word_meaning", "spelling", "vocabulary_recall"];
-  const GRAMMAR_TASK_TYPES = ["grammar_choice", "word_order", "sentence_structure"];
+  // 文本缺词不能自动推断 pronunciation / vocabulary / grammar。`r`n
+  function getLearningEvidenceContracts() {
+    try {
+      var contractsModule = null;
+      if (typeof window !== "undefined" && window.LearningEvidenceContracts) contractsModule = window.LearningEvidenceContracts;
+      if (!contractsModule && typeof require === "function") {
+        try { contractsModule = require("../domain/evidence/learning-evidence-contracts.js"); } catch (e) { contractsModule = null; }
+      }
+      if (!contractsModule) return null;
+      if (typeof contractsModule.isAvailable === "function") return contractsModule;
+      if (typeof contractsModule.createLearningEvidenceContracts === "function") {
+        var modalityContracts = null;
+        if (typeof window !== "undefined" && window.PracticeModalityContracts) modalityContracts = window.PracticeModalityContracts;
+        if (!modalityContracts && typeof require === "function") {
+          try { modalityContracts = require("../domain/practice/practice-modality-contracts.js"); } catch (e) { modalityContracts = null; }
+        }
+        return contractsModule.createLearningEvidenceContracts({ practiceModalityContracts: modalityContracts });
+      }
+      return contractsModule;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getTaskPolicy(taskType) {
+    const contracts = getLearningEvidenceContracts();
+    return contracts && typeof contracts.getEvidencePolicyByTaskType === "function"
+      ? contracts.getEvidencePolicyByTaskType(taskType)
+      : null;
+  }
 
   // 从 evaluate input 归一化出 evidenceContext
   function normalizeEvidenceContext(input = {}) {
@@ -412,7 +439,8 @@
     }
 
     // 4. 显式 vocabulary 任务检测
-    if (input.taskType && VOCAB_TASK_TYPES.includes(input.taskType)) {
+    const taskPolicy = getTaskPolicy(input.taskType);
+    if (taskPolicy && taskPolicy.weaknessType === "vocabulary") {
       return {
         taskId: input.taskId || null,
         taskType: input.taskType,
@@ -427,7 +455,7 @@
     }
 
     // 5. 显式 grammar 任务检测
-    if (input.taskType && GRAMMAR_TASK_TYPES.includes(input.taskType)) {
+    if (taskPolicy && taskPolicy.weaknessType === "grammar") {
       return {
         taskId: input.taskId || null,
         taskType: input.taskType,
@@ -457,60 +485,32 @@
 
   // 判断是否存在支持该 weakness 类型的直接证据
   function hasDirectEvidenceForWeakness(type, evidenceContext) {
-    // 无 evidenceContext：旧调用只允许 expression（文本场景输出默认）
     if (!evidenceContext || typeof evidenceContext !== "object") {
       return type === "expression";
     }
-
     const ctx = evidenceContext;
-
-    if (type === "expression") {
-      // expression 来自文本/场景/句型输出，始终允许
-      return true;
-    }
-
-    if (type === "listening") {
-      // listening 由 LearningState 的 listen_choice_wrong 链路负责，AssessmentEngine 不重复生成
-      return false;
-    }
-
-    if (type === "vocabulary") {
-      return Boolean(ctx.taskType && VOCAB_TASK_TYPES.includes(ctx.taskType))
-        || ctx.modality === "vocabulary"
-        || ctx.evidenceSource === "vocabulary_task";
-    }
-
-    if (type === "grammar") {
-      return Boolean(ctx.taskType && GRAMMAR_TASK_TYPES.includes(ctx.taskType))
-        || ctx.modality === "grammar"
-        || ctx.evidenceSource === "grammar_task";
-    }
-
+    const contracts = getLearningEvidenceContracts();
+    if (!contracts || typeof contracts.getEvidencePolicyByWeaknessType !== "function") return type === "expression";
+    const centralPolicy = contracts.getEvidencePolicyByWeaknessType(type);
+    if (!centralPolicy || centralPolicy.assessmentAttributionEnabled !== true) return false;
+    if (type === "expression") return true;
     if (type === "pronunciation") {
-      // pronunciation 必须同时满足：
-      // - modality 为 speaking 或 pronunciation
-      // - scorable === true
-      // - score 是有效数字，或存在明确 pronunciation assessment
-      // - evidenceSource 不是 speech_mock
-      // - 有 evidenceEventId 或可追溯证据引用
-      const isSpeakingModality = ctx.modality === "speaking" || ctx.modality === "pronunciation";
-      const isScorable = ctx.scorable === true;
-      const hasScore = typeof ctx.score === "number" && !isNaN(ctx.score);
-      const hasPronunciationAssessment = ctx.evidenceSource === "pronunciation_assessment";
-      const isNotMock = ctx.evidenceSource !== "speech_mock";
-      const hasTraceableEvidence = Array.isArray(ctx.evidenceEventIds) && ctx.evidenceEventIds.length > 0;
-
-      return isSpeakingModality
-        && isScorable
-        && (hasScore || hasPronunciationAssessment)
-        && isNotMock
-        && hasTraceableEvidence;
+      const classification = contracts.classifyWeaknessEvidence({
+        type: ctx.taskType || "pronunciation",
+        taskType: ctx.taskType || "pronunciation",
+        modality: ctx.modality,
+        source: ctx.evidenceSource,
+        evidenceSource: ctx.evidenceSource,
+        scorable: ctx.scorable,
+        score: ctx.score,
+        evidenceEventIds: ctx.evidenceEventIds,
+        result: { score: ctx.score }
+      });
+      return classification.valid === true;
     }
-
-    return false;
+    const taskPolicy = contracts.getEvidencePolicyByTaskType(ctx.taskType);
+    return !!taskPolicy && taskPolicy.weaknessType === type && taskPolicy.assessmentAttributionEnabled === true;
   }
-
-  // 构造证据归因信息
   function buildEvidenceAttribution(type, evidenceContext) {
     if (!evidenceContext || typeof evidenceContext !== "object") {
       return {
