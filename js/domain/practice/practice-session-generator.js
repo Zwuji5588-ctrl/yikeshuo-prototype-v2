@@ -33,6 +33,26 @@
     return false;
   }
 
+  function loadModalityContracts() {
+    if (typeof window !== "undefined" && window.PracticeModalityContracts) return window.PracticeModalityContracts;
+    if (typeof require === "function") {
+      try {
+        return require("./practice-modality-contracts.js");
+      } catch (error) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  var ModalityContracts = loadModalityContracts();
+
+  function getContractForTask(task) {
+    return ModalityContracts && typeof ModalityContracts.getPracticeModalityContract === "function"
+      ? ModalityContracts.getPracticeModalityContract(task && task.modality)
+      : null;
+  }
+
   function addError(errors, field, code, message) {
     errors.push({ field: field, code: code, message: message });
   }
@@ -86,8 +106,9 @@
     if (!isNonEmptyString(task.materializationId)) addError(errors, fieldPrefix + ".materializationId", "invalid", "materializationId must be a non-empty string");
     if (!isNonEmptyString(task.resourceId)) addError(errors, fieldPrefix + ".resourceId", "invalid", "resourceId must be a non-empty string");
     if (task.purpose !== "reinforcement" && task.purpose !== "reassessment") addError(errors, fieldPrefix + ".purpose", "invalid", "purpose must be reinforcement or reassessment");
-    if (task.modality !== "listening") addError(errors, fieldPrefix + ".modality", "invalid", "modality must be listening");
-    if (task.practiceType !== "listen_choice") addError(errors, fieldPrefix + ".practiceType", "invalid", "practiceType must be listen_choice");
+    var contract = getContractForTask(task);
+    if (!contract) addError(errors, fieldPrefix + ".modality", "invalid", "unsupported modality");
+    if (contract && task.practiceType !== contract.practiceType) addError(errors, fieldPrefix + ".practiceType", "invalid", "practiceType must match modality contract");
     if (!isStringArray(task.knowledgePointIds, false)) addError(errors, fieldPrefix + ".knowledgePointIds", "invalid", "knowledgePointIds must be a non-empty string array");
     if ("sourceLessonIds" in task && !Array.isArray(task.sourceLessonIds)) addError(errors, fieldPrefix + ".sourceLessonIds", "invalid", "sourceLessonIds must be an array");
     if ("sourceTaskIds" in task && !Array.isArray(task.sourceTaskIds)) addError(errors, fieldPrefix + ".sourceTaskIds", "invalid", "sourceTaskIds must be an array");
@@ -97,8 +118,8 @@
       if (hasDuplicate(task.options)) addError(errors, fieldPrefix + ".options", "duplicate", "options must be unique");
       if (task.options.indexOf(task.correctAnswer) === -1) addError(errors, fieldPrefix + ".correctAnswer", "missing_from_options", "correctAnswer must exist in options");
     }
-    if (!task.evidenceRule || task.evidenceRule.correct !== "listen_choice_correct" || task.evidenceRule.wrong !== "listen_choice_wrong") {
-      addError(errors, fieldPrefix + ".evidenceRule", "invalid", "listen_choice evidence rule is required");
+    if (!task.evidenceRule || !contract || task.evidenceRule.correct !== contract.correctEvidenceType || task.evidenceRule.wrong !== contract.wrongEvidenceType) {
+      addError(errors, fieldPrefix + ".evidenceRule", "invalid", "evidence rule must match modality contract");
     }
     if (!isPlainObject(task.completionRule) || task.completionRule.type !== "correct_option_selected") {
       addError(errors, fieldPrefix + ".completionRule", "invalid", "completionRule.type must be correct_option_selected");
@@ -124,6 +145,7 @@
     }
     [
       "taskTemplateId", "schemaVersion", "taskVersion", "resourceId", "contentVersion",
+      "targetId", "targetKind",
       "materializationId", "purpose", "modality", "practiceType", "knowledgePointIds",
       "sourceLessonIds", "sourceTaskIds", "targetText", "prompt", "instruction",
       "options", "correctAnswer", "difficulty", "estimatedSeconds", "evidenceRule",
@@ -193,6 +215,8 @@
       taskTemplateId: taskBlueprint.taskTemplateId,
       sessionId: sessionId,
       resourceId: taskBlueprint.resourceId,
+      targetId: taskBlueprint.targetId || null,
+      targetKind: taskBlueprint.targetKind || null,
       candidateId: taskBlueprint.candidateId || null,
       materializationId: taskBlueprint.materializationId,
       purpose: taskBlueprint.purpose,
@@ -258,7 +282,11 @@
     var task = asArray(session.tasks).find(function (item) { return item && item.taskId === taskId; });
     if (!task) return { evaluated: false, reason: "task_not_found", evidenceEventType: null, evidencePayload: null };
     if (task.scorable !== true) return { evaluated: false, reason: "task_not_scorable", evidenceEventType: null, evidencePayload: null };
-    if (task.practiceType !== "listen_choice") return { evaluated: false, reason: "unsupported_practice_type", evidenceEventType: null, evidencePayload: null };
+    var contract = getContractForTask(task);
+    if (!contract || task.practiceType !== contract.practiceType) return { evaluated: false, reason: "unsupported_practice_type", evidenceEventType: null, evidencePayload: null };
+    if (!task.evidenceRule || task.evidenceRule.correct !== contract.correctEvidenceType || task.evidenceRule.wrong !== contract.wrongEvidenceType) {
+      return { evaluated: false, reason: "unsupported_practice_type", evidenceEventType: null, evidencePayload: null };
+    }
     if (!response || typeof response !== "object" || Array.isArray(response) || typeof response.selectedAnswer !== "string") {
       return { evaluated: false, reason: "invalid_response", evidenceEventType: null, evidencePayload: null };
     }
@@ -275,6 +303,8 @@
       sessionId: session.sessionId,
       taskId: task.taskId,
       resourceId: task.resourceId,
+      targetId: task.targetId || null,
+      targetKind: task.targetKind || null,
       candidateId: task.candidateId || null,
       materializationId: task.materializationId,
       knowledgePointIds: clone(task.knowledgePointIds || []),
@@ -293,6 +323,8 @@
       taskId: task.taskId,
       taskTemplateId: task.taskTemplateId,
       resourceId: task.resourceId,
+      targetId: task.targetId || null,
+      targetKind: task.targetKind || null,
       candidateId: task.candidateId || null,
       materializationId: task.materializationId,
       purpose: task.purpose,

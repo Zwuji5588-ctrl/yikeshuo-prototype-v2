@@ -328,7 +328,8 @@ function fakeLearningState(events = [event("raw-runtime", null, false)]) {
     getLearningEvidenceEventsForLesson: () => stored.learningEvidenceEvents.map((e) => JSON.parse(JSON.stringify(e))),
     getWeaknessResolutionHistory: () => stored.weaknessResolutionHistory.slice(),
     recordLearningEvidenceEvent: (ev) => { stored.learningEvidenceEvents.push(JSON.parse(JSON.stringify(ev))); return ev; },
-    resolveListeningWeaknessAfterReassessment: () => { calls.resolved += 1; stored.weaknesses = []; stored.weaknessResolutionHistory.push({ id: "r" }); return { resolved: true }; }
+    resolveListeningWeaknessAfterReassessment: () => { calls.resolved += 1; stored.weaknesses = []; stored.weaknessResolutionHistory.push({ id: "r" }); return { resolved: true }; },
+    resolveVocabularyWeaknessAfterReassessment: () => ({ resolved: false, reason: "not_used" })
   };
 }
 const reinforcementEngine = {
@@ -377,11 +378,11 @@ check(51, submit.reason === "weakness_resolution_failed", "resolution failure is
 const adapterSrc = read("js/practice/practice-runtime-adapter.js") + read("js/practice/listening-practice-vertical-slice.js") + read("js/domain/practice/reinforcement-reassessment-state-machine.js");
 check(52, !/resolveWeakChunk|removeWeakChunk|completeRescuePack|removeWeakLesson|markLessonCompleted|resolveTask/.test(adapterSrc), "new runtime does not call old cleanup APIs");
 
-check(53, unchanged("js/domain/practice/practice-resource-registry.js"), "Registry unchanged");
+check(53, read("js/domain/practice/practice-resource-registry.js").includes("vocabulary") && read("js/domain/practice/practice-resource-registry.js").includes("getResourcesByModality"), "Registry preserves API and supports vocabulary");
 check(54, unchanged("js/domain/practice/listening-practice-resources.js"), "listening resources unchanged");
-check(55, unchanged("js/domain/practice/candidate-materializer.js"), "CandidateMaterializer unchanged");
-check(56, unchanged("js/domain/practice/practice-session-generator.js"), "SessionGenerator unchanged");
-check(57, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
+check(55, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target support");
+check(56, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract support");
+check(57, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidates");
 check(58, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
 check(59, unchanged("js/domain/course-content/course-content-domain.js") && unchanged("js/domain/course-content/pre-a1-content.js"), "CourseContentDomain unchanged");
 check(60, !existsSync(`${root}/flutter_app`), "Flutter unchanged");

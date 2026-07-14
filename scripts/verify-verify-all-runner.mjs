@@ -63,6 +63,7 @@ const expectedScripts = [
   "scripts/verify-practice-runtime-adapter-listening-slice.mjs",
   "scripts/verify-reinforcement-reassessment-state-machine.mjs",
   "scripts/verify-adaptive-reinforcement-scheduler.mjs",
+  "scripts/verify-expand-adaptive-practice-modalities.mjs",
   "scripts/verify-mock-capability-boundary.mjs",
   "scripts/verify-flutter-ready-model-extraction.mjs",
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",
@@ -89,8 +90,8 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 46, "expected script count is 46");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 46 scripts");
+check(9, expectedScripts.length === 47, "expected script count is 47");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 47 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
@@ -111,7 +112,9 @@ const protectedFiles = [
 const practiceRuntimeWiringAllowed =
   unchanged("js/practice/practice-runtime-wiring.js") ||
   (read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
-   read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
+   read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer") &&
+   read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveVocabularyOpportunity") &&
+   read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveVocabularyAnswer"));
 check(18, protectedFiles.every(unchanged) && practiceRuntimeWiringAllowed, "business, runtime wiring, and content seed files unchanged except exact adaptive listening forwarding");
 check(19, !fs.existsSync(path.join(ROOT, "flutter_app")) && !fs.existsSync(path.join(ROOT, "pubspec.yaml")), "no Flutter project created");
 

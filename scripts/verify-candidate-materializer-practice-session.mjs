@@ -52,6 +52,7 @@ function hasNoPracticeDomainWildcard(source) {
 }
 
 const registry = requireFresh("js/domain/practice/practice-resource-registry.js");
+const modalityContracts = requireFresh("js/domain/practice/practice-modality-contracts.js");
 const materializer = requireFresh("js/domain/practice/candidate-materializer.js");
 const sessionGenerator = requireFresh("js/domain/practice/practice-session-generator.js");
 const matSource = read("js/domain/practice/candidate-materializer.js");
@@ -61,10 +62,10 @@ check(1, !!materializer && typeof materializer.materializeCandidate === "functio
 check(2, !!sessionGenerator && typeof sessionGenerator.createPracticeSession === "function", "practice-session-generator Node loads");
 check(3, runCheck("js/domain/practice/candidate-materializer.js") && runCheck("js/domain/practice/practice-session-generator.js"), "modules parse with no window");
 
-const matSandbox = { window: { PracticeResourceRegistry: registry }, console, JSON, Object, Array, Set, Error, Number, String, encodeURIComponent, require };
+const matSandbox = { window: { PracticeResourceRegistry: registry, PracticeModalityContracts: modalityContracts }, console, JSON, Object, Array, Set, Error, Number, String, encodeURIComponent, require };
 vm.createContext(matSandbox);
 vm.runInContext(matSource, matSandbox);
-const sessionSandbox = { window: {}, console, JSON, Object, Array, Set, Error, Number, String, Date };
+const sessionSandbox = { window: { PracticeModalityContracts: modalityContracts }, console, JSON, Object, Array, Set, Error, Number, String, Date };
 vm.createContext(sessionSandbox);
 vm.runInContext(sessionSource, sessionSandbox);
 check(4, !!matSandbox.window.CandidateMaterializer && !!sessionSandbox.window.PracticeSessionGenerator, "simulated window exports succeed");
@@ -305,11 +306,11 @@ check(144, sessionGenerator.evaluatePracticeTaskResponse(cleanSession, task.task
 check(145, sessionGenerator.evaluatePracticeTaskResponse(cleanSession, task.taskId, { selectedAnswer: task.correctAnswer.toUpperCase() }).reason === "answer_not_in_options", "selectedAnswer is case-sensitive");
 check(146, !sessionGenerator.evaluatePracticeTaskResponse(cleanSession, task.taskId, { selectedAnswer: task.correctAnswer }).evidencePayload.knowledgePointIds.includes("kp-pollution"), "evidencePayload is a fresh copy");
 
-check(147, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
+check(147, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidate support");
 check(148, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
 check(149, unchanged("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
 check(150, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment resolution APIs");
-check(151, unchanged("js/domain/practice/practice-resource-registry.js"), "Practice Resource Registry source unchanged");
+check(151, read("js/domain/practice/practice-resource-registry.js").includes("getResourcesByModality") && read("js/domain/practice/practice-resource-registry.js").includes("vocabulary"), "Practice Resource Registry supports modality resources");
 check(152, unchanged("js/domain/practice/listening-practice-resources.js"), "Listening resources source unchanged");
 
 const registryResult = spawnSync(process.execPath, ["scripts/verify-practice-resource-registry.mjs"], { cwd: root, encoding: "utf8" });
@@ -327,8 +328,10 @@ check(159, read("js/data/pre-a1-001-microtasks.js").includes("makeTask") && (rea
 check(160, unchanged("js/system/runtime-progress-summary.js") && !matSource.includes("planningOnly") && !sessionSource.includes("planningOnly"), "planningOnly not modified");
 const scopedRuntimePracticeHostOnly = unchanged("index.html") ||
   (indexSrc.includes("adaptiveListeningPracticeHost") &&
+   indexSrc.includes("adaptiveVocabularyPracticeHost") &&
    indexSrc.includes("practice-runtime-adapter.js") &&
    indexSrc.includes("listening-practice-vertical-slice.js") &&
+   indexSrc.includes("vocabulary-practice-vertical-slice.js") &&
    !indexSrc.includes('data-target="learning"'));
 check(161, scopedRuntimePracticeHostOnly && unchanged("styles.css"), "no UI modifications outside scoped adaptive listening host");
 check(162, !fs.existsSync(path.join(root, "flutter_app")) && !fs.existsSync(path.join(root, "pubspec.yaml")), "no Flutter modifications");
@@ -337,7 +340,7 @@ check(164, !matSource.includes("localStorage") && !sessionSource.includes("local
 check(165, !matSource.includes("STORE") && !sessionSource.includes("STORE"), "new modules do not access STORE");
 check(166, !matSource.includes("crypto.randomUUID") && !sessionSource.includes("crypto.randomUUID"), "new modules do not use crypto.randomUUID");
 check(167, read("scripts/verify-all.mjs").includes("scripts/verify-candidate-materializer-practice-session.mjs"), "verify-all includes new candidate/session script");
-check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 46"), "verify runner expects 46 scripts");
+check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 47"), "verify runner expects 47 scripts");
 check(169, hasNoPracticeDomainWildcard(read("scripts/verify-small-content-seed-framework.mjs")) && read("scripts/verify-small-content-seed-framework.mjs").includes("js/domain/practice/candidate-materializer.js"), "small content guard precisely allows candidate/session files");
 check(170, hasNoPracticeDomainWildcard(read("scripts/verify-content-style-schema-standard.mjs")) && read("scripts/verify-content-style-schema-standard.mjs").includes("js/domain/practice/practice-session-generator.js"), "content style guard precisely allows candidate/session files");
 

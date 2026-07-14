@@ -308,10 +308,13 @@
         existing.relatedChunkId = w.relatedChunkId || existing.relatedChunkId;
         existing.recommendationType = w.recommendationType || existing.recommendationType;
         existing.taskId = w.taskId || existing.taskId || null;
+        existing.targetId = w.targetId || existing.targetId || null;
         existing.knowledgePointId = w.knowledgePointId || existing.knowledgePointId || null;
         existing.knowledgePointIds = Array.isArray(w.knowledgePointIds)
           ? w.knowledgePointIds.slice()
           : (Array.isArray(existing.knowledgePointIds) ? existing.knowledgePointIds : (existing.knowledgePointId ? [existing.knowledgePointId] : []));
+        existing.modality = w.modality || existing.modality || null;
+        existing.practiceType = w.practiceType || existing.practiceType || null;
         existing.targetText = w.targetText || existing.targetText || null;
         existing.errorType = w.errorType || existing.errorType || null;
         existing.firstAttemptCorrect = w.firstAttemptCorrect === false ? false : existing.firstAttemptCorrect;
@@ -332,8 +335,11 @@
           relatedChunkId: w.relatedChunkId || null,
           recommendationType: w.recommendationType || null,
           taskId: w.taskId || null,
+          targetId: w.targetId || null,
           knowledgePointId: w.knowledgePointId || null,
           knowledgePointIds: Array.isArray(w.knowledgePointIds) ? w.knowledgePointIds.slice() : (w.knowledgePointId ? [w.knowledgePointId] : []),
+          modality: w.modality || null,
+          practiceType: w.practiceType || null,
           targetText: w.targetText || null,
           errorType: w.errorType || null,
           firstAttemptCorrect: w.firstAttemptCorrect === false ? false : true,
@@ -763,6 +769,47 @@
         nextReviewAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
       }], lessonId, "partial");
     }
+    if (newEvent.type === "vocabulary_choice_wrong" &&
+        newEvent.lessonId &&
+        newEvent.taskId &&
+        newEvent.taskType === "vocabulary_choice" &&
+        newEvent.suggestedPracticeType === "vocabulary" &&
+        newEvent.metadata &&
+        typeof newEvent.metadata.targetId === "string" &&
+        newEvent.metadata.targetId &&
+        Array.isArray(newEvent.knowledgePointIds) &&
+        newEvent.knowledgePointIds.length) {
+      const lessonId = newEvent.lessonId;
+      const taskId = newEvent.taskId;
+      const targetId = newEvent.metadata.targetId;
+      const chunkId = [
+        "vocabulary",
+        `lesson=${encodeURIComponent(lessonId)}`,
+        `task=${encodeURIComponent(taskId)}`,
+        `target=${encodeURIComponent(targetId)}`
+      ].join(":");
+      uniqPushString(state.weakChunks, chunkId);
+      applyWeaknesses(state, [{
+        type: "vocabulary",
+        id: chunkId,
+        label: "单词词义需要巩固",
+        severity: "low",
+        source: "vocabulary_choice_wrong",
+        relatedLessonId: lessonId,
+        relatedChunkId: chunkId,
+        taskId,
+        targetId,
+        targetText: newEvent.targetText || (newEvent.result && newEvent.result.targetText) || null,
+        knowledgePointId: newEvent.knowledgePointIds[0],
+        knowledgePointIds: newEvent.knowledgePointIds || [],
+        modality: "vocabulary",
+        practiceType: "vocabulary_choice",
+        recommendationType: "vocabulary",
+        status: "active",
+        evidenceCount: 1,
+        confidence: 0.45
+      }], lessonId, "partial");
+    }
     saveLearningState(state);
     return newEvent;
   }
@@ -837,6 +884,26 @@
       weakness.relatedChunkId === proof.weaknessKey &&
       weakness.taskId === proof.taskId &&
       hasKpIntersection;
+  }
+
+  function weaknessMatchesGenericResolutionProof(weakness, proof) {
+    if (!weakness || !proof) return false;
+    const modality = proof.modality || (proof.weaknessKey && String(proof.weaknessKey).startsWith("vocabulary:") ? "vocabulary" : "listening");
+    const proofKps = new Set(normalizeProofKnowledgePointIds(proof));
+    const weaknessKps = Array.isArray(weakness.knowledgePointIds)
+      ? weakness.knowledgePointIds
+      : (weakness.knowledgePointId ? [weakness.knowledgePointId] : []);
+    const hasKpIntersection = weaknessKps.some((kp) => proofKps.has(kp));
+    if (modality === "vocabulary") {
+      return weakness.type === "vocabulary" &&
+        weakness.source === "vocabulary_choice_wrong" &&
+        weakness.relatedLessonId === proof.lessonId &&
+        weakness.relatedChunkId === proof.weaknessKey &&
+        weakness.taskId === proof.taskId &&
+        weakness.targetId === proof.targetId &&
+        hasKpIntersection;
+    }
+    return weaknessMatchesResolutionProof(weakness, proof);
   }
 
   function makeResolutionId(proof) {
@@ -958,6 +1025,93 @@
     state.weaknessResolutionHistory.push(history);
     saveLearningState(state);
     return { resolved: true, alreadyResolved: false, reason: "resolved", history: deepClone(history) };
+  }
+
+  function resolveWeaknessAfterReassessment(proof) {
+    if (!proof || typeof proof !== "object") return { resolved: false, reason: "invalid_resolution_proof" };
+    const modality = proof.modality || (String(proof.weaknessKey || "").startsWith("vocabulary:") ? "vocabulary" : "listening");
+    if (modality === "listening") return resolveListeningWeaknessAfterReassessment(proof);
+    if (modality !== "vocabulary") return { resolved: false, reason: "unsupported_modality" };
+    const stateMachine = getReassessmentStateMachine();
+    if (!stateMachine || typeof stateMachine.verifyWeaknessResolutionProof !== "function" || typeof stateMachine.projectWeaknessState !== "function") {
+      return { resolved: false, reason: "state_machine_unavailable" };
+    }
+    const registry = getPracticeResourceRegistry();
+    if (!registry || typeof registry.getResourceById !== "function") return { resolved: false, reason: "practice_resource_registry_unavailable" };
+    const state = getLearningState();
+    const weaknessKey = proof.weaknessKey;
+    const resolutionId = makeResolutionId(proof);
+    state.weaknessResolutionHistory = Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [];
+    const existingByResolution = state.weaknessResolutionHistory.find((item) =>
+      item.resolutionId === resolutionId ||
+      item.reassessmentEvidenceEventId === proof.reassessmentEvidenceEventId
+    );
+    if (existingByResolution) return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existingByResolution) };
+    const activeWeakness = (state.weaknesses || []).find((weakness) => weaknessMatchesGenericResolutionProof(weakness, proof));
+    if (!activeWeakness) return { resolved: false, reason: "active_weakness_not_found" };
+    const projected = stateMachine.projectWeaknessState({
+      weakness: activeWeakness,
+      modality: "vocabulary",
+      evidenceEvents: state.learningEvidenceEvents || [],
+      resolutionHistory: state.weaknessResolutionHistory || []
+    });
+    if (!projected || projected.status !== "resolved" || projected.resolutionEligible !== true) {
+      return { resolved: false, reason: "projection_not_resolved", projected };
+    }
+    if (projected.reinforcementEvidenceEventId !== proof.reinforcementEvidenceEventId ||
+        projected.reassessmentEvidenceEventId !== proof.reassessmentEvidenceEventId) {
+      return { resolved: false, reason: "resolution_proof_projection_mismatch", projected };
+    }
+    const reinforcementEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reinforcementEvidenceEventId);
+    const reassessmentEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reassessmentEvidenceEventId);
+    if (!isValidIsoString(proof.resolvedAt) ||
+        !reassessmentEvent ||
+        !isValidIsoString(reassessmentEvent.timestamp) ||
+        proof.resolvedAt !== reassessmentEvent.timestamp) {
+      return { resolved: false, reason: "invalid_resolution_timestamp" };
+    }
+    const reinforcementResource = reinforcementEvent && reinforcementEvent.metadata ? registry.getResourceById(reinforcementEvent.metadata.resourceId) : null;
+    const reassessmentResource = reassessmentEvent && reassessmentEvent.metadata ? registry.getResourceById(reassessmentEvent.metadata.resourceId) : null;
+    const verification = stateMachine.verifyWeaknessResolutionProof({
+      modality: "vocabulary",
+      weakness: activeWeakness,
+      weaknessKey,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      targetId: proof.targetId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEvent: reinforcementEvent,
+      reassessmentEvidenceEvent: reassessmentEvent,
+      reinforcementResource,
+      reassessmentResource,
+      projectedState: projected
+    });
+    if (!verification || verification.verified !== true) {
+      return { resolved: false, reason: verification?.reason || "resolution_proof_failed", verification };
+    }
+    state.weakChunks = (state.weakChunks || []).filter((chunkId) => chunkId !== weaknessKey);
+    state.weaknesses = (state.weaknesses || []).filter((weakness) => !weaknessMatchesGenericResolutionProof(weakness, proof));
+    const history = {
+      resolutionId,
+      weaknessKey,
+      modality: "vocabulary",
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      targetId: proof.targetId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEventId: proof.reinforcementEvidenceEventId,
+      reassessmentEvidenceEventId: proof.reassessmentEvidenceEventId,
+      source: "reinforcement_reassessment_state_machine_v1",
+      status: "resolved",
+      resolvedAt: reassessmentEvent.timestamp
+    };
+    state.weaknessResolutionHistory.push(history);
+    saveLearningState(state);
+    return { resolved: true, alreadyResolved: false, reason: "resolved", history: deepClone(history) };
+  }
+
+  function resolveVocabularyWeaknessAfterReassessment(proof) {
+    return resolveWeaknessAfterReassessment(Object.assign({}, proof || {}, { modality: "vocabulary" }));
   }
 
   function deriveEvidenceFromEvents(lessonId) {
@@ -1203,7 +1357,9 @@
     getLearningEvidenceEvents,
     getLearningEvidenceEventsByType,
     getLearningEvidenceEventsForLesson,
+    resolveWeaknessAfterReassessment,
     resolveListeningWeaknessAfterReassessment,
+    resolveVocabularyWeaknessAfterReassessment,
     getWeaknessResolutionHistory,
     deriveEvidenceFromEvents,
     getReviewIntervalMs,

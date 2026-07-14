@@ -3,8 +3,8 @@
 
   var PRACTICE_RESOURCE_SCHEMA_VERSION = 1;
   var PRACTICE_RESOURCE_REGISTRY_VERSION = "practice-resource-registry-v1";
-  var ALLOWED_MODALITIES = Object.freeze(["listening"]);
-  var ALLOWED_PRACTICE_TYPES = Object.freeze(["listen_choice"]);
+  var ALLOWED_MODALITIES = Object.freeze(["listening", "vocabulary"]);
+  var ALLOWED_PRACTICE_TYPES = Object.freeze(["listen_choice", "vocabulary_choice"]);
   var ALLOWED_PURPOSES = Object.freeze(["reinforcement", "reassessment"]);
   var ALLOWED_STATUSES = Object.freeze(["active", "disabled"]);
 
@@ -59,6 +59,49 @@
         { cause: error && error.message ? error.message : String(error) }
       );
     }
+  }
+
+  function loadVocabularyResources(root) {
+    if (root && root.VocabularyPracticeResources) {
+      if (!Array.isArray(root.VocabularyPracticeResources.VOCABULARY_PRACTICE_RESOURCES)) {
+        throw PracticeResourceRegistryInitializationError(
+          "practice_resource_seed_invalid_type",
+          "Vocabulary practice resources must be an array"
+        );
+      }
+      return root.VocabularyPracticeResources.VOCABULARY_PRACTICE_RESOURCES;
+    }
+    if (typeof require !== "function") return [];
+    try {
+      var mod = require("./vocabulary-practice-resources.js");
+      if (!mod || !("VOCABULARY_PRACTICE_RESOURCES" in mod)) return [];
+      if (!Array.isArray(mod.VOCABULARY_PRACTICE_RESOURCES)) {
+        throw PracticeResourceRegistryInitializationError(
+          "practice_resource_seed_invalid_type",
+          "Vocabulary practice resources must be an array"
+        );
+      }
+      return mod.VOCABULARY_PRACTICE_RESOURCES;
+    } catch (error) {
+      if (error && error.name === "PracticeResourceRegistryInitializationError") throw error;
+      throw PracticeResourceRegistryInitializationError(
+        "practice_resource_seed_missing",
+        "Vocabulary practice resource module could not be loaded",
+        { cause: error && error.message ? error.message : String(error) }
+      );
+    }
+  }
+
+  function loadModalityContracts(root) {
+    if (root && root.PracticeModalityContracts) return root.PracticeModalityContracts;
+    if (typeof require === "function") {
+      try {
+        return require("./practice-modality-contracts.js");
+      } catch (error) {
+        return null;
+      }
+    }
+    return null;
   }
 
   function loadCourseContentDomain(root) {
@@ -116,7 +159,7 @@
     return false;
   }
 
-  function validatePracticeResource(resource) {
+  function validatePracticeResource(resource, contracts) {
     var errors = [];
     if (!resource || typeof resource !== "object" || Array.isArray(resource)) {
       addError(errors, "resource", "invalid_resource", "resource must be an object");
@@ -142,6 +185,16 @@
     if (!ALLOWED_MODALITIES.includes(resource.modality)) addError(errors, "modality", "unsupported", "unsupported modality");
     if (!ALLOWED_PRACTICE_TYPES.includes(resource.practiceType)) addError(errors, "practiceType", "unsupported", "unsupported practiceType");
     if (!ALLOWED_PURPOSES.includes(resource.purpose)) addError(errors, "purpose", "unsupported", "unsupported purpose");
+    var contract = contracts && typeof contracts.getPracticeModalityContract === "function"
+      ? contracts.getPracticeModalityContract(resource.modality)
+      : null;
+    if (!contract || contract.practiceType !== resource.practiceType) {
+      addError(errors, "modality", "unsupported_contract", "resource modality/practiceType must match a supported contract");
+    }
+    if (resource.modality === "vocabulary") {
+      if (typeof resource.targetId !== "string" || !resource.targetId) addError(errors, "targetId", "invalid", "vocabulary resource targetId is required");
+      if (resource.targetKind !== "word") addError(errors, "targetKind", "invalid", "vocabulary targetKind must be word");
+    }
     if (!Array.isArray(resource.options) || resource.options.length < 2) addError(errors, "options", "too_few", "options must contain at least two values");
     if (Array.isArray(resource.options)) {
       var optionSet = new Set(resource.options);
@@ -153,7 +206,12 @@
     if (resource.purpose === "reassessment" && resource.reassessmentEligible !== true) addError(errors, "reassessmentEligible", "invalid", "reassessment resources must be reassessment eligible");
     if (!Number.isFinite(resource.difficulty) || resource.difficulty < 1 || resource.difficulty > 5) addError(errors, "difficulty", "invalid", "difficulty must be a stable 1-5 number");
     if (!Number.isFinite(resource.estimatedSeconds) || resource.estimatedSeconds <= 0) addError(errors, "estimatedSeconds", "invalid", "estimatedSeconds must be positive");
-    if (!resource.evidenceRule || typeof resource.evidenceRule !== "object" || resource.evidenceRule.correct !== "listen_choice_correct" || resource.evidenceRule.wrong !== "listen_choice_wrong") addError(errors, "evidenceRule", "invalid", "evidenceRule must map listen_choice_correct/listen_choice_wrong");
+    if (!resource.evidenceRule || typeof resource.evidenceRule !== "object" ||
+        !contract ||
+        resource.evidenceRule.correct !== contract.correctEvidenceType ||
+        resource.evidenceRule.wrong !== contract.wrongEvidenceType) {
+      addError(errors, "evidenceRule", "invalid", "evidenceRule must match modality contract");
+    }
     if (!resource.completionRule || typeof resource.completionRule !== "object") addError(errors, "completionRule", "invalid", "completionRule must be structured");
     if (typeof resource.variantGroupId !== "string" || !resource.variantGroupId) addError(errors, "variantGroupId", "invalid", "variantGroupId must be a non-empty string");
     if (typeof resource.surfaceVariantId !== "string" || !resource.surfaceVariantId) addError(errors, "surfaceVariantId", "invalid", "surfaceVariantId must be a non-empty string");
@@ -163,7 +221,7 @@
     return { valid: errors.length === 0, errors: errors };
   }
 
-  function validatePracticeResources(resources) {
+  function validatePracticeResources(resources, contracts) {
     var errors = [];
     var resourceIds = new Set();
     var surfaceByGroup = new Map();
@@ -172,7 +230,7 @@
     }
 
     resources.forEach(function (resource, index) {
-      var result = validatePracticeResource(resource);
+      var result = validatePracticeResource(resource, contracts);
       result.errors.forEach(function (error) {
         errors.push(Object.assign({ index: index }, error));
       });
@@ -244,7 +302,7 @@
     });
   }
 
-  function assertSeedResources(resources) {
+  function assertSeedResources(resources, contracts) {
     if (resources == null) {
       throw PracticeResourceRegistryInitializationError(
         "practice_resource_seed_missing",
@@ -263,7 +321,7 @@
         "Practice resources must not be empty"
       );
     }
-    var validation = validatePracticeResources(resources);
+    var validation = validatePracticeResources(resources, contracts || null);
     if (!validation.valid) {
       throw PracticeResourceRegistryInitializationError(
         "practice_resource_seed_invalid",
@@ -276,7 +334,8 @@
   function createPracticeResourceRegistry(config) {
     var rawConfig = config || {};
     var resources = rawConfig.resources;
-    assertSeedResources(resources);
+    var contractApi = rawConfig.modalityContracts || modalityContracts || loadModalityContracts(root);
+    assertSeedResources(resources, contractApi);
     var registry = freezeDeep(resources.map(function (resource) { return clone(resource); }));
     var contentDomain = rawConfig.courseContentDomain || null;
 
@@ -382,8 +441,8 @@
       PRACTICE_RESOURCE_SCHEMA_VERSION: PRACTICE_RESOURCE_SCHEMA_VERSION,
       PRACTICE_RESOURCE_REGISTRY_VERSION: PRACTICE_RESOURCE_REGISTRY_VERSION,
       createPracticeResourceRegistry: createPracticeResourceRegistry,
-      validatePracticeResource: validatePracticeResource,
-      validatePracticeResources: validatePracticeResources,
+      validatePracticeResource: function (resource) { return validatePracticeResource(resource, modalityContracts); },
+      validatePracticeResources: function (items) { return validatePracticeResources(items, modalityContracts); },
       getAllResources: getAllResources,
       getResourceById: getResourceById,
       getResourcesByKnowledgePoint: getResourcesByKnowledgePoint,
@@ -397,9 +456,10 @@
   }
 
   var root = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null);
-  var resources = loadListeningResources(root);
+  var modalityContracts = loadModalityContracts(root);
+  var resources = loadListeningResources(root).concat(loadVocabularyResources(root));
   var domain = loadCourseContentDomain(root);
-  var api = createPracticeResourceRegistry({ resources: resources, courseContentDomain: domain });
+  var api = createPracticeResourceRegistry({ resources: resources, courseContentDomain: domain, modalityContracts: modalityContracts });
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.PracticeResourceRegistry = api;

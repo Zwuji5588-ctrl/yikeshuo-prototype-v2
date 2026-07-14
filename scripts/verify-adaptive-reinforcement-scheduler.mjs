@@ -77,6 +77,8 @@ function runtimeEvent(id, purpose, correct, timestamp, overrides = {}) {
     source: "practice_runtime_adapter_v1",
     lessonId: "pre-a1-001",
     taskId: "listen-choice-2",
+    taskType: "listen_choice",
+    suggestedPracticeType: "listening",
     knowledgePointIds: ["kp-pre-a1-001-listening-variants"],
     result: {
       selected: correct ? "I'd like a coffee, please." : "I'd like an iced coffee, please.",

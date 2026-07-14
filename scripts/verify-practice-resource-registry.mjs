@@ -50,8 +50,12 @@ function throwsCode(fn, code) {
 }
 
 const listeningPath = "js/domain/practice/listening-practice-resources.js";
+const vocabularyPath = "js/domain/practice/vocabulary-practice-resources.js";
+const contractsPath = "js/domain/practice/practice-modality-contracts.js";
 const registryPath = "js/domain/practice/practice-resource-registry.js";
 const listeningSrc = read(listeningPath);
+const vocabularySrc = read(vocabularyPath);
+const contractsSrc = read(contractsPath);
 const registrySrc = read(registryPath);
 const verifyAllSrc = read("scripts/verify-all.mjs");
 const runnerSrc = read("scripts/verify-verify-all-runner.mjs");
@@ -86,6 +90,8 @@ try {
   const sandbox = { window: {} };
   vm.createContext(sandbox);
   vm.runInContext(listeningSrc, sandbox);
+  vm.runInContext(vocabularySrc, sandbox);
+  vm.runInContext(contractsSrc, sandbox);
   vm.runInContext(registrySrc, sandbox);
   const nodeKeys = Object.keys(registry || {}).sort().join("|");
   const windowKeys = Object.keys(sandbox.window.PracticeResourceRegistry || {}).sort().join("|");
@@ -137,14 +143,14 @@ check(11, officialResources.every((resource) => !/disabled-control/.test(resourc
 check(12, testRegistry && testRegistry.getAllResources({ activeOnly: false }).some((resource) => resource.resourceId === disabledFixture.resourceId), "disabled fixture is injected only in test registry");
 check(13, testRegistry && !testRegistry.getAllResources().some((resource) => resource.resourceId === disabledFixture.resourceId), "disabled fixture excluded by default");
 check(14, testRegistry && testRegistry.getAllResources({ activeOnly: false }).some((resource) => resource.resourceId === disabledFixture.resourceId), "activeOnly=false can return injected disabled fixture");
-check(15, resources.length === 3 && resources.every((resource) => resource.status === "active"), "default Registry exposes only 3 active formal resources");
+check(15, resources.length === 6 && resources.every((resource) => resource.status === "active"), "default Registry exposes listening and vocabulary formal resources");
 check(16, new Set(resources.map((resource) => resource.resourceId)).size === resources.length, "all resourceId values are unique");
 check(17, registry && registry.validatePracticeResources(resources).valid, "all formal resources pass schema validation");
 check(18, resources.every((resource) => Array.isArray(resource.knowledgePointIds) && resource.knowledgePointIds.length > 0), "knowledgePointIds non-empty");
 check(19, resources.every((resource) => Array.isArray(resource.sourceLessonIds)), "sourceLessonIds arrays");
 check(20, resources.every((resource) => Array.isArray(resource.sourceTaskIds)), "sourceTaskIds arrays");
-check(21, resources.every((resource) => resource.modality === "listening"), "all resources are listening modality");
-check(22, resources.every((resource) => resource.practiceType === "listen_choice"), "all resources are listen_choice");
+check(21, resources.filter((resource) => resource.modality === "listening").length === 3 && resources.filter((resource) => resource.modality === "vocabulary").length === 3, "resources cover listening and vocabulary modalities");
+check(22, resources.filter((resource) => resource.practiceType === "listen_choice").length === 3 && resources.filter((resource) => resource.practiceType === "vocabulary_choice").length === 3, "resources cover listen_choice and vocabulary_choice");
 check(23, resources.every((resource) => ["reinforcement", "reassessment"].includes(resource.purpose)), "purpose only reinforcement/reassessment");
 check(24, resources.every((resource) => Array.isArray(resource.options) && resource.options.length >= 2), "options at least two");
 check(25, resources.every((resource) => new Set(resource.options).size === resource.options.length), "options have no duplicates");
@@ -206,8 +212,8 @@ if (registry) {
 
 check(48, byKp.length === 3 && byKp.every((resource) => resource.knowledgePointIds.includes(selectedKp)), "getResourcesByKnowledgePoint filters correctly");
 check(49, registry && registry.getResourcesByKnowledgePoint("kp-pre-a1-001-order-drink").length === 0, "knowledge point query does not return other knowledge point resources");
-check(50, registry && registry.getResourcesByModality("listening").length === activeResources.length, "getResourcesByModality filters correctly");
-check(51, registry && registry.getResourcesByPracticeType("listen_choice").length === activeResources.length, "getResourcesByPracticeType filters correctly");
+check(50, registry && registry.getResourcesByModality("listening").length === 3 && registry.getResourcesByModality("vocabulary").length === 3, "getResourcesByModality filters correctly");
+check(51, registry && registry.getResourcesByPracticeType("listen_choice").length === 3 && registry.getResourcesByPracticeType("vocabulary_choice").length === 3, "getResourcesByPracticeType filters correctly");
 check(52, reinforcement.every((resource) => resource.purpose === "reinforcement"), "getReinforcementResources only returns reinforcement");
 check(53, reassessment.every((resource) => resource.purpose === "reassessment"), "getReassessmentResources only returns reassessment");
 check(54, registry && reinforcementResource && registry.getResourcesByKnowledgePoint(selectedKp, { excludeResourceIds: [reinforcementResource.resourceId] }).every((resource) => resource.resourceId !== reinforcementResource.resourceId), "excludeResourceIds works");
@@ -289,10 +295,10 @@ check(96, !/localStorage|sessionStorage/.test(listeningSrc + registrySrc), "modu
 check(97, !/\bSTORE\b/.test(listeningSrc + registrySrc), "modules do not access STORE");
 check(98, !/\bfetch\s*\(/.test(listeningSrc + registrySrc), "modules do not call fetch");
 check(99, !/XMLHttpRequest|WebSocket|navigator\.sendBeacon/.test(listeningSrc + registrySrc), "modules have no network dependency");
-check(100, registrySrc.includes("assertSeedResources(resources)") && registrySrc.includes("validatePracticeResources(resources)"), "default initialization validates formal resources");
+check(100, registrySrc.includes("assertSeedResources(resources, contractApi)") && registrySrc.includes("validatePracticeResources(resources, contracts || null)"), "default initialization validates formal resources");
 check(101, !/catch\s*\([^)]*\)\s*\{\s*return\s*\[\]\s*;/.test(registrySrc), "registry does not silently return an empty resource list on load failure");
 
-check(102, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
+check(102, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and supports word candidates");
 check(103, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
 check(104, unchanged("js/engines/assessment-engine.js"), "AssessmentEngine unchanged");
 check(105, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment resolution APIs");
@@ -318,14 +324,18 @@ check(110, JSON.stringify(tabTargets) === JSON.stringify(["home", "practice", "r
 check(111, read("js/domain/course-content/pre-a1-content.js").includes('"pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"'), "Pre-A1 five lessons unchanged");
 check(112, require(path.join(ROOT, "js/domain/course-content/course-content-domain.js")).getTasksByLesson("pre-a1-001").length === 18, "pre-a1-001 18 microtasks unchanged");
 check(113, verifyAllSrc.includes("scripts/verify-practice-resource-registry.mjs"), "verify-all includes practice resource registry");
-check(114, runnerSrc.includes("expectedScripts.length === 46"), "verify runner expects 46 scripts");
+check(114, runnerSrc.includes("expectedScripts.length === 47"), "verify runner expects 47 scripts");
 check(115, !seedFrameworkSrc.includes("^js\\/domain\\/practice\\/") && !seedFrameworkSrc.includes("startsWith(\"js/domain/practice/") && seedFrameworkSrc.includes("allowedPracticeDomainFilesFwk.has(f)"), "small content seed framework guard precisely allows practice domain files");
 check(116, !styleSchemaSrc.includes("^js\\/domain\\/practice\\/") && !styleSchemaSrc.includes("startsWith(\"js/domain/practice/") && styleSchemaSrc.includes("allowedPracticeDomainFilesStyle.has(f)"), "content style schema guard precisely allows practice domain files");
 const allowedPracticeFiles = [
   '"js/domain/practice/listening-practice-resources.js"',
   '"js/domain/practice/practice-resource-registry.js"',
   '"js/domain/practice/candidate-materializer.js"',
-  '"js/domain/practice/practice-session-generator.js"'
+  '"js/domain/practice/practice-session-generator.js"',
+  '"js/domain/practice/reinforcement-reassessment-state-machine.js"',
+  '"js/domain/practice/adaptive-reinforcement-scheduler.js"',
+  '"js/domain/practice/practice-modality-contracts.js"',
+  '"js/domain/practice/vocabulary-practice-resources.js"'
 ];
 check(117, allowedPracticeFiles.every((file) => seedFrameworkSrc.includes(file)), "small content seed framework guard allows exactly the current practice domain files");
 check(118, allowedPracticeFiles.every((file) => styleSchemaSrc.includes(file)), "content style schema guard allows exactly the current practice domain files");

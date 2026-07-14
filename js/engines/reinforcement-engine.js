@@ -353,6 +353,7 @@
       scenarioId: spec.scenarioId || null,
       expressionId: spec.expressionId || null,
       wordIds: Array.isArray(spec.wordIds) ? [...spec.wordIds] : [],
+      knowledgePointIds: Array.isArray(spec.knowledgePointIds) ? [...spec.knowledgePointIds] : [],
       weakChunkId: spec.weakChunkId || null,
       reviewHookId: spec.reviewHookId || null,
       priority: typeof spec.priority === "number" ? spec.priority : 0,
@@ -373,8 +374,36 @@
   function candidatesFromWeakChunks(state, now) {
     var candidates = [];
     var weakChunks = Array.isArray(state?.weakChunks) ? state.weakChunks : [];
+    var weaknesses = Array.isArray(state?.weaknesses) ? state.weaknesses : [];
     for (var i = 0; i < weakChunks.length; i++) {
       var chunkId = weakChunks[i];
+      var matchingWeakness = weaknesses.find(function (weakness) {
+        return weakness && (weakness.relatedChunkId === chunkId || weakness.id === chunkId);
+      }) || null;
+      if (matchingWeakness && matchingWeakness.type === "vocabulary" && matchingWeakness.targetId) {
+        candidates.push(createCandidate({
+          sourceType: "weak_chunk",
+          sourceId: chunkId,
+          targetType: "word",
+          targetId: matchingWeakness.targetId,
+          weakChunkId: chunkId,
+          lessonId: matchingWeakness.relatedLessonId || null,
+          priority: 100,
+          reason: "weak_chunk",
+          suggestedSurface: "practice",
+          difficultyWeight: 0.7,
+          lastSeenAt: nowIso(),
+          dueAt: now.toISOString(),
+          knowledgePointIds: matchingWeakness.knowledgePointIds || (matchingWeakness.knowledgePointId ? [matchingWeakness.knowledgePointId] : []),
+          metadata: {
+            weaknessType: "vocabulary",
+            taskId: matchingWeakness.taskId || null,
+            modality: "vocabulary",
+            practiceType: "vocabulary_choice"
+          }
+        }));
+        continue;
+      }
       var lessonId = CHUNK_LESSON_MAP[chunkId] || null;
       candidates.push(createCandidate({
         sourceType: "weak_chunk",
@@ -388,7 +417,8 @@
         suggestedSurface: "practice",
         difficultyWeight: 0.7,
         lastSeenAt: nowIso(),
-        dueAt: now.toISOString()
+        dueAt: now.toISOString(),
+        knowledgePointIds: matchingWeakness && matchingWeakness.knowledgePointIds || []
       }));
     }
     return candidates;

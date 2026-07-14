@@ -124,6 +124,9 @@ function makeHarness(overrides = {}) {
     resolveListeningWeaknessAfterReassessment() {
       return overrides.resolutionResult || { resolved: true, reason: "resolved" };
     },
+    resolveVocabularyWeaknessAfterReassessment() {
+      return overrides.resolutionResult || { resolved: true, reason: "resolved" };
+    },
     getWeaknessResolutionHistory() {
       return [];
     },
@@ -227,6 +230,7 @@ const validDeps = {
     getLearningEvidenceEvents() { return []; },
     recordLearningEvidenceEvent() { return {}; },
     resolveListeningWeaknessAfterReassessment() { return { resolved: true }; },
+    resolveVocabularyWeaknessAfterReassessment() { return { resolved: true }; },
     getWeaknessResolutionHistory() { return []; }
   },
   reinforcementEngine: { getMemorySchedule() { return { candidates: [] }; } },
@@ -497,6 +501,9 @@ function makeReconciliationHarness(options = {}) {
         resolvedAt: proof.resolvedAt
       });
       return { resolved: true, alreadyResolved: false, reason: "resolved" };
+    },
+    resolveVocabularyWeaknessAfterReassessment() {
+      return { resolved: false, reason: "not_used" };
     }
   };
   const harness = makeHarness({ learningState, nowProvider: options.nowProvider });
@@ -661,6 +668,7 @@ const hDeferred = makeHarness({
     getLearningEvidenceEvents() { return clone([baseEvidence]); },
     recordLearningEvidenceEvent() { deferredWriteCount += 1; return {}; },
     resolveListeningWeaknessAfterReassessment() { return { resolved: false }; },
+    resolveVocabularyWeaknessAfterReassessment() { return { resolved: false }; },
     getWeaknessResolutionHistory() { return []; }
   }
 });
@@ -787,11 +795,11 @@ const bottomTabs = indexSrc.slice(indexSrc.indexOf('<nav class="tab-bar"'));
 check(120, bottomTabs.indexOf('data-target="home"') < bottomTabs.indexOf('data-target="practice"') && bottomTabs.indexOf('data-target="practice"') < bottomTabs.indexOf('data-target="reading"') && bottomTabs.indexOf('data-target="reading"') < bottomTabs.indexOf('data-target="profile"'), "4 Tab order remains home/practice/reading/profile");
 
 check(121, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
-check(122, unchanged("js/engines/reinforcement-engine.js"), "ReinforcementEngine unchanged");
-check(123, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment-safe resolution APIs");
-check(124, unchanged("js/domain/practice/practice-resource-registry.js"), "Registry unchanged");
-check(125, unchanged("js/domain/practice/candidate-materializer.js"), "CandidateMaterializer unchanged");
-check(126, unchanged("js/domain/practice/practice-session-generator.js"), "SessionGenerator unchanged");
+check(122, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("knowledgePointIds"), "ReinforcementEngine preserves scheduling API and candidate KP contract");
+check(123, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("resolveVocabularyWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment-safe resolution APIs");
+check(124, read("js/domain/practice/practice-resource-registry.js").includes("getResourcesByModality") && read("js/domain/practice/practice-resource-registry.js").includes("vocabulary"), "Registry preserves API and adds vocabulary support");
+check(125, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target fields");
+check(126, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("evaluatePracticeTaskResponse") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract-driven practice type support");
 check(127, !read("scripts/verify-all.mjs").includes("planningOnly") && unchanged("js/engines/assessment-engine.js"), "planningOnly and AssessmentEngine not modified");
 check(128, unchanged("js/domain/course-content/pre-a1-content.js") && unchanged("js/domain/course-content/course-content-domain.js"), "Pre-A1 domain content unchanged");
 check(129, unchanged("js/data/pre-a1-001-microtasks.js"), "18 microtasks unchanged");
@@ -807,7 +815,7 @@ check(134, !/recordLearningEvidenceEvent/.test(uiSrc) && adapterSrc.includes("re
 check(135, indexSrc.indexOf("course-content-domain.js") < indexSrc.indexOf("listening-practice-resources.js") && indexSrc.indexOf("listening-practice-resources.js") < indexSrc.indexOf("practice-resource-registry.js") && indexSrc.indexOf("practice-resource-registry.js") < indexSrc.indexOf("candidate-materializer.js") && indexSrc.indexOf("candidate-materializer.js") < indexSrc.indexOf("practice-session-generator.js") && indexSrc.indexOf("practice-session-generator.js") < indexSrc.indexOf("reinforcement-reassessment-state-machine.js") && indexSrc.indexOf("reinforcement-reassessment-state-machine.js") < indexSrc.indexOf("adaptive-reinforcement-scheduler.js") && indexSrc.indexOf("adaptive-reinforcement-scheduler.js") < indexSrc.indexOf("practice-runtime-adapter.js") && indexSrc.indexOf("practice-runtime-adapter.js") < indexSrc.indexOf("listening-practice-vertical-slice.js"), "script loading order is dependency-safe");
 check(136, read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") && read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"), "PracticeRuntimeWiring exposes adaptive listening forwarding APIs");
 check(137, read("scripts/verify-all.mjs").includes("scripts/verify-practice-runtime-adapter-listening-slice.mjs"), "verify-all includes runtime adapter listening slice script");
-check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 46"), "verify runner expects 46 scripts");
+check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 47"), "verify runner expects 47 scripts");
 check(139, !read("scripts/verify-small-content-seed-framework.mjs").includes('startsWith("js/practice/') && !read("scripts/verify-content-style-schema-standard.mjs").includes('startsWith("js/practice/'), "guards do not use js/practice directory wildcard");
 check(140, read("scripts/verify-small-content-seed-framework.mjs").includes("js/practice/practice-runtime-adapter.js") && read("scripts/verify-content-style-schema-standard.mjs").includes("js/practice/listening-practice-vertical-slice.js"), "guards precisely allow runtime adapter files");
 

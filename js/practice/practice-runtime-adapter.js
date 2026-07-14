@@ -48,6 +48,18 @@
     return Number.isNaN(time) ? null : time;
   }
 
+  function defaultContracts() {
+    if (typeof window !== "undefined" && window.PracticeModalityContracts) return window.PracticeModalityContracts;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/practice/practice-modality-contracts.js");
+      } catch (error) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   function requireApi(value, checks, code, label) {
     if (!value) throw PracticeRuntimeAdapterInitializationError(code, label + " is required");
     var missing = checks.filter(function (name) { return typeof value[name] !== "function"; });
@@ -123,6 +135,7 @@
       "getLearningState",
       "recordLearningEvidenceEvent",
       "resolveListeningWeaknessAfterReassessment",
+      "resolveVocabularyWeaknessAfterReassessment",
       "getWeaknessResolutionHistory"
     ], "practice_runtime_learning_state_missing", "learningState");
     if (typeof deps.learningState.getLearningEvidenceEvents !== "function" &&
@@ -133,11 +146,34 @@
     requireApi(deps.practiceResourceRegistry, ["getReinforcementResources", "getReassessmentResources"], "practice_runtime_registry_missing", "practiceResourceRegistry");
     requireApi(deps.candidateMaterializer, ["materializeCandidate"], "practice_runtime_materializer_missing", "candidateMaterializer");
     requireApi(deps.practiceSessionGenerator, ["createPracticeSession", "evaluatePracticeTaskResponse"], "practice_runtime_session_generator_missing", "practiceSessionGenerator");
-    requireApi(deps.reinforcementReassessmentStateMachine, ["projectListeningWeaknessState", "buildNextPracticePlan"], "practice_runtime_state_machine_missing", "reinforcementReassessmentStateMachine");
+    requireApi(deps.reinforcementReassessmentStateMachine, ["buildNextPracticePlan"], "practice_runtime_state_machine_missing", "reinforcementReassessmentStateMachine");
     requireApi(deps.adaptiveReinforcementScheduler, ["createSchedule", "getNextItem"], "practice_runtime_adaptive_scheduler_missing", "adaptiveReinforcementScheduler");
     if (typeof deps.nowProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_clock_missing", "nowProvider is required");
     if (typeof deps.sessionIdProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_session_id_provider_missing", "sessionIdProvider is required");
     if (typeof deps.timezoneOffsetProvider !== "function") throw PracticeRuntimeAdapterInitializationError("practice_runtime_timezone_provider_missing", "timezoneOffsetProvider is required");
+    var modalityContracts = deps.practiceModalityContracts || defaultContracts();
+
+    function getContract(modality) {
+      return modalityContracts && typeof modalityContracts.getPracticeModalityContract === "function"
+        ? modalityContracts.getPracticeModalityContract(modality)
+        : (modality === "listening" ? {
+          modality: "listening",
+          practiceType: "listen_choice",
+          weaknessType: "listening",
+          correctEvidenceType: "listen_choice_correct",
+          wrongEvidenceType: "listen_choice_wrong",
+          suggestedPracticeType: "listening",
+          requiresPlayback: true
+        } : modality === "vocabulary" ? {
+          modality: "vocabulary",
+          practiceType: "vocabulary_choice",
+          weaknessType: "vocabulary",
+          correctEvidenceType: "vocabulary_choice_correct",
+          wrongEvidenceType: "vocabulary_choice_wrong",
+          suggestedPracticeType: "vocabulary",
+          requiresPlayback: false
+        } : null);
+    }
 
     var state = buildDefaultState();
 
@@ -175,6 +211,19 @@
       return getWeaknessKps(weakness).length > 0;
     }
 
+    function isActiveVocabularyWeakness(weakness) {
+      if (!weakness || weakness.type !== "vocabulary" || weakness.source !== "vocabulary_choice_wrong") return false;
+      if (weakness.status && weakness.status !== "active") return false;
+      if (!isNonEmptyString(weakness.relatedLessonId) || !isNonEmptyString(weakness.taskId) || !isNonEmptyString(weakness.targetId)) return false;
+      var expectedKey = ["vocabulary", "lesson=" + encodeIdPart(weakness.relatedLessonId), "task=" + encodeIdPart(weakness.taskId), "target=" + encodeIdPart(weakness.targetId)].join(":");
+      if (getWeaknessKey(weakness) !== expectedKey) return false;
+      return getWeaknessKps(weakness).length > 0;
+    }
+
+    function isActiveSupportedWeakness(weakness) {
+      return isActiveListeningWeakness(weakness) || isActiveVocabularyWeakness(weakness);
+    }
+
     function selectActiveListeningWeakness(learningStateSnapshot) {
       var weaknesses = asArray(learningStateSnapshot && learningStateSnapshot.weaknesses).filter(isActiveListeningWeakness);
       if (!weaknesses.length) return null;
@@ -197,26 +246,43 @@
         });
     }
 
-    function findPurposeBackedKnowledgePoints(knowledgePointIds, purpose) {
+    function getActiveSupportedWeaknesses(learningStateSnapshot) {
+      return asArray(learningStateSnapshot && learningStateSnapshot.weaknesses)
+        .filter(isActiveSupportedWeakness)
+        .sort(function (a, b) {
+          var at = parseTimestamp(a.updatedAt) || 0;
+          var bt = parseTimestamp(b.updatedAt) || 0;
+          if (bt !== at) return bt - at;
+          return String(getWeaknessKey(a)).localeCompare(String(getWeaknessKey(b)));
+        });
+    }
+
+    function getWeaknessModality(weakness) {
+      return isActiveVocabularyWeakness(weakness) ? "vocabulary" : "listening";
+    }
+
+    function findPurposeBackedKnowledgePoints(knowledgePointIds, purpose, modality) {
       var getter = purpose === "reassessment" ? "getReassessmentResources" : "getReinforcementResources";
+      var contract = getContract(modality || "listening");
       return uniqueStrings(knowledgePointIds).filter(function (knowledgePointId) {
         var resources = deps.practiceResourceRegistry[getter](knowledgePointId, {
-          modality: "listening",
-          practiceType: "listen_choice",
+          modality: contract.modality,
+          practiceType: contract.practiceType,
           purpose: purpose
         });
         return resources.length > 0;
       });
     }
 
-    function findAvailablePurposeBackedKnowledgePoints(knowledgePointIds, purpose, excludeResourceIds, excludeSurfaceVariantIds) {
+    function findAvailablePurposeBackedKnowledgePoints(knowledgePointIds, purpose, excludeResourceIds, excludeSurfaceVariantIds, modality) {
       var getter = purpose === "reassessment" ? "getReassessmentResources" : "getReinforcementResources";
+      var contract = getContract(modality || "listening");
       var excludedResources = new Set(uniqueStrings(excludeResourceIds));
       var excludedSurfaces = new Set(uniqueStrings(excludeSurfaceVariantIds));
       return uniqueStrings(knowledgePointIds).filter(function (knowledgePointId) {
         var resources = deps.practiceResourceRegistry[getter](knowledgePointId, {
-          modality: "listening",
-          practiceType: "listen_choice",
+          modality: contract.modality,
+          practiceType: contract.practiceType,
           purpose: purpose
         }).filter(function (resource) {
           return !excludedResources.has(resource.resourceId) && !excludedSurfaces.has(resource.surfaceVariantId);
@@ -225,12 +291,15 @@
       });
     }
 
-    function matchingWrongEvidence(events, lessonId, taskId) {
+    function matchingWrongEvidence(events, lessonId, taskId, modality) {
+      var contract = getContract(modality || "listening");
       return newestEvidenceEvent(events, function (event) {
       return event &&
-          event.type === "listen_choice_wrong" &&
+          contract &&
+          event.type === contract.wrongEvidenceType &&
           event.lessonId === lessonId &&
           event.taskId === taskId &&
+          event.taskType === contract.practiceType &&
           !(event.metadata && (event.metadata.purpose === "reinforcement" || event.metadata.purpose === "reassessment"));
       });
     }
@@ -269,11 +338,26 @@
       });
     }
 
+    function hasMatchingSupportedCandidate(candidates, activeWeaknesses) {
+      return asArray(activeWeaknesses).some(function (weakness) {
+        return asArray(candidates).some(function (candidate) {
+          if (isActiveListeningWeakness(weakness)) {
+            return isListeningWrongCandidate(candidate) && candidate.lessonId === weakness.relatedLessonId;
+          }
+          return isActiveVocabularyWeakness(weakness) &&
+            candidate.sourceType === "weak_chunk" &&
+            candidate.weakChunkId === getWeaknessKey(weakness) &&
+            candidate.targetType === "word" &&
+            candidate.targetId === weakness.targetId;
+        });
+      });
+    }
+
     function preflightEvidenceForWeaknesses(activeWeaknesses, allEvents) {
       var hasEvidence = false;
       var hasIntersectingKp = false;
       asArray(activeWeaknesses).forEach(function (weakness) {
-        var evidence = matchingWrongEvidence(allEvents, weakness.relatedLessonId, weakness.taskId);
+        var evidence = matchingWrongEvidence(allEvents, weakness.relatedLessonId, weakness.taskId, getWeaknessModality(weakness));
         if (!evidence) return;
         hasEvidence = true;
         if (intersectStrings(getWeaknessKps(weakness), evidence.knowledgePointIds).length) {
@@ -287,16 +371,22 @@
 
     function reconcileResolvedListeningWeakness(activeWeakness, projected, allEvents) {
       var reassessmentEvent = findEvidenceById(allEvents, projected && projected.reassessmentEvidenceEventId);
+      var modality = getWeaknessModality(activeWeakness);
       var proof = {
         weaknessKey: getWeaknessKey(activeWeakness),
+        modality: modality,
         lessonId: activeWeakness.relatedLessonId,
         taskId: activeWeakness.taskId,
+        targetId: activeWeakness.targetId || null,
         knowledgePointIds: getWeaknessKps(activeWeakness),
         reinforcementEvidenceEventId: projected && projected.reinforcementEvidenceEventId,
         reassessmentEvidenceEventId: projected && projected.reassessmentEvidenceEventId,
         resolvedAt: reassessmentEvent && reassessmentEvent.timestamp
       };
       try {
+        if (modality === "vocabulary" && typeof deps.learningState.resolveVocabularyWeaknessAfterReassessment === "function") {
+          return deps.learningState.resolveVocabularyWeaknessAfterReassessment(proof);
+        }
         return deps.learningState.resolveListeningWeaknessAfterReassessment(proof);
       } catch (error) {
         return { resolved: false, reason: "weakness_resolution_failed", error: error && error.message || String(error) };
@@ -380,11 +470,18 @@
     function findOpportunityForItem(item, activeWeaknesses, candidates, allEvents) {
       var activeWeakness = findWeaknessByKey(activeWeaknesses, item.weaknessKey);
       if (!activeWeakness) return null;
+      var modality = getWeaknessModality(activeWeakness);
+      var contract = getContract(modality);
       var candidate = candidates.find(function (candidateItem) {
-        return isListeningWrongCandidate(candidateItem) && candidateItem.lessonId === activeWeakness.relatedLessonId;
+        if (modality === "listening") return isListeningWrongCandidate(candidateItem) && candidateItem.lessonId === activeWeakness.relatedLessonId;
+        return candidateItem &&
+          candidateItem.sourceType === "weak_chunk" &&
+          candidateItem.weakChunkId === getWeaknessKey(activeWeakness) &&
+          candidateItem.targetType === "word" &&
+          candidateItem.targetId === activeWeakness.targetId;
       }) || null;
       if (!candidate) return null;
-      var evidence = matchingWrongEvidence(allEvents, activeWeakness.relatedLessonId, activeWeakness.taskId);
+      var evidence = matchingWrongEvidence(allEvents, activeWeakness.relatedLessonId, activeWeakness.taskId, modality);
       if (!evidence) return null;
       var weaknessKps = getWeaknessKps(activeWeakness);
       var eventKps = uniqueStrings(evidence.knowledgePointIds);
@@ -397,13 +494,16 @@
         knowledgePointIds,
         purpose,
         excludeResourceIds,
-        excludeSurfaceVariantIds
+        excludeSurfaceVariantIds,
+        modality
       );
       if (!resourceBackedKnowledgePointIds.length) return null;
       var getter = purpose === "reassessment" ? "getReassessmentResources" : "getReinforcementResources";
       return {
         available: true,
-        reason: "eligible_listening_wrong_evidence",
+        reason: modality === "vocabulary" ? "eligible_vocabulary_wrong_evidence" : "eligible_listening_wrong_evidence",
+        modality: modality,
+        practiceType: contract.practiceType,
         candidate: clone(candidate),
         sourceEvidenceEvent: clone(evidence),
         lessonId: candidate.lessonId,
@@ -429,8 +529,8 @@
         scheduleSummary: clone(state.schedulerSchedule && state.schedulerSchedule.summary || null),
         availableResourceCount: resourceBackedKnowledgePointIds.reduce(function (count, kp) {
           return count + deps.practiceResourceRegistry[getter](kp, {
-            modality: "listening",
-            practiceType: "listen_choice",
+            modality: contract.modality,
+            practiceType: contract.practiceType,
             purpose: purpose
           }).filter(function (resource) {
             return excludeResourceIds.indexOf(resource.resourceId) === -1 &&
@@ -440,7 +540,7 @@
       };
     }
 
-    function inspectListeningOpportunity() {
+    function inspectAdaptiveOpportunity(modalityFilter) {
       var learningStateSnapshot;
       var now;
       var timezoneOffsetMinutes;
@@ -459,11 +559,15 @@
       }
       if (!Array.isArray(candidates)) return setUnavailable("memory_schedule_unavailable");
 
-      var activeWeaknesses = getActiveListeningWeaknesses(learningStateSnapshot);
-      if (!activeWeaknesses.length) return setUnavailable("no_active_listening_weakness");
+      var activeWeaknesses = modalityFilter === "listening"
+        ? getActiveListeningWeaknesses(learningStateSnapshot)
+        : modalityFilter === "vocabulary"
+          ? getActiveSupportedWeaknesses(learningStateSnapshot).filter(isActiveVocabularyWeakness)
+          : getActiveSupportedWeaknesses(learningStateSnapshot);
+      if (!activeWeaknesses.length) return setUnavailable(modalityFilter === "vocabulary" ? "no_active_vocabulary_weakness" : "no_active_listening_weakness");
 
       var allEvents = getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses);
-      if (!hasMatchingListeningCandidate(candidates, activeWeaknesses)) return setUnavailable("no_listening_wrong_candidate");
+      if (!hasMatchingSupportedCandidate(candidates, activeWeaknesses)) return setUnavailable(modalityFilter === "vocabulary" ? "no_vocabulary_wrong_candidate" : "no_listening_wrong_candidate");
       var evidencePreflight = preflightEvidenceForWeaknesses(activeWeaknesses, allEvents);
       if (!evidencePreflight.valid) return setUnavailable(evidencePreflight.reason);
       var schedule = createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes);
@@ -473,7 +577,9 @@
       var reconciliationResult = reconcilePendingItems(schedule, activeWeaknesses, allEvents);
       if (reconciliationResult.resolvedAny) {
         learningStateSnapshot = deps.learningState.getLearningState();
-        activeWeaknesses = getActiveListeningWeaknesses(learningStateSnapshot);
+        activeWeaknesses = modalityFilter === "vocabulary"
+          ? getActiveSupportedWeaknesses(learningStateSnapshot).filter(isActiveVocabularyWeakness)
+          : modalityFilter === "listening" ? getActiveListeningWeaknesses(learningStateSnapshot) : getActiveSupportedWeaknesses(learningStateSnapshot);
         if (!activeWeaknesses.length) return setUnavailable("weakness_resolved");
         allEvents = getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses);
         schedule = createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes);
@@ -505,7 +611,7 @@
       });
 
       if (!opportunity) {
-        if (asArray(schedule && schedule.selectedItems).length) return setUnavailable("no_registered_listening_resource");
+        if (asArray(schedule && schedule.selectedItems).length) return setUnavailable(modalityFilter === "vocabulary" ? "no_registered_vocabulary_resource" : "no_registered_listening_resource");
         return setDeferred(deferredReasonFromSchedule(schedule), schedule, earliestNextEligibleAt(schedule));
       }
 
@@ -521,6 +627,14 @@
       state.deferReason = null;
       state.error = null;
       return clone(opportunity);
+    }
+
+    function inspectListeningOpportunity() {
+      return inspectAdaptiveOpportunity("listening");
+    }
+
+    function inspectVocabularyOpportunity() {
+      return inspectAdaptiveOpportunity("vocabulary");
     }
 
     function buildEnrichedCandidate(opportunity) {
@@ -545,19 +659,20 @@
       };
     }
 
-    function startListeningPractice(options) {
+    function startAdaptivePractice(modality, options) {
       if (["active", "awaiting_playback", "awaiting_answer", "awaiting_retry"].indexOf(state.status) !== -1) {
         return { started: false, reason: "session_not_active", state: getRuntimeState() };
       }
-      var opportunity = inspectListeningOpportunity();
+      var contract = getContract(modality || "listening");
+      var opportunity = modality === "vocabulary" ? inspectVocabularyOpportunity() : inspectListeningOpportunity();
       if (!opportunity.available) return { started: false, reason: opportunity.reason, state: getRuntimeState() };
 
       var purpose = opportunity.nextPurpose || "reinforcement";
       var enrichedCandidate = buildEnrichedCandidate(opportunity);
       var materialization = deps.candidateMaterializer.materializeCandidate(enrichedCandidate, Object.assign({}, options || {}, {
         purpose: purpose,
-        modality: "listening",
-        practiceType: "listen_choice",
+        modality: contract.modality,
+        practiceType: contract.practiceType,
         excludeResourceIds: uniqueStrings(asArray(options && options.excludeResourceIds).concat(opportunity.excludeResourceIds || [])),
         excludeSurfaceVariantIds: uniqueStrings(asArray(options && options.excludeSurfaceVariantIds).concat(opportunity.excludeSurfaceVariantIds || []))
       }));
@@ -577,7 +692,7 @@
         return { started: false, reason: "session_creation_failed", sessionResult: clone(sessionResult), state: getRuntimeState() };
       }
 
-      state.status = "awaiting_playback";
+      state.status = contract.requiresPlayback ? "awaiting_playback" : "awaiting_answer";
       state.opportunity = clone(opportunity);
       state.candidate = clone(opportunity.candidate);
       state.enrichedCandidate = clone(enrichedCandidate);
@@ -599,7 +714,15 @@
       state.dailyUsage = clone(opportunity.dailyUsage || state.dailyUsage);
       state.resolutionResult = null;
       state.error = null;
-      return { started: true, reason: "started", state: getRuntimeState(), viewModel: getListeningViewModel() };
+      return { started: true, reason: "started", state: getRuntimeState(), viewModel: modality === "vocabulary" ? getVocabularyViewModel() : getListeningViewModel() };
+    }
+
+    function startListeningPractice(options) {
+      return startAdaptivePractice("listening", options);
+    }
+
+    function startVocabularyPractice(options) {
+      return startAdaptivePractice("vocabulary", options);
     }
 
     function getCurrentTask() {
@@ -630,6 +753,9 @@
     }
 
     function canSubmitCurrentAttempt() {
+      var task = getCurrentTask();
+      if (!task) return false;
+      if (task.modality === "vocabulary") return state.status === "awaiting_answer";
       return state.status === "awaiting_answer" && state.playbackCount > state.attemptCount;
     }
 
@@ -669,10 +795,10 @@
         source: "practice_runtime_adapter_v1",
         lessonId: lessonId,
         taskId: stableTaskId,
-        taskType: "listen_choice",
+        taskType: task.practiceType,
         targetText: task.targetText,
         knowledgePointIds: knowledgePointIds,
-        suggestedPracticeType: "listening",
+        suggestedPracticeType: task.modality,
         result: {
           selected: evaluation.selectedAnswer,
           correct: evaluation.correctAnswer,
@@ -686,6 +812,8 @@
           runtimeSessionId: state.session.sessionId,
           runtimeTaskId: task.taskId,
           resourceId: task.resourceId,
+          targetId: task.targetId || null,
+          targetKind: task.targetKind || null,
           candidateId: task.candidateId || null,
           materializationId: task.materializationId,
           attemptNumber: attemptNumber,
@@ -703,25 +831,32 @@
 
     function resolveIfReassessmentCorrect(evaluation, evidenceEvent) {
       if (state.currentPurpose !== "reassessment" || !evaluation.correct) return null;
+      var task = getCurrentTask();
       var proof = {
         weaknessKey: state.opportunity && state.opportunity.weaknessKey,
         lessonId: evidenceEvent.lessonId,
         taskId: evidenceEvent.taskId,
+        modality: task && task.modality || null,
+        targetId: task && task.targetId || null,
         knowledgePointIds: evidenceEvent.knowledgePointIds,
         reinforcementEvidenceEventId: state.projectedState && state.projectedState.reinforcementEvidenceEventId,
         reassessmentEvidenceEventId: evidenceEvent.id,
         resolvedAt: evidenceEvent.timestamp
       };
+      if (task && task.modality === "vocabulary" && typeof deps.learningState.resolveVocabularyWeaknessAfterReassessment === "function") {
+        return deps.learningState.resolveVocabularyWeaknessAfterReassessment(proof);
+      }
       return deps.learningState.resolveListeningWeaknessAfterReassessment(proof);
     }
 
-    function submitListeningAnswer(payload) {
+    function submitAdaptiveAnswer(modality, payload) {
       var validation = validateSessionTask(payload);
       if (!validation.valid) return { submitted: false, reason: validation.reason, state: getRuntimeState() };
       if (state.status === "completed" || state.flowState === "resolved") {
         return { submitted: false, reason: "session_already_completed", state: getRuntimeState() };
       }
-      if (state.status === "awaiting_playback" || state.status === "awaiting_retry") {
+      var task = validation.task;
+      if (task.modality === "listening" && (state.status === "awaiting_playback" || state.status === "awaiting_retry")) {
         return { submitted: false, reason: "playback_required", state: getRuntimeState() };
       }
       if (state.status !== "awaiting_answer") return { submitted: false, reason: "session_not_active", state: getRuntimeState() };
@@ -751,7 +886,11 @@
       state.lastEvidenceEvent = clone(recorded);
 
       if (state.currentPurpose === "reinforcement") {
-        state.status = evaluation.correct ? "completed" : "awaiting_retry";
+        if (evaluation.correct) {
+          state.status = "completed";
+        } else {
+          state.status = task.modality === "vocabulary" ? "awaiting_answer" : "awaiting_retry";
+        }
         state.flowState = evaluation.correct ? "reassessment_ready" : "reinforcement_required";
       } else if (state.currentPurpose === "reassessment") {
         state.status = "completed";
@@ -770,7 +909,7 @@
               evidenceEvent: clone(recorded),
               resolution: clone(resolution),
               state: getRuntimeState(),
-              viewModel: getListeningViewModel()
+              viewModel: modality === "vocabulary" ? getVocabularyViewModel() : getListeningViewModel()
             };
           }
         }
@@ -785,8 +924,16 @@
         evidenceEvent: clone(recorded),
         resolution: clone(state.resolutionResult),
         state: getRuntimeState(),
-        viewModel: getListeningViewModel()
+        viewModel: modality === "vocabulary" ? getVocabularyViewModel() : getListeningViewModel()
       };
+    }
+
+    function submitListeningAnswer(payload) {
+      return submitAdaptiveAnswer("listening", payload);
+    }
+
+    function submitVocabularyAnswer(payload) {
+      return submitAdaptiveAnswer("vocabulary", payload);
     }
 
     function getRuntimeState() {
@@ -847,6 +994,59 @@
       });
     }
 
+    function getVocabularyFeedback() {
+      if (!state.lastEvaluation) return { type: null, message: "" };
+      if (state.currentPurpose === "reinforcement" && state.lastEvaluation.correct) {
+        return { type: "correct", message: "强化完成，接下来换一种方式复测。" };
+      }
+      if (state.currentPurpose === "reassessment" && state.lastEvaluation.correct && state.flowState === "resolved") {
+        return { type: "correct", message: "复测通过，这个单词已恢复。" };
+      }
+      if (state.currentPurpose === "reassessment") {
+        return { type: "wrong", message: "这次还没记牢，稍后再巩固。" };
+      }
+      return state.lastEvaluation.correct
+        ? { type: "correct", message: "选对了，这个词义已经更稳了。" }
+        : { type: "wrong", message: "还没选稳，再看一遍这个词。" };
+    }
+
+    function getVocabularyViewModel() {
+      var task = getCurrentTask();
+      var visible = state.status !== "idle" && state.status !== "unavailable" && state.status !== "error";
+      var isDeferred = state.status === "deferred";
+      var budgetDeferred = ["daily_total_budget_exhausted", "daily_reinforcement_budget_exhausted", "daily_reassessment_budget_exhausted", "daily_weakness_budget_exhausted"].indexOf(state.deferReason) !== -1;
+      return clone({
+        visible: visible,
+        status: state.status,
+        deferred: isDeferred,
+        flowState: state.flowState,
+        currentPurpose: state.currentPurpose,
+        nextPurpose: state.opportunity && state.opportunity.nextPurpose || null,
+        title: isDeferred ? (budgetDeferred ? "今日单词强化已完成" : "单词巩固中") :
+          state.currentPurpose === "reassessment" ? "单词复测" : "单词强化",
+        subtitle: isDeferred ? (budgetDeferred ? "今天已经练得够扎实了，明天继续。" : "这项练习需要留一点间隔，稍后再继续。") :
+          state.currentPurpose === "reassessment" ? "换一种方式，确认这个词义已经记稳。" : "把刚才选错的词义再巩固一次。",
+        sessionId: state.session ? state.session.sessionId : null,
+        taskId: task ? task.taskId : null,
+        prompt: task ? task.prompt : "",
+        instruction: task ? task.instruction : "",
+        targetText: task ? task.targetText : "",
+        options: task ? clone(task.options || []) : [],
+        canPlay: false,
+        canSubmit: canSubmitCurrentAttempt(),
+        canRetry: state.status === "awaiting_retry",
+        playbackCount: state.playbackCount,
+        attemptCount: state.attemptCount,
+        feedback: getVocabularyFeedback(),
+        completed: state.status === "completed",
+        nextEligibleAt: state.nextEligibleAt,
+        deferReason: state.deferReason,
+        dailyUsage: clone(state.dailyUsage),
+        nextActionLabel: state.flowState === "reassessment_ready" ? "开始复测" :
+          state.flowState === "reinforcement_required" && state.status === "completed" ? "重新强化" : ""
+      });
+    }
+
     function resetListeningPractice() {
       state = buildDefaultState();
       return getRuntimeState();
@@ -856,11 +1056,15 @@
       PRACTICE_RUNTIME_ADAPTER_VERSION: PRACTICE_RUNTIME_ADAPTER_VERSION,
       createPracticeRuntimeAdapter: createPracticeRuntimeAdapter,
       inspectListeningOpportunity: inspectListeningOpportunity,
+      inspectVocabularyOpportunity: inspectVocabularyOpportunity,
       startListeningPractice: startListeningPractice,
+      startVocabularyPractice: startVocabularyPractice,
       getRuntimeState: getRuntimeState,
       getListeningViewModel: getListeningViewModel,
+      getVocabularyViewModel: getVocabularyViewModel,
       markPlaybackCompleted: markPlaybackCompleted,
       submitListeningAnswer: submitListeningAnswer,
+      submitVocabularyAnswer: submitVocabularyAnswer,
       resetListeningPractice: resetListeningPractice
     };
   }
@@ -874,6 +1078,7 @@
       reinforcementEngine: w.ReinforcementEngine,
       courseContentDomain: w.CourseContentDomain,
       practiceResourceRegistry: w.PracticeResourceRegistry,
+      practiceModalityContracts: w.PracticeModalityContracts,
       candidateMaterializer: w.CandidateMaterializer,
       practiceSessionGenerator: w.PracticeSessionGenerator,
       reinforcementReassessmentStateMachine: w.ReinforcementReassessmentStateMachine,

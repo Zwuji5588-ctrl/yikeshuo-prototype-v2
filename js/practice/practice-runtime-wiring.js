@@ -542,6 +542,38 @@
     return adapter.resetListeningPractice();
   }
 
+  function getAdaptiveVocabularyOpportunity() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.inspectVocabularyOpportunity !== "function") {
+      return { available: false, reason: "adaptive_vocabulary_unavailable" };
+    }
+    return adapter.inspectVocabularyOpportunity();
+  }
+
+  function getAdaptiveVocabularyViewModel() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getVocabularyViewModel !== "function") {
+      return { visible: false, status: "unavailable" };
+    }
+    return adapter.getVocabularyViewModel();
+  }
+
+  function startAdaptiveVocabularyPractice(options) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.startVocabularyPractice !== "function") {
+      return { started: false, reason: "adaptive_vocabulary_unavailable" };
+    }
+    return adapter.startVocabularyPractice(options || {});
+  }
+
+  function submitAdaptiveVocabularyAnswer(payload) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.submitVocabularyAnswer !== "function") {
+      return { submitted: false, reason: "adaptive_vocabulary_unavailable" };
+    }
+    return adapter.submitVocabularyAnswer(payload || {});
+  }
+
   var api = {
     getPracticeRuntimeWiringState: getPracticeRuntimeWiringState,
     getRuntimePracticeData: getRuntimePracticeData,
@@ -564,6 +596,10 @@
     markAdaptiveListeningPlaybackCompleted: markAdaptiveListeningPlaybackCompleted,
     submitAdaptiveListeningAnswer: submitAdaptiveListeningAnswer,
     resetAdaptiveListeningPractice: resetAdaptiveListeningPractice,
+    getAdaptiveVocabularyOpportunity: getAdaptiveVocabularyOpportunity,
+    getAdaptiveVocabularyViewModel: getAdaptiveVocabularyViewModel,
+    startAdaptiveVocabularyPractice: startAdaptiveVocabularyPractice,
+    submitAdaptiveVocabularyAnswer: submitAdaptiveVocabularyAnswer,
     validatePracticeRuntimeWiring: validatePracticeRuntimeWiring,
     resetPracticeRuntimeWiring: resetPracticeRuntimeWiring
   };

@@ -170,6 +170,8 @@
       taskVersion: "practice-task-blueprint-v1",
       resourceId: resource.resourceId,
       contentVersion: resource.contentVersion,
+      targetId: resource.targetId || null,
+      targetKind: resource.targetKind || null,
       candidateId: getCandidateId(candidate),
       materializationId: materializationId,
       purpose: purpose,
@@ -213,11 +215,15 @@
 
   function createCandidateMaterializer(config) {
     var registry = config && config.practiceResourceRegistry;
+    var modalityContracts = config && config.practiceModalityContracts;
     if (!registry) {
       throw CandidateMaterializerInitializationError(
         "candidate_materializer_registry_missing",
         "practiceResourceRegistry is required"
       );
+    }
+    if (!modalityContracts || typeof modalityContracts.getPracticeModalityContract !== "function") {
+      modalityContracts = loadModalityContracts(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null));
     }
     if (typeof registry.resolveResourcesForCandidate !== "function" || typeof registry.selectResource !== "function") {
       throw CandidateMaterializerInitializationError(
@@ -248,6 +254,7 @@
       var resources = asArray(resourceResolution.resources).filter(function (resource) {
         if (!resource || resource.purpose !== purpose) return false;
         if (purpose === "reassessment" && resource.reassessmentEligible !== true) return false;
+        if (resource.modality === "vocabulary" && candidate.targetId !== resource.targetId) return false;
         return true;
       });
       if (!resources.length) {
@@ -256,7 +263,10 @@
 
       var selected = registry.selectResource(resources, Object.assign({}, options || {}, exclusions, { purpose: purpose }));
       if (!selected) return createFailure(candidate, "resource_selection_failed", purpose, resourceResolution);
-      if (selected.practiceType !== "listen_choice" || selected.modality !== "listening") {
+      var contract = modalityContracts && modalityContracts.getPracticeModalityContract(selected.modality);
+      if (!contract || contract.practiceType !== selected.practiceType ||
+          selected.evidenceRule.correct !== contract.correctEvidenceType ||
+          selected.evidenceRule.wrong !== contract.wrongEvidenceType) {
         return createFailure(candidate, "unsupported_resource_type", purpose, resourceResolution);
       }
 
@@ -298,9 +308,16 @@
     return null;
   }
 
+  function loadModalityContracts(root) {
+    if (root && root.PracticeModalityContracts) return root.PracticeModalityContracts;
+    if (typeof require === "function") return require("./practice-modality-contracts.js");
+    return null;
+  }
+
   var root = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null);
   var defaultRegistry = loadRegistry(root);
-  var api = createCandidateMaterializer({ practiceResourceRegistry: defaultRegistry });
+  var defaultContracts = loadModalityContracts(root);
+  var api = createCandidateMaterializer({ practiceResourceRegistry: defaultRegistry, practiceModalityContracts: defaultContracts });
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.CandidateMaterializer = api;
