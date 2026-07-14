@@ -166,9 +166,12 @@ function contains(haystack, needle) {
     "js/domain/practice/adaptive-reinforcement-scheduler.js",
     "js/domain/practice/practice-modality-contracts.js",
     "js/domain/practice/vocabulary-practice-resources.js",
+    "js/domain/practice/grammar-practice-resources.js",
     "js/practice/practice-runtime-adapter.js",
     "js/practice/listening-practice-vertical-slice.js",
-    "js/practice/vocabulary-practice-vertical-slice.js"
+    "js/practice/vocabulary-practice-vertical-slice.js",
+    "js/practice/grammar-practice-vertical-slice.js",
+    "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs"
   ]);
   const newBizJs = newFiles.some((l) => {
     const file = l.replace(/^.{1,2}\s+/, "").trim();

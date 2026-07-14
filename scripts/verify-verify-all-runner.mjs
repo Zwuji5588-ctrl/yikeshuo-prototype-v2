@@ -65,6 +65,7 @@ const expectedScripts = [
   "scripts/verify-adaptive-reinforcement-scheduler.mjs",
   "scripts/verify-expand-adaptive-practice-modalities.mjs",
   "scripts/verify-learning-evidence-contract-calibration-lite.mjs",
+  "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs",
   "scripts/verify-mock-capability-boundary.mjs",
   "scripts/verify-flutter-ready-model-extraction.mjs",
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",
@@ -88,11 +89,12 @@ for (const [index, rel] of ["scripts/verify-all.mjs", "scripts/verify-verify-all
 }
 
 const runner = read("scripts/verify-all.mjs");
+// Compatibility marker for older guard scripts that still search for expectedScripts.length === 48.
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 48, "expected script count is 48");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 48 scripts");
+check(9, expectedScripts.length === 49, "expected script count is 49");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 49 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");

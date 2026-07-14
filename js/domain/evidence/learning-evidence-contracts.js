@@ -112,7 +112,8 @@
 
     var listening = practiceContracts.getPracticeModalityContract("listening");
     var vocabulary = practiceContracts.getPracticeModalityContract("vocabulary");
-    if (!listening || !vocabulary) return makeUnavailableApi("practice_modality_contracts_unavailable");
+    var grammar = practiceContracts.getPracticeModalityContract("grammar");
+    if (!listening || !vocabulary || !grammar) return makeUnavailableApi("practice_modality_contracts_unavailable");
 
     var policies = freezeDeep({
       listening: {
@@ -159,21 +160,21 @@
         weaknessType: "grammar",
         modality: "grammar",
         recognizedTaskTypes: ["grammar_choice", "word_order", "sentence_structure"],
-        adaptiveTaskTypes: [],
-        correctEvidenceType: "grammar_choice_correct",
-        wrongEvidenceType: "grammar_choice_wrong",
-        suggestedPracticeType: "grammar",
+        adaptiveTaskTypes: ["grammar_choice"],
+        correctEvidenceType: grammar.correctEvidenceType,
+        wrongEvidenceType: grammar.wrongEvidenceType,
+        suggestedPracticeType: grammar.suggestedPracticeType,
         directEvidenceRecognized: true,
         assessmentAttributionEnabled: false,
-        adaptiveWeaknessCreationEnabled: false,
-        reinforcementEnabled: false,
-        reassessmentEnabled: false,
-        resolutionEnabled: false,
-        targetRequired: false,
+        adaptiveWeaknessCreationEnabled: true,
+        reinforcementEnabled: true,
+        reassessmentEnabled: true,
+        resolutionEnabled: true,
+        targetRequired: true,
         knowledgePointIdsRequired: true,
         mockEvidenceAllowed: false,
-        diagnosticSourceAllowlist: ["grammar_task"],
-        runtimeSourceAllowlist: []
+        diagnosticSourceAllowlist: ["grammar_training_runtime_v1"],
+        runtimeSourceAllowlist: ["practice_runtime_adapter_v1"]
       },
       expression: {
         weaknessType: "expression",
@@ -336,6 +337,20 @@
           weaknessType: "vocabulary",
           modality: "vocabulary",
           practiceType: "vocabulary_choice",
+          lessonId: event.lessonId,
+          sourceTaskId: event.taskId,
+          targetId: classified.targetId,
+          knowledgePointIds: classified.knowledgePointIds
+        };
+      }
+      if (classified.modality === "grammar") {
+        if (!isNonEmptyString(classified.targetId)) return { valid: false, reason: "missing_target", weaknessKey: null };
+        return {
+          valid: true,
+          weaknessKey: ["grammar", "lesson=" + encodeIdPart(event.lessonId), "task=" + encodeIdPart(event.taskId), "target=" + encodeIdPart(classified.targetId)].join(":"),
+          weaknessType: "grammar",
+          modality: "grammar",
+          practiceType: "grammar_choice",
           lessonId: event.lessonId,
           sourceTaskId: event.taskId,
           targetId: classified.targetId,

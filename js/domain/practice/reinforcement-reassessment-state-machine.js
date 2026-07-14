@@ -110,6 +110,14 @@
         "target=" + encodeIdPart(context.targetId)
       ].join(":");
     }
+    if (context.modality === "grammar") {
+      return [
+        "grammar",
+        "lesson=" + encodeIdPart(context.lessonId),
+        "task=" + encodeIdPart(context.sourceTaskId),
+        "target=" + encodeIdPart(context.targetId)
+      ].join(":");
+    }
     return makeWeaknessKey(context.lessonId, context.sourceTaskId);
   }
 
@@ -162,7 +170,7 @@
     }
     if (!isNonEmptyString(value.lessonId)) errors.push(buildError("lessonId", "required", "lessonId is required"));
     if (!isNonEmptyString(value.sourceTaskId)) errors.push(buildError("sourceTaskId", "required", "sourceTaskId is required"));
-    if (value.modality === "vocabulary" && !isNonEmptyString(value.targetId)) errors.push(buildError("targetId", "required", "targetId is required"));
+    if ((value.modality === "vocabulary" || value.modality === "grammar") && !isNonEmptyString(value.targetId)) errors.push(buildError("targetId", "required", "targetId is required"));
     if (!uniqueSortedStrings(value.knowledgePointIds).length) errors.push(buildError("knowledgePointIds", "required", "knowledgePointIds are required"));
     if (value.status && value.status !== "active") errors.push(buildError("status", "inactive", "weakness must be active"));
     if (isNonEmptyString(value.lessonId) && isNonEmptyString(value.sourceTaskId)) {
@@ -177,6 +185,14 @@
       modality: "vocabulary",
       practiceType: "vocabulary_choice",
       weaknessType: "vocabulary"
+    }));
+  }
+
+  function validateGrammarWeaknessContext(context) {
+    return validateWeaknessContext(Object.assign({}, context || {}, {
+      modality: "grammar",
+      practiceType: "grammar_choice",
+      weaknessType: "grammar"
     }));
   }
 
@@ -280,6 +296,14 @@
       modality: "vocabulary",
       practiceType: "vocabulary_choice",
       weaknessType: "vocabulary"
+    }));
+  }
+
+  function createInitialGrammarWeaknessState(context) {
+    return createInitialWeaknessState(Object.assign({}, context || {}, {
+      modality: "grammar",
+      practiceType: "grammar_choice",
+      weaknessType: "grammar"
     }));
   }
 
@@ -707,6 +731,10 @@
     return projectWeaknessState(Object.assign({}, input || {}, { modality: "vocabulary" }));
   }
 
+  function projectGrammarWeaknessState(input) {
+    return projectWeaknessState(Object.assign({}, input || {}, { modality: "grammar" }));
+  }
+
   function withoutNulls(values) {
     return uniqueSortedStrings(asArray(values).filter(function (value) { return value != null; }));
   }
@@ -762,7 +790,7 @@
   function validateGenericRuntimeEvidenceEvent(event, expectedPurpose, state) {
     var metadataValidation = validateRuntimeEvidenceEvent(event, expectedPurpose, state);
     if (!metadataValidation.valid) return metadataValidation;
-    if (state.modality === "vocabulary" && event.metadata.targetId !== state.targetId) {
+    if ((state.modality === "vocabulary" || state.modality === "grammar") && event.metadata.targetId !== state.targetId) {
       return { valid: false, reason: "invalid_runtime_evidence_metadata" };
     }
     return { valid: true };
@@ -834,6 +862,9 @@
       return { valid: false, reason: "reassessment_resource_invalid" };
     }
     if (state.modality === "vocabulary" && (resource.targetId !== state.targetId || resource.targetKind !== "word")) {
+      return { valid: false, reason: "resource_context_mismatch" };
+    }
+    if (state.modality === "grammar" && (resource.targetId !== state.targetId || resource.targetKind !== "grammar_point")) {
       return { valid: false, reason: "resource_context_mismatch" };
     }
     if (asArray(resource.sourceLessonIds).indexOf(state.lessonId) === -1 ||
@@ -959,6 +990,10 @@
     return verifyWeaknessResolutionProof(Object.assign({}, input || {}, { modality: "vocabulary" }));
   }
 
+  function verifyGrammarResolutionProof(input) {
+    return verifyWeaknessResolutionProof(Object.assign({}, input || {}, { modality: "grammar" }));
+  }
+
   var api = {
     STATE_MACHINE_VERSION: STATE_MACHINE_VERSION,
     SCHEMA_VERSION: SCHEMA_VERSION,
@@ -966,18 +1001,22 @@
     validateListeningWeaknessContext: validateListeningWeaknessContext,
     validateWeaknessContext: validateWeaknessContext,
     validateVocabularyWeaknessContext: validateVocabularyWeaknessContext,
+    validateGrammarWeaknessContext: validateGrammarWeaknessContext,
     createInitialListeningWeaknessState: createInitialListeningWeaknessState,
     createInitialWeaknessState: createInitialWeaknessState,
     createInitialVocabularyWeaknessState: createInitialVocabularyWeaknessState,
+    createInitialGrammarWeaknessState: createInitialGrammarWeaknessState,
     transitionListeningWeaknessState: transitionListeningWeaknessState,
     transitionWeaknessState: transitionWeaknessState,
     projectListeningWeaknessState: projectListeningWeaknessState,
     projectWeaknessState: projectWeaknessState,
     projectVocabularyWeaknessState: projectVocabularyWeaknessState,
+    projectGrammarWeaknessState: projectGrammarWeaknessState,
     buildNextPracticePlan: buildNextPracticePlan,
     verifyListeningResolutionProof: verifyListeningResolutionProof,
     verifyWeaknessResolutionProof: verifyWeaknessResolutionProof,
-    verifyVocabularyResolutionProof: verifyVocabularyResolutionProof
+    verifyVocabularyResolutionProof: verifyVocabularyResolutionProof,
+    verifyGrammarResolutionProof: verifyGrammarResolutionProof
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

@@ -154,18 +154,21 @@
     var policy = evidenceContracts && evidenceContracts.getEvidencePolicyByWeaknessType
       ? evidenceContracts.getEvidencePolicyByWeaknessType(weakness && (weakness.modality || weakness.type))
       : null;
-    var expectedKey = policy && policy.modality === "vocabulary"
-      ? ["vocabulary", "lesson=" + encodeIdPart(lessonId), "task=" + encodeIdPart(taskId), "target=" + encodeIdPart(weakness && weakness.targetId)].join(":")
+    var expectedKey = policy && (policy.modality === "vocabulary" || policy.modality === "grammar")
+      ? [policy.modality, "lesson=" + encodeIdPart(lessonId), "task=" + encodeIdPart(taskId), "target=" + encodeIdPart(weakness && weakness.targetId)].join(":")
       : "listening:" + lessonId + ":" + taskId;
+    var expectedSource = policy
+      ? policy.wrongEvidenceType
+      : null;
+    if (policy && policy.modality === "listening") expectedSource = "lesson_listen_choice_wrong";
     var valid = weakness && policy && policy.adaptiveWeaknessCreationEnabled === true &&
       weakness.type === policy.weaknessType &&
-      ((policy.modality === "listening" && weakness.source === "lesson_listen_choice_wrong") ||
-       (policy.modality === "vocabulary" && weakness.source === "vocabulary_choice_wrong")) &&
+      weakness.source === expectedSource &&
       (!weakness.status || weakness.status === "active") &&
       isNonEmptyString(lessonId) &&
       isNonEmptyString(taskId) &&
       weaknessKey === expectedKey &&
-      (policy.modality !== "vocabulary" || isNonEmptyString(weakness.targetId)) &&
+      (policy.targetRequired !== true || isNonEmptyString(weakness.targetId)) &&
       kps.length > 0;
     return valid ? {
       original: clone(weakness),

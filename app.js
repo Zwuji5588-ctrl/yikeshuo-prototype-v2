@@ -3545,7 +3545,7 @@ function initGrammarTraining() {
       
       /* 显示反馈 */
       setTimeout(() => {
-        showGrammarFeedback(answer === correctAnswer, currentQ);
+        showGrammarFeedback(answer === correctAnswer, currentQ, value);
       }, 300);
     });
   });
@@ -3584,7 +3584,7 @@ function initGrammarTraining() {
         });
         
         setTimeout(() => {
-          showGrammarFeedback(answer === correctAnswer, currentQ);
+          showGrammarFeedback(answer === correctAnswer, currentQ, input.value.trim());
         }, 300);
       }
     }
@@ -3710,7 +3710,7 @@ function initGrammarTraining() {
     const answer = gtKbActiveInput.value.trim().toLowerCase();
     const correctAnswer = currentQ.answer.toLowerCase();
     closeGtKeyboard();
-    showGrammarFeedback(answer === correctAnswer, currentQ);
+    showGrammarFeedback(answer === correctAnswer, currentQ, answer);
   }
 
   /* 暴露为全局，供 phone-keyboard 事件处理器调用 */
@@ -3993,7 +3993,7 @@ function loadGrammarQuestion() {
 }
 
 /* 显示反馈 */
-function showGrammarFeedback(isCorrect, question) {
+function showGrammarFeedback(isCorrect, question, selectedAnswer) {
   const feedbackCard = document.getElementById("gtFeedbackCard");
   const feedbackIcon = document.getElementById("gtFeedbackIcon");
   const feedbackTitle = document.getElementById("gtFeedbackTitle");
@@ -4030,15 +4030,16 @@ function showGrammarFeedback(isCorrect, question) {
   }
   
   /* 保存结果 */
-  saveGrammarResult(isCorrect, question.tag);
+  saveGrammarResult(isCorrect, question.tag, question, selectedAnswer);
   
   /* 更新统计 */
   syncGrammarTraining();
 }
 
 /* 语法训练答题记录：委托给 GrammarStore */
-function saveGrammarResult(isCorrect, category) {
+function saveGrammarResult(isCorrect, category, question, selectedAnswer) {
   GrammarStore.recordResult(isCorrect, category);
+  recordAdaptiveGrammarDiagnosticEvidence(isCorrect, question, selectedAnswer);
   if (isCorrect) {
     window.LearningContextLinker?.recordActivity?.("practice_completed", {
       targetFeature: "grammar_practice",
@@ -4046,6 +4047,44 @@ function saveGrammarResult(isCorrect, category) {
       sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
     });
   }
+}
+
+function recordAdaptiveGrammarDiagnosticEvidence(isCorrect, question, selectedAnswer) {
+  if (!question ||
+      question.question !== "She ___ (go) to school every day." ||
+      question.answer !== "goes" ||
+      !window.LearningState ||
+      typeof window.LearningState.recordLearningEvidenceEvent !== "function") {
+    return;
+  }
+  const selected = typeof selectedAnswer === "string" && selectedAnswer.trim()
+    ? selectedAnswer.trim()
+    : "";
+  if (!selected) return;
+  window.LearningState.recordLearningEvidenceEvent({
+    type: isCorrect ? "grammar_choice_correct" : "grammar_choice_wrong",
+    timestamp: new Date().toISOString(),
+    source: "grammar_training_runtime_v1",
+    lessonId: "practice-grammar-training",
+    taskId: "grammar-diagnostic-present-simple-third-person-singular",
+    taskType: "grammar_choice",
+    modality: "grammar",
+    targetText: question.question,
+    knowledgePointIds: ["grammar-present-simple-third-person-singular"],
+    suggestedPracticeType: "grammar",
+    result: {
+      selected: selected,
+      correct: "goes",
+      isCorrect: isCorrect === true,
+      score: isCorrect ? 1 : 0,
+      outcome: isCorrect ? "correct" : "wrong",
+      completed: isCorrect === true
+    },
+    metadata: {
+      purpose: "diagnostic",
+      targetId: "grammar-present-simple-third-person-singular"
+    }
+  });
 }
 
 /* ══════════════════════════════════════════

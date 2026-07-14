@@ -161,11 +161,12 @@ check("vocabulary policy only adapts vocabulary_choice", () => {
   assert.deepEqual(p.adaptiveTaskTypes, ["vocabulary_choice"]);
   assert.ok(p.recognizedTaskTypes.includes("word_meaning"));
 });
-check("grammar policy recognizes but is not adaptive", () => {
+check("grammar policy adapts grammar_choice only", () => {
   const p = evidenceContracts.getEvidencePolicyByTaskType("grammar_choice");
   assert.equal(p.weaknessType, "grammar");
-  assert.equal(p.adaptiveWeaknessCreationEnabled, false);
-  assert.equal(p.reinforcementEnabled, false);
+  assert.equal(p.adaptiveWeaknessCreationEnabled, true);
+  assert.equal(p.reinforcementEnabled, true);
+  assert.deepEqual(p.adaptiveTaskTypes, ["grammar_choice"]);
 });
 check("expression policy keeps assessment attribution only", () => {
   const p = evidenceContracts.getEvidencePolicyByWeaknessType("expression");
@@ -383,16 +384,17 @@ check("LearningState legal reassessment clears only target weakness", () => {
   assert.equal(result.resolved, true);
   assert.equal(window.LearningState.getLearningState().weaknesses.some((w) => w.relatedChunkId === proof.weaknessKey), false);
 });
-check("Grammar recognized but unconnected", () => {
-  const grammar = { id: "g1", type: "grammar_choice_wrong", timestamp: "2026-07-14T00:00:00.000Z", source: "grammar_task", lessonId: "pre-a1-001", taskId: "grammar-choice-1", taskType: "grammar_choice", knowledgePointIds: ["kp-grammar"], result: { selected: "a", correct: "b", isCorrect: false, outcome: "wrong" }, metadata: { purpose: "diagnostic" } };
+check("Grammar grammar_choice creates adaptive weakness and enters scheduler", () => {
+  const grammar = { id: "g1", type: "grammar_choice_wrong", timestamp: "2026-07-14T00:00:00.000Z", source: "grammar_training_runtime_v1", lessonId: "practice-grammar-training", taskId: "grammar-diagnostic-present-simple-third-person-singular", taskType: "grammar_choice", modality: "grammar", suggestedPracticeType: "grammar", knowledgePointIds: ["grammar-present-simple-third-person-singular"], result: { selected: "go", correct: "goes", isCorrect: false, outcome: "wrong" }, metadata: { purpose: "diagnostic", targetId: "grammar-present-simple-third-person-singular" } };
   const classified = evidenceContracts.classifyWeaknessEvidence(grammar);
   assert.equal(classified.recognized, true);
-  assert.equal(classified.canCreateAdaptiveWeakness, false);
+  assert.equal(classified.canCreateAdaptiveWeakness, true);
   resetLs();
   window.LearningState.recordLearningEvidenceEvent(grammar);
-  assert.equal(window.LearningState.getLearningState().weaknesses.some((w) => w.type === "grammar"), false);
-  const schedule = schedulerFactory.createAdaptiveReinforcementScheduler({ stateMachine, learningEvidenceContracts: evidenceContracts }).createSchedule({ weaknesses: [{ type: "grammar", source: "grammar_choice_wrong", relatedLessonId: "pre-a1-001", relatedChunkId: "grammar:x", taskId: "grammar-choice-1", knowledgePointIds: ["kp-grammar"], status: "active", modality: "grammar", practiceType: "grammar_choice" }], evidenceEvents: [grammar], resolutionHistory: [], now: "2026-07-14T00:01:00.000Z", timezoneOffsetMinutes: 0 });
-  assert.equal(schedule.items.length, 0);
+  const state = window.LearningState.getLearningState();
+  assert.equal(state.weaknesses.some((w) => w.type === "grammar"), true);
+  const schedule = schedulerFactory.createAdaptiveReinforcementScheduler({ stateMachine, learningEvidenceContracts: evidenceContracts }).createSchedule({ weaknesses: state.weaknesses, evidenceEvents: [grammar], resolutionHistory: [], now: "2026-07-14T00:01:00.000Z", timezoneOffsetMinutes: 0 });
+  assert.equal(schedule.items.some((item) => item.modality === "grammar"), true);
 });
 
 ["js/domain/practice/adaptive-reinforcement-scheduler.js", "js/domain/practice/reinforcement-reassessment-state-machine.js", "js/practice/practice-runtime-adapter.js"].forEach((file) => {
@@ -430,7 +432,7 @@ check("4 tabs and no new Engine/Flutter file mutation guard", () => {
   ["Vocabulary recall recognized only", () => assert.equal(evidenceContracts.getEvidencePolicyByTaskType("vocabulary_recall").weaknessType, "vocabulary")],
   ["Grammar word_order recognized", () => assert.equal(evidenceContracts.getEvidencePolicyByTaskType("word_order").weaknessType, "grammar")],
   ["Grammar sentence_structure recognized", () => assert.equal(evidenceContracts.getEvidencePolicyByTaskType("sentence_structure").weaknessType, "grammar")],
-  ["Grammar adaptive task list empty", () => assert.equal(evidenceContracts.getEvidencePolicyByWeaknessType("grammar").adaptiveTaskTypes.length, 0)],
+  ["Grammar adaptive task list is grammar_choice", () => assert.deepEqual(evidenceContracts.getEvidencePolicyByWeaknessType("grammar").adaptiveTaskTypes, ["grammar_choice"])],
   ["Expression not adaptive", () => assert.equal(evidenceContracts.getEvidencePolicyByWeaknessType("expression").reinforcementEnabled, false)],
   ["Pronunciation not adaptive", () => assert.equal(evidenceContracts.getEvidencePolicyByWeaknessType("pronunciation").reassessmentEnabled, false)],
   ["Malformed null event rejected", () => assert.equal(evidenceContracts.classifyWeaknessEvidence(null).valid, false)],
@@ -460,9 +462,9 @@ check("4 tabs and no new Engine/Flutter file mutation guard", () => {
     const result = window.AssessmentEngine.buildWeaknesses({ lessonId: "pre-a1-004", status: "failed", weakChunks: ["chunk_i_want"], evidenceContext: { taskType: "grammar_choice", modality: "grammar", scorable: true, evidenceSource: "grammar_task", knowledgePointIds: ["kp-g"] } });
     assert.equal(result.some((w) => w.type === "grammar"), false);
   }],
-  ["Registry has no grammar resources", () => assert.equal(registry.getResourcesByModality("grammar").length, 0)],
-  ["No grammar vertical slice file", () => assert.equal(fs.existsSync(path.join(root, "js/practice/grammar-practice-vertical-slice.js")), false)],
-  ["index has no grammar adaptive host", () => assert.equal(fs.readFileSync(path.join(root, "index.html"), "utf8").includes("adaptiveGrammarPracticeHost"), false)]
+  ["Registry has grammar resources", () => assert.equal(registry.getResourcesByModality("grammar").length, 3)],
+  ["Grammar vertical slice file exists", () => assert.equal(fs.existsSync(path.join(root, "js/practice/grammar-practice-vertical-slice.js")), true)],
+  ["index has grammar adaptive host", () => assert.equal(fs.readFileSync(path.join(root, "index.html"), "utf8").includes("adaptiveGrammarPracticeHost"), true)]
 ].forEach(([name, fn]) => check(name, fn));
 
 assert.ok(passed >= 64, `expected at least 64 checks, got ${passed}`);

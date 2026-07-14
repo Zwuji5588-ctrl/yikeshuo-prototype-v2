@@ -574,6 +574,38 @@
     return adapter.submitVocabularyAnswer(payload || {});
   }
 
+  function getAdaptiveGrammarOpportunity() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.inspectGrammarOpportunity !== "function") {
+      return { available: false, reason: "adaptive_grammar_unavailable" };
+    }
+    return adapter.inspectGrammarOpportunity();
+  }
+
+  function getAdaptiveGrammarViewModel() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getGrammarViewModel !== "function") {
+      return { visible: false, status: "unavailable" };
+    }
+    return adapter.getGrammarViewModel();
+  }
+
+  function startAdaptiveGrammarPractice(options) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.startGrammarPractice !== "function") {
+      return { started: false, reason: "adaptive_grammar_unavailable" };
+    }
+    return adapter.startGrammarPractice(options || {});
+  }
+
+  function submitAdaptiveGrammarAnswer(payload) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.submitGrammarAnswer !== "function") {
+      return { submitted: false, reason: "adaptive_grammar_unavailable" };
+    }
+    return adapter.submitGrammarAnswer(payload || {});
+  }
+
   var api = {
     getPracticeRuntimeWiringState: getPracticeRuntimeWiringState,
     getRuntimePracticeData: getRuntimePracticeData,
@@ -600,6 +632,10 @@
     getAdaptiveVocabularyViewModel: getAdaptiveVocabularyViewModel,
     startAdaptiveVocabularyPractice: startAdaptiveVocabularyPractice,
     submitAdaptiveVocabularyAnswer: submitAdaptiveVocabularyAnswer,
+    getAdaptiveGrammarOpportunity: getAdaptiveGrammarOpportunity,
+    getAdaptiveGrammarViewModel: getAdaptiveGrammarViewModel,
+    startAdaptiveGrammarPractice: startAdaptiveGrammarPractice,
+    submitAdaptiveGrammarAnswer: submitAdaptiveGrammarAnswer,
     validatePracticeRuntimeWiring: validatePracticeRuntimeWiring,
     resetPracticeRuntimeWiring: resetPracticeRuntimeWiring
   };

@@ -254,7 +254,7 @@
       var resources = asArray(resourceResolution.resources).filter(function (resource) {
         if (!resource || resource.purpose !== purpose) return false;
         if (purpose === "reassessment" && resource.reassessmentEligible !== true) return false;
-        if (resource.modality === "vocabulary" && candidate.targetId !== resource.targetId) return false;
+      if (resource.targetId && candidate.targetId !== resource.targetId) return false;
         return true;
       });
       if (!resources.length) {

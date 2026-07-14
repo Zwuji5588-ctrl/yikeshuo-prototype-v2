@@ -39,6 +39,7 @@ const practiceRuntimeWiring = await req("js/practice/practice-runtime-wiring.js"
 
 const listeningResources = registry.getResourcesByModality("listening");
 const vocabularyResources = registry.getResourcesByModality("vocabulary");
+const grammarResources = registry.getResourcesByModality("grammar");
 const vocabCandidate = {
   sourceType: "weak_chunk",
   sourceId: "vocabulary:lesson=pre-a1-001:task=vocabulary-choice-hello-meaning:target=seed-vocab-001",
@@ -74,9 +75,9 @@ function makeRawWrong(id = "raw-vocab-wrong-1") {
   };
 }
 
-check("Modality Contracts only support listening/vocabulary", () => {
-  assert.deepEqual(contracts.getSupportedPracticeModalities(), ["listening", "vocabulary"]);
-  assert.equal(contracts.getPracticeModalityContract("grammar"), null);
+check("Modality Contracts support listening/vocabulary/grammar", () => {
+  assert.deepEqual(contracts.getSupportedPracticeModalities(), ["grammar", "listening", "vocabulary"]);
+  assert.equal(contracts.getPracticeModalityContract("grammar").practiceType, "grammar_choice");
 });
 
 check("contracts are returned as immutable copies", () => {
@@ -85,9 +86,10 @@ check("contracts are returned as immutable copies", () => {
   assert.equal(contracts.getPracticeModalityContract("vocabulary").practiceType, "vocabulary_choice");
 });
 
-check("Registry loads listening and vocabulary resources", () => {
+check("Registry loads listening, vocabulary, and grammar resources", () => {
   assert.equal(listeningResources.length, 3);
   assert.equal(vocabularyResources.length, 3);
+  assert.equal(grammarResources.length, 3);
 });
 
 check("vocabulary resources are 1 reinforcement and 2 reassessment", () => {
@@ -380,8 +382,8 @@ check("Vocabulary reinforcement is not reassessmentEligible", () => {
   assert.equal(vocabularyResources.find((r) => r.purpose === "reinforcement").reassessmentEligible, false);
 });
 
-check("Registry rejects unsupported modality", () => {
-  assert.equal(registry.getResourcesByModality("grammar").length, 0);
+check("Registry still rejects unsupported modalities", () => {
+  assert.equal(registry.getResourcesByModality("speaking").length, 0);
 });
 
 check("Registry resource IDs are globally unique", () => {

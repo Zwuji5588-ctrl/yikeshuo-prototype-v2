@@ -39,6 +39,15 @@
       wrongEvidenceType: "vocabulary_choice_wrong",
       suggestedPracticeType: "vocabulary",
       requiresPlayback: false
+    },
+    grammar: {
+      modality: "grammar",
+      practiceType: "grammar_choice",
+      weaknessType: "grammar",
+      correctEvidenceType: "grammar_choice_correct",
+      wrongEvidenceType: "grammar_choice_wrong",
+      suggestedPracticeType: "grammar",
+      requiresPlayback: false
     }
   });
 

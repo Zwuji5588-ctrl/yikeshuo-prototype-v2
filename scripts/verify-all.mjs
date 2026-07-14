@@ -52,6 +52,7 @@ const SCRIPTS = [
   "scripts/verify-adaptive-reinforcement-scheduler.mjs",
   "scripts/verify-expand-adaptive-practice-modalities.mjs",
   "scripts/verify-learning-evidence-contract-calibration-lite.mjs",
+  "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs",
   "scripts/verify-mock-capability-boundary.mjs",
   "scripts/verify-flutter-ready-model-extraction.mjs",
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",

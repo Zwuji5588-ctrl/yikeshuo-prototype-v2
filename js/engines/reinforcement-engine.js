@@ -404,6 +404,30 @@
         }));
         continue;
       }
+      if (matchingWeakness && matchingWeakness.type === "grammar" && matchingWeakness.targetId) {
+        candidates.push(createCandidate({
+          sourceType: "weak_chunk",
+          sourceId: chunkId,
+          targetType: "grammar_pattern",
+          targetId: matchingWeakness.targetId,
+          weakChunkId: chunkId,
+          lessonId: matchingWeakness.relatedLessonId || null,
+          priority: 100,
+          reason: "weak_chunk",
+          suggestedSurface: "practice",
+          difficultyWeight: 0.7,
+          lastSeenAt: nowIso(),
+          dueAt: now.toISOString(),
+          knowledgePointIds: matchingWeakness.knowledgePointIds || (matchingWeakness.knowledgePointId ? [matchingWeakness.knowledgePointId] : []),
+          metadata: {
+            weaknessType: "grammar",
+            taskId: matchingWeakness.taskId || null,
+            modality: "grammar",
+            practiceType: "grammar_choice"
+          }
+        }));
+        continue;
+      }
       var lessonId = CHUNK_LESSON_MAP[chunkId] || null;
       candidates.push(createCandidate({
         sourceType: "weak_chunk",

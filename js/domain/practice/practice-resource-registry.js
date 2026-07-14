@@ -3,8 +3,8 @@
 
   var PRACTICE_RESOURCE_SCHEMA_VERSION = 1;
   var PRACTICE_RESOURCE_REGISTRY_VERSION = "practice-resource-registry-v1";
-  var ALLOWED_MODALITIES = Object.freeze(["listening", "vocabulary"]);
-  var ALLOWED_PRACTICE_TYPES = Object.freeze(["listen_choice", "vocabulary_choice"]);
+  var ALLOWED_MODALITIES = Object.freeze(["listening", "vocabulary", "grammar"]);
+  var ALLOWED_PRACTICE_TYPES = Object.freeze(["listen_choice", "vocabulary_choice", "grammar_choice"]);
   var ALLOWED_PURPOSES = Object.freeze(["reinforcement", "reassessment"]);
   var ALLOWED_STATUSES = Object.freeze(["active", "disabled"]);
 
@@ -87,6 +87,37 @@
       throw PracticeResourceRegistryInitializationError(
         "practice_resource_seed_missing",
         "Vocabulary practice resource module could not be loaded",
+        { cause: error && error.message ? error.message : String(error) }
+      );
+    }
+  }
+
+  function loadGrammarResources(root) {
+    if (root && root.GrammarPracticeResources) {
+      if (!Array.isArray(root.GrammarPracticeResources.GRAMMAR_PRACTICE_RESOURCES)) {
+        throw PracticeResourceRegistryInitializationError(
+          "practice_resource_seed_invalid_type",
+          "Grammar practice resources must be an array"
+        );
+      }
+      return root.GrammarPracticeResources.GRAMMAR_PRACTICE_RESOURCES;
+    }
+    if (typeof require !== "function") return [];
+    try {
+      var mod = require("./grammar-practice-resources.js");
+      if (!mod || !("GRAMMAR_PRACTICE_RESOURCES" in mod)) return [];
+      if (!Array.isArray(mod.GRAMMAR_PRACTICE_RESOURCES)) {
+        throw PracticeResourceRegistryInitializationError(
+          "practice_resource_seed_invalid_type",
+          "Grammar practice resources must be an array"
+        );
+      }
+      return mod.GRAMMAR_PRACTICE_RESOURCES;
+    } catch (error) {
+      if (error && error.name === "PracticeResourceRegistryInitializationError") throw error;
+      throw PracticeResourceRegistryInitializationError(
+        "practice_resource_seed_missing",
+        "Grammar practice resource module could not be loaded",
         { cause: error && error.message ? error.message : String(error) }
       );
     }
@@ -194,6 +225,10 @@
     if (resource.modality === "vocabulary") {
       if (typeof resource.targetId !== "string" || !resource.targetId) addError(errors, "targetId", "invalid", "vocabulary resource targetId is required");
       if (resource.targetKind !== "word") addError(errors, "targetKind", "invalid", "vocabulary targetKind must be word");
+    }
+    if (resource.modality === "grammar") {
+      if (typeof resource.targetId !== "string" || !resource.targetId) addError(errors, "targetId", "invalid", "grammar resource targetId is required");
+      if (resource.targetKind !== "grammar_point") addError(errors, "targetKind", "invalid", "grammar targetKind must be grammar_point");
     }
     if (!Array.isArray(resource.options) || resource.options.length < 2) addError(errors, "options", "too_few", "options must contain at least two values");
     if (Array.isArray(resource.options)) {
@@ -457,7 +492,7 @@
 
   var root = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : null);
   var modalityContracts = loadModalityContracts(root);
-  var resources = loadListeningResources(root).concat(loadVocabularyResources(root));
+  var resources = loadListeningResources(root).concat(loadVocabularyResources(root), loadGrammarResources(root));
   var domain = loadCourseContentDomain(root);
   var api = createPracticeResourceRegistry({ resources: resources, courseContentDomain: domain, modalityContracts: modalityContracts });
 

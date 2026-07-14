@@ -51,10 +51,12 @@ function throwsCode(fn, code) {
 
 const listeningPath = "js/domain/practice/listening-practice-resources.js";
 const vocabularyPath = "js/domain/practice/vocabulary-practice-resources.js";
+const grammarPath = "js/domain/practice/grammar-practice-resources.js";
 const contractsPath = "js/domain/practice/practice-modality-contracts.js";
 const registryPath = "js/domain/practice/practice-resource-registry.js";
 const listeningSrc = read(listeningPath);
 const vocabularySrc = read(vocabularyPath);
+const grammarSrc = read(grammarPath);
 const contractsSrc = read(contractsPath);
 const registrySrc = read(registryPath);
 const verifyAllSrc = read("scripts/verify-all.mjs");
@@ -91,6 +93,7 @@ try {
   vm.createContext(sandbox);
   vm.runInContext(listeningSrc, sandbox);
   vm.runInContext(vocabularySrc, sandbox);
+  vm.runInContext(grammarSrc, sandbox);
   vm.runInContext(contractsSrc, sandbox);
   vm.runInContext(registrySrc, sandbox);
   const nodeKeys = Object.keys(registry || {}).sort().join("|");
@@ -143,14 +146,14 @@ check(11, officialResources.every((resource) => !/disabled-control/.test(resourc
 check(12, testRegistry && testRegistry.getAllResources({ activeOnly: false }).some((resource) => resource.resourceId === disabledFixture.resourceId), "disabled fixture is injected only in test registry");
 check(13, testRegistry && !testRegistry.getAllResources().some((resource) => resource.resourceId === disabledFixture.resourceId), "disabled fixture excluded by default");
 check(14, testRegistry && testRegistry.getAllResources({ activeOnly: false }).some((resource) => resource.resourceId === disabledFixture.resourceId), "activeOnly=false can return injected disabled fixture");
-check(15, resources.length === 6 && resources.every((resource) => resource.status === "active"), "default Registry exposes listening and vocabulary formal resources");
+check(15, resources.length === 9 && resources.every((resource) => resource.status === "active"), "default Registry exposes listening, vocabulary, and grammar formal resources");
 check(16, new Set(resources.map((resource) => resource.resourceId)).size === resources.length, "all resourceId values are unique");
 check(17, registry && registry.validatePracticeResources(resources).valid, "all formal resources pass schema validation");
 check(18, resources.every((resource) => Array.isArray(resource.knowledgePointIds) && resource.knowledgePointIds.length > 0), "knowledgePointIds non-empty");
 check(19, resources.every((resource) => Array.isArray(resource.sourceLessonIds)), "sourceLessonIds arrays");
 check(20, resources.every((resource) => Array.isArray(resource.sourceTaskIds)), "sourceTaskIds arrays");
-check(21, resources.filter((resource) => resource.modality === "listening").length === 3 && resources.filter((resource) => resource.modality === "vocabulary").length === 3, "resources cover listening and vocabulary modalities");
-check(22, resources.filter((resource) => resource.practiceType === "listen_choice").length === 3 && resources.filter((resource) => resource.practiceType === "vocabulary_choice").length === 3, "resources cover listen_choice and vocabulary_choice");
+check(21, resources.filter((resource) => resource.modality === "listening").length === 3 && resources.filter((resource) => resource.modality === "vocabulary").length === 3 && resources.filter((resource) => resource.modality === "grammar").length === 3, "resources cover listening, vocabulary, and grammar modalities");
+check(22, resources.filter((resource) => resource.practiceType === "listen_choice").length === 3 && resources.filter((resource) => resource.practiceType === "vocabulary_choice").length === 3 && resources.filter((resource) => resource.practiceType === "grammar_choice").length === 3, "resources cover listen_choice, vocabulary_choice, and grammar_choice");
 check(23, resources.every((resource) => ["reinforcement", "reassessment"].includes(resource.purpose)), "purpose only reinforcement/reassessment");
 check(24, resources.every((resource) => Array.isArray(resource.options) && resource.options.length >= 2), "options at least two");
 check(25, resources.every((resource) => new Set(resource.options).size === resource.options.length), "options have no duplicates");
@@ -196,6 +199,7 @@ if (registry && reinforcementResource) {
 
 if (registry) {
   const allCopy = registry.getAllResources();
+  const originalFirstCorrect = allCopy[0]?.evidenceRule?.correct;
   check(45, Array.isArray(allCopy) && allCopy.length === activeResources.length, "getAllResources returns copies");
   if (allCopy[0]) {
     allCopy[0].options.push("pollution");
@@ -203,7 +207,7 @@ if (registry) {
   }
   const rereadAll = registry.getAllResources();
   check(46, !rereadAll[0]?.options.includes("pollution"), "getAllResources nested array deep copy");
-  check(47, rereadAll[0]?.evidenceRule.correct === "listen_choice_correct", "getAllResources nested object deep copy");
+  check(47, rereadAll[0]?.evidenceRule.correct === originalFirstCorrect, "getAllResources nested object deep copy");
 } else {
   check(45, false, "getAllResources returns copies");
   check(46, false, "getAllResources nested array deep copy");
@@ -212,8 +216,8 @@ if (registry) {
 
 check(48, byKp.length === 3 && byKp.every((resource) => resource.knowledgePointIds.includes(selectedKp)), "getResourcesByKnowledgePoint filters correctly");
 check(49, registry && registry.getResourcesByKnowledgePoint("kp-pre-a1-001-order-drink").length === 0, "knowledge point query does not return other knowledge point resources");
-check(50, registry && registry.getResourcesByModality("listening").length === 3 && registry.getResourcesByModality("vocabulary").length === 3, "getResourcesByModality filters correctly");
-check(51, registry && registry.getResourcesByPracticeType("listen_choice").length === 3 && registry.getResourcesByPracticeType("vocabulary_choice").length === 3, "getResourcesByPracticeType filters correctly");
+check(50, registry && registry.getResourcesByModality("listening").length === 3 && registry.getResourcesByModality("vocabulary").length === 3 && registry.getResourcesByModality("grammar").length === 3, "getResourcesByModality filters correctly");
+check(51, registry && registry.getResourcesByPracticeType("listen_choice").length === 3 && registry.getResourcesByPracticeType("vocabulary_choice").length === 3 && registry.getResourcesByPracticeType("grammar_choice").length === 3, "getResourcesByPracticeType filters correctly");
 check(52, reinforcement.every((resource) => resource.purpose === "reinforcement"), "getReinforcementResources only returns reinforcement");
 check(53, reassessment.every((resource) => resource.purpose === "reassessment"), "getReassessmentResources only returns reassessment");
 check(54, registry && reinforcementResource && registry.getResourcesByKnowledgePoint(selectedKp, { excludeResourceIds: [reinforcementResource.resourceId] }).every((resource) => resource.resourceId !== reinforcementResource.resourceId), "excludeResourceIds works");

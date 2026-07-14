@@ -795,15 +795,30 @@
             uniqPushString(lessonResult.weakChunks, chunkId);
             state.lessonResults[lessonId] = lessonResult;
           }
+          const labelByModality = {
+            listening: "听辨容易混淆",
+            vocabulary: "单词词义需要巩固",
+            grammar: "语法点需要巩固"
+          };
+          const recommendationByModality = {
+            listening: "listening_practice",
+            vocabulary: "vocabulary",
+            grammar: "grammar"
+          };
+          const errorTypeByModality = {
+            listening: "listen_choice_first_wrong",
+            vocabulary: "vocabulary_choice_wrong",
+            grammar: "grammar_choice_wrong"
+          };
           applyWeaknesses(state, [{
             type: identity.weaknessType,
             id: chunkId,
-            label: identity.modality === "listening" ? "听辨容易混淆" : "单词词义需要巩固",
+            label: labelByModality[identity.modality] || "练习项目需要巩固",
             severity: calibration.severity || "low",
-            source: identity.modality === "listening" ? "lesson_listen_choice_wrong" : "vocabulary_choice_wrong",
+            source: identity.modality === "listening" ? "lesson_listen_choice_wrong" : identity.practiceType + "_wrong",
             relatedLessonId: lessonId,
             relatedChunkId: chunkId,
-            recommendationType: identity.modality === "listening" ? "listening_practice" : "vocabulary",
+            recommendationType: recommendationByModality[identity.modality] || identity.modality,
             taskId,
             targetId: identity.targetId || null,
             targetText: newEvent.targetText || (newEvent.result && newEvent.result.targetText) || null,
@@ -811,7 +826,7 @@
             knowledgePointIds: kps,
             modality: identity.modality,
             practiceType: identity.practiceType,
-            errorType: identity.modality === "listening" ? "listen_choice_first_wrong" : "vocabulary_choice_wrong",
+            errorType: errorTypeByModality[identity.modality] || identity.practiceType + "_wrong",
             firstAttemptCorrect: false,
             attemptCount: calibration.evidenceCount || 1,
             evidenceCount: calibration.evidenceCount || 1,
@@ -901,15 +916,15 @@
 
   function weaknessMatchesGenericResolutionProof(weakness, proof) {
     if (!weakness || !proof) return false;
-    const modality = proof.modality || (proof.weaknessKey && String(proof.weaknessKey).startsWith("vocabulary:") ? "vocabulary" : "listening");
+    const modality = proof.modality || weakness.modality || weakness.type;
     const proofKps = new Set(normalizeProofKnowledgePointIds(proof));
     const weaknessKps = Array.isArray(weakness.knowledgePointIds)
       ? weakness.knowledgePointIds
       : (weakness.knowledgePointId ? [weakness.knowledgePointId] : []);
     const hasKpIntersection = weaknessKps.some((kp) => proofKps.has(kp));
-    if (modality === "vocabulary") {
-      return weakness.type === "vocabulary" &&
-        weakness.source === "vocabulary_choice_wrong" &&
+    if (modality === "vocabulary" || modality === "grammar") {
+      return weakness.type === modality &&
+        weakness.source === (modality === "vocabulary" ? "vocabulary_choice_wrong" : "grammar_choice_wrong") &&
         weakness.relatedLessonId === proof.lessonId &&
         weakness.relatedChunkId === proof.weaknessKey &&
         weakness.taskId === proof.taskId &&
@@ -1042,9 +1057,9 @@
 
   function resolveWeaknessAfterReassessment(proof) {
     if (!proof || typeof proof !== "object") return { resolved: false, reason: "invalid_resolution_proof" };
-    const modality = proof.modality || (String(proof.weaknessKey || "").startsWith("vocabulary:") ? "vocabulary" : "listening");
+    const modality = proof.modality || (String(proof.weaknessKey || "").startsWith("vocabulary:") ? "vocabulary" : (String(proof.weaknessKey || "").startsWith("grammar:") ? "grammar" : "listening"));
     if (modality === "listening") return resolveListeningWeaknessAfterReassessment(proof);
-    if (modality !== "vocabulary") return { resolved: false, reason: "unsupported_modality" };
+    if (modality !== "vocabulary" && modality !== "grammar") return { resolved: false, reason: "unsupported_modality" };
     const stateMachine = getReassessmentStateMachine();
     if (!stateMachine || typeof stateMachine.verifyWeaknessResolutionProof !== "function" || typeof stateMachine.projectWeaknessState !== "function") {
       return { resolved: false, reason: "state_machine_unavailable" };
@@ -1064,7 +1079,7 @@
     if (!activeWeakness) return { resolved: false, reason: "active_weakness_not_found" };
     const projected = stateMachine.projectWeaknessState({
       weakness: activeWeakness,
-      modality: "vocabulary",
+      modality,
       evidenceEvents: state.learningEvidenceEvents || [],
       resolutionHistory: state.weaknessResolutionHistory || []
     });
@@ -1086,7 +1101,7 @@
     const reinforcementResource = reinforcementEvent && reinforcementEvent.metadata ? registry.getResourceById(reinforcementEvent.metadata.resourceId) : null;
     const reassessmentResource = reassessmentEvent && reassessmentEvent.metadata ? registry.getResourceById(reassessmentEvent.metadata.resourceId) : null;
     const verification = stateMachine.verifyWeaknessResolutionProof({
-      modality: "vocabulary",
+      modality,
       weakness: activeWeakness,
       weaknessKey,
       lessonId: proof.lessonId,
@@ -1107,7 +1122,7 @@
     const history = {
       resolutionId,
       weaknessKey,
-      modality: "vocabulary",
+      modality,
       lessonId: proof.lessonId,
       taskId: proof.taskId,
       targetId: proof.targetId,
@@ -1125,6 +1140,10 @@
 
   function resolveVocabularyWeaknessAfterReassessment(proof) {
     return resolveWeaknessAfterReassessment(Object.assign({}, proof || {}, { modality: "vocabulary" }));
+  }
+
+  function resolveGrammarWeaknessAfterReassessment(proof) {
+    return resolveWeaknessAfterReassessment(Object.assign({}, proof || {}, { modality: "grammar" }));
   }
 
   function deriveEvidenceFromEvents(lessonId) {
@@ -1373,6 +1392,7 @@
     resolveWeaknessAfterReassessment,
     resolveListeningWeaknessAfterReassessment,
     resolveVocabularyWeaknessAfterReassessment,
+    resolveGrammarWeaknessAfterReassessment,
     getWeaknessResolutionHistory,
     deriveEvidenceFromEvents,
     getReviewIntervalMs,

@@ -243,8 +243,17 @@
       return getWeaknessKps(weakness).length > 0;
     }
 
+    function isActiveGrammarWeakness(weakness) {
+      if (!weakness || weakness.type !== "grammar" || weakness.source !== "grammar_choice_wrong") return false;
+      if (weakness.status && weakness.status !== "active") return false;
+      if (!isNonEmptyString(weakness.relatedLessonId) || !isNonEmptyString(weakness.taskId) || !isNonEmptyString(weakness.targetId)) return false;
+      var expectedKey = ["grammar", "lesson=" + encodeIdPart(weakness.relatedLessonId), "task=" + encodeIdPart(weakness.taskId), "target=" + encodeIdPart(weakness.targetId)].join(":");
+      if (getWeaknessKey(weakness) !== expectedKey) return false;
+      return getWeaknessKps(weakness).length > 0;
+    }
+
     function isActiveSupportedWeakness(weakness) {
-      return isActiveListeningWeakness(weakness) || isActiveVocabularyWeakness(weakness);
+      return isActiveListeningWeakness(weakness) || isActiveVocabularyWeakness(weakness) || isActiveGrammarWeakness(weakness);
     }
 
     function selectActiveListeningWeakness(learningStateSnapshot) {
@@ -281,7 +290,9 @@
     }
 
     function getWeaknessModality(weakness) {
-      return isActiveVocabularyWeakness(weakness) ? "vocabulary" : "listening";
+      if (isActiveVocabularyWeakness(weakness)) return "vocabulary";
+      if (isActiveGrammarWeakness(weakness)) return "grammar";
+      return "listening";
     }
 
     function findPurposeBackedKnowledgePoints(knowledgePointIds, purpose, modality) {
@@ -367,10 +378,10 @@
           if (isActiveListeningWeakness(weakness)) {
             return isListeningWrongCandidate(candidate) && candidate.lessonId === weakness.relatedLessonId;
           }
-          return isActiveVocabularyWeakness(weakness) &&
-            candidate.sourceType === "weak_chunk" &&
+          if (!isActiveVocabularyWeakness(weakness) && !isActiveGrammarWeakness(weakness)) return false;
+          return candidate.sourceType === "weak_chunk" &&
             candidate.weakChunkId === getWeaknessKey(weakness) &&
-            candidate.targetType === "word" &&
+            candidate.targetType === (isActiveVocabularyWeakness(weakness) ? "word" : "grammar_pattern") &&
             candidate.targetId === weakness.targetId;
         });
       });
@@ -410,6 +421,10 @@
         if (modality === "vocabulary" && typeof deps.learningState.resolveVocabularyWeaknessAfterReassessment === "function") {
           return deps.learningState.resolveVocabularyWeaknessAfterReassessment(proof);
         }
+        if (modality === "grammar" && typeof deps.learningState.resolveGrammarWeaknessAfterReassessment === "function") {
+          return deps.learningState.resolveGrammarWeaknessAfterReassessment(proof);
+        }
+        if (modality === "grammar") return { resolved: false, reason: "grammar_resolution_api_unavailable" };
         return deps.learningState.resolveListeningWeaknessAfterReassessment(proof);
       } catch (error) {
         return { resolved: false, reason: "weakness_resolution_failed", error: error && error.message || String(error) };
@@ -500,7 +515,7 @@
         return candidateItem &&
           candidateItem.sourceType === "weak_chunk" &&
           candidateItem.weakChunkId === getWeaknessKey(activeWeakness) &&
-          candidateItem.targetType === "word" &&
+          candidateItem.targetType === (modality === "vocabulary" ? "word" : "grammar_pattern") &&
           candidateItem.targetId === activeWeakness.targetId;
       }) || null;
       if (!candidate) return null;
@@ -586,11 +601,13 @@
         ? getActiveListeningWeaknesses(learningStateSnapshot)
         : modalityFilter === "vocabulary"
           ? getActiveSupportedWeaknesses(learningStateSnapshot).filter(isActiveVocabularyWeakness)
+          : modalityFilter === "grammar"
+            ? getActiveSupportedWeaknesses(learningStateSnapshot).filter(isActiveGrammarWeakness)
           : getActiveSupportedWeaknesses(learningStateSnapshot);
-      if (!activeWeaknesses.length) return setUnavailable(modalityFilter === "vocabulary" ? "no_active_vocabulary_weakness" : "no_active_listening_weakness");
+      if (!activeWeaknesses.length) return setUnavailable(modalityFilter === "vocabulary" ? "no_active_vocabulary_weakness" : (modalityFilter === "grammar" ? "no_active_grammar_weakness" : "no_active_listening_weakness"));
 
       var allEvents = getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses);
-      if (!hasMatchingSupportedCandidate(candidates, activeWeaknesses)) return setUnavailable(modalityFilter === "vocabulary" ? "no_vocabulary_wrong_candidate" : "no_listening_wrong_candidate");
+      if (!hasMatchingSupportedCandidate(candidates, activeWeaknesses)) return setUnavailable(modalityFilter === "vocabulary" ? "no_vocabulary_wrong_candidate" : (modalityFilter === "grammar" ? "no_grammar_wrong_candidate" : "no_listening_wrong_candidate"));
       var evidencePreflight = preflightEvidenceForWeaknesses(activeWeaknesses, allEvents);
       if (!evidencePreflight.valid) return setUnavailable(evidencePreflight.reason);
       var schedule = createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes);
@@ -602,7 +619,8 @@
         learningStateSnapshot = deps.learningState.getLearningState();
         activeWeaknesses = modalityFilter === "vocabulary"
           ? getActiveSupportedWeaknesses(learningStateSnapshot).filter(isActiveVocabularyWeakness)
-          : modalityFilter === "listening" ? getActiveListeningWeaknesses(learningStateSnapshot) : getActiveSupportedWeaknesses(learningStateSnapshot);
+          : modalityFilter === "grammar" ? getActiveSupportedWeaknesses(learningStateSnapshot).filter(isActiveGrammarWeakness)
+            : modalityFilter === "listening" ? getActiveListeningWeaknesses(learningStateSnapshot) : getActiveSupportedWeaknesses(learningStateSnapshot);
         if (!activeWeaknesses.length) return setUnavailable("weakness_resolved");
         allEvents = getAllEvidenceEvents(learningStateSnapshot, activeWeaknesses);
         schedule = createAdaptiveSchedule(learningStateSnapshot, activeWeaknesses, allEvents, now, timezoneOffsetMinutes);
@@ -660,6 +678,10 @@
       return inspectAdaptiveOpportunity("vocabulary");
     }
 
+    function inspectGrammarOpportunity() {
+      return inspectAdaptiveOpportunity("grammar");
+    }
+
     function buildEnrichedCandidate(opportunity) {
       var candidate = clone(opportunity.candidate);
       return {
@@ -687,7 +709,7 @@
         return { started: false, reason: "session_not_active", state: getRuntimeState() };
       }
       var contract = getContract(modality || "listening");
-      var opportunity = modality === "vocabulary" ? inspectVocabularyOpportunity() : inspectListeningOpportunity();
+      var opportunity = modality === "vocabulary" ? inspectVocabularyOpportunity() : (modality === "grammar" ? inspectGrammarOpportunity() : inspectListeningOpportunity());
       if (!opportunity.available) return { started: false, reason: opportunity.reason, state: getRuntimeState() };
 
       var purpose = opportunity.nextPurpose || "reinforcement";
@@ -737,7 +759,7 @@
       state.dailyUsage = clone(opportunity.dailyUsage || state.dailyUsage);
       state.resolutionResult = null;
       state.error = null;
-      return { started: true, reason: "started", state: getRuntimeState(), viewModel: modality === "vocabulary" ? getVocabularyViewModel() : getListeningViewModel() };
+      return { started: true, reason: "started", state: getRuntimeState(), viewModel: getAdaptiveViewModel(modality) };
     }
 
     function startListeningPractice(options) {
@@ -746,6 +768,10 @@
 
     function startVocabularyPractice(options) {
       return startAdaptivePractice("vocabulary", options);
+    }
+
+    function startGrammarPractice(options) {
+      return startAdaptivePractice("grammar", options);
     }
 
     function getCurrentTask() {
@@ -778,7 +804,8 @@
     function canSubmitCurrentAttempt() {
       var task = getCurrentTask();
       if (!task) return false;
-      if (task.modality === "vocabulary") return state.status === "awaiting_answer";
+      var contract = getContract(task.modality || "listening");
+      if (contract && contract.requiresPlayback === false) return state.status === "awaiting_answer";
       return state.status === "awaiting_answer" && state.playbackCount > state.attemptCount;
     }
 
@@ -869,6 +896,10 @@
       if (task && task.modality === "vocabulary" && typeof deps.learningState.resolveVocabularyWeaknessAfterReassessment === "function") {
         return deps.learningState.resolveVocabularyWeaknessAfterReassessment(proof);
       }
+      if (task && task.modality === "grammar" && typeof deps.learningState.resolveGrammarWeaknessAfterReassessment === "function") {
+        return deps.learningState.resolveGrammarWeaknessAfterReassessment(proof);
+      }
+      if (task && task.modality === "grammar") return { resolved: false, reason: "grammar_resolution_api_unavailable" };
       return deps.learningState.resolveListeningWeaknessAfterReassessment(proof);
     }
 
@@ -932,12 +963,12 @@
               evidenceEvent: clone(recorded),
               resolution: clone(resolution),
               state: getRuntimeState(),
-              viewModel: modality === "vocabulary" ? getVocabularyViewModel() : getListeningViewModel()
+              viewModel: getAdaptiveViewModel(modality)
             };
           }
         }
       } else {
-        state.status = evaluation.correct ? "completed" : "awaiting_retry";
+        state.status = evaluation.correct ? "completed" : ((task && getContract(task.modality || "listening").requiresPlayback === false) ? "awaiting_answer" : "awaiting_retry");
       }
 
       return {
@@ -947,7 +978,7 @@
         evidenceEvent: clone(recorded),
         resolution: clone(state.resolutionResult),
         state: getRuntimeState(),
-        viewModel: modality === "vocabulary" ? getVocabularyViewModel() : getListeningViewModel()
+        viewModel: getAdaptiveViewModel(modality)
       };
     }
 
@@ -957,6 +988,10 @@
 
     function submitVocabularyAnswer(payload) {
       return submitAdaptiveAnswer("vocabulary", payload);
+    }
+
+    function submitGrammarAnswer(payload) {
+      return submitAdaptiveAnswer("grammar", payload);
     }
 
     function getRuntimeState() {
@@ -1070,6 +1105,65 @@
       });
     }
 
+    function getGrammarFeedback() {
+      if (!state.lastEvaluation) return { type: null, message: "" };
+      if (state.currentPurpose === "reinforcement" && state.lastEvaluation.correct) {
+        return { type: "correct", message: "强化完成，接下来换一道题复测。" };
+      }
+      if (state.currentPurpose === "reassessment" && state.lastEvaluation.correct && state.flowState === "resolved") {
+        return { type: "correct", message: "复测通过，这个语法点已恢复。" };
+      }
+      if (state.currentPurpose === "reassessment") {
+        return { type: "wrong", message: "这次还没稳定，先重新强化一次。" };
+      }
+      return state.lastEvaluation.correct
+        ? { type: "correct", message: "选对了，这个语法点更稳了。" }
+        : { type: "wrong", message: "还没选稳，再看一遍这个语法点。" };
+    }
+
+    function getGrammarViewModel() {
+      var task = getCurrentTask();
+      var visible = state.status !== "idle" && state.status !== "unavailable" && state.status !== "error";
+      var isDeferred = state.status === "deferred";
+      var budgetDeferred = ["daily_total_budget_exhausted", "daily_reinforcement_budget_exhausted", "daily_reassessment_budget_exhausted", "daily_weakness_budget_exhausted"].indexOf(state.deferReason) !== -1;
+      return clone({
+        visible: visible,
+        status: state.status,
+        deferred: isDeferred,
+        flowState: state.flowState,
+        currentPurpose: state.currentPurpose,
+        nextPurpose: state.opportunity && state.opportunity.nextPurpose || null,
+        title: isDeferred ? (budgetDeferred ? "今日语法强化已完成" : "语法巩固中") :
+          state.currentPurpose === "reassessment" ? "语法复测" : "语法强化",
+        subtitle: isDeferred ? (budgetDeferred ? "今天已经练得够扎实了，明天继续。" : "这项练习需要留一点间隔，稍后再继续。") :
+          state.currentPurpose === "reassessment" ? "换一道题，确认这个语法点已经稳定。" : "根据刚才答错的语法点，再巩固一次。",
+        sessionId: state.session ? state.session.sessionId : null,
+        taskId: task ? task.taskId : null,
+        prompt: task ? task.prompt : "",
+        instruction: task ? task.instruction : "",
+        targetText: task ? task.targetText : "",
+        options: task ? clone(task.options || []) : [],
+        canPlay: false,
+        canSubmit: canSubmitCurrentAttempt(),
+        canRetry: state.status === "awaiting_retry",
+        playbackCount: state.playbackCount,
+        attemptCount: state.attemptCount,
+        feedback: getGrammarFeedback(),
+        completed: state.status === "completed",
+        nextEligibleAt: state.nextEligibleAt,
+        deferReason: state.deferReason,
+        dailyUsage: clone(state.dailyUsage),
+        nextActionLabel: state.flowState === "reassessment_ready" ? "开始复测" :
+          state.flowState === "reinforcement_required" && state.status === "completed" ? "重新强化" : ""
+      });
+    }
+
+    function getAdaptiveViewModel(modality) {
+      if (modality === "vocabulary") return getVocabularyViewModel();
+      if (modality === "grammar") return getGrammarViewModel();
+      return getListeningViewModel();
+    }
+
     function resetListeningPractice() {
       state = buildDefaultState();
       return getRuntimeState();
@@ -1080,14 +1174,18 @@
       createPracticeRuntimeAdapter: createPracticeRuntimeAdapter,
       inspectListeningOpportunity: inspectListeningOpportunity,
       inspectVocabularyOpportunity: inspectVocabularyOpportunity,
+      inspectGrammarOpportunity: inspectGrammarOpportunity,
       startListeningPractice: startListeningPractice,
       startVocabularyPractice: startVocabularyPractice,
+      startGrammarPractice: startGrammarPractice,
       getRuntimeState: getRuntimeState,
       getListeningViewModel: getListeningViewModel,
       getVocabularyViewModel: getVocabularyViewModel,
+      getGrammarViewModel: getGrammarViewModel,
       markPlaybackCompleted: markPlaybackCompleted,
       submitListeningAnswer: submitListeningAnswer,
       submitVocabularyAnswer: submitVocabularyAnswer,
+      submitGrammarAnswer: submitGrammarAnswer,
       resetListeningPractice: resetListeningPractice
     };
   }
