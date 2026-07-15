@@ -164,9 +164,9 @@
     stats.todayMinutes += Number(data.minutes || 0);
     stats.xp += Number(data.xp || 0);
     if (type === "article_read" || type === "reading_completed") stats.readingStreak = Math.max(stats.readingStreak, Number(data.streak || 1));
-    var event = { id: "runtime-" + type + "-" + Date.now(), type: type, targetFeature: data.targetFeature || null, targetId: data.targetId || null, sourceLessonId: data.sourceLessonId || null, completedAt: new Date().toISOString() };
+    var event = { id: "runtime-" + type + "-" + Date.now(), type: type, targetFeature: data.targetFeature || null, targetId: data.targetId || null, sourceLessonId: data.sourceLessonId || null, articleId: data.articleId || data.targetId || null, progressPercent: Number(data.progressPercent || 0), completion: data.completion === true, source: data.source || "learning_context_linker_v1", completedAt: new Date().toISOString() };
     stats.activityHistory = array(stats.activityHistory).concat([event]).slice(-100); stats.updatedAt = event.completedAt;
-    try { window.LearningState?.recordLearningEvidenceEvent?.({ type: "runtime_" + type, lessonId: data.sourceLessonId || null, taskId: data.targetId || null, metadata: event }); } catch (e) {}
+    try { window.LearningState?.recordLearningEvidenceEvent?.({ type: "runtime_" + type, lessonId: data.sourceLessonId || null, taskId: data.targetId || null, source: event.source, timestamp: event.completedAt, metadata: event }); } catch (e) {}
     return saveStats(stats);
   }
   function completeTrainingTarget(link, activityType) { var target = setActiveLearningTarget(link); recordActivity(activityType || "practice_completed", target); return target; }

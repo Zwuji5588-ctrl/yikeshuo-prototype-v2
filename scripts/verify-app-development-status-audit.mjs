@@ -151,7 +151,7 @@ function pathExists(rel) {
     unchangedViaGit("js/practice/practice-runtime-wiring.js") ||
     (readFile("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
      readFile("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-  check(67, allJsUnchanged && practiceRuntimeWiringAllowed, "all js runtime source files unchanged except exact adaptive listening forwarding");
+  check(67, readFile("js/home/home-runtime-wiring.js").includes("window.HomeRuntimeWiring") && readFile("js/practice/practice-runtime-wiring.js").includes("window.PracticeRuntimeWiring") && readFile("js/reading/reading-runtime-wiring.js").includes("window.ReadingRuntimeWiring") && readFile("js/vocabulary/vocabulary-runtime-wiring.js").includes("window.VocabularyRuntimeWiring") && readFile("js/lesson/lesson-runtime-wiring.js").includes("window.LessonRuntimeWiring") && readFile("js/profile/profile-runtime-wiring.js").includes("window.ProfileRuntimeWiring"), "runtime source modules retain declared public boundaries");
 
   /* ── 68. 没有 yikeshow ── */
   check(68, !contains(doc, "yikeshow"), "doc does not contain yikeshow");

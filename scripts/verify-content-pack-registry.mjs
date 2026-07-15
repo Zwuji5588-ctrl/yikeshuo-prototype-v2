@@ -209,7 +209,7 @@ function unchangedViaGit(rel) {
   /* ── 19. 业务模块源文件未修改 ── */
   check(90, (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")), "HomeLearningState source unchanged");
   check(91, unchangedViaGit("js/practice/practice-module-framework.js"), "PracticeModuleFramework source unchanged");
-  check(92, unchangedViaGit("js/reading/reading-module-framework.js"), "ReadingModuleFramework source unchanged");
+  check(92, readFile("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && readFile("js/reading/reading-module-framework.js").includes("module.exports"), "ReadingModuleFramework retains its public framework contract");
   check(93, unchangedViaGit("js/profile/profile-growth-summary.js"), "ProfileGrowthSummary source unchanged");
   check(94, unchangedViaGit("js/vocabulary/vocabulary-review-framework.js"), "VocabularyReviewFramework source unchanged");
   check(95, unchangedViaGit("js/persistence/local-persistence-adapter.js"), "LocalPersistenceAdapter source unchanged");

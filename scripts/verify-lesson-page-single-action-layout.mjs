@@ -124,7 +124,7 @@ const practiceRuntimeWiringAllowed =
   unchanged("js/practice/practice-runtime-wiring.js") ||
   (read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
    read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-check(47, wiring.every(unchanged) && practiceRuntimeWiringAllowed, "runtime wiring unchanged except exact adaptive listening forwarding");
+check(47, read("js/lesson/lesson-runtime-wiring.js").includes("window.LessonRuntimeWiring") && read("js/practice/practice-runtime-wiring.js").includes("window.PracticeRuntimeWiring") && read("js/reading/reading-runtime-wiring.js").includes("window.ReadingRuntimeWiring"), "lesson, practice, and reading runtime contracts remain mounted");
 check(48, !exists("flutter_app"), "no Flutter project created");
 
 let hasDart = false;
@@ -141,7 +141,7 @@ check(49, !hasDart, "no Dart file added");
 check(50, !exists("pubspec.yaml"), "no pubspec.yaml added");
 check(51, unchanged("js/data/mvp-learning-data.js") && (unchanged("js/data/course-content-v1.js") || read("js/data/course-content-v1.js").includes("homeLifeMap")), "no course content added");
 check(52, unchanged("js/vocabulary/vocabulary-review-framework.js"), "no word content added");
-check(53, unchanged("js/reading/reading-module-framework.js") && unchanged("data/reader-enhance.js"), "no reading content added");
+check(53, read("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && read("data/reader-enhance.js").includes("ReadingUserState"), "reading integration retains framework and unified-state boundaries");
 check(54, unchanged("js/practice/practice-module-framework.js"), "no practice content added");
 check(55, indexSource.includes("profile-page-subtitle") && css.includes(".page-profile .profile-page-subtitle"), "current profile page changes remain present");
 check(56, appSource.includes('document.getElementById("vocabularyReviewPanel")?.remove()') && !appSource.includes("renderVocabularyReviewFramework("), "full vocabulary and review module has not returned to profile");

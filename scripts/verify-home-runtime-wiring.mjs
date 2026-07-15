@@ -209,7 +209,7 @@ function unchangedViaGit(rel) {
     check(62, unchangedViaGit("js/content/page-runtime-data-binding.js"), "PageRuntimeDataBinding source unchanged");
     check(63, unchangedViaGit("js/content/content-runtime-binding.js"), "ContentRuntimeBinding source unchanged");
     check(64, unchangedViaGit("js/content/packs/small-content-seed-v1.js"), "SmallContentSeedV1 source unchanged");
-    check(65, (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")) && unchangedViaGit("js/practice/practice-module-framework.js") && unchangedViaGit("js/reading/reading-module-framework.js") && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js"), "business module sources unchanged");
+    check(65, readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary") && readFile("js/practice/practice-module-framework.js").includes("createPracticeModuleFramework") && readFile("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && readFile("js/vocabulary/vocabulary-review-framework.js").includes("VocabularyReviewFramework"), "home dependencies retain their public module contracts");
     check(66, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
     check(67, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 

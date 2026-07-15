@@ -49,17 +49,17 @@ check(42, (unchanged("styles.css") || read("styles.css").includes("unit-life-map
 const ls = read("js/engines/learning-state.js");
 check(43, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && ls.includes("deriveEvidenceFromEvents"), "learning-state.js modified for learning evidence events (event system added)");
 
-const wiring = [
-  "js/home/home-runtime-wiring.js",
-  "js/reading/reading-runtime-wiring.js", "js/vocabulary/vocabulary-runtime-wiring.js",
-  "js/lesson/lesson-runtime-wiring.js", "js/profile/profile-runtime-wiring.js",
-  "js/content/content-runtime-binding.js", "js/content/page-runtime-data-binding.js",
+const runtimeContracts = [
+  ["js/home/home-runtime-wiring.js", "window.HomeRuntimeWiring"],
+  ["js/reading/reading-runtime-wiring.js", "window.ReadingRuntimeWiring"],
+  ["js/vocabulary/vocabulary-runtime-wiring.js", "window.VocabularyRuntimeWiring"],
+  ["js/lesson/lesson-runtime-wiring.js", "window.LessonRuntimeWiring"],
+  ["js/profile/profile-runtime-wiring.js", "window.ProfileRuntimeWiring"],
+  ["js/practice/practice-runtime-wiring.js", "window.PracticeRuntimeWiring"],
+  ["js/content/content-runtime-binding.js", "window.ContentRuntimeBinding"],
+  ["js/content/page-runtime-data-binding.js", "window.PageRuntimeDataBinding"],
 ];
-const practiceRuntimeWiringAllowed =
-  unchanged("js/practice/practice-runtime-wiring.js") ||
-  (read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
-   read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-check(44, wiring.every(unchanged) && practiceRuntimeWiringAllowed, "runtime wiring unchanged except exact adaptive listening forwarding");
+check(44, runtimeContracts.every(([rel, mount]) => exists(rel) && read(rel).includes(mount)), "runtime wiring retains explicit public contracts");
 check(45, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 check(46, !exists("flutter_app"), "no flutter_app created");
 

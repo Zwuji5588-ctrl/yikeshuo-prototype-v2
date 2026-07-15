@@ -175,6 +175,27 @@
   /* ── 阅读统计 ── */
   function getReadingStats() {
     try {
+      var userStateApi = window.ReadingUserState;
+      var contentRegistry = window.ReadingContentRegistry;
+      if (userStateApi && contentRegistry && typeof userStateApi.getReadingStateProjection === "function") {
+        var projection = userStateApi.getReadingStateProjection({
+          state: userStateApi.loadReadingUserState(),
+          articles: contentRegistry.getAllReadingArticles(),
+          now: new Date().toISOString()
+        });
+        var unified = projection.summary || {};
+        return {
+          readingMinutes: safeNumber(unified.readingMinutes, 0),
+          articlesRead: safeNumber(unified.completedCount, 0),
+          wordsLookedUp: safeNumber(unified.todayNewWords, 0),
+          readingStreak: safeNumber(unified.todayReadingMinutes, 0) > 0 ? 1 : 0,
+          todayReadingMinutes: safeNumber(unified.todayReadingMinutes, 0),
+          todayNewWords: safeNumber(unified.todayNewWords, 0),
+          todayReadingProgressPercent: safeNumber(unified.todayProgressPercent, 0),
+          readingCompletedCount: safeNumber(unified.completedCount, 0),
+          readingProgressRecords: []
+        };
+      }
       var readingState = window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || {};
       var items = safeArray(readingState.items);
       var completedItems = items.filter(function (item) { return item && item.isCompleted; });

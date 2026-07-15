@@ -13,7 +13,7 @@
   var progressBar, progressFill, progressThumb;
   var dragging = false;
   var chapterNav = { prev: null, next: null, label: null };
-  var progressKey = "yks_reader_progress";
+  var lastActiveTick = 0;
   function getScrollTarget() { return readerContent || readerPage; }
   var touchStartX = 0, touchStartY = 0, touchActive = false;
 
@@ -146,8 +146,8 @@
         }
       }
       if (act === "vocab") {
-        if (typeof wordTrack === "function") {
-          wordTrack(text, "", "reading", false);
+        if (typeof window.recordReadingNewWord === "function") {
+          window.recordReadingNewWord({ word: text, translation: "" });
         }
       }
       sel?.removeAllRanges();
@@ -195,8 +195,14 @@
   }
 
   /* ── 5. 真实进度 → STORE + 继续阅读卡片 ── */
-  var progressKey = "yks_reader_progress";
   function getScrollTarget() { return readerContent || readerPage; }
+
+  function getCurrentArticleId() {
+    var title = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
+    var articles = window.ReadingContentRegistry?.getAllReadingArticles?.() || [];
+    var current = articles.find(function(article) { return article.title === title; });
+    return current?.id || "";
+  }
 
   function saveProgress() {
     var scrollTarget = getScrollTarget();
@@ -205,12 +211,34 @@
     var scrollTop = scrollTarget?.scrollTop || 0;
     var maxScroll = Math.max(1, pageHeight - clientHeight);
     var pct = Math.round(Math.min(100, (scrollTop / maxScroll) * 100));
-    var articleTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
-    var data = (typeof STORE !== "undefined") ? STORE.getJSON(progressKey, {}) : {};
-    data[articleTitle] = pct;
-    if (typeof STORE !== "undefined") STORE.setJSON(progressKey, data);
-    updateContinueReadingCard(articleTitle, pct);
+    var articleId = getCurrentArticleId();
+    var stateApi = window.ReadingUserState;
+    if (articleId && stateApi) {
+      var previous = stateApi.loadReadingUserState();
+      var wasCompleted = !!previous.articles?.[articleId]?.completedAt;
+      var timestamp = new Date().toISOString();
+      var next = stateApi.recordReadingProgress({ state: previous, articleId: articleId, progressPercent: pct, timestamp: timestamp });
+      stateApi.saveReadingUserState(next);
+      window.LearningContextLinker?.recordActivity?.("reading_progress", { targetId: articleId, progressPercent: pct, source: "reader_runtime_v1" });
+      if (pct >= 95 && !wasCompleted) window.LearningContextLinker?.recordActivity?.("reading_completed", { targetId: articleId, progressPercent: 100, completion: true, source: "reader_runtime_v1" });
+    }
+    updateContinueReadingCard(document.querySelector(".page-reader .sub-nav strong")?.textContent || "", pct);
     if (typeof AppState !== "undefined") AppState.set("readingProgress", pct);
+  }
+
+  function recordActiveReadingTime() {
+    if (!readerPage?.classList.contains("active") || document.hidden) { lastActiveTick = 0; return; }
+    var articleId = getCurrentArticleId();
+    var now = Date.now();
+    if (!articleId) { lastActiveTick = now; return; }
+    if (lastActiveTick) {
+      var seconds = Math.floor((now - lastActiveTick) / 1000);
+      if (seconds > 0 && window.ReadingUserState) {
+        var api = window.ReadingUserState;
+        api.saveReadingUserState(api.recordReadingSeconds({ state: api.loadReadingUserState(), articleId: articleId, seconds: seconds, timestamp: new Date(now).toISOString() }));
+      }
+    }
+    lastActiveTick = now;
   }
 
   function updateContinueReadingCard(title, pct) {
@@ -225,9 +253,9 @@
   }
 
   function loadStoredProgress() {
-    var articleTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
-    var data = (typeof STORE !== "undefined") ? STORE.getJSON(progressKey, {}) : {};
-    var pct = data[articleTitle] || 22;
+    var articleId = getCurrentArticleId();
+    var state = window.ReadingUserState?.loadReadingUserState?.() || {};
+    var pct = Number(state.articles?.[articleId]?.progressPercent || 0);
     updateProgressBar(pct / 100);
     delay.delay(300).then(function() {
       var scrollTarget = getScrollTarget();
@@ -268,12 +296,15 @@
       }
       updateETA();
       scheduleSave();
+      recordActiveReadingTime();
     }, { passive: true });
 
     /* 章节切换时存旧进度 */
     chapterNav.prev?.addEventListener("click", scheduleSave);
     chapterNav.next?.addEventListener("click", scheduleSave);
     document.querySelector(".page-reader .back-button")?.addEventListener("click", scheduleSave);
+    document.addEventListener("visibilitychange", recordActiveReadingTime);
+    setInterval(recordActiveReadingTime, 15000);
   }
 
   /* 等待 app.js 加载完毕 */

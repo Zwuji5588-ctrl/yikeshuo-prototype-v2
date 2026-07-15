@@ -253,7 +253,7 @@
               <div class="cr-body">
                 <h2>A cup of coffee, please</h2>
                 <div class="cr-meta">
-                  <span class="cr-progress">读到 42%</span>
+                <span class="cr-progress">开始阅读</span>
                   <span class="cr-label" data-target="reader" role="button" tabindex="0">继续阅读</span>
                 </div>
               </div>
@@ -289,23 +289,26 @@
               <button class="rn-sub active" type="button" data-sub="literature">文学</button><button class="rn-sub" type="button" data-sub="travelogue">游记</button><button class="rn-sub" type="button" data-sub="encyclopedia">百科</button><button class="rn-sub" type="button" data-sub="biography">传记</button><button class="rn-sub" type="button" data-sub="business">商业</button><button class="rn-sub" type="button" data-sub="tech">科技</button>
             </template>
 
-            <section class="article-list" id="articleListContainer" aria-label="文章列表">
-              <!-- 文章卡片由 JS 动态渲染 -->
-            </section>
+            <div class="reading-list-area">
+              <section class="article-list" id="articleListContainer" aria-label="文章列表">
+                <!-- 文章卡片由 JS 动态渲染 -->
+              </section>
 
-            <section class="reading-empty" aria-label="阅读列表为空" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" />
-                <path d="M8 7h8" />
-              </svg>
-              <p>还没有阅读内容</p>
-              <span>当前分类暂无内容，试试其他分类。</span>
-              <div class="reading-empty-cards" aria-hidden="true">
-                <article class="empty-card"><span></span><span></span></article>
-                <article class="empty-card"><span></span><span></span></article>
-                <article class="empty-card"><span></span><span></span></article>
-              </div>
-            </section>
+              <section class="reading-empty" aria-label="阅读列表为空" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" />
+                  <path d="M8 7h8" />
+                </svg>
+                <p>还没有阅读内容</p>
+                <span>当前分类暂无内容，试试其他分类。</span>
+                <div class="reading-empty-cards" aria-hidden="true">
+                  <article class="empty-card"><span></span><span></span></article>
+                  <article class="empty-card"><span></span><span></span></article>
+                  <article class="empty-card"><span></span><span></span></article>
+                </div>
+              </section>
+              <div class="reading-list-spacer" aria-hidden="true"></div>
+            </div>
 
             <section class="reading-stats extended-section" aria-label="阅读数据">
               <article><strong id="readingStatProgress">0%</strong><span>今日进度</span></article>
@@ -317,8 +320,6 @@
               <div class="section-title">
                 <span>稍后阅读</span>
               </div>
-              <article><strong>At the airport</strong><span>A1 · 出行 · 5 分钟</span></article>
-              <article><strong>A small dinner</strong><span>A1 · 生活 · 4 分钟</span></article>
             </section>
           </section>
 
@@ -326,7 +327,7 @@
           <section class="page page-reader" data-page="reader" aria-label="阅读器">
             <!-- 底部进度条可拖拽 -->
             <div class="reader-progress" aria-hidden="true" id="readerProgressBar">
-              <span id="readerProgressFill" style="width:22%"><i id="readerProgressThumb"></i></span>
+              <span id="readerProgressFill" style="width:0%"><i id="readerProgressThumb"></i></span>
             </div>
 
             <header class="sub-nav reader-top-bar">
@@ -2937,7 +2938,7 @@
               <article class="fav-item" data-fav-cat="article">
                 <div class="fav-item-left">
                   <span class="fav-term">A cup of coffee, please</span>
-                  <span class="fav-meta">A1 · 日常 · 读到 42%</span>
+                  <span class="fav-meta">A1 · 日常</span>
                 </div>
                 <span class="fav-cat-tag">文章</span>
               </article>
@@ -3619,6 +3620,8 @@
     <script src="./js/practice/practice-module-framework.js?v=1"></script>
     <!-- Reading Module Framework v1 -->
     <script src="./js/reading/reading-module-framework.js?v=1"></script>
+    <script src="./js/reading/reading-content-registry.js?v=1"></script>
+    <script src="./js/reading/reading-user-state.js?v=1"></script>
     <!-- Profile Growth Summary v1 -->
     <script src="./js/profile/profile-growth-summary.js?v=1"></script>
     <!-- Vocabulary & Review Framework v1 -->

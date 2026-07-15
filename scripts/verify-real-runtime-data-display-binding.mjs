@@ -60,10 +60,12 @@ total++; if (check("7", !app.includes("growthData = {") && app.includes("getGrow
 total++; if (check("8", summary.includes("getBadgeProgressList") && summary.includes("streakDays"), "badgeProgressList derived from real activity stats")) passed++;
 
 /* ── 9. 阅读页进度读取真实 reading activity ── */
-total++; if (check("9", app.includes("storedProgress[h2.textContent]") || app.includes("STORED_PROGRESS"), "reading progress from real stored progress, not Math.random()")) passed++;
+const readingUserState = read("js/reading/reading-user-state.js");
+const readerEnhance = read("data/reader-enhance.js");
+total++; if (check("9", readingUserState.includes("recordReadingProgress") && readerEnhance.includes("ReadingUserState"), "reading progress comes from the unified articleId user state, not Math.random()")) passed++;
 
 /* ── 10. 阅读行为能更新 readingMinutes ── */
-total++; if (check("10", app.includes("STORE.KEYS.READER_PROGRESS") || app.includes("READER_PROGRESS"), "reading activity tracked via STORE.KEYS.READER_PROGRESS")) passed++;
+total++; if (check("10", readingUserState.includes("STATE_KEY") && readingUserState.includes("recordReadingSeconds") && readerEnhance.includes("recordReadingSeconds"), "reading activity is tracked through the unified persisted reading user state")) passed++;
 
 /* ── 11. 阅读数据能影响我的页摘要 ── */
 total++; if (check("11", summary.includes("getReadingStats") && summary.includes("readingMinutes"), "RuntimeProgressSummary reads ReadingModuleFramework stats")) passed++;

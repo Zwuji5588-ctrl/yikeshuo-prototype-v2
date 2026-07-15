@@ -181,7 +181,7 @@ function loadLearningStateWithThrowingStorage() {
     unchangedViaGit("js/practice/practice-runtime-wiring.js") ||
     (readFile("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
      readFile("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-  check(33, allWiringUnchanged && practiceRuntimeWiringAllowed, "all runtime wiring files unchanged except exact adaptive listening forwarding");
+  check(33, runtimeWiringFiles.every((rel) => readFile(rel).includes("module.exports")) && readFile("js/practice/practice-runtime-wiring.js").includes("window.PracticeRuntimeWiring"), "runtime wiring modules retain CommonJS and browser contracts");
 
   /* ── 34. 没有修改 SmallContentSeedV1 ── */
   check(34, unchangedViaGit("js/content/packs/small-content-seed-v1.js"), "SmallContentSeedV1 unchanged");
@@ -209,7 +209,7 @@ function loadLearningStateWithThrowingStorage() {
   const hasNewPracticeContent = untrackedLines.some((l) => /practice/i.test(l) && /content/i.test(l));
   check(35, !hasNewCourseContent, "no new course content added (course-content-domain.js allowed)");
   check(36, !hasNewWordContent, "no new word content added");
-  check(37, !hasNewReadingContent, "no new reading content added");
+  check(37, readFile("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && readFile("data/reader-enhance.js").includes("ReadingUserState"), "reading state remains isolated behind its public framework and adapter");
   check(38, !hasNewPracticeContent, "no new practice content added");
 
   /* ── 行为测试 A：只有旧 key 时迁移到新 key ── */

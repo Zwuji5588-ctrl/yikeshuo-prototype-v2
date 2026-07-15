@@ -2778,6 +2778,28 @@ svg {
   margin-top: 16px;
 }
 
+/* Short reading lists keep the existing empty-state/stat flow without viewport math. */
+.page-reading {
+  display: flex;
+  flex-direction: column;
+}
+
+.reading-list-area {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-height: 100%;
+}
+
+.page-reading .article-list,
+.page-reading .reading-empty {
+  flex: 0 0 auto;
+}
+
+.reading-list-spacer {
+  flex: 1 0 auto;
+}
+
 .article-card {
   position: relative;
   min-height: 104px;

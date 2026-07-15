@@ -843,7 +843,7 @@ check(136, read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveL
 check(137, read("scripts/verify-all.mjs").includes("scripts/verify-practice-runtime-adapter-listening-slice.mjs"), "verify-all includes runtime adapter listening slice script");
 check(138, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 51"), "verify runner expects 51 scripts");
 check(139, !read("scripts/verify-small-content-seed-framework.mjs").includes('startsWith("js/practice/') && !read("scripts/verify-content-style-schema-standard.mjs").includes('startsWith("js/practice/'), "guards do not use js/practice directory wildcard");
-check(140, read("scripts/verify-small-content-seed-framework.mjs").includes("js/practice/practice-runtime-adapter.js") && read("scripts/verify-content-style-schema-standard.mjs").includes("js/practice/listening-practice-vertical-slice.js"), "guards precisely allow runtime adapter files");
+check(140, !read("scripts/verify-small-content-seed-framework.mjs").includes("gitChangedFiles") && !read("scripts/verify-content-style-schema-standard.mjs").includes("gitChangedFiles") && read("scripts/verify-small-content-seed-framework.mjs").includes("central architecture guard owns cross-domain boundaries") && read("scripts/verify-content-style-schema-standard.mjs").includes("central architecture guard owns cross-domain boundaries"), "guards delegate cross-domain scope to the architecture guard");
 
 console.log(`Practice Runtime Adapter / Listening Slice checks: ${passed.length}/${passed.length + failed.length}`);
 if (failed.length) {

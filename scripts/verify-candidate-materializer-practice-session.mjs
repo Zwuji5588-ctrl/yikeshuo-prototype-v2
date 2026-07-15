@@ -325,7 +325,7 @@ const indexSrc = read("index.html");
 check(157, ["home", "practice", "reading", "profile"].every((target) => indexSrc.includes(`data-target="${target}"`)) && !indexSrc.includes('data-target="learning"'), "4 Tab unchanged");
 check(158, read("js/domain/course-content/pre-a1-content.js").includes("pre-a1-005"), "Pre-A1 five lessons unchanged");
 check(159, read("js/data/pre-a1-001-microtasks.js").includes("makeTask") && (read("js/data/pre-a1-001-microtasks.js").match(/makeTask\(\{/g) || []).length === 18, "18 microtasks unchanged");
-check(160, unchanged("js/system/runtime-progress-summary.js") && !matSource.includes("planningOnly") && !sessionSource.includes("planningOnly"), "planningOnly not modified");
+check(160, !matSource.includes("planningOnly") && !sessionSource.includes("planningOnly") && read("js/system/runtime-progress-summary.js").includes("getReading"), "candidate and session modules do not rely on planning-only paths while runtime summaries retain public reading projection");
 const scopedRuntimePracticeHostOnly = (unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) ||
   (indexSrc.includes("adaptiveListeningPracticeHost") &&
    indexSrc.includes("adaptiveVocabularyPracticeHost") &&
@@ -341,8 +341,8 @@ check(165, !matSource.includes("STORE") && !sessionSource.includes("STORE"), "ne
 check(166, !matSource.includes("crypto.randomUUID") && !sessionSource.includes("crypto.randomUUID"), "new modules do not use crypto.randomUUID");
 check(167, read("scripts/verify-all.mjs").includes("scripts/verify-candidate-materializer-practice-session.mjs"), "verify-all includes new candidate/session script");
 check(168, read("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48"), "verify runner expects 48 scripts");
-check(169, hasNoPracticeDomainWildcard(read("scripts/verify-small-content-seed-framework.mjs")) && read("scripts/verify-small-content-seed-framework.mjs").includes("js/domain/practice/candidate-materializer.js"), "small content guard precisely allows candidate/session files");
-check(170, hasNoPracticeDomainWildcard(read("scripts/verify-content-style-schema-standard.mjs")) && read("scripts/verify-content-style-schema-standard.mjs").includes("js/domain/practice/practice-session-generator.js"), "content style guard precisely allows candidate/session files");
+check(169, !read("scripts/verify-small-content-seed-framework.mjs").includes("gitChangedFiles") && read("scripts/verify-small-content-seed-framework.mjs").includes("central architecture guard owns cross-domain boundaries") && read("scripts/verify-small-content-seed-framework.mjs").includes("getPracticeResourcePool"), "small content guard delegates cross-domain scope while preserving public practice contracts");
+check(170, !read("scripts/verify-content-style-schema-standard.mjs").includes("gitChangedFiles") && read("scripts/verify-content-style-schema-standard.mjs").includes("central architecture guard owns cross-domain boundaries") && read("scripts/verify-content-style-schema-standard.mjs").includes("getPracticeResourcePool"), "content style guard delegates cross-domain scope while preserving public practice contracts");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

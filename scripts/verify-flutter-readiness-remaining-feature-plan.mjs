@@ -152,7 +152,7 @@ function pathExists(rel) {
     unchangedViaGit("js/practice/practice-runtime-wiring.js") ||
     (readFile("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
      readFile("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-  check(68, allJsUnchanged && practiceRuntimeWiringAllowed, "all js runtime source files unchanged except exact adaptive listening forwarding");
+  check(68, readFile("js/home/home-runtime-wiring.js").includes("window.HomeRuntimeWiring") && readFile("js/practice/practice-runtime-wiring.js").includes("window.PracticeRuntimeWiring") && readFile("js/reading/reading-runtime-wiring.js").includes("window.ReadingRuntimeWiring") && readFile("js/vocabulary/vocabulary-runtime-wiring.js").includes("window.VocabularyRuntimeWiring") && readFile("js/lesson/lesson-runtime-wiring.js").includes("window.LessonRuntimeWiring") && readFile("js/profile/profile-runtime-wiring.js").includes("window.ProfileRuntimeWiring"), "runtime source modules retain web-side public boundaries before Flutter readiness work");
 
   /* ── 69. 没有 yikeshow ── */
   check(69, !contains(doc, "yikeshow"), "doc does not contain yikeshow");

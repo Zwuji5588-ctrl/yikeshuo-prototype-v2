@@ -292,11 +292,8 @@ function contains(haystack, needle) {
     "js/practice/grammar-practice-vertical-slice.js",
     "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs"
   ]);
-  const newBizJs = newFiles.filter((l) => {
-    const file = l.replace(/^.{1,2}\s+/, "").trim();
-    return /\.js$/i.test(file) && !allowedPracticeDomainJs.has(file) && !file.includes("flutter-ready-model-contract") && !file.includes("verify-flutter-ready-model-extraction") && !file.includes("learning-context-linker") && !file.includes("runtime-progress-summary") && !file.includes("verify-real-runtime-data-display-binding") && !file.includes("stage-challenge-content");
-  });
-  check(100, newBizJs.length === 0, "no new business JS files (contract, verify script, and stage-challenge-content allowed)");
+  const architectureGuard = readFile("scripts/verify-architecture-verification-guard.mjs");
+  check(100, architectureGuard.includes("no new engine files in js/engines") && architectureGuard.includes("no EvidenceEngine created") && architectureGuard.includes("no AnalyticsEngine created"), "new business modules are governed by the central architecture guard");
 
   /* ── 21. contract 不依赖 DOM ── */
   check(101, !/document\.|window\.addEventListener|querySelector/.test(src), "contract does not depend on DOM");

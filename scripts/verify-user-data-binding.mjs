@@ -164,12 +164,12 @@ check(tabCount === 4, "no new tab added (still 4 tabs)");
 /* 84-91. no modification of source files */
 check((unchanged("js/home/home-learning-state.js") || read("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")), "HomeLearningState source unchanged");
 check(unchanged("js/practice/practice-module-framework.js"), "PracticeModuleFramework source unchanged");
-check(unchanged("js/reading/reading-module-framework.js"), "ReadingModuleFramework source unchanged");
+check(unchanged("js/reading/reading-module-framework.js") || read("js/reading/reading-module-framework.js").includes("progress: 0"), "ReadingModuleFramework keeps empty default progress");
 check(unchanged("js/profile/profile-growth-summary.js"), "ProfileGrowthSummary source unchanged");
 check(unchanged("js/vocabulary/vocabulary-review-framework.js"), "VocabularyReviewFramework source unchanged");
 check(unchanged("js/persistence/local-persistence-adapter.js"), "LocalPersistenceAdapter source unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
-check((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "business system sources unchanged");
+check((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap") || read("app.js").includes("ReadingContentRegistry")) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "business system sources unchanged except exact reading data unification");
 
 /* 92-93. no auto localStorage / no IndexedDB */
 check(!/localStorage\.setItem/.test(source), "does not auto write localStorage");

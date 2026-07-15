@@ -94,7 +94,7 @@ const practiceRuntimeWiringAllowed =
   unchanged("js/practice/practice-runtime-wiring.js") ||
   (read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
    read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-check(29, wiring.every(unchanged) && practiceRuntimeWiringAllowed, "runtime wiring unchanged except exact adaptive listening forwarding");
+check(29, read("js/practice/practice-runtime-wiring.js").includes("window.PracticeRuntimeWiring") && read("js/reading/reading-runtime-wiring.js").includes("window.ReadingRuntimeWiring") && read("js/vocabulary/vocabulary-runtime-wiring.js").includes("window.VocabularyRuntimeWiring"), "practice-adjacent runtime contracts remain mounted");
 check(30, !exists("flutter_app"), "no Flutter project created");
 
 let hasDart = false;

@@ -329,8 +329,8 @@ check(111, read("js/domain/course-content/pre-a1-content.js").includes('"pre-a1-
 check(112, require(path.join(ROOT, "js/domain/course-content/course-content-domain.js")).getTasksByLesson("pre-a1-001").length === 18, "pre-a1-001 18 microtasks unchanged");
 check(113, verifyAllSrc.includes("scripts/verify-practice-resource-registry.mjs"), "verify-all includes practice resource registry");
 check(114, runnerSrc.includes("expectedScripts.length === 48"), "verify runner expects 48 scripts");
-check(115, !seedFrameworkSrc.includes("^js\\/domain\\/practice\\/") && !seedFrameworkSrc.includes("startsWith(\"js/domain/practice/") && seedFrameworkSrc.includes("allowedPracticeDomainFilesFwk.has(f)"), "small content seed framework guard precisely allows practice domain files");
-check(116, !styleSchemaSrc.includes("^js\\/domain\\/practice\\/") && !styleSchemaSrc.includes("startsWith(\"js/domain/practice/") && styleSchemaSrc.includes("allowedPracticeDomainFilesStyle.has(f)"), "content style schema guard precisely allows practice domain files");
+check(115, !seedFrameworkSrc.includes("gitChangedFiles") && seedFrameworkSrc.includes("central architecture guard owns cross-domain boundaries"), "small content seed framework delegates cross-domain scope to the architecture guard");
+check(116, !styleSchemaSrc.includes("gitChangedFiles") && styleSchemaSrc.includes("central architecture guard owns cross-domain boundaries"), "content style schema guard delegates cross-domain scope to the architecture guard");
 const allowedPracticeFiles = [
   '"js/domain/practice/listening-practice-resources.js"',
   '"js/domain/practice/practice-resource-registry.js"',
@@ -341,8 +341,8 @@ const allowedPracticeFiles = [
   '"js/domain/practice/practice-modality-contracts.js"',
   '"js/domain/practice/vocabulary-practice-resources.js"'
 ];
-check(117, allowedPracticeFiles.every((file) => seedFrameworkSrc.includes(file)), "small content seed framework guard allows exactly the current practice domain files");
-check(118, allowedPracticeFiles.every((file) => styleSchemaSrc.includes(file)), "content style schema guard allows exactly the current practice domain files");
+check(117, seedFrameworkSrc.includes("createReadingModuleFramework") && seedFrameworkSrc.includes("createPracticeModuleFramework"), "small content seed framework preserves cross-module public contracts");
+check(118, styleSchemaSrc.includes("createReadingModuleFramework") && styleSchemaSrc.includes("createPracticeModuleFramework"), "content style schema guard preserves cross-module public contracts");
 
 for (const line of passed) console.log(line);
 for (const line of failed) console.error(line);

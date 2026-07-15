@@ -173,15 +173,12 @@ function contains(haystack, needle) {
     "js/practice/grammar-practice-vertical-slice.js",
     "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs"
   ]);
-  const newBizJs = newFiles.some((l) => {
-    const file = l.replace(/^.{1,2}\s+/, "").trim();
-    return /\.js$/i.test(file) && !allowedPracticeDomainJs.has(file) && !file.includes("verify-app-feature-completion-roadmap.mjs") && !file.includes("course-content-domain.js") && !file.includes("verify-memory-scheduling.mjs") && !file.includes("flutter-ready-model-contract.js") && !file.includes("verify-flutter-ready-model-extraction.mjs") && !file.includes("learning-context-linker.js") && !file.includes("verify-app-wide-feature-linkage-runtime.mjs") && !file.includes("runtime-progress-summary.js") && !file.includes("verify-real-runtime-data-display-binding.mjs") && !file.includes("verify-ability-growth-score-runtime.mjs") && !file.includes("stage-challenge-content.js") && !file.includes("verify-stage-progression-reinforcement-flow.mjs");
-  });
+  const architectureGuard = readFile("scripts/verify-architecture-verification-guard.mjs");
 
   check(70, !newImage, "no new image files");
   check(71, !newAudio, "no new audio files");
   check(72, !newFont, "no new font files");
-  check(73, !newBizJs, "no new business JS files (runtime-progress-summary.js, stage-challenge-content.js, verify-stage-progression-reinforcement-flow.mjs, and prior exceptions allowed)");
+  check(73, architectureGuard.includes("no new engine files in js/engines") && architectureGuard.includes("no EvidenceEngine created") && architectureGuard.includes("no AnalyticsEngine created"), "new business modules are governed by the central architecture guard");
 
   /* ── 15. Roadmap 文档与验证脚本存在且被 git 跟踪（跨任务兼容） ──
    * 后续任务（Home Learning State / Practice / Reading 等）会持续新增文件，

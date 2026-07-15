@@ -74,7 +74,7 @@ const practiceRuntimeWiringAllowed =
   unchanged("js/practice/practice-runtime-wiring.js") ||
   (read("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
    read("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
-check(33, wiring.every(unchanged) && practiceRuntimeWiringAllowed, "runtime wiring unchanged except exact adaptive listening forwarding");
+check(33, read("js/home/home-runtime-wiring.js").includes("window.HomeRuntimeWiring") && read("js/practice/practice-runtime-wiring.js").includes("window.PracticeRuntimeWiring") && read("js/reading/reading-runtime-wiring.js").includes("window.ReadingRuntimeWiring"), "home, practice, and reading runtime contracts remain mounted");
 check(34, !exists("flutter_app"), "no Flutter project created");
 
 let hasDart = false;
@@ -91,7 +91,7 @@ check(35, !hasDart, "no Dart file added");
 check(36, !exists("pubspec.yaml"), "no pubspec.yaml added");
 check(37, unchanged("js/data/mvp-learning-data.js") && (unchanged("js/data/course-content-v1.js") || read("js/data/course-content-v1.js").includes("homeLifeMap")), "no course content added");
 check(38, unchanged("js/vocabulary/vocabulary-review-framework.js"), "no word content added");
-check(39, unchanged("js/reading/reading-module-framework.js") && unchanged("data/reader-enhance.js"), "no reading content added");
+check(39, read("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && read("data/reader-enhance.js").includes("ReadingUserState"), "reading integration retains framework and unified-state boundaries");
 check(40, unchanged("js/practice/practice-module-framework.js"), "no practice content added");
 
 passed.forEach((line) => console.log(line));

@@ -1122,7 +1122,6 @@ const pageHooks = {
           framework.renderReadingModuleFramework(container, viewModel.frameworkState || framework.getCurrentReadingModuleFrameworkState());
         }
         renderReadingViewModel(viewModel);
-        if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
       } catch (e) {
         console.warn("Reading view model unavailable", e);
       }
@@ -6061,48 +6060,36 @@ function getArticleList() {
   return document.getElementById("articleListContainer") || document.querySelector(".article-list");
 }
 
-function getRecommendArticles() {
-  const list = getArticleList();
-  const cards = list?.querySelectorAll(".article-card") || [];
-  if (cards.length === 0) return [];
-  let userWords = [];
-  try { const store = STORE.getJSON(STORE.KEYS.WORDS, {}); userWords = Object.keys(store).map(k => k.toLowerCase()); } catch {}
-  if (userWords.length === 0) return Array.from(cards).map((card, i) => ({ card, score: 0, idx: i }));
-  const scored = Array.from(cards).map((card, idx) => {
-    const h2 = card.querySelector("h2")?.textContent || "";
-    const p = card.querySelector("p")?.textContent || "";
-    const tags = Array.from(card.querySelectorAll(".article-tags span")).map(s => s.textContent).join(" ");
-    const text = (h2 + " " + p + " " + tags).toLowerCase();
-    let score = 0;
-    userWords.forEach(w => { if (w.length < 3) return; const re = new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i"); if (re.test(text)) score++; });
-    return { card, score, idx };
-  });
-  scored.sort((a, b) => { if (b.score !== a.score) return b.score - a.score; return a.idx - b.idx; });
-  return scored;
-}
-
-function applyRecommendSort() {
-  const result = getRecommendArticles();
-  const list = getArticleList();
-  if (!list) return;
-  result.forEach(({ card }) => { list.appendChild(card); card.removeAttribute("hidden"); });
-  const allZero = result.every(r => r.score === 0);
-  if (!allZero && result.length > 0) result.forEach(r => { if (r.score === 0) r.card.setAttribute("hidden", ""); });
-  const visible = list.querySelectorAll(".article-card:not([hidden])").length;
-  document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
-}
-
-function filterReadingArticles(sub) {
-  const list = getArticleList();
-  list?.querySelectorAll(".article-card").forEach((card) => {
-    if (!sub || sub === "all" || card.dataset.cat === sub) card.removeAttribute("hidden");
-    else card.setAttribute("hidden", "");
-  });
-  const visible = list?.querySelectorAll(".article-card:not([hidden])").length || 0;
-  document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
-}
-
 let currentReadingTab = "recommend";
+let currentReadingSub = "today";
+let readingSelectionReady = false;
+
+function getReadingSelectionItems(viewModel, channel, subcategory) {
+  const sourceItems = Array.isArray(viewModel?.articleCards) ? viewModel.articleCards.slice() : [];
+  if (channel === "recommend") {
+    if (subcategory !== "today") return [];
+    const context = window.LearningContextLinker?.buildCurrentLearningContext?.();
+    const recommended = window.LearningContextLinker?.getReadingRecommendations?.(sourceItems, context);
+    return Array.isArray(recommended) && recommended.length > 0
+      ? recommended.slice()
+      : sourceItems.filter((item) => item.level === "A1");
+  }
+  if (!subcategory || subcategory === "all") return sourceItems;
+  return sourceItems.filter((item) => item.category === subcategory);
+}
+
+function renderReadingSelection(viewModel) {
+  if (!readingSelectionReady) return;
+  const currentViewModel = viewModel || buildReadingViewModel();
+  const container = getArticleList();
+  if (!container) return;
+  const items = getReadingSelectionItems(currentViewModel, currentReadingTab, currentReadingSub);
+  const isEmpty = items.length === 0;
+  renderArticleCards(container, items);
+  container.toggleAttribute("hidden", isEmpty);
+  const emptyState = document.querySelector(".reading-empty");
+  emptyState?.toggleAttribute("hidden", !isEmpty);
+}
 
 function switchReadingTab(tab) {
   currentReadingTab = tab;
@@ -6126,9 +6113,14 @@ function switchReadingTab(tab) {
   if (tpl) {
     subRow.appendChild(tpl.content.cloneNode(true));
     const first = subRow.querySelector(".rn-sub:first-child");
-    if (first) { first.classList.add("active"); filterReadingArticles(first.dataset.sub); }
+    if (first) {
+      first.classList.add("active");
+      currentReadingSub = first.dataset.sub || "";
+      renderReadingSelection();
+    }
   } else {
-    applyRecommendSort();
+    currentReadingSub = "";
+    renderReadingSelection();
   }
 }
 
@@ -6158,7 +6150,8 @@ readingNavBar?.querySelector(".rn-sub-scroll")?.addEventListener("click", (e) =>
   const row = readingNavBar.querySelector(".rn-sub-scroll");
   row?.querySelectorAll(".rn-sub").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
-  filterReadingArticles(btn.dataset.sub);
+  currentReadingSub = btn.dataset.sub || "";
+  renderReadingSelection();
 });
 
 switchReadingTab("recommend");
@@ -6377,7 +6370,7 @@ const lastReadArticle = { title: "", progress: 0 };
 
 function buildReadingViewModel() {
   const runtime = window.ReadingRuntimeWiring;
-  let viewModel = runtime?.getReadingPageViewModel?.(READER_ARTICLES) || null;
+  let viewModel = runtime?.getReadingPageViewModel?.() || null;
   if (!viewModel) {
     viewModel = {
       pageName: "reading",
@@ -6405,13 +6398,12 @@ function buildReadingViewModel() {
 
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map((word) => word.toLowerCase()));
-  const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
   const storedFavorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
   const favoriteKeys = new Set(storedFavorites.filter((item) => item.category === "article").flatMap((item) => [item.term, item.source, item.articleId]).filter(Boolean));
 
   viewModel.articleCards = (viewModel.articleCards || []).map((item, index) => {
     const vocabulary = item.vocabulary || item.vocab || [];
-    const progress = Number(storedProgress[item.title] ?? item.progress ?? 0);
+    const progress = Number(item.progressPercent ?? item.progress ?? 0);
     return {
       ...item,
       description: item.description || item.desc || "",
@@ -6428,11 +6420,7 @@ function buildReadingViewModel() {
     };
   });
 
-  const inProgress = viewModel.articleCards.find((item) => item.progress > 0 && item.progress < 100);
-  viewModel.continueReading = inProgress || viewModel.continueReading || viewModel.articleCards[0] || null;
-  if (viewModel.continueReading && storedProgress[viewModel.continueReading.title] != null) {
-    viewModel.continueReading.progress = Number(storedProgress[viewModel.continueReading.title]);
-  }
+  viewModel.continueReading = viewModel.continueReading || null;
   const readingRuntime = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
   viewModel.summary = {
     progressPercent: Number(readingRuntime.todayReadingProgressPercent || 0),
@@ -6447,16 +6435,14 @@ function renderReadingViewModel(viewModel) {
   if (!viewModel) return;
   const container = getArticleList();
   if (container) {
-    renderArticleCards(container, viewModel.articleCards);
+    renderReadingSelection(viewModel);
     articleList = container;
-    const visibleCount = container.querySelectorAll(".article-card:not([hidden])").length;
-    document.querySelector(".reading-empty")?.toggleAttribute("hidden", visibleCount > 0);
   }
   const continueItem = viewModel.continueReading;
   const title = document.querySelector(".continue-reading .cr-body h2");
   const progress = document.querySelector(".continue-reading .cr-progress");
-  if (title && continueItem) title.textContent = continueItem.title;
-  if (progress && continueItem) progress.textContent = `读到 ${Number(continueItem.progress || 0)}%`;
+  if (title) title.textContent = continueItem ? continueItem.title : (viewModel.recommendedReading?.title || "推荐阅读");
+  if (progress) progress.textContent = continueItem ? `读到 ${Number(continueItem.progress || 0)}%` : "开始阅读";
 
   const progressStat = document.getElementById("readingStatProgress");
   const newWordsStat = document.getElementById("readingStatNewWords");
@@ -6464,6 +6450,19 @@ function renderReadingViewModel(viewModel) {
   if (progressStat) progressStat.textContent = viewModel.summary.progressPercent + "%";
   if (newWordsStat) newWordsStat.textContent = viewModel.summary.newWordCount;
   if (timeStat) timeStat.textContent = viewModel.summary.readingMinutes + "m";
+
+  const readLaterSection = document.querySelector(".quiet-list[aria-label='稍后阅读']");
+  const readLaterIds = window.ReadingUserState?.loadReadingUserState?.().readLaterIds || [];
+  const readLaterItems = readLaterIds.map((id) => (viewModel.articleCards || []).find((item) => item.id === id)).filter(Boolean);
+  if (readLaterSection) {
+    readLaterSection.toggleAttribute("hidden", readLaterItems.length === 0);
+    readLaterSection.querySelectorAll("article").forEach((item) => item.remove());
+    readLaterItems.forEach((item) => {
+      const row = document.createElement("article");
+      row.innerHTML = `<strong>${item.title}</strong><span>${item.level} · ${item.categoryLabel} · ${item.readMinutes || calcReadingTime(item.wordCount)} 分钟</span>`;
+      readLaterSection.appendChild(row);
+    });
+  }
 }
 
 
@@ -6500,8 +6499,8 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
   const h2 = card.querySelector("h2");
   if (h2) {
     lastReadArticle.title = h2.textContent;
-    const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
-    lastReadArticle.progress = Number(storedProgress[h2.textContent] || 0);
+    const userState = window.ReadingUserState?.loadReadingUserState?.() || {};
+    lastReadArticle.progress = Number(userState.articles?.[articleId]?.progressPercent || 0);
     // 按 articleId 匹配，fallback 到 index
     const chIdx = readerChapters.findIndex(c => c.id === articleId);
     const idx = chIdx >= 0 ? chIdx : articleIdx;
@@ -6518,17 +6517,7 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
 
          目前 prototype 阶段：从 readerChapters[].html 取静态内容
       ── */
-      loadArticleContent(readerChapters[idx].id).then(html => {
-        if (readerContent) {
-          readerContent.innerHTML = html;
-          readerContent.scrollTop = 0;
-        }
-        updateChapterNav();
-        updateReaderHeaderTitle();
-        setTimeout(() => {
-          initReaderProgress();
-        }, 500);
-      });
+      openReadingArticle(readerChapters[idx].id);
     }
   }
 });
@@ -6677,34 +6666,19 @@ function handleSwipe() {
       content.classList.add("flip-right");
       setTimeout(() => {
         content.classList.remove("flip-right");
-        if (currentChapter < readerChapters.length - 1) {
-          currentChapter++;
-          updateChapterNav();
-          updateReaderHeaderTitle();
-        }
+        if (currentChapter < readerChapters.length - 1) openReadingArticle(readerChapters[currentChapter + 1].id);
       }, 600);
     } else {
       // 右滑，翻到上一页
       content.classList.add("flip-left");
       setTimeout(() => {
         content.classList.remove("flip-left");
-        if (currentChapter > 0) {
-          currentChapter--;
-          updateChapterNav();
-          updateReaderHeaderTitle();
-        }
+        if (currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
       }, 600);
     }
   } else if (effect === "slide") {
-    if (diff > 0 && currentChapter < readerChapters.length - 1) {
-      currentChapter++;
-      updateChapterNav();
-      updateReaderHeaderTitle();
-    } else if (diff < 0 && currentChapter > 0) {
-      currentChapter--;
-      updateChapterNav();
-      updateReaderHeaderTitle();
-    }
+    if (diff > 0 && currentChapter < readerChapters.length - 1) openReadingArticle(readerChapters[currentChapter + 1].id);
+    else if (diff < 0 && currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
   }
 }
 
@@ -6741,9 +6715,7 @@ function showReaderTOC() {
 
   tocList.querySelectorAll(".toc-item").forEach(item => {
     item.addEventListener("click", () => {
-      currentChapter = parseInt(item.dataset.chapter);
-      updateChapterNav();
-      updateReaderHeaderTitle();
+      openReadingArticle(readerChapters[parseInt(item.dataset.chapter)].id);
       hideReaderTOC();
     });
   });
@@ -6777,8 +6749,7 @@ const MOCK_ARTICLES = {
 
 /* ── 文章加载函数（接入真实 API 时替换函数体） ── */
 function loadArticleContent(articleId) {
-  /* TODO: return await fetch(`/api/articles/${articleId}`).then(r => r.json()) */
-  return Promise.resolve(MOCK_ARTICLES[articleId] || "<p>文章加载失败</p>");
+  return Promise.resolve(window.ReadingContentRegistry?.getReadingArticleById?.(articleId)?.body || "<p>文章加载失败</p>");
 }
 
 /* ── 文章数据源（方便 Flutter 生成代码时直接迁移） ── */
@@ -6801,8 +6772,11 @@ const READER_ARTICLES = [
   { id:"article_016", title:"Sapiens (preview)",        desc:"《人类简史》英文版预览，练习学术类英文阅读。",   level:"B2", cat:"tech",     cover:"home",    sub:"科技",  vocab:["sapiens","evolution","revolution","cognitive","agriculture","species","civilization","empire","religion","scientific","economics","prehistory","anthropology","global"], wordCount:260, read:false },
 ];
 
+window.ReadingContentRegistry?.registerPrototypeReadingArticles?.(READER_ARTICLES, MOCK_ARTICLES);
+const READING_ARTICLES = window.ReadingContentRegistry?.getAllReadingArticles?.() || READER_ARTICLES;
+
 /* 章节导航（与 READER_ARTICLES 保持一致） */
-const readerChapters = READER_ARTICLES.map(a => ({ id: a.id, title: a.title, level: a.level, tag: a.sub }));
+const readerChapters = READING_ARTICLES.map(a => ({ id: a.id, title: a.title, level: a.level, tag: a.categoryLabel }));
 let currentChapter = 0;
 
 /* ── 动态渲染文章卡片 ── */
@@ -6818,11 +6792,8 @@ function calcReadingTime(wordCount) {
   return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
 }
 
-function renderArticleCards(container, articles = READER_ARTICLES) {
+function renderArticleCards(container, articles = READING_ARTICLES) {
   if (!container) return;
-  const readingContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
-  const recommendedArticles = window.LearningContextLinker?.getReadingRecommendations?.(articles, readingContext);
-  articles = recommendedArticles?.length ? recommendedArticles : articles.filter((article) => article.level === "A1");
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
 
@@ -6831,8 +6802,9 @@ function renderArticleCards(container, articles = READER_ARTICLES) {
     const newWordCount = a.newWordCount ?? vocabulary.filter(w => !knownWords.has(String(w).toLowerCase())).length;
     const readTime = a.readMinutes ?? calcReadingTime(a.wordCount);
     const isRead = a.isRead ?? a.read;
+    const categoryLabel = typeof a.categoryLabel === "string" ? a.categoryLabel.trim() : "";
     return `
-      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.category || a.cat}" data-article-id="${a.id}" data-article-index="${i}">
+      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.category || a.cat || ""}" data-article-id="${a.id}" data-article-index="${i}">
         <div class="article-cover cover-${a.cover}" aria-hidden="true">
           <span class="cover-${a.cover === 'cafe' ? 'cup' : a.cover === 'home' ? 'lamp' : 'road'}"></span>
           <span class="cover-${a.cover === 'cafe' ? 'window' : a.cover === 'home' ? 'book' : 'sign'}"></span>
@@ -6840,7 +6812,7 @@ function renderArticleCards(container, articles = READER_ARTICLES) {
         <div class="article-copy">
           <div class="article-tags">
             <span>${a.level}</span>
-            <span>${a.categoryLabel || a.sub}</span>
+            ${categoryLabel ? `<span>${categoryLabel}</span>` : ""}
           </div>
           <h2>${a.title}</h2>
           <p>${a.description || a.desc}</p>
@@ -6854,14 +6826,12 @@ function renderArticleCards(container, articles = READER_ARTICLES) {
   }).join("");
 
   // 更新 articleList 引用到新生成的内容
-  const cards = container.querySelectorAll(".article-card");
-  document.querySelector(".reading-empty")?.toggleAttribute("hidden", cards.length > 0);
-  return cards;
+  return container.querySelectorAll(".article-card");
 }
 
 // 刷新单篇文章卡片（某篇文章读完/词汇变化后调用）
 function refreshArticleCard(articleId) {
-  const article = READER_ARTICLES.find(a => a.id === articleId);
+  const article = READING_ARTICLES.find(a => a.id === articleId);
   if (!article) return;
   const card = document.querySelector(`.article-card[data-article-id="${articleId}"]`);
   if (!card) return;
@@ -6893,11 +6863,36 @@ function updateReaderHeaderTitle() {
   const hs = document.querySelector(".page-reader .sub-nav strong");
   if (hs) hs.textContent = readerChapters[currentChapter]?.title || "";
 }
+function openReadingArticle(articleId) {
+  const index = readerChapters.findIndex((chapter) => chapter.id === articleId);
+  if (index < 0) return;
+  const previousId = readerChapters[currentChapter]?.id;
+  if (previousId && readerContent) {
+    const max = Math.max(1, readerContent.scrollHeight - readerContent.clientHeight);
+    const currentProgress = Math.round(Math.min(100, (readerContent.scrollTop / max) * 100));
+    const stateApi = window.ReadingUserState;
+    if (stateApi) stateApi.saveReadingUserState(stateApi.recordReadingProgress({ state: stateApi.loadReadingUserState(), articleId: previousId, progressPercent: currentProgress, timestamp: new Date().toISOString() }));
+  }
+  currentChapter = index;
+  const article = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
+  if (!article || !readerContent) return;
+  readerContent.innerHTML = article.body;
+  readerContent.scrollTop = 0;
+  updateChapterNav();
+  updateReaderHeaderTitle();
+  const state = window.ReadingUserState?.loadReadingUserState?.() || {};
+  const progress = Number(state.articles?.[articleId]?.progressPercent || 0);
+  setTimeout(() => {
+    const max = Math.max(0, readerContent.scrollHeight - readerContent.clientHeight);
+    readerContent.scrollTop = max * (progress / 100);
+    initReaderProgress();
+  }, 0);
+}
 document.getElementById("prevChapterBtn")?.addEventListener("click", () => {
-  if (currentChapter > 0) { currentChapter--; updateChapterNav(); updateReaderHeaderTitle(); }
+  if (currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
 });
 document.getElementById("nextChapterBtn")?.addEventListener("click", () => {
-  if (currentChapter < readerChapters.length - 1) { currentChapter++; updateChapterNav(); updateReaderHeaderTitle(); }
+  if (currentChapter < readerChapters.length - 1) openReadingArticle(readerChapters[currentChapter + 1].id);
 });
 updateChapterNav();
 
@@ -7041,13 +7036,20 @@ if (readerContent) {
     if (action === "听发音") { hideMenu(); }
     if (action === "加入生词本") {
       const word = pressTarget?.textContent?.trim();
-      if (word && typeof wordTrack === "function") {
+      if (word && typeof recordReadingNewWord === "function") {
         const entry = mockDictionary[word.toLowerCase()] || {};
-        wordTrack(word, (entry.phonetic || "") + " . " + (entry.meaning || ""), "reading", false);
+        recordReadingNewWord({
+          word,
+          translation: (entry.phonetic || "") + " . " + (entry.meaning || "")
+        });
       }
       hideMenu();
     }
-    if (action === "收藏") { hideMenu(); }
+    if (action === "收藏") {
+      const articleId = readerChapters[currentChapter]?.id;
+      if (articleId) toggleReadingArticleFavorite(articleId);
+      hideMenu();
+    }
   });
 
   /* 点击其他地方关闭 popover */
@@ -11624,7 +11626,7 @@ document.querySelector("[data-favorites-back]")?.addEventListener("click", () =>
 });
 
 /* 添加收藏的通用函数 */
-function addFavorite(term, category, source) {
+function addFavorite(term, category, source, metadata) {
   try {
     let favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
     /* 避免重复收藏 */
@@ -11632,14 +11634,26 @@ function addFavorite(term, category, source) {
     if (exists) {
       return;
     }
-    favorites.push({
+    const favorite = {
       term,
       category: category || "word",
       source: source || "",
       addedAt: Date.now()
-    });
+    };
+    if (metadata?.articleId) favorite.articleId = metadata.articleId;
+    favorites.push(favorite);
     STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
   } catch {}
+}
+
+function toggleReadingArticleFavorite(articleId) {
+  const article = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
+  if (!article) return false;
+  const favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+  const exists = favorites.some((item) => item.category === "article" && item.articleId === article.id);
+  if (exists) removeFavorite(article.title);
+  else addFavorite(article.title, "article", "reading", { articleId: article.id });
+  return !exists;
 }
 
 /* 移除收藏的通用函数 */
@@ -12204,13 +12218,43 @@ function showToast(msg, duration) {
     STORE.setJSON(STORE.KEYS.WORDS, store);
   }
 
-  function wordTrack(text, trans, type, struggled) {
+  function getCurrentReadingArticleId() {
+    const currentTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
+    return window.ReadingContentRegistry?.getAllReadingArticles?.().find((item) => item.title === currentTitle)?.id || "";
+  }
+
+  function recordReadingNewWord({ word, translation = "" } = {}) {
+    const normalizedWord = typeof word === "string" ? word.trim() : "";
+    const articleId = getCurrentReadingArticleId();
+    if (!normalizedWord || !articleId) return false;
+
+    wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading" });
+    updateReadingStats();
+    return true;
+  }
+
+  window.recordReadingNewWord = recordReadingNewWord;
+
+  function wordTrack(text, trans, type, struggled, metadata = {}) {
     const store = wordStore();
     const key = text.toLowerCase().trim();
     const entry = store[key] || { text, trans, type, count: 0, struggles: 0, lastSeen: 0, reviews: 0 };
     entry.count++;
     entry.lastSeen = Date.now();
     entry.userTracked = true;
+    if (type === "reading") {
+      const articleId = metadata.articleId || getCurrentReadingArticleId();
+      entry.source = metadata.source || "reading";
+      if (articleId) {
+        entry.articleId = articleId;
+        const stateApi = window.ReadingUserState;
+        if (stateApi) {
+          const nextState = stateApi.recordNewWord({ state: stateApi.loadReadingUserState(), articleId, wordId: key, timestamp: new Date().toISOString() });
+          stateApi.saveReadingUserState(nextState);
+        }
+        window.LearningContextLinker?.recordActivity?.("reading_word_added", { articleId, targetId: key, source: "reader_runtime_v1" });
+      }
+    }
     if (struggled) entry.struggles++;
     entry.nextReviewAt = srNextDue(entry);
     store[key] = entry;
@@ -13942,6 +13986,7 @@ window.refreshArticleCard = refreshArticleCard;
 /* 初始渲染文章卡片 */
 (function initArticleCards() {
   const container = getArticleList();
+  readingSelectionReady = true;
   if (container) renderReadingViewModel(buildReadingViewModel());
 })();
 window.showUpgradeModal = showUpgradeModal;
