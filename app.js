@@ -9566,6 +9566,7 @@ function srReviewWord(text, knew, context = {}) {
 
   store[key] = w;
   STORE.setJSON(STORE.KEYS.WORDS, store);
+  window.LearningState?.syncLegacyWordMemory?.(store);
 }
 
 function recordWordPracticeResult(word, knew) {
@@ -12259,6 +12260,7 @@ function showToast(msg, duration) {
     entry.nextReviewAt = srNextDue(entry);
     store[key] = entry;
     wordSave(store);
+    window.LearningState?.syncLegacyWordMemory?.(store);
     /* 记录词汇量到成长记录 */
     GrowthRecord.recordScore('vocabulary', Object.keys(store).length);
     /* 同步更新连续天数 */
@@ -12286,6 +12288,7 @@ function showToast(msg, duration) {
       store[key].reviews++;
       store[key].lastSeen = Date.now();
       wordSave(store);
+      window.LearningState?.syncLegacyWordMemory?.(store);
     }
   }
   let themeIndex   = 0;
@@ -15496,6 +15499,13 @@ function completeFunRuntime(kind, overrideTarget) {
   // window.UserState?.addXp?.(10); // frozen: legacy XP write stopped
   return target;
 }
+
+/* Memory Scheduling Phase 1 is a shadow projection: existing WORDS remains
+   the UI source, while tracked snapshots are incrementally mirrored as
+   synthetic evidence for the future scheduler. */
+try {
+  window.LearningState?.syncLegacyWordMemory?.(STORE.getJSON(STORE.KEYS.WORDS, {}));
+} catch (e) {}
 
 document.addEventListener("click", function (event) {
   const entry = event.target.closest("[data-target]");

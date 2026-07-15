@@ -22,6 +22,8 @@
     weaknesses: [],
     weaknessResolutionHistory: [],
     learningEvidenceEvents: [],
+    memoryItems: {},
+    memoryProjection: { version: 1, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {} },
     lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
     // ── 阶段挑战持久化字段（只持久化不可推导的事实）──
@@ -134,6 +136,89 @@
     }
   }
 
+  function getMemoryDomainModule(globalName, requirePath) {
+    try {
+      if (typeof window !== "undefined" && window[globalName]) return window[globalName];
+      if (typeof require === "function") return require(requirePath);
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  function stableStringify(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
+    return "{" + Object.keys(value).sort().map(function (key) {
+      return JSON.stringify(key) + ":" + stableStringify(value[key]);
+    }).join(",") + "}";
+  }
+
+  function hashStableValue(value) {
+    var text = stableStringify(value);
+    var hash = 2166136261;
+    for (var index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function generateEvidenceEventId() {
+    try {
+      var cryptoApi = typeof globalThis !== "undefined" && globalThis.crypto;
+      if (cryptoApi && typeof cryptoApi.randomUUID === "function") return "evt:" + cryptoApi.randomUUID();
+    } catch (e) {}
+    var random = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0");
+    var time = Date.now().toString(16).padStart(12, "0");
+    return "evt:" + time.slice(0, 8) + "-" + time.slice(8) + "-4" + random.slice(0, 3) + "-a" + random.slice(3, 6) + "-" + random + random.slice(0, 4);
+  }
+
+  function normalizeEvidenceEventIds(state) {
+    var events = Array.isArray(state && state.learningEvidenceEvents) ? state.learningEvidenceEvents : [];
+    var occurrenceByHash = {};
+    var changed = false;
+    events.forEach(function (event) {
+      if (!event || typeof event !== "object") return;
+      if (typeof event.eventId === "string" && event.eventId) {
+        if (!event.id) {
+          event.id = event.eventId;
+          changed = true;
+        }
+        return;
+      }
+      var fingerprintSource = deepClone(event);
+      delete fingerprintSource.eventId;
+      delete fingerprintSource.id;
+      var fingerprint = hashStableValue(fingerprintSource);
+      var occurrenceIndex = occurrenceByHash[fingerprint] || 0;
+      occurrenceByHash[fingerprint] = occurrenceIndex + 1;
+      event.eventId = "legacy-evidence:" + fingerprint + ":" + occurrenceIndex;
+      if (!event.id) event.id = event.eventId;
+      changed = true;
+    });
+    return changed;
+  }
+
+  function projectMemoryState(state, now) {
+    var projector = getMemoryDomainModule("MemoryStateProjector", "../domain/memory/memory-state-projector.js");
+    if (!projector || typeof projector.projectMemoryState !== "function") return false;
+    try {
+      var projected = projector.projectMemoryState({
+        state: { memoryItems: state.memoryItems, memoryProjection: state.memoryProjection },
+        evidenceEvents: state.learningEvidenceEvents,
+        now: now || new Date().toISOString()
+      });
+      if (!projected || !projected.memoryItems || !projected.memoryProjection) return false;
+      var before = stableStringify({ memoryItems: state.memoryItems || {}, memoryProjection: state.memoryProjection || {} });
+      state.memoryItems = projected.memoryItems;
+      state.memoryProjection = projected.memoryProjection;
+      return before !== stableStringify({ memoryItems: state.memoryItems, memoryProjection: state.memoryProjection });
+    } catch (e) {
+      return false;
+    }
+  }
+
   function resolveEvidenceContext(event) {
     const domain = getCourseContentDomain();
     if (!domain || typeof domain.resolveEvidenceContext !== "function") return null;
@@ -159,6 +244,8 @@
       weaknesses: Array.isArray(src.weaknesses) ? deepClone(src.weaknesses) : [],
       weaknessResolutionHistory: Array.isArray(src.weaknessResolutionHistory) ? deepClone(src.weaknessResolutionHistory) : [],
       learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? deepClone(src.learningEvidenceEvents) : [],
+      memoryItems: src.memoryItems && typeof src.memoryItems === "object" ? deepClone(src.memoryItems) : {},
+      memoryProjection: src.memoryProjection && typeof src.memoryProjection === "object" ? deepClone(src.memoryProjection) : { version: 1, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {} },
       lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? deepClone(src.lessonSessionDrafts) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
       challengeAttempts: Array.isArray(src.challengeAttempts) ? deepClone(src.challengeAttempts) : [],
@@ -184,12 +271,16 @@
       // storage 是真相来源；清空内存兜底
       memoryState = null;
       const merged = mergeDefaults(stored);
-      if (localStorageAvailable() && !stored.currentCefrStage) {
+      var changed = normalizeEvidenceEventIds(merged);
+      changed = projectMemoryState(merged) || changed;
+      if (localStorageAvailable() && (!stored.currentCefrStage || changed)) {
         writeStorage(merged);
       }
       return merged;
     }
     if (!memoryState) memoryState = mergeDefaults({});
+    normalizeEvidenceEventIds(memoryState);
+    projectMemoryState(memoryState);
     // 返回副本，避免外部直接 mutate
     return deepClone(memoryState);
   }
@@ -727,8 +818,14 @@
     const state = getLearningState();
     const now = new Date().toISOString();
     const evidenceContext = resolveEvidenceContext(event) || {};
+    const eventId = typeof event.eventId === "string" && event.eventId
+      ? event.eventId
+      : typeof event.id === "string" && event.id
+        ? event.id
+        : generateEvidenceEventId();
     const newEvent = {
-      id: event.id || `evt-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      id: event.id || eventId,
+      eventId: eventId,
       type: event.type,
       timestamp: event.timestamp || now,
       source: event.source || "learning_state",
@@ -838,8 +935,37 @@
     } catch (e) {
       // Evidence contracts fail closed for weakness mutation; the event itself remains recorded.
     }
+    projectMemoryState(state, newEvent.timestamp);
     saveLearningState(state);
     return newEvent;
+  }
+
+  function syncLegacyWordMemory(words, options) {
+    var adapter = getMemoryDomainModule("MemoryLegacyWordMigration", "../domain/memory/memory-legacy-word-migration.js");
+    if (!adapter || typeof adapter.createLegacyWordEvidence !== "function") return { evidenceEvents: [], synced: false, reason: "memory_legacy_adapter_unavailable" };
+    var state = getLearningState();
+    try {
+      var sync = adapter.createLegacyWordEvidence({
+        words: words && typeof words === "object" ? words : {},
+        syncState: state.memoryProjection,
+        timestamp: options && options.timestamp || new Date().toISOString()
+      });
+      var emitted = Array.isArray(sync && sync.evidenceEvents) ? sync.evidenceEvents : [];
+      var known = new Set((state.learningEvidenceEvents || []).map(function (event) { return event && event.eventId; }));
+      emitted.forEach(function (event) {
+        if (!event || !event.eventId || known.has(event.eventId)) return;
+        state.learningEvidenceEvents.push(event);
+        known.add(event.eventId);
+      });
+      state.memoryProjection = state.memoryProjection && typeof state.memoryProjection === "object" ? state.memoryProjection : { version: 1, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {} };
+      state.memoryProjection.legacyWordFingerprints = sync && sync.syncState && sync.syncState.legacyWordFingerprints || {};
+      state.memoryProjection.legacyWordSnapshots = sync && sync.syncState && sync.syncState.legacyWordSnapshots || {};
+      projectMemoryState(state, options && options.timestamp);
+      saveLearningState(state);
+      return { evidenceEvents: emitted, synced: true, memoryItems: deepClone(state.memoryItems || {}) };
+    } catch (e) {
+      return { evidenceEvents: [], synced: false, reason: "memory_legacy_sync_failed" };
+    }
   }
 
   function getLearningEvidenceEvents() {
@@ -1386,6 +1512,7 @@
     saveLessonSessionDraft,
     clearLessonSessionDraft,
     recordLearningEvidenceEvent,
+    syncLegacyWordMemory,
     getLearningEvidenceEvents,
     getLearningEvidenceEventsByType,
     getLearningEvidenceEventsForLesson,
@@ -1407,4 +1534,5 @@
     getLastChallengeAttempt,
     getCurrentCefrStage
   };
+  if (typeof module !== "undefined" && module.exports) module.exports = window.LearningState;
 })();
