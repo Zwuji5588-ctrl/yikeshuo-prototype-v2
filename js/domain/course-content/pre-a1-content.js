@@ -157,6 +157,7 @@
         id: "pre-a1-001",
         lessonId: "pre-a1-001",
         stageId: "Pre-A1",
+        unitId: "pre-a1-daily-foundations",
         order: 1,
         title: "咖啡店 1：点一杯咖啡",
         scenarioId: "coffee-shop-order",
@@ -167,15 +168,40 @@
         goal: "能在咖啡店礼貌地点一杯咖啡",
         scene: { title: "在咖啡店点单", description: "你走进咖啡店，店员问你想喝什么。" }
       },
-      { id: "pre-a1-002", lessonId: "pre-a1-002", stageId: "Pre-A1", order: 2, title: "Nice to meet you.", scenarioId: "first-meeting", objectives: ["Greet someone politely."], knowledgePointIds: ["kp-pre-a1-002-nice-to-meet-you"], taskIds: [], metadataOnly: true },
-      { id: "pre-a1-003", lessonId: "pre-a1-003", stageId: "Pre-A1", order: 3, title: "I like coffee.", scenarioId: "preference", objectives: ["Say a simple preference."], knowledgePointIds: ["kp-pre-a1-003-like-coffee"], taskIds: [], metadataOnly: true },
-      { id: "pre-a1-004", lessonId: "pre-a1-004", stageId: "Pre-A1", order: 4, title: "I want coffee.", scenarioId: "want", objectives: ["Say a simple want."], knowledgePointIds: ["kp-pre-a1-004-want-coffee"], taskIds: [], metadataOnly: true },
-      { id: "pre-a1-005", lessonId: "pre-a1-005", stageId: "Pre-A1", order: 5, title: "Thank you.", scenarioId: "thanks", objectives: ["Thank someone politely."], knowledgePointIds: ["kp-pre-a1-005-thank-you"], taskIds: [], metadataOnly: true }
+      { id: "pre-a1-002", lessonId: "pre-a1-002", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 2, title: "Nice to meet you.", scenarioId: "first-meeting", objectives: ["Greet someone politely."], knowledgePointIds: ["kp-pre-a1-002-nice-to-meet-you"], taskIds: [], metadataOnly: true },
+      { id: "pre-a1-003", lessonId: "pre-a1-003", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 3, title: "I like coffee.", scenarioId: "preference", objectives: ["Say a simple preference."], knowledgePointIds: ["kp-pre-a1-003-like-coffee"], taskIds: [], metadataOnly: true },
+      { id: "pre-a1-004", lessonId: "pre-a1-004", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 4, title: "I want coffee.", scenarioId: "want", objectives: ["Say a simple want."], knowledgePointIds: ["kp-pre-a1-004-want-coffee"], taskIds: [], metadataOnly: true },
+      { id: "pre-a1-005", lessonId: "pre-a1-005", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 5, title: "Thank you.", scenarioId: "thanks", objectives: ["Thank someone politely."], knowledgePointIds: ["kp-pre-a1-005-thank-you"], taskIds: [], metadataOnly: true }
+    ];
+
+    var units = [
+      {
+        unitId: "pre-a1-daily-foundations",
+        unitName: "Pre-A1 基础生活",
+        stageId: "Pre-A1",
+        lessonIds: PRE_A1_LESSON_IDS.slice(),
+        homeLifeMap: {
+          nodes: [
+            { id: "coffee-order", label: "咖啡点单", iconKey: "coffee" },
+            { id: "first-meeting", label: "认识朋友", iconKey: "people" },
+            { id: "express-thoughts", label: "表达想法", iconKey: "person" },
+            { id: "polite-response", label: "礼貌回应", iconKey: "thanks" }
+          ],
+          lessonSceneMap: {
+            "pre-a1-001": "coffee-order",
+            "pre-a1-002": "first-meeting",
+            "pre-a1-003": "express-thoughts",
+            "pre-a1-004": "express-thoughts",
+            "pre-a1-005": "polite-response"
+          }
+        }
+      }
     ];
 
     return {
       schemaVersion: 1,
       stages: [{ id: "Pre-A1", order: 1, lessonIds: PRE_A1_LESSON_IDS.slice(), nextStageId: "A1" }],
+      units: units,
       lessons: lessons,
       knowledgePoints: buildKnowledgePoints(),
       tasks: tasks

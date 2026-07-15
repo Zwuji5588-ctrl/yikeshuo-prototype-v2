@@ -1567,7 +1567,7 @@ svg {
 }
 
 /* 鈹€鈹€ 4. Four-Step Learning Flow: 345�?70, radius 28 鈹€鈹€ */
-.unit-life-map {
+.learning-path-preview {
   width: 100%;
   min-height: 142px;
   margin-top: 16px;
@@ -1579,11 +1579,11 @@ svg {
   box-sizing: border-box;
 }
 
-.unit-life-map[hidden] {
+.learning-path-preview[hidden] {
   display: none;
 }
 
-.unit-life-map__heading {
+.learning-path-preview__heading {
   margin: 0 0 16px;
   font-size: 15px;
   line-height: 21px;
@@ -1591,7 +1591,7 @@ svg {
   color: var(--ink);
 }
 
-.unit-life-map__route {
+.learning-path-preview__route {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: start;
@@ -1599,7 +1599,7 @@ svg {
   gap: 0;
 }
 
-.unit-life-map__route::before {
+.learning-path-preview__route::before {
   content: "";
   position: absolute;
   top: 19px;
@@ -1610,7 +1610,7 @@ svg {
   z-index: 0;
 }
 
-.unit-life-map__node {
+.learning-path-preview__node {
   min-width: 0;
   display: grid;
   justify-items: center;
@@ -1619,7 +1619,7 @@ svg {
   z-index: 1;
 }
 
-.unit-life-map__icon {
+.learning-path-preview__icon {
   width: 38px;
   height: 38px;
   display: grid;
@@ -1630,7 +1630,7 @@ svg {
   box-shadow: inset 0 0 0 1px rgba(var(--border-rgb), 0.34);
 }
 
-.unit-life-map__svg {
+.learning-path-preview__svg {
   width: 21px;
   height: 21px;
   display: block;
@@ -1641,7 +1641,7 @@ svg {
   stroke-linejoin: round;
 }
 
-.unit-life-map__label {
+.learning-path-preview__label {
   max-width: 64px;
   font-size: 12px;
   line-height: 16px;
@@ -1653,14 +1653,39 @@ svg {
   text-overflow: ellipsis;
 }
 
-.unit-life-map__node--active .unit-life-map__icon {
+.learning-path-preview__node--current .learning-path-preview__icon {
   background: rgba(var(--moss-500-rgb), 0.08);
   color: var(--moss-700);
   box-shadow: inset 0 0 0 1px rgba(var(--moss-500-rgb), 0.28);
 }
 
-.unit-life-map__node--active .unit-life-map__label {
+.learning-path-preview__node--current .learning-path-preview__label {
   color: var(--ink);
+}
+
+.learning-path-preview__node--upcoming .learning-path-preview__icon {
+  background: rgba(var(--paper-rgb), 0.6);
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.learning-path-preview__node--upcoming .learning-path-preview__label {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.unit-life-map,
+.unit-life-map[hidden],
+.unit-life-map__heading,
+.unit-life-map__route,
+.unit-life-map__route::before,
+.unit-life-map__node,
+.unit-life-map__icon,
+.unit-life-map__svg,
+.unit-life-map__label,
+.unit-life-map__node--active .unit-life-map__icon,
+.unit-life-map__node--active .unit-life-map__label {
+  display: none;
 }
 
 /* 鈹€鈹€ 5. Reward Preview: 345�?10, radius 26 鈹€鈹€ */

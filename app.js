@@ -1426,18 +1426,14 @@ function renderHomeLearningPath(levelConfig, state) {
 
 function findCourseContentLessonContext(lessonId) {
   if (typeof lessonId !== "string" || !lessonId.trim()) return null;
-  const content = window.CourseContentV1;
-  const stages = Array.isArray(content?.stages) ? content.stages : [];
+  const domain = window.CourseContentDomain;
+  if (!domain || typeof domain.getLesson !== "function") return null;
   const targetLessonId = lessonId.trim();
-  for (const stage of stages) {
-    const units = Array.isArray(stage?.units) ? stage.units : [];
-    for (const unit of units) {
-      const lessons = Array.isArray(unit?.lessons) ? unit.lessons : [];
-      const currentLesson = lessons.find((lesson) => lesson?.lessonId === targetLessonId);
-      if (currentLesson) return { currentLesson, unit };
-    }
-  }
-  return null;
+  const currentLesson = domain.getLesson(targetLessonId);
+  if (!currentLesson) return null;
+  const unit = currentLesson.unitId ? domain.getUnit(currentLesson.unitId) : null;
+  if (!unit) return null;
+  return { currentLesson, unit };
 }
 
 function warnHomeUnitLifeMap(reason, details) {
@@ -1456,19 +1452,33 @@ function resolveHomeHeroCourseIdentity(input) {
   const nextSuggestion = input?.nextSuggestion || null;
   const summary = input?.summary || {};
   const course = input?.course || {};
+
+  function buildFormalIdentity(lessonId, source) {
+    const context = findCourseContentLessonContext(lessonId);
+    const formalLesson = context?.currentLesson || null;
+    const formalUnit = context?.unit || null;
+    return {
+      lessonId,
+      unitId: formalLesson?.unitId || formalUnit?.unitId || "",
+      title: formalLesson?.scene?.title || formalLesson?.title || "",
+      subtitle: formalLesson?.goal || formalLesson?.title || "",
+      source
+    };
+  }
+
   if (nextSuggestion?.type === "next_lesson" && nextSuggestion?.title) {
     const lessonId = getFormalHomeLessonId(nextSuggestion.lessonId);
-    if (lessonId) return { lessonId, source: "stage_next_suggestion" };
+    if (lessonId) return buildFormalIdentity(lessonId, "stage_next_suggestion");
   }
   if (summary.currentLessonTitle) {
     const lessonId = getFormalHomeLessonId(summary.currentLessonId);
-    if (lessonId) return { lessonId, source: "runtime_progress_summary" };
+    if (lessonId) return buildFormalIdentity(lessonId, "runtime_progress_summary");
   }
   if (course.lessonTitle) {
     const lessonId = getFormalHomeLessonId(course.lessonId);
-    if (lessonId) return { lessonId, source: "home_learning_state" };
+    if (lessonId) return buildFormalIdentity(lessonId, "home_learning_state");
   }
-  return { lessonId: "", source: "no_formal_hero_lesson_id" };
+  return { lessonId: "", unitId: "", title: "", subtitle: "", source: "no_formal_hero_lesson_id" };
 }
 
 function buildHomeUnitLifeMap(heroCourseId) {
@@ -1519,6 +1529,8 @@ function getUnitLifeMapIconPath(iconKey) {
     goodbye: "M8 18c1.2.8 2.5 1.2 4 1.2 4 0 7-3 7-7s-3-7-7-7c-1.5 0-2.9.4-4 1.2M10 9l-4 3 4 3M6 12h9",
     help: "M8 11c0-2.2 1.8-4 4-4s4 1.6 4 3.7c0 2.8-4 3-4 5.3M12 20h.1M6 18a8 8 0 1 1 12 0",
     thanks: "M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z",
+    challenge: "M12 1v22M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07",
+    lock: "M12 1a5 5 0 0 0-5 5v4H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V12a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5ZM8 6a3 3 0 0 1 6 0v4H8V6Z",
   };
   return icons[iconKey] || "M7 12h10M12 7v10";
 }
@@ -1565,6 +1577,45 @@ function renderHomeUnitLifeMap(unitLifeMap) {
   });
 }
 
+function buildLearningPathPreview(currentLessonId, stageStatus) {
+  if (!window.CourseContentDomain || typeof window.CourseContentDomain.getLearningPathWindow !== "function") {
+    return null;
+  }
+  return window.CourseContentDomain.getLearningPathWindow(currentLessonId, stageStatus);
+}
+
+function renderLearningPathPreview(learningPathPreview) {
+  const card = document.getElementById("homeLearningPathPreviewCard");
+  const route = document.getElementById("homeLearningPathPreviewRoute");
+  if (!card || !route) return;
+
+  const hasPath = !!(learningPathPreview && Array.isArray(learningPathPreview.nodes) && learningPathPreview.nodes.length > 0);
+  card.hidden = !hasPath;
+  route.textContent = "";
+  if (!hasPath) return;
+
+  learningPathPreview.nodes.forEach((node) => {
+    const item = document.createElement("div");
+    item.className = "learning-path-preview__node";
+    if (node.isCurrent) {
+      item.classList.add("learning-path-preview__node--current");
+    } else if (node.planned) {
+      item.classList.add("learning-path-preview__node--upcoming");
+    }
+
+    const icon = document.createElement("span");
+    icon.className = "learning-path-preview__icon";
+    icon.appendChild(createUnitLifeMapIcon(node.type === "stage_challenge" ? "challenge" : node.type === "stage_placeholder" ? "lock" : "person"));
+
+    const label = document.createElement("span");
+    label.className = "learning-path-preview__label";
+    label.textContent = node.title;
+
+    item.append(icon, label);
+    route.appendChild(item);
+  });
+}
+
 function syncHomeProgress() {
   /* ── 连续天数 ── */
   const streak = getStreak(true);
@@ -1593,18 +1644,8 @@ function syncHomeProgress() {
   const mpMins = document.getElementById("mpMins");
   if (mpMins) mpMins.textContent = todayMins;
 
-  /* ── 同步 Hero 卡片：显示当前课程主题和进度 ── */
+  /* ── 同步学习进度（Hero 标题由 buildHomeViewModel / renderHomeViewModel 统一负责） ── */
   try {
-    const t = STORE.getJSON(STORE.KEYS.CURRENT_THEME);
-    if (t && t.theme) {
-      const heroTitle = document.getElementById("heroTitle");
-      const heroDesc = document.getElementById("heroDesc");
-      /* 用课程主题名覆盖 levelContentMap 的静态文案 */
-      if (heroTitle) heroTitle.textContent = "今日课程：" + t.theme;
-      /* heroDesc 保持简洁引导 */
-    }
-    
-    /* 读取学习进度并更新显示 */
     const progressData = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
     if (progressData && typeof progressData.progress === "number") {
       const heroBar = document.getElementById("heroProgressFill");
@@ -1679,10 +1720,11 @@ function buildHomeViewModel() {
   if (stageStatus) {
     switch (stageStatusType) {
       case "learning":
-        heroTitle = nextSuggestion?.type === "next_lesson"
-          ? (nextSuggestion.title || course.lessonTitle)
-          : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
-        heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
+        heroTitle = heroCourseIdentity.title
+          || (nextSuggestion?.type === "next_lesson"
+            ? (nextSuggestion.title || course.lessonTitle)
+            : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle));
+        heroSubtitle = heroCourseIdentity.subtitle || plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
         heroActionTarget = "lesson";
         heroCourseId = heroCourseIdentity.lessonId;
         heroActionLabel = stageStatus.primaryActionLabel || "继续下一课";
@@ -1731,17 +1773,20 @@ function buildHomeViewModel() {
     }
   } else {
     // 降级：无阶段状态时使用原有逻辑
-    heroTitle = nextSuggestion?.type === "next_lesson"
-      ? (nextSuggestion.title || course.lessonTitle)
-      : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
-    heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
+    heroTitle = heroCourseIdentity.title
+      || (nextSuggestion?.type === "next_lesson"
+        ? (nextSuggestion.title || course.lessonTitle)
+        : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle));
+    heroSubtitle = heroCourseIdentity.subtitle || plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
     heroActionTarget = ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson";
     heroActionLabel = "继续学习";
   }
 
-  const unitLifeMap = heroCourseId
-    ? buildHomeUnitLifeMap(heroCourseId)
-    : (warnHomeUnitLifeMap("no_formal_hero_lesson_id", { heroCourseId, heroTitle, source: heroCourseIdentity.source }), null);
+  const isLessonLearningState = !stageStatus || stageStatus.status === "learning";
+
+  const learningPathPreview = buildLearningPathPreview(heroCourseId, stageStatus);
+
+  const unitLifeMap = null;
 
   return {
     ...base,
@@ -1756,10 +1801,16 @@ function buildHomeViewModel() {
     },
     continueLearningCard: {
       ...runtimeCourse,
-      title: dailyRecommendationPlan?.primaryTask?.title || heroTitle,
-      subtitle: dailyRecommendationPlan?.primaryTask?.description || heroSubtitle,
+      title: isLessonLearningState
+        ? (heroCourseIdentity.title || dailyRecommendationPlan?.primaryTask?.title || heroTitle)
+        : heroTitle,
+      subtitle: isLessonLearningState
+        ? (dailyRecommendationPlan?.primaryTask?.description || heroSubtitle)
+        : heroSubtitle,
       courseId: heroCourseId,
-      actionTarget: dailyRecommendationPlan?.primaryTask?.targetPage || heroActionTarget,
+      actionTarget: isLessonLearningState
+        ? (dailyRecommendationPlan?.primaryTask?.targetPage || heroActionTarget)
+        : heroActionTarget,
       actionLabel: heroActionLabel,
       canStart: true,
       progress,
@@ -1768,7 +1819,7 @@ function buildHomeViewModel() {
       dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
     },
     dailyRecommendationPlan,
-    unitLifeMap,
+    learningPathPreview,
     stageStatus: stageStatus,
     recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
     nextSuggestion,
@@ -1830,7 +1881,7 @@ function renderHomeViewModel(viewModel) {
     }
   }
 
-  renderHomeUnitLifeMap(viewModel.unitLifeMap);
+  renderLearningPathPreview(viewModel.learningPathPreview);
 
   document.getElementById("homeLearningStatePanel")?.remove();
 }
