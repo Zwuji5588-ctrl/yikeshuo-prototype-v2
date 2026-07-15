@@ -811,9 +811,10 @@ function integratePracticeInformation() {
     if (button) button.textContent = "\u53bb\u542c\u529b\u8bad\u7ec3";
   }
 
-  const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
-  if (sectionTitles[0]) sectionTitles[0].textContent = "核心训练";
-  if (sectionTitles[1]) sectionTitles[1].textContent = "趣味训练";
+  const coreTrainingTitle = document.querySelector(".training-section .section-title span");
+  const funTrainingTitle = document.querySelector(".practice-fun .section-title span");
+  if (coreTrainingTitle) coreTrainingTitle.textContent = "核心训练";
+  if (funTrainingTitle) funTrainingTitle.textContent = "趣味训练";
 
   document.querySelector(".page-practice .practice-rec-meta")?.remove();
   document.querySelector(".page-practice .practice-framework-container")?.remove();
@@ -1036,6 +1037,7 @@ function updateTrainingBadges() {
    页面注册：每页可选 onEnter / onLeave
    ══════════════════════════════════════════ */
 let currentPage = "home";
+let favoritesReturnPage = "practice";
 
 function isReadingDiagnosticsEnabled() {
   const params = new URLSearchParams(window.location.search || "");
@@ -1176,6 +1178,10 @@ function doSwitchPage(target, options = {}) {
 
     /* onLeave for the page we're leaving */
     pageHooks[currentPage]?.onLeave?.();
+
+    if (target === "favorites" && currentPage !== "favorites" && !options.silent) {
+      favoritesReturnPage = currentPage || "practice";
+    }
 
   tabs.forEach((item) => {
     item.classList.toggle("active", item.dataset.target === target);
@@ -4455,43 +4461,20 @@ pageHooks["word-match"] = {
    单词练习页数据同步
    ══════════════════════════════════════════ */
 function syncWordPractice() {
-  /* 今日核心词数量：筛选 lastSeen 在24小时内的词条 */
   const now = Date.now();
-  const todayCutoff = now - 86400000;
-  let todayWords = 0;
+  let summary = { coreWordCount: 0, practicedTodayCount: 0, reviewCount: 0 };
   try {
     const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      if (w.lastSeen && w.lastSeen > todayCutoff) todayWords++;
-    });
+    summary = getWordPracticeSummary(Object.values(store), wpDeck, now);
   } catch {}
-  
-  /* 更新真实词汇总数 */
-  wpRealTotal = Math.max(todayWords, 0);
-  
-  /* 已练稳数量 */
-  let masteredCount = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      if (w.mastered) masteredCount++;
-    });
-  } catch {}
-  
-  /* 需复习数量 */
-  let reviewCount = 0;
-  try {
-    const errorBook = STORE.getJSON(STORE.KEYS.ERRORBOOK, { errors: [], correctedCount: 0 });
-    reviewCount = Array.isArray(errorBook.errors) ? errorBook.errors.length : 0;
-  } catch {}
-  
-  /* 更新统计显示 */
-  const stats = document.querySelectorAll(".wp-stats article strong");
-  if (stats.length >= 3) {
-    stats[0].textContent = wpRealTotal;
-    stats[1].textContent = masteredCount;
-    stats[2].textContent = reviewCount;
-  }
+
+  wpRealTotal = summary.coreWordCount;
+  const coreWordCount = document.querySelector("#wpCoreWordCount");
+  const practicedTodayCount = document.querySelector("#wpPracticedTodayCount");
+  const reviewDueCount = document.querySelector("#wpReviewDueCount");
+  if (coreWordCount) coreWordCount.textContent = summary.coreWordCount;
+  if (practicedTodayCount) practicedTodayCount.textContent = summary.practicedTodayCount;
+  if (reviewDueCount) reviewDueCount.textContent = summary.reviewCount;
   
   /* 恢复上次进度（确保在有效范围内） */
   try {
@@ -7523,6 +7506,7 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   } else if (action === "mastered") {
     /* 掌握：标记为已掌握，进入下一词 */
     if (!w) return;
+    recordWordPracticeResult(w, true);
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -7622,6 +7606,7 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
       btn.classList.add("starred");
     }
   } else if (action === "mastered") {
+    recordWordPracticeResult(w, true);
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -7657,6 +7642,7 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
       /* 正确：绿色高亮，1秒后跳转到"拼" */
       btn.classList.add("selected");
       btn.classList.add("correct");
+      recordWordPracticeResult(w, true);
       wpDone.add(wpIndex);
       /* 禁用所有选项 */
       opts.forEach(o => o.disabled = true);
@@ -7668,6 +7654,7 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
       /* 错误：红色高亮显示1秒后恢复原样 */
       btn.classList.add("selected");
       btn.classList.add("wrong");
+      recordWordPracticeResult(w, false);
       wpReview.add(wpIndex);
       /* 1秒后恢复原样 */
       setTimeout(() => {
@@ -7799,12 +7786,7 @@ const finishWPDeck = () => {
   screen?.classList.remove("spell-open");
   document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
 
-  /* update stats */
-  const stats = document.querySelectorAll(".wp-stats article");
-  if (stats.length >= 3) {
-    stats[1].querySelector("strong").textContent = wpDone.size;
-    stats[2].querySelector("strong").textContent = wpReview.size;
-  }
+  syncWordPractice();
 
   /* reset */
   wpIndex = 0;
@@ -9413,76 +9395,33 @@ function syncVocab() {
   try { store = STORE.getJSON(STORE.KEYS.WORDS, {}); }
   catch { store = {}; }
 
-  /* seed demo data on first visit */
-  if (Object.keys(store).length === 0) {
-    const now = Date.now();
-    const seed = [
-      { text: "coffee", trans: "/ˈkɒfi/ · 咖啡", type: "reading", count: 4, struggles: 0, lastSeen: now - 3600000, reviews: 3 },
-      { text: "please", trans: "/pliːz/ · 请", type: "course", count: 2, struggles: 0, lastSeen: now - 86400000, reviews: 1 },
-      { text: "large", trans: "/lɑːrdʒ/ · 大号的", type: "course", count: 1, struggles: 1, lastSeen: now - 172800000, reviews: 1 },
-      { text: "nervous", trans: "/ˈnɜːrvəs/ · 紧张的", type: "course", count: 2, struggles: 2, lastSeen: now - 259200000, reviews: 0 },
-      { text: "station", trans: "/ˈsteɪʃən/ · 车站", type: "reading", count: 3, struggles: 0, lastSeen: now - 7200000, reviews: 2 },
-      { text: "sugar", trans: "/ˈʃʊɡər/ · 糖", type: "reading", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
-      { text: "morning", trans: "/ˈmɔːrnɪŋ/ · 早晨", type: "course", count: 5, struggles: 0, lastSeen: now - 1800000, reviews: 4 },
-      { text: "hello", trans: "/həˈloʊ/ · 你好", type: "course", count: 8, struggles: 0, lastSeen: now - 600000, reviews: 5 },
-      { text: "restaurant", trans: "/ˈrestərɑːnt/ · 餐厅", type: "reading", count: 2, struggles: 1, lastSeen: now - 43200000, reviews: 1 },
-      { text: "airport", trans: "/ˈerpɔːrt/ · 机场", type: "reading", count: 3, struggles: 0, lastSeen: now - 7200000, reviews: 2 },
-      { text: "menu", trans: "/ˈmenjuː/ · 菜单", type: "lookup", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
-      { text: "neighbor", trans: "/ˈneɪbər/ · 邻居", type: "reading", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
-      { text: "journey", trans: "/ˈdʒɜːrni/ · 旅程", type: "course", count: 2, struggles: 0, lastSeen: now - 72000000, reviews: 2 },
-      { text: "delicious", trans: "/dɪˈlɪʃəs/ · 美味的", type: "reading", count: 1, struggles: 1, lastSeen: now - 259200000, reviews: 0 },
-      { text: "important", trans: "/ɪmˈpɔːrtnt/ · 重要的", type: "course", count: 3, struggles: 0, lastSeen: now - 3600000, reviews: 3 },
-      { text: "weather", trans: "/ˈweðər/ · 天气", type: "course", count: 4, struggles: 0, lastSeen: now - 7200000, reviews: 4 },
-      { text: "ticket", trans: "/ˈtɪkɪt/ · 票", type: "lookup", count: 2, struggles: 0, lastSeen: now - 86400000, reviews: 1 },
-      { text: "breakfast", trans: "/ˈbrekfəst/ · 早餐", type: "reading", count: 2, struggles: 0, lastSeen: now - 3600000, reviews: 2 },
-    ];
-    seed.forEach(w => { store[w.text] = w; });
-    try { STORE.setJSON(STORE.KEYS.WORDS, store); } catch {}
-  }
-
-  const words = Object.values(store);
-
-  /* stats */
-  const allWords = Object.values(STORE.getJSON(STORE.KEYS.WORDS, {}));
-  const dueWords = srGetDueWords();
-
-  const total = allWords.length;
-  const mastered = allWords.filter(w => (w.box || 0) >= SR_MAX_BOX).length;
-  const toReview = dueWords.length;
-
-  const statEls = document.querySelectorAll(".vocab-stats article");
-  if (statEls.length >= 3) {
-    statEls[0].querySelector("strong").textContent = total;
-    statEls[1].querySelector("strong").textContent = mastered;
-    statEls[2].querySelector("strong").textContent = toReview;
-  }
-
-  /* capacity hint — 免费用户上限20个，会员无限 */
-  const cap = document.querySelector(".vocab-limit span");
-  const capBtn = document.querySelector(".vocab-limit button");
-  if (Membership.isMember()) {
-    if (cap) cap.textContent = "会员无限收藏";
-    if (capBtn) capBtn.textContent = "已开通 ✓";
-  } else {
-    const remaining = Math.max(0, 20 - total);
-    if (cap) cap.textContent = `还可收藏 ${remaining} 个词`;
-    if (capBtn) capBtn.textContent = "升级会员 · 无限收藏";
-  }
+  const vocabularyState = getVocabularyTrainingState(Object.values(store));
+  const words = vocabularyState.tracked;
+  const dueWords = vocabularyState.review;
+  const focusWords = vocabularyState.focus;
+  const masteredWords = vocabularyState.mastered;
+  const setVocabCount = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(value);
+  };
+  setVocabCount("vocabReviewCount", dueWords.length);
+  setVocabCount("vocabFocusCount", focusWords.length);
+  setVocabCount("vocabMasteredCount", masteredWords.length);
 
   /* render word list */
   const list = document.querySelector(".word-list");
   if (list) {
     const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
     list.innerHTML = words.length === 0 ? "" : words.map(w => {
-      const isDue = srNextDue(w) <= Date.now();
+      const status = vocabularyState.byText[w.text]?.status || "";
       let tagClass = "";
       let tagText = "";
-      if (isDue) { tagClass = "review"; tagText = "待复习"; }
-      else if ((w.struggles || 0) > 0) { tagClass = "warn"; tagText = "需加强"; }
-      else if ((w.box || 0) >= SR_MAX_BOX) { tagClass = ""; tagText = "已掌握"; }
+      if (status === "review") { tagClass = "review"; tagText = "待复习"; }
+      else if (status === "focus") { tagClass = "warn"; tagText = "需加强"; }
+      else if (status === "mastered") { tagClass = ""; tagText = "已掌握"; }
       else { tagClass = ""; tagText = sourceLabels[w.type] || (w.type || ""); }
       return `
-        <article>
+        <article data-vocab-status="${status || "none"}">
           <div><strong>${w.text}</strong><span>${w.trans || ""} · ${w.type || ""}</span></div>
           <em class="${tagClass}">${tagText}</em>
         </article>`;
@@ -9493,7 +9432,7 @@ function syncVocab() {
   }
 
   /* update review deck from real data */
-  const candidates = srGetDueWords().slice(0, 20); // 本组目标20张
+  const candidates = srGetDueWords().slice(0, 20);
   if (candidates.length > 0) {
     vocabReviewDeck.length = 0;
     candidates.forEach(w => {
@@ -9519,11 +9458,60 @@ function syncVocab() {
     document.querySelector(".flash-card")?.setAttribute("hidden", "");
     document.querySelector(".vocab-review-summary")?.setAttribute("hidden", "");
   }
+
+  document.querySelector(".vocab-tabs button.active")?.click();
 }
 
 /* ═══ 间隔重复引擎（莱特纳盒子）═══ */
 const SR_INTERVALS = [0, 1, 2, 4, 7, 15, 30]; // 档位对应天数，档0=当天
 const SR_MAX_BOX = SR_INTERVALS.length - 1;
+
+function getVocabularyTrainingState(words, now = Date.now()) {
+  const records = Array.isArray(words) ? words : [];
+  const state = { tracked: [], review: [], focus: [], mastered: [], byText: {} };
+
+  records.forEach((word) => {
+    if (!word || word.userTracked !== true) return;
+
+    const nextReviewAt = Number(word.nextReviewAt);
+    const status = Number.isFinite(nextReviewAt) && nextReviewAt <= now
+      ? "review"
+      : Number(word.struggles || 0) > 0
+        ? "focus"
+        : Number(word.box || 0) >= SR_MAX_BOX || word.mastered === true
+          ? "mastered"
+          : null;
+
+    state.tracked.push(word);
+    state.byText[word.text] = { word, status, nextReviewAt };
+    if (status) state[status].push(word);
+  });
+
+  return state;
+}
+
+function getWordPracticeSummary(words, trainingWords, now = Date.now()) {
+  const records = Array.isArray(words) ? words : [];
+  const trainingState = getVocabularyTrainingState(records, now);
+  const currentDate = new Date(now);
+  const practicedTodayCount = trainingState.tracked.filter((word) => {
+    const completedAt = Number(word.lastCompletedAt);
+    if (!Number.isFinite(completedAt)) return false;
+    const completedDate = new Date(completedAt);
+    return completedDate.getFullYear() === currentDate.getFullYear()
+      && completedDate.getMonth() === currentDate.getMonth()
+      && completedDate.getDate() === currentDate.getDate();
+  }).length;
+  const coreWordCount = Array.isArray(trainingWords)
+    ? trainingWords.filter((word) => word && typeof word.word === "string" && word.word.trim()).length
+    : 0;
+
+  return {
+    coreWordCount,
+    practicedTodayCount,
+    reviewCount: trainingState.review.length
+  };
+}
 
 /* 计算某个词的下次到期时间 */
 function srNextDue(word) {
@@ -9536,19 +9524,34 @@ function srNextDue(word) {
 function srGetDueWords() {
   const store = STORE.getJSON(STORE.KEYS.WORDS, {});
   const now = Date.now();
-  return Object.values(store)
-    .filter(w => srNextDue(w) <= now)
+  return getVocabularyTrainingState(Object.values(store), now).review
+    .slice()
     .sort((a, b) => srNextDue(a) - srNextDue(b));
 }
 
 /* 复习后更新单词状态：knew=true表示"认识" */
-function srReviewWord(text, knew) {
+function srReviewWord(text, knew, context = {}) {
   const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-  const w = store[text];
-  if (!w) return;
+  const key = String(text || "").toLowerCase().trim();
+  if (!key) return;
+  const w = store[key] || store[text] || {
+    text: String(text || "").trim(),
+    trans: context.trans || "",
+    type: context.type || "word-practice",
+    count: 0,
+    struggles: 0,
+    reviews: 0,
+    box: 0
+  };
 
-  w.lastSeen = Date.now();
+  const completedAt = Date.now();
+  w.text = w.text || String(text || "").trim();
+  w.trans = w.trans || context.trans || "";
+  w.type = w.type || context.type || "word-practice";
+  w.lastSeen = completedAt;
+  w.lastCompletedAt = completedAt;
   w.reviews = (w.reviews || 0) + 1;
+  w.userTracked = true;
 
   if (knew) {
     w.box = Math.min((w.box || 0) + 1, SR_MAX_BOX);
@@ -9557,8 +9560,19 @@ function srReviewWord(text, knew) {
     w.struggles = (w.struggles || 0) + 1;
   }
 
-  store[text] = w;
+  w.nextReviewAt = srNextDue(w);
+
+  store[key] = w;
   STORE.setJSON(STORE.KEYS.WORDS, store);
+}
+
+function recordWordPracticeResult(word, knew) {
+  if (!word?.word) return;
+  srReviewWord(word.word, knew, {
+    trans: word.meaning || "",
+    type: "word-practice"
+  });
+  syncWordPractice();
 }
 
 /* 生成"下次复习"的展示文字 */
@@ -9830,13 +9844,8 @@ document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
 
-  const filter = btn.textContent.trim();
-  
-  /* 收藏标签跳转到收藏页面 */
-  if (filter === "收藏") {
-    switchPage("favorites");
-    return;
-  }
+  const filter = btn.dataset.vocabFilter;
+  if (!filter) return;
 
   /* update active state */
   e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
@@ -9853,15 +9862,13 @@ document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
   let visibleCount = 0;
 
   items.forEach((item) => {
-    const em = item.querySelector("em");
-    const tag = em?.textContent.trim() || "";
+    const status = item.dataset.vocabStatus || "";
     let show = false;
 
     switch (filter) {
-      case "全部": show = true; break;
-      case "待复习": show = tag === "待复习" || em?.classList.contains("review"); break;
-      case "已掌握": show = tag !== "待复习" && tag !== "需加强" && !em?.classList.contains("review") && !em?.classList.contains("warn"); break;
-      case "需加强": show = tag === "需加强" || em?.classList.contains("warn"); break;
+      case "review": show = status === "review"; break;
+      case "mastered": show = status === "mastered"; break;
+      case "focus": show = status === "focus"; break;
     }
 
     if (show) {
@@ -9883,7 +9890,7 @@ document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
     noResults?.setAttribute("hidden", "");
   }
   /* hide review sections when filtering */
-  if (filter !== "全部") {
+  if (filter !== "review") {
     if (flashCard) flashCard.setAttribute("hidden", "");
     if (reviewSummary) reviewSummary.setAttribute("hidden", "");
     if (reviewDone) reviewDone.setAttribute("hidden", "");
@@ -9899,11 +9906,6 @@ document.querySelector(".vocab-source-tabs")?.addEventListener("click", (e) => {
   if (!btn) return;
   e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
   btn.classList.add("active");
-});
-
-/* vocab limit CTA */
-document.querySelector(".vocab-limit button")?.addEventListener("click", () => {
-  switchPage("profile");
 });
 
 /* review done → reset */
@@ -11586,9 +11588,9 @@ function syncFavorites() {
 
   if (favorites.length === 0) {
     favList.innerHTML = `
-      <div class="fav-empty" style="text-align:center;padding:40px;color:var(--text-muted);">
+      <div class="fav-empty">
         <p>暂无收藏内容</p>
-        <p style="font-size:12px;margin-top:8px;">在学习过程中点击收藏按钮添加</p>
+        <p>在学习过程中点击收藏，即可在这里查看</p>
       </div>
     `;
     return;
@@ -11617,6 +11619,10 @@ pageHooks.favorites = {
   },
 };
 
+document.querySelector("[data-favorites-back]")?.addEventListener("click", () => {
+  switchPage(favoritesReturnPage || "practice");
+});
+
 /* 添加收藏的通用函数 */
 function addFavorite(term, category, source) {
   try {
@@ -11624,11 +11630,6 @@ function addFavorite(term, category, source) {
     /* 避免重复收藏 */
     const exists = favorites.some(f => f.term === term);
     if (exists) {
-      return;
-    }
-    /* 免费用户收藏上限20个 */
-    if (!Membership.isMember() && favorites.length >= 20) {
-      showUpgradeModal("单词无限收藏");
       return;
     }
     favorites.push({
@@ -12209,7 +12210,9 @@ function showToast(msg, duration) {
     const entry = store[key] || { text, trans, type, count: 0, struggles: 0, lastSeen: 0, reviews: 0 };
     entry.count++;
     entry.lastSeen = Date.now();
+    entry.userTracked = true;
     if (struggled) entry.struggles++;
+    entry.nextReviewAt = srNextDue(entry);
     store[key] = entry;
     wordSave(store);
     /* 记录词汇量到成长记录 */
@@ -12229,13 +12232,7 @@ function showToast(msg, duration) {
 
   function wordGetReviewCandidates() {
     const store = wordStore();
-    const now = Date.now();
-    return Object.values(store)
-      .filter(w => {
-        const days = (now - w.lastSeen) / 86400000;
-        return w.struggles > 0 || (days > 1.5 && w.reviews < 3);
-      })
-      .sort((a, b) => b.struggles - a.struggles || a.lastSeen - b.lastSeen);
+    return getVocabularyTrainingState(Object.values(store)).review.slice();
   }
 
   function wordMarkReviewed(text) {
@@ -13278,7 +13275,7 @@ rootDetailBackBtn?.addEventListener("click", () => {
     }
   });
 
-  // 加入生词本按钮 — 复用统一收藏逻辑（包含20词上限检查）
+  // 加入生词本按钮 — 复用统一收藏逻辑
   document.getElementById("addToFavBtn")?.addEventListener("click", () => {
     const word = document.getElementById("bubbleWord")?.textContent;
     const meaning = document.getElementById("bubbleMeaning")?.textContent;
