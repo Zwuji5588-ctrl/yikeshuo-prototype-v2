@@ -1544,7 +1544,7 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
     const lesson = typeof window.CourseContentDomain.getLesson === "function"
       ? window.CourseContentDomain.getLesson(node.lessonId)
       : null;
-    return lesson?.pathTitle || node.title || "";
+    return typeof lesson?.pathTitle === "string" ? lesson.pathTitle : "";
   };
 
   const status = stageStatus?.status || "learning";

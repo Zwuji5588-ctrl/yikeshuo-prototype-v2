@@ -185,11 +185,14 @@ check(34, ["home", "practice", "reading", "profile"].every((target) => index.inc
   check(38, !liveLessonTerms.some((term) => learningPathCode.includes(term)), "no live lesson insertion path is added");
 check(39, verifyAll.includes('"scripts/verify-home-unit-life-map.mjs"') && runner.includes('"scripts/verify-home-unit-life-map.mjs"'), "verifier remains registered under existing filename");
 check(40, runtimeProbe.cardHidden === false && runtimeProbe.renderedNodes.length === 4, "runtime render produces visible four-node path");
-check(41, JSON.stringify(learningTitles) === JSON.stringify(["在咖啡店点单", "初次见面", "表达喜好", "表达需求"]), "learning path uses lesson pathTitle short Chinese labels");
-check(42, !learningTitles.includes("Nice to meet you.") && !learningTitles.includes("I like coffee.") && !learningTitles.includes("I want coffee."), "learning path does not show English lesson titles");
-check(43, read("js/domain/course-content/pre-a1-content.js").includes("pathTitle") && app.includes("lesson?.pathTitle || node.title"), "pathTitle is the authoritative source for path labels");
+check(41, JSON.stringify(learningTitles) === JSON.stringify(["咖啡点单", "初次见面", "表达喜好", "表达需求"]), "learning path uses four-character lesson pathTitle labels");
+check(42, !learningTitles.includes("在咖啡店点单") && !learningTitles.includes("Nice to meet you.") && !learningTitles.includes("I like coffee.") && !learningTitles.includes("I want coffee."), "learning path does not show full scene or English lesson titles");
+const preA1Content = read("js/domain/course-content/pre-a1-content.js");
+const pathTitleValues = Array.from(preA1Content.matchAll(/pathTitle:\s*"([^"]+)"/g)).map((match) => match[1]);
+check(43, pathTitleValues.length >= 5 && pathTitleValues.every((title) => /^[\u4e00-\u9fa5]{4}$/.test(title)), "all existing pathTitle values are exactly four Chinese characters");
 check(44, !/pre-a1-002[\s\S]{0,80}初次见面|pre-a1-003[\s\S]{0,80}表达喜好|pre-a1-004[\s\S]{0,80}表达需求/.test(app), "app.js does not contain a lessonId-to-label hardcoded table");
 check(45, app.includes("title: formalLesson?.scene?.title || formalLesson?.title || \"\""), "Hero continues using formal lesson scene/title, not pathTitle");
+check(46, app.includes("typeof lesson?.pathTitle === \"string\" ? lesson.pathTitle : \"\"") && !app.includes("lesson?.pathTitle || node.title"), "missing pathTitle does not silently fall back to full title");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));
