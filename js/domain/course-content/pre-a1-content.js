@@ -160,6 +160,7 @@
         unitId: "pre-a1-daily-foundations",
         order: 1,
         title: "咖啡店 1：点一杯咖啡",
+        pathTitle: "在咖啡店点单",
         scenarioId: "coffee-shop-order",
         objectives: ["Say a polite coffee order in a real coffee shop scene."],
         knowledgePointIds: ["kp-pre-a1-001-order-drink", "kp-pre-a1-001-listen-question", "kp-pre-a1-001-listening-variants", "kp-pre-a1-001-politeness", "kp-pre-a1-001-coffee", "kp-pre-a1-001-tea", "kp-pre-a1-001-iced-coffee", "kp-pre-a1-001-water"],
@@ -168,10 +169,10 @@
         goal: "能在咖啡店礼貌地点一杯咖啡",
         scene: { title: "在咖啡店点单", description: "你走进咖啡店，店员问你想喝什么。" }
       },
-      { id: "pre-a1-002", lessonId: "pre-a1-002", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 2, title: "Nice to meet you.", scenarioId: "first-meeting", objectives: ["Greet someone politely."], knowledgePointIds: ["kp-pre-a1-002-nice-to-meet-you"], taskIds: [], metadataOnly: true },
-      { id: "pre-a1-003", lessonId: "pre-a1-003", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 3, title: "I like coffee.", scenarioId: "preference", objectives: ["Say a simple preference."], knowledgePointIds: ["kp-pre-a1-003-like-coffee"], taskIds: [], metadataOnly: true },
-      { id: "pre-a1-004", lessonId: "pre-a1-004", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 4, title: "I want coffee.", scenarioId: "want", objectives: ["Say a simple want."], knowledgePointIds: ["kp-pre-a1-004-want-coffee"], taskIds: [], metadataOnly: true },
-      { id: "pre-a1-005", lessonId: "pre-a1-005", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 5, title: "Thank you.", scenarioId: "thanks", objectives: ["Thank someone politely."], knowledgePointIds: ["kp-pre-a1-005-thank-you"], taskIds: [], metadataOnly: true }
+      { id: "pre-a1-002", lessonId: "pre-a1-002", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 2, title: "Nice to meet you.", pathTitle: "初次见面", scenarioId: "first-meeting", objectives: ["Greet someone politely."], knowledgePointIds: ["kp-pre-a1-002-nice-to-meet-you"], taskIds: [], metadataOnly: true },
+      { id: "pre-a1-003", lessonId: "pre-a1-003", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 3, title: "I like coffee.", pathTitle: "表达喜好", scenarioId: "preference", objectives: ["Say a simple preference."], knowledgePointIds: ["kp-pre-a1-003-like-coffee"], taskIds: [], metadataOnly: true },
+      { id: "pre-a1-004", lessonId: "pre-a1-004", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 4, title: "I want coffee.", pathTitle: "表达需求", scenarioId: "want", objectives: ["Say a simple want."], knowledgePointIds: ["kp-pre-a1-004-want-coffee"], taskIds: [], metadataOnly: true },
+      { id: "pre-a1-005", lessonId: "pre-a1-005", stageId: "Pre-A1", unitId: "pre-a1-daily-foundations", order: 5, title: "Thank you.", pathTitle: "表达感谢", scenarioId: "thanks", objectives: ["Thank someone politely."], knowledgePointIds: ["kp-pre-a1-005-thank-you"], taskIds: [], metadataOnly: true }
     ];
 
     var units = [

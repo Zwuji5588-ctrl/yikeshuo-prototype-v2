@@ -1569,9 +1569,9 @@ svg {
 /* 鈹€鈹€ 4. Four-Step Learning Flow: 345�?70, radius 28 鈹€鈹€ */
 .learning-path-preview {
   width: 100%;
-  min-height: 142px;
+  min-height: 126px;
   margin-top: 16px;
-  padding: 20px;
+  padding: 18px 18px 16px;
   border-radius: 28px;
   background: rgba(var(--paper-rgb), 0.8);
   border: 1px solid rgba(var(--border-rgb), 0.46);
@@ -1584,7 +1584,7 @@ svg {
 }
 
 .learning-path-preview__heading {
-  margin: 0 0 16px;
+  margin: 0 0 15px;
   font-size: 15px;
   line-height: 21px;
   font-weight: 650;
@@ -1599,15 +1599,32 @@ svg {
   gap: 0;
 }
 
-.learning-path-preview__route::before {
-  content: "";
+.learning-path-preview__connectors {
   position: absolute;
-  top: 19px;
+  top: 18px;
   left: 12.5%;
   width: 75%;
-  border-top: 1.5px dashed rgba(var(--ink-rgb), 0.14);
   transform: translateY(-50%);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
   z-index: 0;
+  pointer-events: none;
+}
+
+.learning-path-preview__connector {
+  display: block;
+  height: 0;
+  border-top: 1.5px dashed rgba(var(--ink-rgb), 0.14);
+}
+
+.learning-path-preview__connector--completed {
+  border-top-style: solid;
+  border-color: rgba(var(--moss-500-rgb), 0.42);
+}
+
+.learning-path-preview__connector--future {
+  border-color: rgba(var(--ink-rgb), 0.14);
 }
 
 .learning-path-preview__node {
@@ -1624,7 +1641,7 @@ svg {
   height: 38px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+  border-radius: 999px;
   background: rgba(var(--paper-rgb), 0.86);
   color: var(--muted);
   box-shadow: inset 0 0 0 1px rgba(var(--border-rgb), 0.34);
@@ -1642,36 +1659,55 @@ svg {
 }
 
 .learning-path-preview__label {
-  max-width: 64px;
+  max-width: 70px;
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
   color: var(--muted);
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.learning-path-preview__node--completed .learning-path-preview__icon {
+  background: rgba(var(--moss-500-rgb), 0.15);
+  color: var(--moss-700);
+  box-shadow: inset 0 0 0 1px rgba(var(--moss-500-rgb), 0.24);
+}
+
+.learning-path-preview__node--completed .learning-path-preview__label {
+  color: var(--clay);
 }
 
 .learning-path-preview__node--current .learning-path-preview__icon {
-  background: rgba(var(--moss-500-rgb), 0.08);
-  color: var(--moss-700);
-  box-shadow: inset 0 0 0 1px rgba(var(--moss-500-rgb), 0.28);
+  background: var(--moss-600);
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(var(--moss-500-rgb), 0.24);
 }
 
 .learning-path-preview__node--current .learning-path-preview__label {
   color: var(--ink);
+  font-weight: 750;
 }
 
 .learning-path-preview__node--upcoming .learning-path-preview__icon {
-  background: rgba(var(--paper-rgb), 0.6);
-  color: var(--muted);
-  opacity: 0.6;
+  background: rgba(var(--paper-rgb), 0.92);
+  color: var(--moss-700);
+  box-shadow: inset 0 0 0 1.4px rgba(var(--moss-500-rgb), 0.48);
 }
 
 .learning-path-preview__node--upcoming .learning-path-preview__label {
+  color: var(--ink);
+}
+
+.learning-path-preview__node--future .learning-path-preview__icon {
+  background: rgba(var(--paper-rgb), 0.64);
   color: var(--muted);
-  opacity: 0.6;
+  box-shadow: inset 0 0 0 1px rgba(var(--border-rgb), 0.36);
+}
+
+.learning-path-preview__node--future .learning-path-preview__label {
+  color: var(--muted);
 }
 
 .unit-life-map,

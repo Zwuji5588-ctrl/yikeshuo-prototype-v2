@@ -25,6 +25,28 @@ function unchanged(path) {
   return result.status === 0;
 }
 
+function onlyAddsPathTitle(path) {
+  const result = spawnSync("git", ["diff", "--unified=0", "HEAD", "--", path], { cwd: root, encoding: "utf8" });
+  const changedLines = (result.stdout || "").split(/\r?\n/)
+    .filter(function (line) { return /^[+-]/.test(line) && !line.startsWith("+++") && !line.startsWith("---"); });
+  function normalize(line) {
+    return line
+      .slice(1)
+      .replace(/,\s*pathTitle:\s*"[^"]+"/g, "")
+      .replace(/\s*pathTitle:\s*"[^"]+",?\s*/g, "")
+      .trim();
+  }
+  const removed = changedLines
+    .filter(function (line) { return line.startsWith("-"); })
+    .map(normalize)
+    .filter(Boolean);
+  const added = changedLines
+    .filter(function (line) { return line.startsWith("+"); })
+    .map(normalize)
+    .filter(Boolean);
+  return changedLines.length > 0 && JSON.stringify(removed) === JSON.stringify(added);
+}
+
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const stateMachine = require("../js/domain/practice/reinforcement-reassessment-state-machine.js");
@@ -391,7 +413,7 @@ check(55, read("js/domain/practice/candidate-materializer.js").includes("materia
 check(56, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract support");
 check(57, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidates");
 check(58, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
-check(59, unchanged("js/domain/course-content/course-content-domain.js") && unchanged("js/domain/course-content/pre-a1-content.js"), "CourseContentDomain unchanged");
+check(59, unchanged("js/domain/course-content/course-content-domain.js") && (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")), "CourseContentDomain unchanged; Pre-A1 only adds pathTitle labels");
 check(60, !existsSync(`${root}/flutter_app`), "Flutter unchanged");
 check(61, read("index.html").includes(">首页<") && read("index.html").includes(">练习<") && read("index.html").includes(">阅读<") && read("index.html").includes(">我的<"), "4 Tab unchanged");
 check(62, !/fetch\(|XMLHttpRequest|WebSocket/.test(read("js/domain/practice/reinforcement-reassessment-state-machine.js")), "state machine has no network dependency");

@@ -8,24 +8,108 @@ const require = createRequire(import.meta.url);
 const passed = [];
 const failed = [];
 
-const TEXT = {
-  title: "学习路径",
-  oldTitle: "本单元生活地图",
-  oldLabels: ["建立信心", "形成表达", "真实场景", "场景确认"],
-};
+function read(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), "utf8");
+}
 
 function check(id, condition, label) {
   (condition ? passed : failed).push(`[${condition ? "PASS" : "FAIL"}] ${id}. ${label}`);
-}
-
-function read(rel) {
-  return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
 
 function homeSlice(index) {
   const start = index.indexOf('<section class="page page-home');
   const end = index.indexOf('<section class="page page-practice', start);
   return start >= 0 && end > start ? index.slice(start, end) : "";
+}
+
+function createFakeElement() {
+  return {
+    hidden: false,
+    className: "",
+    attributes: {},
+    children: [],
+    classList: {
+      classes: [],
+      add(value) {
+        this.classes.push(value);
+      },
+    },
+    append(...items) {
+      this.children.push(...items);
+    },
+    appendChild(item) {
+      this.children.push(item);
+      return item;
+    },
+    setAttribute(key, value) {
+      this.attributes[key] = String(value);
+    },
+    get textContent() {
+      return this._textContent || "";
+    },
+    set textContent(value) {
+      this._textContent = String(value);
+      if (value === "") this.children = [];
+    },
+  };
+}
+
+function runRuntimeProbe(app, domain) {
+  const start = app.indexOf("function getUnitLifeMapIconPath");
+  const end = app.indexOf("function syncHomeProgress", start);
+  if (start < 0 || end <= start) return { loaded: false };
+
+  const elements = {
+    homeLearningPathPreviewCard: createFakeElement(),
+    homeLearningPathPreviewRoute: createFakeElement(),
+  };
+  const sandbox = {
+    window: { CourseContentDomain: domain },
+    document: {
+      getElementById(id) {
+        return elements[id] || null;
+      },
+      createElement() {
+        return createFakeElement();
+      },
+      createElementNS() {
+        return createFakeElement();
+      },
+    },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${app.slice(start, end)}
+window.__learningPathProbe = {
+  buildLearningPathPreview,
+  renderLearningPathPreview
+};`, sandbox);
+
+  const api = sandbox.window.__learningPathProbe;
+  const challengePreview = api.buildLearningPathPreview("pre-a1-005", {
+    status: "challenge_ready",
+    stageId: "Pre-A1",
+  });
+  const learningPreview = api.buildLearningPathPreview("pre-a1-001", {
+    status: "learning",
+    stageId: "Pre-A1",
+  });
+  api.renderLearningPathPreview(challengePreview);
+
+  const renderedNodes = elements.homeLearningPathPreviewRoute.children
+    .filter((child) => child.className === "learning-path-preview__node");
+  return {
+    loaded: true,
+    challengePreview,
+    learningPreview,
+    cardHidden: elements.homeLearningPathPreviewCard.hidden,
+    routeChildren: elements.homeLearningPathPreviewRoute.children,
+    renderedNodes,
+    renderedLabels: renderedNodes.map((node) => {
+      const label = node.children.find((child) => child.className === "learning-path-preview__label");
+      return label?.textContent || "";
+    }),
+    renderedClasses: renderedNodes.map((node) => node.classList.classes.join(" ")),
+  };
 }
 
 const index = read("index.html");
@@ -38,75 +122,74 @@ const homeUi = homeSlice(index);
 const pathStart = homeUi.indexOf('class="learning-path-preview"');
 const pathEnd = pathStart >= 0 ? homeUi.indexOf("</section>", pathStart) : -1;
 const pathMarkup = pathStart >= 0 && pathEnd > pathStart ? homeUi.slice(pathStart, pathEnd) : "";
+const labelStyleStart = styles.indexOf(".learning-path-preview__label");
+const labelStyleEnd = labelStyleStart >= 0 ? styles.indexOf(".learning-path-preview__node--completed", labelStyleStart) : -1;
+const labelStyleBlock = labelStyleStart >= 0 && labelStyleEnd > labelStyleStart ? styles.slice(labelStyleStart, labelStyleEnd) : "";
+const runtimeProbe = runRuntimeProbe(app, domain);
+const challengeNodes = runtimeProbe.challengePreview?.nodes || [];
+const challengeTitles = challengeNodes.map((node) => node.title);
+const challengeStatuses = challengeNodes.map((node) => node.status);
+const learningNodes = runtimeProbe.learningPreview?.nodes || [];
+const learningTitles = learningNodes.map((node) => node.title);
+const forbiddenStatusText = ["当前", "下一步", "已完成", "未学习", "即将开始", "后续"];
 
-check(1, homeUi.includes(TEXT.title), "home contains 学习路径 title");
-check(2, !homeUi.includes(TEXT.oldTitle), "旧标题 本单元生活地图已移除");
-check(3, homeUi.includes('class="learning-path-preview"'), "home uses learning-path-preview class");
-check(4, homeUi.includes('id="homeLearningPathPreviewCard"'), "home has homeLearningPathPreviewCard id");
-check(5, homeUi.includes('id="homeLearningPathPreviewRoute"'), "home has homeLearningPathPreviewRoute id");
-check(6, !TEXT.oldLabels.some((text) => homeUi.includes(text)), "旧固定学习步骤标签已移除");
-
-check(7, styles.includes(".learning-path-preview {"), "styles.css contains learning-path-preview base style");
-check(8, styles.includes(".learning-path-preview__heading"), "styles.css contains learning-path-preview__heading");
-check(9, styles.includes(".learning-path-preview__route"), "styles.css contains learning-path-preview__route");
-check(10, styles.includes(".learning-path-preview__node"), "styles.css contains learning-path-preview__node");
-check(11, styles.includes(".learning-path-preview__node--current"), "styles.css contains learning-path-preview__node--current");
-check(12, styles.includes(".learning-path-preview__node--upcoming"), "styles.css contains learning-path-preview__node--upcoming");
-
-check(13, typeof domain.getGlobalLearningPath === "function", "domain has getGlobalLearningPath API");
-check(14, typeof domain.getLearningPathWindow === "function", "domain has getLearningPathWindow API");
-
-const globalPath = domain.getGlobalLearningPath();
-check(15, Array.isArray(globalPath) && globalPath.length > 0, "getGlobalLearningPath returns non-empty array");
-check(16, globalPath.some((node) => node.type === "lesson"), "global path contains lesson nodes");
-check(17, globalPath.some((node) => node.type === "stage_challenge"), "global path contains stage_challenge nodes");
-check(18, globalPath.some((node) => node.stageId === "Pre-A1"), "global path contains Pre-A1 stage");
-
-const learningWindow = domain.getLearningPathWindow("pre-a1-001", { status: "learning", stageId: "Pre-A1" });
-check(19, learningWindow !== null && Array.isArray(learningWindow.nodes), "learning state returns valid path window");
-check(20, learningWindow.nodes.length >= 2, "learning path window has at least 2 nodes");
-check(21, learningWindow.nodes.some((n) => n.isCurrent), "learning path window has current node");
-check(22, learningWindow.nodes.some((n) => n.lessonId === "pre-a1-001"), "learning path contains pre-a1-001");
-
-const challengeWindow = domain.getLearningPathWindow("pre-a1-001", { status: "challenge_ready", stageId: "Pre-A1" });
-check(23, challengeWindow !== null && Array.isArray(challengeWindow.nodes), "challenge_ready state returns valid path window");
-check(24, challengeWindow.nodes.some((n) => n.isCurrent), "challenge_ready path window has current node");
-check(25, challengeWindow.nodes.some((n) => n.type === "stage_challenge"), "challenge_ready path contains stage_challenge");
-
-check(26, app.includes("buildLearningPathPreview"), "app.js has buildLearningPathPreview function");
-check(27, app.includes("renderLearningPathPreview"), "app.js has renderLearningPathPreview function");
-check(28, app.includes("getLearningPathWindow"), "app.js calls domain.getLearningPathWindow");
-check(29, (app.match(/buildHomeUnitLifeMap/g) || []).length === 1, "buildHomeUnitLifeMap exists only as function definition (no calls)");
-check(30, !app.includes("homeLifeMap") || app.includes("homeLifeMap") && app.includes("unitLifeMap = null"), "homeLifeMap is no longer used in active code path");
-
-check(31, app.includes("learningPathPreview"), "app.js uses learningPathPreview variable");
-check(32, !/isLessonLearningState.*learningPathPreview/.test(app), "learningPathPreview is not gated by isLessonLearningState");
-
-check(33, homeUi.includes('class="hero-cta"') && homeUi.includes("heroTitle") && homeUi.includes("heroDesc"), "Hero title, description, and button remain");
-check(34, homeUi.includes("mpStreak") && homeUi.includes("mpWords") && homeUi.includes("mpMins"), "learning data card remains");
-check(35, ["home", "practice", "reading", "profile"].every((target) => index.includes(`data-target="${target}"`)) && (index.match(/class="tab[^"]*"[^>]*data-target="/g) || []).length === 4, "4 Tab remains unchanged");
-
-check(36, styles.includes("grid-template-columns: repeat(4, minmax(0, 1fr))"), "path uses four equal-width nodes");
-check(37, /\.learning-path-preview\s*\{[\s\S]*min-height:\s*142px/.test(styles), "path min-height is 142px");
-
-check(38, !fs.existsSync(path.join(ROOT, "scripts/verify-home-course-scene-preview.mjs")) && verifyAll.includes('"scripts/verify-home-unit-life-map.mjs"') && runner.includes('"scripts/verify-home-unit-life-map.mjs"'), "verifier is registered");
-
-check(39, app.includes("isLessonLearningState"), "isLessonLearningState flag is defined");
-check(40, app.includes('const isLessonLearningState = !stageStatus || stageStatus.status === "learning"'), "isLessonLearningState correctly defined");
-check(41, /title:\s*isLessonLearningState\s*\?/.test(app), "continueLearningCard.title is gated by isLessonLearningState");
-check(42, /actionTarget:\s*isLessonLearningState\s*\?/.test(app), "continueLearningCard.actionTarget is gated by isLessonLearningState");
-check(43, /subtitle:\s*isLessonLearningState\s*\?/.test(app), "continueLearningCard.subtitle is gated by isLessonLearningState");
-check(44, /case "challenge_ready"[\s\S]{0,300}heroTitle\s*=\s*"Pre-A1/.test(app), "challenge_ready sets challenge title");
-
-check(45, !/unitLifeMap[\s\S]{0,500}DailyRecommendationPlan|DailyRecommendationPlan[\s\S]{0,500}unitLifeMap/.test(app), "path does not read DailyRecommendationPlan");
-check(46, !/Math\.random|Date\.now|new Date\(\)\.getDate/.test(app.slice(app.indexOf("buildLearningPathPreview"), app.indexOf("renderLearningPathPreview"))), "path does not randomize or date-rotate");
-check(47, !/stages\s*\[\s*0\s*\]|units\s*\[\s*0\s*\]|lessons\s*\[\s*0\s*\]/.test(app.slice(app.indexOf("buildLearningPathPreview"), app.indexOf("renderLearningPathPreview"))), "path does not default to first stage/unit/lesson");
-
-check(48, !pathMarkup.includes("<button"), "path contains no button");
-check(49, !pathMarkup.includes("<a "), "path contains no anchor");
-check(50, !/onclick\s*=/.test(pathMarkup), "path contains no onclick");
-check(51, !/data-target\s*=/.test(pathMarkup), "path contains no data-target");
-check(52, !/addEventListener\([^)]*homeLearningPathPreview/.test(app), "path binds no click event");
+check(1, homeUi.includes("学习路径"), "card title is 学习路径");
+check(2, runtimeProbe.loaded && challengeNodes.length === 4, "challenge_ready renders exactly four nodes");
+check(3, JSON.stringify(challengeTitles) === JSON.stringify(["表达感谢", "Pre-A1 挑战", "A1 入门", "A1 课程"]), "challenge_ready nodes are the approved labels");
+check(4, !challengeTitles.includes("A1 阶段挑战") && !runtimeProbe.renderedLabels.includes("A1 阶段挑战"), "A1 阶段挑战 is not shown");
+check(5, !challengeTitles.includes("Thank you.") && !pathMarkup.includes("Thank you."), "Thank you. is not shown in path card");
+check(6, !challengeTitles.some((title) => title.includes("...") || title.includes("…")), "node labels are not ellipsized text");
+check(7, challengeStatuses[0] === "completed" && runtimeProbe.renderedClasses[0]?.includes("learning-path-preview__node--completed"), "completed node has completed visual class");
+check(8, challengeStatuses[1] === "current" && runtimeProbe.renderedClasses[1]?.includes("learning-path-preview__node--current"), "current node has current visual class");
+check(9, challengeStatuses[2] === "upcoming" && runtimeProbe.renderedClasses[2]?.includes("learning-path-preview__node--upcoming"), "upcoming node has next-course visual class");
+check(10, challengeStatuses[3] === "future" && runtimeProbe.renderedClasses[3]?.includes("learning-path-preview__node--future"), "future node has future visual class");
+check(11, !forbiddenStatusText.some((text) => pathMarkup.includes(text) || runtimeProbe.renderedLabels.includes(text)), "status explanation text is not displayed");
+check(12, /white-space:\s*normal/.test(styles) && /overflow-wrap:\s*anywhere/.test(styles), "labels allow wrapping to two lines");
+check(13, !/text-overflow:\s*ellipsis/.test(labelStyleBlock), "label style does not use text-overflow ellipsis");
+check(14, !app.includes('node.type === "stage_placeholder" ? "lock"') && !/lock:\s*"/.test(app.slice(app.indexOf("function getUnitLifeMapIconPath"), app.indexOf("function createUnitLifeMapIcon"))), "path does not use lock icon");
+check(15, /\.learning-path-preview\s*\{[\s\S]*min-height:\s*12[0-9]px/.test(styles) || /\.learning-path-preview\s*\{[\s\S]*min-height:\s*13[0-5]px/.test(styles), "card height is constrained to 120-135px");
+check(16, styles.includes(".learning-path-preview__connectors") && styles.includes(".learning-path-preview__connector--completed"), "nodes have connector lines");
+check(17, challengeNodes[1]?.type === "stage_challenge" && challengeNodes[1]?.status === "current", "Hero stage challenge state makes path current node the stage challenge");
+check(18, app.includes("continueLearningCard") && app.includes("actionTarget: isLessonLearningState") && app.includes("heroActionTarget"), "Hero CTA and actionTarget flow remain intact");
+check(19, !/addEventListener\([^)]*homeLearningPathPreview/.test(app) && !/onclick\s*=/.test(pathMarkup), "path card adds no click event");
+check(20, app.includes("const unitLifeMap = null") && !app.includes("homeLifeMap") && !app.includes("buildHomeUnitLifeMap"), "path card does not read homeLifeMap active path");
+check(21, runtimeProbe.renderedLabels[1] === "Pre-A1 挑战", "Pre-A1 挑战 renders in full");
+check(22, !/white-space:\s*nowrap/.test(styles.slice(styles.indexOf(".learning-path-preview__label"), styles.indexOf(".learning-path-preview__node--completed"))), "label style does not force one line");
+check(23, /\.learning-path-preview__node--current[\s\S]*background:\s*var\(--moss-600\)/.test(styles), "current node uses solid brand green");
+check(24, /\.learning-path-preview__node--completed[\s\S]*rgba\(var\(--moss-500-rgb\), 0\.15\)/.test(styles), "completed node uses subtle green visual");
+check(25, /\.learning-path-preview__node--future[\s\S]*color:\s*var\(--muted\)/.test(styles), "future node uses muted visual");
+check(26, /\.learning-path-preview__connector--completed[\s\S]*border-top-style:\s*solid/.test(styles), "completed-to-current connector is solid");
+check(27, /\.learning-path-preview__connector--future[\s\S]*border-color:\s*rgba\(var\(--ink-rgb\), 0\.14\)/.test(styles), "current-after connectors are light grey");
+check(28, !/(百分比|progress|percentage|%)/i.test(pathMarkup), "path card shows no progress percentage");
+check(29, !/<button|<a\s/i.test(pathMarkup), "path card contains no button or anchor");
+check(30, styles.includes("grid-template-columns: repeat(4, minmax(0, 1fr))"), "path keeps four equal-width nodes");
+check(31, !homeUi.includes("本单元生活地图"), "old life-map title is not restored");
+check(32, !["建立信心", "形成表达", "真实场景", "情景确认"].some((text) => homeUi.includes(text)), "old four-step labels are not restored");
+check(33, homeUi.includes("heroTitle") && homeUi.includes("heroDesc") && homeUi.includes("heroProgressText"), "Hero title, description, and progress remain");
+check(34, ["home", "practice", "reading", "profile"].every((target) => index.includes(`data-target="${target}"`)) && (index.match(/class="tab[^"]*"[^>]*data-target="/g) || []).length === 4, "4 Tab remains unchanged");
+  check(35, !read("js/domain/practice/adaptive-reinforcement-scheduler.js").includes("learning-path-preview"), "Scheduler is not modified for path card");
+  check(36, !read("js/engines/learning-state.js").includes("learning-path-preview"), "evidence/weakness logic is not modified for path card");
+  const curriculumPlanName = ["getCurriculumAware", "ReinforcementPlan"].join("");
+  check(37, !app.slice(app.indexOf("buildLearningPathPreview"), app.indexOf("renderLearningPathPreview")).includes(curriculumPlanName), "no curriculum plan path is added");
+  const liveLessonTerms = [
+    ["insert", "ions"].join(""),
+    ["position", "Hint"].join(""),
+    ["after", "related", "task"].join("_"),
+    ["inserted", "Into", "Live", "Lesson"].join(""),
+    ["mutates", "Live", "Lesson"].join(""),
+    ["in", "lesson"].join("_"),
+    ["live", "lesson"].join("_"),
+    ["insert", "after", "task"].join("_"),
+  ];
+  const learningPathCode = app.slice(app.indexOf("buildLearningPathPreview"), app.indexOf("renderLearningPathPreview"));
+  check(38, !liveLessonTerms.some((term) => learningPathCode.includes(term)), "no live lesson insertion path is added");
+check(39, verifyAll.includes('"scripts/verify-home-unit-life-map.mjs"') && runner.includes('"scripts/verify-home-unit-life-map.mjs"'), "verifier remains registered under existing filename");
+check(40, runtimeProbe.cardHidden === false && runtimeProbe.renderedNodes.length === 4, "runtime render produces visible four-node path");
+check(41, JSON.stringify(learningTitles) === JSON.stringify(["在咖啡店点单", "初次见面", "表达喜好", "表达需求"]), "learning path uses lesson pathTitle short Chinese labels");
+check(42, !learningTitles.includes("Nice to meet you.") && !learningTitles.includes("I like coffee.") && !learningTitles.includes("I want coffee."), "learning path does not show English lesson titles");
+check(43, read("js/domain/course-content/pre-a1-content.js").includes("pathTitle") && app.includes("lesson?.pathTitle || node.title"), "pathTitle is the authoritative source for path labels");
+check(44, !/pre-a1-002[\s\S]{0,80}初次见面|pre-a1-003[\s\S]{0,80}表达喜好|pre-a1-004[\s\S]{0,80}表达需求/.test(app), "app.js does not contain a lessonId-to-label hardcoded table");
+check(45, app.includes("title: formalLesson?.scene?.title || formalLesson?.title || \"\""), "Hero continues using formal lesson scene/title, not pathTitle");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

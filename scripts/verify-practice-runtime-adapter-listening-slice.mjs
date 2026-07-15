@@ -33,6 +33,20 @@ function unchanged(rel) {
   return spawnSync("git", ["diff", "--quiet", "HEAD", "--", rel], { cwd: root }).status === 0;
 }
 
+function onlyAddsPathTitle(rel) {
+  const diff = spawnSync("git", ["diff", "--unified=0", "HEAD", "--", rel], { cwd: root, encoding: "utf8" }).stdout || "";
+  const changedLines = diff.split(/\r?\n/)
+    .filter((line) => /^[+-]/.test(line) && !line.startsWith("+++") && !line.startsWith("---"));
+  const normalize = (line) => line
+    .slice(1)
+    .replace(/,\s*pathTitle:\s*"[^"]+"/g, "")
+    .replace(/\s*pathTitle:\s*"[^"]+",?\s*/g, "")
+    .trim();
+  const removed = changedLines.filter((line) => line.startsWith("-")).map(normalize).filter(Boolean);
+  const added = changedLines.filter((line) => line.startsWith("+")).map(normalize).filter(Boolean);
+  return changedLines.length > 0 && JSON.stringify(removed) === JSON.stringify(added);
+}
+
 function runCheck(rel) {
   try {
     execFileSync(process.execPath, ["--check", rel], { cwd: root, stdio: "pipe" });
@@ -813,7 +827,7 @@ check(124, read("js/domain/practice/practice-resource-registry.js").includes("ge
 check(125, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target fields");
 check(126, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("evaluatePracticeTaskResponse") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract-driven practice type support");
 check(127, !read("scripts/verify-all.mjs").includes("planningOnly"), "planningOnly not modified");
-check(128, unchanged("js/domain/course-content/pre-a1-content.js") && unchanged("js/domain/course-content/course-content-domain.js"), "Pre-A1 domain content unchanged");
+check(128, (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")) && unchanged("js/domain/course-content/course-content-domain.js"), "Pre-A1 domain content unchanged except pathTitle labels");
 check(129, unchanged("js/data/pre-a1-001-microtasks.js"), "18 microtasks unchanged");
 check(130, (unchanged("styles.css") || read("styles.css").includes("unit-life-map")) && !indexSrc.includes("adaptive-listening-host") ? false : true, "UI change is scoped to Practice host/controller");
 const statusLinesForFlutter = spawnSync("git", ["status", "--short"], { cwd: root, encoding: "utf8" }).stdout

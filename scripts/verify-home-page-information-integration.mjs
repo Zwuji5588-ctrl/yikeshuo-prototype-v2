@@ -52,7 +52,7 @@ forbidden.forEach((text, index) => check(index + 14, !homeUi.toLowerCase().inclu
 
 check(21, homeUi.includes("今日课程"), "home UI contains 今日课程");
 check(22, homeUi.includes("继续学习"), "home UI contains 继续学习");
-check(23, homeUi.includes("本单元生活地图"), "home UI contains 本单元生活地图");
+check(23, homeUi.includes("学习路径"), "home UI contains 学习路径");
 check(24, homeUi.includes("连续天数"), "home UI contains 连续天数");
 check(25, homeUi.includes("累计词汇"), "home UI contains 累计词汇");
 check(26, homeUi.includes("今日分钟"), "home UI contains 今日分钟");

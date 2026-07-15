@@ -1436,12 +1436,6 @@ function findCourseContentLessonContext(lessonId) {
   return { currentLesson, unit };
 }
 
-function warnHomeUnitLifeMap(reason, details) {
-  try {
-    console.warn("[home-unit-life-map]", reason, details || {});
-  } catch (e) {}
-}
-
 function getFormalHomeLessonId(lessonId) {
   if (typeof lessonId !== "string" || !lessonId.trim()) return "";
   const normalizedLessonId = lessonId.trim();
@@ -1481,45 +1475,6 @@ function resolveHomeHeroCourseIdentity(input) {
   return { lessonId: "", unitId: "", title: "", subtitle: "", source: "no_formal_hero_lesson_id" };
 }
 
-function buildHomeUnitLifeMap(heroCourseId) {
-  if (typeof heroCourseId !== "string" || !heroCourseId.trim()) {
-    warnHomeUnitLifeMap("no_formal_hero_lesson_id", { heroCourseId });
-    return null;
-  }
-  const lessonId = heroCourseId.trim();
-  const context = findCourseContentLessonContext(lessonId);
-  const currentLesson = context?.currentLesson || null;
-  const unit = context?.unit || null;
-  if (!currentLesson || currentLesson.unitId !== unit?.unitId) {
-    warnHomeUnitLifeMap("missing_formal_lesson_or_unit", { lessonId });
-    return null;
-  }
-
-  const nodes = Array.isArray(unit?.homeLifeMap?.nodes) ? unit.homeLifeMap.nodes : [];
-  if (nodes.length !== 4) {
-    warnHomeUnitLifeMap("invalid_or_missing_home_life_map", { lessonId: currentLesson.lessonId, unitId: unit.unitId });
-    return null;
-  }
-  const normalizedNodes = nodes.map((node) => ({
-    id: typeof node?.id === "string" ? node.id.trim() : "",
-    label: typeof node?.label === "string" ? node.label.trim() : "",
-    iconKey: typeof node?.iconKey === "string" ? node.iconKey.trim() : "",
-  }));
-  if (normalizedNodes.some((node) => !node.id || !node.label || node.label.length < 2 || node.label.length > 6)) {
-    warnHomeUnitLifeMap("invalid_home_life_map_node", { lessonId: currentLesson.lessonId, unitId: unit.unitId });
-    return null;
-  }
-
-  const mappedSceneId = unit.homeLifeMap.lessonSceneMap?.[currentLesson.lessonId] || "";
-  const activeSceneId = normalizedNodes.some((node) => node.id === mappedSceneId) ? mappedSceneId : null;
-  return {
-    unitId: unit.unitId,
-    lessonId: currentLesson.lessonId,
-    nodes: normalizedNodes,
-    activeSceneId
-  };
-}
-
 function getUnitLifeMapIconPath(iconKey) {
   const icons = {
     people: "M7 19c0-3 2-5 5-5s5 2 5 5M9 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0M4 17c0-2 1.3-3.6 3.2-4.4M16.8 12.6C18.7 13.4 20 15 20 17M5 8c1.2-1.4 2.4-2.1 3.6-2.2M19 8c-1.2-1.4-2.4-2.1-3.6-2.2",
@@ -1530,7 +1485,7 @@ function getUnitLifeMapIconPath(iconKey) {
     help: "M8 11c0-2.2 1.8-4 4-4s4 1.6 4 3.7c0 2.8-4 3-4 5.3M12 20h.1M6 18a8 8 0 1 1 12 0",
     thanks: "M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z",
     challenge: "M12 1v22M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07",
-    lock: "M12 1a5 5 0 0 0-5 5v4H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V12a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5ZM8 6a3 3 0 0 1 6 0v4H8V6Z",
+    check: "M6 12.5l3.4 3.4L18.5 7",
   };
   return icons[iconKey] || "M7 12h10M12 7v10";
 }
@@ -1581,7 +1536,50 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
   if (!window.CourseContentDomain || typeof window.CourseContentDomain.getLearningPathWindow !== "function") {
     return null;
   }
-  return window.CourseContentDomain.getLearningPathWindow(currentLessonId, stageStatus);
+  const rawPreview = window.CourseContentDomain.getLearningPathWindow(currentLessonId, stageStatus);
+  if (!rawPreview || !Array.isArray(rawPreview.nodes)) return null;
+
+  const resolvePathTitle = (node) => {
+    if (!node || node.type !== "lesson" || !node.lessonId) return node?.title || "";
+    const lesson = typeof window.CourseContentDomain.getLesson === "function"
+      ? window.CourseContentDomain.getLesson(node.lessonId)
+      : null;
+    return lesson?.pathTitle || node.title || "";
+  };
+
+  const status = stageStatus?.status || "learning";
+  if (["challenge_ready", "challenge_in_progress"].includes(status)) {
+    return {
+      ...rawPreview,
+      nodes: [
+        { title: "表达感谢", status: "completed", type: "lesson", lessonId: "pre-a1-005" },
+        { title: "Pre-A1 挑战", status: "current", type: "stage_challenge", stageId: "Pre-A1" },
+        { title: "A1 入门", status: "upcoming", type: "stage_placeholder", stageId: "A1", planned: true },
+        { title: "A1 课程", status: "future", type: "stage_placeholder", stageId: "A1", planned: true }
+      ],
+      currentNodeIndex: 1
+    };
+  }
+
+  const currentIndex = Number.isInteger(rawPreview.currentNodeIndex)
+    ? rawPreview.currentNodeIndex
+    : rawPreview.nodes.findIndex((node) => node?.isCurrent);
+  const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
+  return {
+    ...rawPreview,
+    nodes: rawPreview.nodes.slice(0, 4).map((node, index) => ({
+      ...node,
+      title: resolvePathTitle(node),
+      status: index < safeCurrentIndex
+        ? "completed"
+        : index === safeCurrentIndex
+          ? "current"
+          : index === safeCurrentIndex + 1
+            ? "upcoming"
+            : "future"
+    })),
+    currentNodeIndex: safeCurrentIndex
+  };
 }
 
 function renderLearningPathPreview(learningPathPreview) {
@@ -1594,18 +1592,39 @@ function renderLearningPathPreview(learningPathPreview) {
   route.textContent = "";
   if (!hasPath) return;
 
-  learningPathPreview.nodes.forEach((node) => {
+  const nodes = learningPathPreview.nodes.slice(0, 4);
+  const connectors = document.createElement("div");
+  connectors.className = "learning-path-preview__connectors";
+  for (let index = 0; index < Math.max(0, nodes.length - 1); index += 1) {
+    const connector = document.createElement("span");
+    const leftStatus = nodes[index]?.status || "";
+    const rightStatus = nodes[index + 1]?.status || "";
+    connector.className = "learning-path-preview__connector";
+    if (leftStatus === "completed" && rightStatus === "current") {
+      connector.classList.add("learning-path-preview__connector--completed");
+    } else {
+      connector.classList.add("learning-path-preview__connector--future");
+    }
+    connectors.appendChild(connector);
+  }
+  route.appendChild(connectors);
+
+  nodes.forEach((node) => {
     const item = document.createElement("div");
     item.className = "learning-path-preview__node";
-    if (node.isCurrent) {
-      item.classList.add("learning-path-preview__node--current");
-    } else if (node.planned) {
-      item.classList.add("learning-path-preview__node--upcoming");
-    }
+    const nodeStatus = ["completed", "current", "upcoming", "future"].includes(node.status)
+      ? node.status
+      : (node.isCurrent ? "current" : node.planned ? "future" : "upcoming");
+    item.classList.add(`learning-path-preview__node--${nodeStatus}`);
 
     const icon = document.createElement("span");
     icon.className = "learning-path-preview__icon";
-    icon.appendChild(createUnitLifeMapIcon(node.type === "stage_challenge" ? "challenge" : node.type === "stage_placeholder" ? "lock" : "person"));
+    const iconKey = nodeStatus === "completed"
+      ? "check"
+      : node.type === "stage_challenge"
+        ? "challenge"
+        : "person";
+    icon.appendChild(createUnitLifeMapIcon(iconKey));
 
     const label = document.createElement("span");
     label.className = "learning-path-preview__label";
