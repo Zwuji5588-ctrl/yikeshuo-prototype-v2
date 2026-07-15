@@ -23,7 +23,7 @@
     weaknessResolutionHistory: [],
     learningEvidenceEvents: [],
     memoryItems: {},
-    memoryProjection: { version: 1, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {} },
+    memoryProjection: { version: 2, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {}, legacyCutover: { version: 1, itemKeys: {} } },
     lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
     // ── 阶段挑战持久化字段（只持久化不可推导的事实）──
@@ -146,6 +146,19 @@
     return null;
   }
 
+  function normalizeMemoryProjection(value) {
+    var source = value && typeof value === "object" ? value : {};
+    return {
+      version: 2,
+      processedEvidenceIds: source.processedEvidenceIds && typeof source.processedEvidenceIds === "object" ? deepClone(source.processedEvidenceIds) : {},
+      legacyWordFingerprints: source.legacyWordFingerprints && typeof source.legacyWordFingerprints === "object" ? deepClone(source.legacyWordFingerprints) : {},
+      legacyWordSnapshots: source.legacyWordSnapshots && typeof source.legacyWordSnapshots === "object" ? deepClone(source.legacyWordSnapshots) : {},
+      legacyCutover: source.legacyCutover && typeof source.legacyCutover === "object"
+        ? { version: 1, itemKeys: source.legacyCutover.itemKeys && typeof source.legacyCutover.itemKeys === "object" ? deepClone(source.legacyCutover.itemKeys) : {} }
+        : { version: 1, itemKeys: {} }
+    };
+  }
+
   function stableStringify(value) {
     if (value === null || typeof value !== "object") return JSON.stringify(value);
     if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
@@ -245,7 +258,7 @@
       weaknessResolutionHistory: Array.isArray(src.weaknessResolutionHistory) ? deepClone(src.weaknessResolutionHistory) : [],
       learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? deepClone(src.learningEvidenceEvents) : [],
       memoryItems: src.memoryItems && typeof src.memoryItems === "object" ? deepClone(src.memoryItems) : {},
-      memoryProjection: src.memoryProjection && typeof src.memoryProjection === "object" ? deepClone(src.memoryProjection) : { version: 1, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {} },
+      memoryProjection: normalizeMemoryProjection(src.memoryProjection),
       lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? deepClone(src.lessonSessionDrafts) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
       challengeAttempts: Array.isArray(src.challengeAttempts) ? deepClone(src.challengeAttempts) : [],
@@ -823,6 +836,8 @@
       : typeof event.id === "string" && event.id
         ? event.id
         : generateEvidenceEventId();
+    const existingEvent = (state.learningEvidenceEvents || []).find(function (item) { return item && item.eventId === eventId; });
+    if (existingEvent) return deepClone(existingEvent);
     const newEvent = {
       id: event.id || eventId,
       eventId: eventId,
@@ -940,6 +955,14 @@
     return newEvent;
   }
 
+  function recordVocabularyMemoryEvidence(input) {
+    var vocabularyEvents = getMemoryDomainModule("MemoryVocabularyEvents", "../domain/memory/memory-vocabulary-events.js");
+    if (!vocabularyEvents || typeof vocabularyEvents.createVocabularyMemoryEvidence !== "function") return null;
+    var event = vocabularyEvents.createVocabularyMemoryEvidence(input);
+    if (!event) return null;
+    return recordLearningEvidenceEvent(event);
+  }
+
   function syncLegacyWordMemory(words, options) {
     var adapter = getMemoryDomainModule("MemoryLegacyWordMigration", "../domain/memory/memory-legacy-word-migration.js");
     if (!adapter || typeof adapter.createLegacyWordEvidence !== "function") return { evidenceEvents: [], synced: false, reason: "memory_legacy_adapter_unavailable" };
@@ -957,9 +980,10 @@
         state.learningEvidenceEvents.push(event);
         known.add(event.eventId);
       });
-      state.memoryProjection = state.memoryProjection && typeof state.memoryProjection === "object" ? state.memoryProjection : { version: 1, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {} };
+      state.memoryProjection = normalizeMemoryProjection(state.memoryProjection);
       state.memoryProjection.legacyWordFingerprints = sync && sync.syncState && sync.syncState.legacyWordFingerprints || {};
       state.memoryProjection.legacyWordSnapshots = sync && sync.syncState && sync.syncState.legacyWordSnapshots || {};
+      state.memoryProjection.legacyCutover = sync && sync.syncState && sync.syncState.legacyCutover || state.memoryProjection.legacyCutover || { version: 1, itemKeys: {} };
       projectMemoryState(state, options && options.timestamp);
       saveLearningState(state);
       return { evidenceEvents: emitted, synced: true, memoryItems: deepClone(state.memoryItems || {}) };
@@ -1512,6 +1536,7 @@
     saveLessonSessionDraft,
     clearLessonSessionDraft,
     recordLearningEvidenceEvent,
+    recordVocabularyMemoryEvidence,
     syncLegacyWordMemory,
     getLearningEvidenceEvents,
     getLearningEvidenceEventsByType,

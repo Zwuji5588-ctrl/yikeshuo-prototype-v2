@@ -36,6 +36,9 @@ const practice = section(index, '<section class="page page-practice', '<section 
 const vocab = section(index, '<section class="page page-vocab', '<section class="page page-favorites');
 const favorites = section(index, '<section class="page page-favorites', '<section class="page page-root-learn');
 const vocabTabs = section(vocab, '<section class="vocab-tabs"', '</section>');
+const listeningSlice = read("js/practice/listening-practice-vertical-slice.js");
+const vocabularySlice = read("js/practice/vocabulary-practice-vertical-slice.js");
+const grammarSlice = read("js/practice/grammar-practice-vertical-slice.js");
 const classifierStart = app.indexOf("const SR_INTERVALS");
 const classifierEnd = app.indexOf("/* 计算某个词的下次到期时间 */", classifierStart);
 let getVocabularyTrainingState = null;
@@ -59,6 +62,46 @@ try {
 
 check(2, practice.includes('id="aiBuddyKicker"') && practice.includes('id="aiBuddyHint"') && practice.includes('id="aiBuddyBtn"'), "today recommendation card remains wired");
 check(3, practice.includes('id="adaptiveListeningPracticeHost"') && practice.includes('id="adaptiveVocabularyPracticeHost"') && practice.includes('id="adaptiveGrammarPracticeHost"'), "all adaptive practice hosts remain");
+check(3.1, /id="adaptiveListeningPracticeHost"[^>]*hidden/.test(practice), "adaptive listening host remains hidden in practice markup");
+check(3.2, /id="adaptiveVocabularyPracticeHost"[^>]*hidden/.test(practice), "adaptive vocabulary host remains hidden in practice markup");
+check(3.3, /id="adaptiveGrammarPracticeHost"[^>]*hidden/.test(practice), "adaptive grammar host remains hidden in practice markup");
+check(3.4, ![app, listeningSlice, vocabularySlice, grammarSlice].some((src) => src.includes("__adaptivePracticeHostDisplayEnabled")), "no global boolean can authorize all adaptive hosts");
+check(3.5, [listeningSlice, vocabularySlice, grammarSlice].every((src) => /renderUnavailable\s*\(/.test(src) && src.includes("isPracticeHomeHost") && src.includes("showHost")), "adaptive vertical slices cannot auto-show homepage hosts");
+const goTodayStart = app.indexOf("function goTodayRecommendation()");
+const goTodayEnd = app.indexOf("const rec = todayPracticeRecommendationViewModel", goTodayStart);
+const goTodaySource = goTodayStart >= 0 && goTodayEnd > goTodayStart ? app.slice(goTodayStart, goTodayEnd) : "";
+check(3.6, goTodaySource.includes('switchPage("listening-daily")') && goTodaySource.includes('switchPage("word-practice")') && goTodaySource.includes('switchPage("grammar-training")'), "top recommendation routes adaptive tasks to existing standalone training pages");
+check(3.61, !goTodaySource.includes("__adaptiveListeningPracticeVerticalSlice?.render") && !goTodaySource.includes("__adaptiveVocabularyPracticeVerticalSlice?.render") && !goTodaySource.includes("__adaptiveGrammarPracticeVerticalSlice?.refresh"), "top recommendation does not inline-render vertical slices on practice home");
+check(3.62, goTodaySource.includes("prepareAdaptiveVocabularyLaunch") && goTodaySource.includes("setWordPracticeAdaptiveLaunchContext"), "top vocabulary recommendation creates a formal adaptive word-practice launch context");
+check(3.63, app.includes("function renderAdaptiveWordPracticeSession") && app.includes("getAdaptiveVocabularyViewModel") && app.includes("adaptiveVocabularyWordPracticeHost"), "word-practice can render the active adaptive vocabulary session in its own host");
+check(3.64, app.includes("function enterNormalWordPractice") && app.includes("function enterAdaptiveWordPractice"), "word-practice has explicit normal and adaptive entry paths");
+check(3.65, app.includes("adaptive_vocabulary_session_has_no_target") && app.includes("return false"), "empty adaptive vocabulary sessions do not silently fall back to the normal core deck");
+check(3.66, app.includes("createVocabularyPracticeVerticalSlice") && app.includes("wordPracticeAdaptiveController"), "adaptive vocabulary mode reuses the existing vocabulary vertical slice runtime");
+check(3.67, app.includes("clearWordPracticeAdaptiveLaunchContext") && app.includes('switchPage("practice")'), "adaptive vocabulary completion can return to practice without leaving a stale launch context");
+const prepareLaunchStart = app.indexOf("function prepareAdaptiveVocabularyLaunch(");
+const prepareLaunchEnd = app.indexOf("function setWordPracticeAdaptiveLaunchContext", prepareLaunchStart);
+const prepareLaunchSource = prepareLaunchStart >= 0 && prepareLaunchEnd > prepareLaunchStart
+  ? app.slice(prepareLaunchStart, prepareLaunchEnd)
+  : "";
+check(3.68, prepareLaunchSource.includes("getAdaptiveVocabularyRuntimeState") && prepareLaunchSource.includes("reused: true"), "an unfinished vocabulary recommendation reuses its active session");
+check(3.69, prepareLaunchSource.includes("targetText") && !prepareLaunchSource.includes("options.length > 0"), "adaptive launch requires a real target word instead of accepting answer options as targets");
+check(3.70, goTodaySource.includes("prepareAdaptiveVocabularyLaunch") && goTodaySource.includes("launchResult.ok") && goTodaySource.indexOf('switchPage("word-practice")') > goTodaySource.indexOf("launchResult.ok"), "word-practice navigation happens only after adaptive launch preflight succeeds");
+check(3.71, app.includes("function invalidateAdaptiveRecommendationTask") && app.includes("invalidAdaptiveRecommendationTaskIds") && app.includes("renderTodayRecommendations()"), "an unavailable recommendation is invalidated and the top card refreshes immediately");
+check(3.72, !app.includes("Adaptive vocabulary task is unavailable."), "adaptive vocabulary failures never expose an English technical toast");
+check(3.73, app.includes("adaptiveVocabularyLaunchPending") && goTodaySource.includes("adaptiveVocabularyLaunchPending"), "top recommendation launch has a re-entry guard");
+const wordPracticeHookStart = app.indexOf('pageHooks["word-practice"] = {');
+const wordPracticeHookEnd = app.indexOf("/*", wordPracticeHookStart + 1);
+const wordPracticeHookSource = wordPracticeHookStart >= 0 && wordPracticeHookEnd > wordPracticeHookStart
+  ? app.slice(wordPracticeHookStart, wordPracticeHookEnd)
+  : "";
+check(3.74, wordPracticeHookSource.includes("handleInvalidAdaptiveVocabularyLaunch") && !wordPracticeHookSource.includes("syncWordPractice()"), "an invalid adaptive context returns to practice without entering the normal six-word deck");
+const adaptiveRenderStart = app.indexOf("function renderAdaptiveWordPracticeSession()");
+const adaptiveRenderEnd = app.indexOf("function enterAdaptiveWordPractice", adaptiveRenderStart);
+const adaptiveRenderSource = adaptiveRenderStart >= 0 && adaptiveRenderEnd > adaptiveRenderStart
+  ? app.slice(adaptiveRenderStart, adaptiveRenderEnd)
+  : "";
+check(3.75, adaptiveRenderSource.includes("viewModel.sessionId !== context.sessionId") && adaptiveRenderSource.includes("viewModel.taskId !== context.taskId"), "adaptive word-practice validates the exact launched session and task before rendering");
+check(3.7, app.includes("buildAdaptiveScheduleForDailyRecommendationPlan") && app.includes("startAdaptiveListeningPractice") && app.includes("startAdaptiveVocabularyPractice") && app.includes("startAdaptiveGrammarPractice"), "adaptive candidates and runtime wiring remain available");
 const overviewStart = practice.indexOf('class="practice-overview"');
 const coreStart = practice.indexOf('class="training-section"');
 const overview = overviewStart >= 0 && coreStart > overviewStart ? practice.slice(overviewStart, coreStart) : "";
@@ -167,6 +210,7 @@ if (classifierStart >= 0 && wordRecordEnd > classifierStart) {
       setJSON(_key, value) { Object.assign(recordStore, value); }
     },
     syncWordPractice() {},
+    window: { LearningState: { syncLegacyWordMemory() {}, recordVocabularyMemoryEvidence() {} } },
     globalThis: {}
   };
   vm.runInNewContext(`${app.slice(classifierStart, wordRecordEnd)}\nglobalThis.srReviewWord = srReviewWord;\nglobalThis.getVocabularyTrainingState = getVocabularyTrainingState;`, sandbox);
@@ -181,6 +225,63 @@ const finishDeckStart = app.indexOf("const finishWPDeck = () =>");
 const finishDeckMatch = finishDeckStart >= 0 ? app.slice(finishDeckStart).match(/^const finishWPDeck = \(\) => \{[\s\S]*?^\};/m) : null;
 const finishDeckSource = finishDeckMatch?.[0] || "";
 check(63, finishDeckSource.includes("syncWordPractice()") && !finishDeckSource.includes('querySelectorAll(".wp-stats article")'), "finishing a word-practice deck refreshes the shared summary instead of overwriting it with session counters");
+
+const entryResolverMatch = app.match(/function resolveWordPracticeEntryMode\([^)]*\)\s*\{[\s\S]*?\n\}/);
+let resolveWordPracticeEntryMode = null;
+if (entryResolverMatch) {
+  const sandbox = { globalThis: {} };
+  vm.runInNewContext(`${entryResolverMatch[0]}\nglobalThis.resolveWordPracticeEntryMode = resolveWordPracticeEntryMode;`, sandbox);
+  resolveWordPracticeEntryMode = sandbox.globalThis.resolveWordPracticeEntryMode;
+}
+const adaptiveEntry = {
+  mode: "adaptive_reassessment",
+  source: "daily_recommendation",
+  sessionId: "session-vocabulary-1",
+  taskId: "task-vocabulary-1",
+  scheduleItemId: "schedule-vocabulary-1",
+  returnPage: "practice",
+  createdAt: "2026-07-16T10:00:00.000Z"
+};
+const matchingRuntime = {
+  status: "awaiting_answer",
+  session: {
+    sessionId: "session-vocabulary-1",
+    tasks: [{ taskId: "task-vocabulary-1", modality: "vocabulary", targetText: "hello" }]
+  }
+};
+const firstAdaptiveResolution = resolveWordPracticeEntryMode?.(adaptiveEntry, matchingRuntime);
+const secondAdaptiveResolution = resolveWordPracticeEntryMode?.(adaptiveEntry, matchingRuntime);
+check(64, firstAdaptiveResolution?.mode === "adaptive_reassessment" && secondAdaptiveResolution?.mode === "adaptive_reassessment", "repeated word-practice onEnter resolves the same active session as adaptive");
+check(65, firstAdaptiveResolution?.session?.sessionId === "session-vocabulary-1" && secondAdaptiveResolution?.entryState?.taskId === "task-vocabulary-1", "adaptive entry identity remains stable across repeated onEnter resolution");
+const mismatchedResolution = resolveWordPracticeEntryMode?.(adaptiveEntry, {
+  status: "awaiting_answer",
+  session: { sessionId: "different-session", tasks: [{ taskId: "task-vocabulary-1", modality: "vocabulary", targetText: "hello" }] }
+});
+check(66, mismatchedResolution?.mode === "invalid_adaptive" && mismatchedResolution?.reason === "session_mismatch", "mismatched adaptive session fails closed instead of using the normal deck");
+check(67, resolveWordPracticeEntryMode?.(null, null)?.mode === "normal", "word practice without adaptive entry state resolves to normal mode");
+check(68, app.includes("wordPracticeEntryState = {") && app.includes("sessionId: context.sessionId") && app.includes("taskId: context.taskId"), "adaptive recommendation establishes stable word-practice entry state");
+check(69, !index.includes("adaptive-launch-debug.js") && !/AdaptiveLaunchDebug|adaptiveDebug|adaptive_launch_debug_trace|__dumpAdaptiveLaunchTrace|recommendation_click|word_practice_final_state/.test(app), "temporary adaptive launch diagnostics are fully removed");
+const repeatedEntryHookStart = app.indexOf('pageHooks["word-practice"] = {');
+const repeatedEntryHookEnd = app.indexOf("function syncNotifications", repeatedEntryHookStart);
+const repeatedEntryHookSource = repeatedEntryHookStart >= 0 && repeatedEntryHookEnd > repeatedEntryHookStart
+  ? app.slice(repeatedEntryHookStart, repeatedEntryHookEnd)
+  : "";
+const adaptiveEntryStart = app.indexOf("function enterAdaptiveWordPractice");
+const adaptiveEntryEnd = app.indexOf("function enterNormalWordPractice", adaptiveEntryStart);
+const adaptiveEntrySource = adaptiveEntryStart >= 0 && adaptiveEntryEnd > adaptiveEntryStart
+  ? app.slice(adaptiveEntryStart, adaptiveEntryEnd)
+  : "";
+check(70, repeatedEntryHookSource.includes("resolveWordPracticeEntryMode(wordPracticeEntryState") && repeatedEntryHookSource.includes("restoreWordPracticeAdaptiveLaunchContext(resolution)"), "word-practice onEnter resolves and restores the stable adaptive entry on every invocation");
+check(71, repeatedEntryHookSource.includes('navigation.target !== "word-practice"') && app.includes('onLeave?.({ from: currentPage, target, options })'), "same-target hash routing does not clear adaptive entry state");
+check(72, adaptiveEntrySource.includes("setWordPracticeStandardContentHidden(true)") && adaptiveEntrySource.includes("host.hidden = false"), "adaptive entry keeps normal controls hidden and its host visible");
+const invalidAdaptiveBranch = repeatedEntryHookSource.match(/if \(resolution\.mode === "invalid_adaptive"\) \{([\s\S]*?)\n    \}/)?.[1] || "";
+check(73, invalidAdaptiveBranch.includes("handleInvalidAdaptiveVocabularyLaunch") && invalidAdaptiveBranch.includes("return;") && !invalidAdaptiveBranch.includes("enterNormalWordPractice"), "invalid adaptive identity returns safely instead of opening the normal deck");
+check(74, app.includes('trigger.dataset.target === "word-practice"') && app.includes('setWordPracticeNormalEntryState("explicit_navigation")'), "explicit core word-practice navigation establishes normal mode");
+check(75, app.includes('setWordPracticePageTitle("单词复测")') && app.includes('setWordPracticePageTitle("单词练习")'), "adaptive and normal word-practice modes expose distinct titles");
+check(76, !fs.existsSync(path.join(ROOT, "js/practice/adaptive-launch-debug.js")), "temporary adaptive debug module is deleted");
+check(77, !/sessionId[^\n]*(?:startsWith|includes|match)[^\n]*adaptive-listening/.test(app), "vocabulary modality does not depend on the legacy sessionId prefix");
+check(78, !/function resolveWordPracticeEntryMode[\s\S]*?(?:recordVocabularyEvidence|startAdaptiveVocabularyPractice)/.test(entryResolverMatch?.[0] || ""), "repeated entry resolution does not create sessions or evidence");
+check(79, adaptiveEntrySource.includes("renderAdaptiveWordPracticeSession()") && !adaptiveEntrySource.includes("syncWordPractice") && !adaptiveEntrySource.includes("renderWPPanel"), "adaptive re-entry never initializes the normal six-word deck");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

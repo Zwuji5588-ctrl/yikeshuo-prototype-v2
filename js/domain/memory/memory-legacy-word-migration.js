@@ -30,9 +30,12 @@
   function createLegacyWordSyncState(value) {
     var source = value && typeof value === "object" ? value : {};
     return {
-      version: 1,
+      version: 2,
       legacyWordFingerprints: source.legacyWordFingerprints && typeof source.legacyWordFingerprints === "object" ? Object.assign({}, source.legacyWordFingerprints) : {},
-      legacyWordSnapshots: source.legacyWordSnapshots && typeof source.legacyWordSnapshots === "object" ? JSON.parse(JSON.stringify(source.legacyWordSnapshots)) : {}
+      legacyWordSnapshots: source.legacyWordSnapshots && typeof source.legacyWordSnapshots === "object" ? JSON.parse(JSON.stringify(source.legacyWordSnapshots)) : {},
+      legacyCutover: source.legacyCutover && typeof source.legacyCutover === "object"
+        ? { version: 1, itemKeys: source.legacyCutover.itemKeys && typeof source.legacyCutover.itemKeys === "object" ? JSON.parse(JSON.stringify(source.legacyCutover.itemKeys)) : {} }
+        : { version: 1, itemKeys: {} }
     };
   }
 
@@ -57,6 +60,11 @@
     return fields.some(function (field) { return previous[field] !== next[field]; });
   }
 
+  function isMetadataSnapshotChanged(previous, next) {
+    if (!previous) return !!(next.source || next.articleId);
+    return previous.source !== next.source || previous.articleId !== next.articleId;
+  }
+
   function createLegacyWordEvidence(input) {
     var source = input && typeof input === "object" ? input : {};
     var identityApi = loadIdentityApi();
@@ -73,11 +81,18 @@
       var fingerprint = hash(stableStringify(snapshot));
       if (syncState.legacyWordFingerprints[identity.itemKey] === fingerprint) return;
       var previousSnapshot = syncState.legacyWordSnapshots[identity.itemKey] || null;
+      var isCutover = !!(syncState.legacyCutover && syncState.legacyCutover.itemKeys && syncState.legacyCutover.itemKeys[identity.itemKey]);
       var changeKind = !previousSnapshot
         ? "import"
         : isSchedulingSnapshotChanged(previousSnapshot, snapshot)
           ? "scheduling_state"
           : "metadata_only";
+      if (isCutover) {
+        syncState.legacyWordFingerprints[identity.itemKey] = fingerprint;
+        syncState.legacyWordSnapshots[identity.itemKey] = JSON.parse(JSON.stringify(snapshot));
+        if (!isMetadataSnapshotChanged(previousSnapshot, snapshot)) return;
+        changeKind = "metadata_only";
+      }
       var eventId = "legacy-word:" + identity.itemKey + ":" + fingerprint;
       evidenceEvents.push({
         eventId: eventId,

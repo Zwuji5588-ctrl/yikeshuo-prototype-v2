@@ -103,6 +103,19 @@
       return host;
     }
 
+    function isPracticeHomeHost(el) {
+      return !!(el && el.closest && el.closest(".page-practice"));
+    }
+
+    function showHost(el) {
+      if (isPracticeHomeHost(el)) {
+        renderUnavailable();
+        return false;
+      }
+      el.hidden = false;
+      return true;
+    }
+
     function getTask() {
       var state = adapter && adapter.getRuntimeState ? adapter.getRuntimeState() : null;
       return state && state.session && Array.isArray(state.session.tasks) ? state.session.tasks[0] : null;
@@ -117,7 +130,7 @@
     }
 
     function renderEntry(el) {
-      el.hidden = false;
+      if (!showHost(el)) return { rendered: true, visible: false };
       el.innerHTML = [
         '<article class="adaptive-vocabulary-card" data-adaptive-vocabulary-card>',
         '<div class="adaptive-vocabulary-title">单词强化</div>',
@@ -139,16 +152,17 @@
         viewModel = adapter.getVocabularyViewModel();
         if (!viewModel.visible && (!opportunity || opportunity.available !== true)) return renderUnavailable();
       }
+      if (viewModel.completed) return renderUnavailable();
       if (!viewModel.visible || viewModel.status === "available") return renderEntry(el);
       if (viewModel.deferred) {
-        el.hidden = false;
+        if (!showHost(el)) return { rendered: true, visible: false };
         el.innerHTML = '<article class="adaptive-vocabulary-card"><div class="adaptive-vocabulary-title">' +
           escapeHtml(viewModel.title) + '</div><p class="adaptive-vocabulary-subtitle">' +
           escapeHtml(viewModel.subtitle) + '</p></article>';
         return { rendered: true, visible: true, mode: "deferred" };
       }
       if (viewModel.completed && viewModel.nextActionLabel) {
-        el.hidden = false;
+        if (!showHost(el)) return { rendered: true, visible: false };
         el.innerHTML = [
           '<article class="adaptive-vocabulary-card">',
           '<div class="adaptive-vocabulary-title">', escapeHtml(viewModel.title), '</div>',
@@ -166,7 +180,7 @@
           encodeURIComponent(option) + '"' + (viewModel.completed ? " disabled" : "") + '>' +
           escapeHtml(option) + '</button>';
       }).join("");
-      el.hidden = false;
+      if (!showHost(el)) return { rendered: true, visible: false };
       el.innerHTML = [
         '<article class="adaptive-vocabulary-card">',
         '<div class="adaptive-vocabulary-title">', escapeHtml(viewModel.title), '</div>',

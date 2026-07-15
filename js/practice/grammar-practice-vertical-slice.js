@@ -59,14 +59,36 @@
     }).join("");
   }
 
+  function renderUnavailable(host) {
+    var el = host || ensureHost();
+    el.hidden = true;
+    el.innerHTML = "";
+  }
+
+  function isPracticeHomeHost(el) {
+    return !!(el && el.closest && el.closest(".page-practice"));
+  }
+
+  function showHost(el) {
+    if (isPracticeHomeHost(el)) {
+      renderUnavailable(el);
+      return false;
+    }
+    el.hidden = false;
+    return true;
+  }
+
   function render(vm) {
     var host = ensureHost();
     if (!vm || vm.visible === false) {
-      host.hidden = true;
-      host.innerHTML = "";
+      renderUnavailable(host);
       return;
     }
-    host.hidden = false;
+    if (vm.completed || vm.status === "completed") {
+      renderUnavailable(host);
+      return;
+    }
+    if (!showHost(host)) return;
     var feedback = vm.feedback || {};
     var action = "";
     if (vm.flowState === "reassessment_ready" && vm.status === "completed") {

@@ -440,6 +440,7 @@ function goCurrentReinforcementTask() {
     return;
   }
   if (task.type === "word") {
+    setWordPracticeNormalEntryState("reinforcement_queue");
     switchPage("word-practice");
     return;
   }
@@ -461,6 +462,7 @@ function goCurrentReinforcementTask() {
 let todayRecCurrent = null;
 let todayPracticeRecommendationViewModel = null;
 let currentDailyRecommendationPlan = null;
+const invalidAdaptiveRecommendationTaskIds = new Set();
 
 function buildAdaptiveScheduleForDailyRecommendationPlan(nowIso, timezoneOffsetMinutes) {
   try {
@@ -471,13 +473,17 @@ function buildAdaptiveScheduleForDailyRecommendationPlan(nowIso, timezoneOffsetM
     const scheduler = window.AdaptiveReinforcementScheduler.createAdaptiveReinforcementScheduler({
       stateMachine: window.ReinforcementReassessmentStateMachine
     });
-    return scheduler.createSchedule({
+    const schedule = scheduler.createSchedule({
       weaknesses: Array.isArray(state.weaknesses) ? state.weaknesses : [],
       evidenceEvents: Array.isArray(state.learningEvidenceEvents) ? state.learningEvidenceEvents : [],
       resolutionHistory: Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [],
       now: nowIso,
       timezoneOffsetMinutes
     });
+    if (schedule?.nextItem?.scheduleItemId && invalidAdaptiveRecommendationTaskIds.has(schedule.nextItem.scheduleItemId)) {
+      return { ...schedule, nextItem: null };
+    }
+    return schedule;
   } catch (error) {
     return null;
   }
@@ -913,17 +919,28 @@ function goTodayRecommendation() {
     const wiring = window.PracticeRuntimeWiring;
     if (secondaryTask.modality === "listening") {
       wiring?.startAdaptiveListeningPractice?.();
-      window.__adaptiveListeningPracticeVerticalSlice?.render?.();
+      switchPage("listening-daily");
       return;
     }
     if (secondaryTask.modality === "vocabulary") {
-      wiring?.startAdaptiveVocabularyPractice?.();
-      window.__adaptiveVocabularyPracticeVerticalSlice?.render?.();
+      if (adaptiveVocabularyLaunchPending) return;
+      adaptiveVocabularyLaunchPending = true;
+      try {
+        const launchResult = prepareAdaptiveVocabularyLaunch(secondaryTask);
+        if (!launchResult.ok) {
+          invalidateAdaptiveRecommendationTask(secondaryTask, launchResult.reason);
+          return;
+        }
+        setWordPracticeAdaptiveLaunchContext(launchResult.context);
+        switchPage("word-practice");
+      } finally {
+        adaptiveVocabularyLaunchPending = false;
+      }
       return;
     }
     if (secondaryTask.modality === "grammar") {
       wiring?.startAdaptiveGrammarPractice?.();
-      window.__adaptiveGrammarPracticeVerticalSlice?.refresh?.();
+      switchPage("grammar-training");
       return;
     }
     return;
@@ -950,6 +967,318 @@ function goTodayRecommendation() {
   }
   // default 或明确的展示 fallback 继续使用现有训练入口
   goCurrentReinforcementTask();
+}
+
+let wordPracticeAdaptiveLaunchContext = null;
+let wordPracticeEntryState = null;
+let wordPracticeAdaptiveController = null;
+let adaptiveVocabularyLaunchPending = false;
+
+function getAdaptiveVocabularyRuntimeViewModel() {
+  const wiring = window.PracticeRuntimeWiring;
+  if (!wiring || typeof wiring.getAdaptiveVocabularyViewModel !== "function") {
+    return { visible: false, status: "unavailable" };
+  }
+  try {
+    return wiring.getAdaptiveVocabularyViewModel() || { visible: false, status: "unavailable" };
+  } catch {
+    return { visible: false, status: "unavailable" };
+  }
+}
+
+function getAdaptiveVocabularyRuntimeState() {
+  const wiring = window.PracticeRuntimeWiring;
+  if (!wiring || typeof wiring.getAdaptiveVocabularyRuntimeState !== "function") {
+    return { status: "unavailable", session: null };
+  }
+  try {
+    return wiring.getAdaptiveVocabularyRuntimeState() || { status: "unavailable", session: null };
+  } catch {
+    return { status: "unavailable", session: null };
+  }
+}
+
+function createAdaptiveVocabularyLaunchContext(runtimeState, secondaryTask, options = {}) {
+  const session = runtimeState?.session;
+  const task = Array.isArray(session?.tasks) ? session.tasks[0] : null;
+  const targetText = typeof task?.targetText === "string" ? task.targetText.trim() : "";
+  const opportunity = runtimeState?.opportunity;
+  const expectedScheduleItemId = secondaryTask?.scheduleItemId || "";
+  if (!session?.sessionId || !task?.taskId || !targetText || !opportunity?.available) {
+    return null;
+  }
+  if (expectedScheduleItemId && opportunity.scheduleItemId !== expectedScheduleItemId) return null;
+  if (task.modality !== "vocabulary") return null;
+  return {
+    mode: runtimeState.currentPurpose === "reinforcement" ? "adaptive_reinforcement" : "adaptive_reassessment",
+    taskType: "vocabulary",
+    taskId: task.taskId,
+    sessionId: session.sessionId,
+    scheduleItemId: opportunity.scheduleItemId,
+    targetItemKeys: [task.targetId || secondaryTask?.targetId].filter(Boolean),
+    targetWords: [targetText],
+    reason: secondaryTask?.reason || "",
+    source: "daily_recommendation",
+    returnPage: "practice",
+    reused: options.reused === true
+  };
+}
+
+function prepareAdaptiveVocabularyLaunch(secondaryTask) {
+  const wiring = window.PracticeRuntimeWiring;
+  if (!wiring || !secondaryTask?.scheduleItemId) return { ok: false, reason: "missing_opportunity" };
+
+  const currentState = getAdaptiveVocabularyRuntimeState();
+  const reusableContext = createAdaptiveVocabularyLaunchContext(currentState, secondaryTask, { reused: true });
+  if (reusableContext && ["awaiting_answer", "awaiting_retry", "active"].includes(currentState.status)) {
+    return { ok: true, context: reusableContext, reused: true };
+  }
+  if (currentState?.session && ["awaiting_answer", "awaiting_retry", "active"].includes(currentState.status)) {
+    return { ok: false, reason: "invalid_session" };
+  }
+
+  const opportunity = wiring.getAdaptiveVocabularyOpportunity?.();
+  if (!opportunity?.available || opportunity.scheduleItemId !== secondaryTask.scheduleItemId) {
+    return { ok: false, reason: opportunity?.reason || "missing_opportunity" };
+  }
+
+  const startResult = wiring.startAdaptiveVocabularyPractice?.();
+  if (!startResult?.started) return { ok: false, reason: startResult?.reason || "missing_session" };
+  const startedState = startResult.state || getAdaptiveVocabularyRuntimeState();
+  const context = createAdaptiveVocabularyLaunchContext(startedState, secondaryTask);
+  if (!context) {
+    const task = Array.isArray(startedState?.session?.tasks) ? startedState.session.tasks[0] : null;
+    return { ok: false, reason: task && !String(task.targetText || "").trim() ? "empty_targets" : "invalid_session" };
+  }
+  return { ok: true, context, reused: false };
+}
+
+function adaptiveVocabularyUnavailableMessage(reason) {
+  return reason === "empty_targets" || reason === "missing_opportunity"
+    ? "暂时没有需要复测的单词"
+    : "当前复测任务已完成";
+}
+
+function invalidateAdaptiveRecommendationTask(secondaryTask, reason) {
+  if (secondaryTask?.scheduleItemId) invalidAdaptiveRecommendationTaskIds.add(secondaryTask.scheduleItemId);
+  clearWordPracticeAdaptiveLaunchContext();
+  renderTodayRecommendations();
+  integratePracticeInformation();
+  if (typeof showToast === "function") showToast(adaptiveVocabularyUnavailableMessage(reason));
+}
+
+function handleInvalidAdaptiveVocabularyLaunch(context, reason) {
+  const staleTask = context?.scheduleItemId ? { scheduleItemId: context.scheduleItemId } : null;
+  invalidateAdaptiveRecommendationTask(staleTask, reason || "invalid_session");
+  setTimeout(() => switchPage("practice"), 0);
+}
+
+function setWordPracticeAdaptiveLaunchContext(context) {
+  if (!context || context.taskType !== "vocabulary") {
+    clearWordPracticeAdaptiveLaunchContext();
+    return;
+  }
+  wordPracticeAdaptiveLaunchContext = { ...context };
+  wordPracticeEntryState = {
+    mode: context.mode === "adaptive_reinforcement" ? "adaptive_reinforcement" : "adaptive_reassessment",
+    source: context.source || "daily_recommendation",
+    sessionId: context.sessionId,
+    taskId: context.taskId,
+    scheduleItemId: context.scheduleItemId || null,
+    returnPage: context.returnPage || "practice",
+    createdAt: new Date().toISOString()
+  };
+}
+
+function setWordPracticeNormalEntryState(source = "core_training") {
+  wordPracticeAdaptiveLaunchContext = null;
+  wordPracticeEntryState = {
+    mode: "normal",
+    source,
+    sessionId: null,
+    taskId: null,
+    scheduleItemId: null,
+    returnPage: "vocab",
+    createdAt: new Date().toISOString()
+  };
+  const host = document.getElementById("adaptiveVocabularyWordPracticeHost");
+  if (host) {
+    host.hidden = true;
+    host.innerHTML = "";
+  }
+}
+
+function clearWordPracticeAdaptiveLaunchContext() {
+  wordPracticeAdaptiveLaunchContext = null;
+  wordPracticeEntryState = null;
+  const host = document.getElementById("adaptiveVocabularyWordPracticeHost");
+  if (host) {
+    host.hidden = true;
+    host.innerHTML = "";
+  }
+}
+
+function resolveWordPracticeEntryMode(entryState, runtimeState) {
+  if (!entryState || entryState.mode === "normal") {
+    return { mode: "normal", session: null, entryState: entryState || null, reason: null };
+  }
+  if (!String(entryState.mode || "").startsWith("adaptive_")) {
+    return { mode: "invalid_adaptive", session: null, entryState, reason: "invalid_mode" };
+  }
+  const session = runtimeState?.session || null;
+  const task = Array.isArray(session?.tasks) ? session.tasks[0] : null;
+  if (!session || !task) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "missing_session" };
+  }
+  if (session.sessionId !== entryState.sessionId || task.taskId !== entryState.taskId) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "session_mismatch" };
+  }
+  if (task.modality !== "vocabulary" || !String(task.targetText || "").trim()) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "invalid_target" };
+  }
+  if (!["awaiting_answer", "awaiting_retry", "active"].includes(runtimeState?.status)) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "inactive_session" };
+  }
+  return { mode: entryState.mode, session, entryState, task, reason: null };
+}
+
+function restoreWordPracticeAdaptiveLaunchContext(resolution) {
+  const entryState = resolution?.entryState;
+  const task = resolution?.task;
+  if (!entryState || !task) return null;
+  wordPracticeAdaptiveLaunchContext = {
+    mode: entryState.mode,
+    taskType: "vocabulary",
+    taskId: entryState.taskId,
+    sessionId: entryState.sessionId,
+    scheduleItemId: entryState.scheduleItemId,
+    targetItemKeys: [task.targetId].filter(Boolean),
+    targetWords: [String(task.targetText || "").trim()].filter(Boolean),
+    reason: wordPracticeAdaptiveLaunchContext?.reason || "",
+    source: entryState.source,
+    returnPage: entryState.returnPage
+  };
+  return wordPracticeAdaptiveLaunchContext;
+}
+
+function getWordPracticePage() {
+  return document.querySelector(".page-word-practice");
+}
+
+function getWordPracticeBackButton() {
+  return getWordPracticePage()?.querySelector(".back-button");
+}
+
+function setWordPracticeBackTarget(target) {
+  const backButton = getWordPracticeBackButton();
+  if (!backButton) return;
+  backButton.dataset.target = target || "vocab";
+}
+
+function setWordPracticePageTitle(title) {
+  const heading = getWordPracticePage()?.querySelector(".sub-nav h1");
+  if (heading) heading.textContent = title;
+}
+
+function setWordPracticeStandardContentHidden(hidden) {
+  const page = getWordPracticePage();
+  if (!page) return;
+  page.querySelector(".wp-stats")?.toggleAttribute("hidden", hidden);
+  page.querySelector(".wp-mode-strip")?.toggleAttribute("hidden", hidden);
+  page.querySelectorAll("[data-wp-panel], [data-wp-actions]").forEach((el) => {
+    const isCurrentPanel = el.dataset.wpPanel === wpCurrentMode;
+    const isCurrentActions = el.dataset.wpActions === wpCurrentMode;
+    el.toggleAttribute("hidden", hidden || (!isCurrentPanel && !isCurrentActions));
+  });
+  if (hidden) {
+    wpBar?.setAttribute("hidden", "");
+    speakBar?.setAttribute("hidden", "");
+    document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+    screen?.classList.remove("spell-open");
+  }
+}
+
+function ensureAdaptiveVocabularyWordPracticeHost() {
+  const page = getWordPracticePage();
+  if (!page) return null;
+  let host = document.getElementById("adaptiveVocabularyWordPracticeHost");
+  if (!host) {
+    host = document.createElement("section");
+    host.id = "adaptiveVocabularyWordPracticeHost";
+    host.className = "adaptive-vocabulary-host";
+    host.hidden = true;
+    const stats = page.querySelector(".wp-stats");
+    if (stats && stats.parentNode) stats.parentNode.insertBefore(host, stats);
+    else page.appendChild(host);
+  }
+  if (host.dataset.adaptiveWordPracticeReturnBound !== "1") {
+    host.dataset.adaptiveWordPracticeReturnBound = "1";
+    host.addEventListener("click", () => {
+      setTimeout(() => {
+        const viewModel = getAdaptiveVocabularyRuntimeViewModel();
+        if (viewModel && viewModel.completed) {
+          clearWordPracticeAdaptiveLaunchContext();
+          if (typeof renderTodayRecommendations === "function") renderTodayRecommendations();
+          switchPage("practice");
+        }
+      }, 0);
+    });
+  }
+  return host;
+}
+
+function renderAdaptiveWordPracticeSession() {
+  const context = wordPracticeAdaptiveLaunchContext;
+  const viewModel = getAdaptiveVocabularyRuntimeViewModel();
+  const hasTarget = !!(viewModel && typeof viewModel.targetText === "string" && viewModel.targetText.trim());
+  const sessionMismatch = !!(context && viewModel && (
+    viewModel.sessionId !== context.sessionId ||
+    viewModel.taskId !== context.taskId
+  ));
+  if (!context || context.taskType !== "vocabulary" || !viewModel.visible || !viewModel.sessionId || !viewModel.taskId || !hasTarget || sessionMismatch) {
+    console.warn("adaptive_vocabulary_session_has_no_target");
+    return false;
+  }
+  const host = ensureAdaptiveVocabularyWordPracticeHost();
+  if (!host || !window.VocabularyPracticeVerticalSlice || typeof window.VocabularyPracticeVerticalSlice.createVocabularyPracticeVerticalSlice !== "function") {
+    return false;
+  }
+  if (!wordPracticeAdaptiveController) {
+    wordPracticeAdaptiveController = window.VocabularyPracticeVerticalSlice.createVocabularyPracticeVerticalSlice({
+      root: window,
+      document,
+      host
+    });
+    wordPracticeAdaptiveController.mount?.();
+  }
+  const rendered = wordPracticeAdaptiveController.render?.();
+  return !!(rendered && rendered.visible !== false);
+}
+
+function enterAdaptiveWordPractice() {
+  if (!wordPracticeAdaptiveLaunchContext) return false;
+  const rendered = renderAdaptiveWordPracticeSession();
+  if (!rendered) return false;
+  setWordPracticePageTitle("单词复测");
+  setWordPracticeBackTarget(wordPracticeAdaptiveLaunchContext.returnPage || "practice");
+  setWordPracticeStandardContentHidden(true);
+  const host = ensureAdaptiveVocabularyWordPracticeHost();
+  if (host) host.hidden = false;
+  return true;
+}
+
+function enterNormalWordPractice() {
+  if (wordPracticeEntryState?.mode !== "normal") setWordPracticeNormalEntryState("direct_navigation");
+  setWordPracticePageTitle("单词练习");
+  setWordPracticeBackTarget("vocab");
+  setWordPracticeStandardContentHidden(false);
+  wpBar?.removeAttribute("hidden");
+  syncWordPractice();
+  renderWPPanel(wpCurrentMode);
+  if (wpCurrentMode === "spell") {
+    document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+    screen?.classList.add("spell-open");
+  }
 }
 
 function updateTrainingBadges() {
@@ -1176,7 +1505,7 @@ function doSwitchPage(target, options = {}) {
     if (typeof window.StudyTimer !== "undefined") window.StudyTimer.stop();
 
     /* onLeave for the page we're leaving */
-    pageHooks[currentPage]?.onLeave?.();
+    pageHooks[currentPage]?.onLeave?.({ from: currentPage, target, options });
 
     if (target === "favorites" && currentPage !== "favorites" && !options.silent) {
       favoritesReturnPage = currentPage || "practice";
@@ -4497,17 +4826,25 @@ function syncWordPractice() {
 /* 进入单词练习页时刷新数据 */
 pageHooks["word-practice"] = {
   onEnter() {
-    wpBar?.removeAttribute("hidden");
-    syncWordPractice();
-    /* 渲染当前进度的单词内容 */
-    renderWPPanel(wpCurrentMode);
-    /* 恢复拼写模式的键盘 */
-    if (wpCurrentMode === "spell") {
-      document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
-      screen?.classList.add("spell-open");
+    const resolution = resolveWordPracticeEntryMode(wordPracticeEntryState, getAdaptiveVocabularyRuntimeState());
+    if (String(resolution.mode).startsWith("adaptive_")) {
+      restoreWordPracticeAdaptiveLaunchContext(resolution);
+      if (enterAdaptiveWordPractice()) return;
+      handleInvalidAdaptiveVocabularyLaunch(resolution.entryState, "invalid_session");
+      return;
     }
+    if (resolution.mode === "invalid_adaptive") {
+      handleInvalidAdaptiveVocabularyLaunch(resolution.entryState, resolution.reason);
+      return;
+    }
+    enterNormalWordPractice();
   },
-  onLeave() {
+  onLeave(navigation = {}) {
+    if (navigation.target !== "word-practice") {
+      clearWordPracticeAdaptiveLaunchContext();
+      setWordPracticeBackTarget("vocab");
+      setWordPracticePageTitle("单词练习");
+    }
     wpBar?.setAttribute("hidden", "");
     speakBar?.setAttribute("hidden", "");
   },
@@ -4681,6 +5018,7 @@ document.querySelectorAll("[data-target]").forEach((trigger) => {
     }
 
     if (trigger.dataset.target === "phonetics") recommendedPhonemes = [];
+    if (trigger.dataset.target === "word-practice") setWordPracticeNormalEntryState("explicit_navigation");
     switchPage(trigger.dataset.target || "home");
   });
 });
@@ -7508,7 +7846,7 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   } else if (action === "mastered") {
     /* 掌握：标记为已掌握，进入下一词 */
     if (!w) return;
-    recordWordPracticeResult(w, true);
+    recordWordPracticeResult(w, true, { evidenceType: "vocabulary_self_assessed_known", quality: "self_assessed" });
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -7608,7 +7946,7 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
       btn.classList.add("starred");
     }
   } else if (action === "mastered") {
-    recordWordPracticeResult(w, true);
+    recordWordPracticeResult(w, true, { evidenceType: "vocabulary_self_assessed_known", quality: "self_assessed" });
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -7644,7 +7982,7 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
       /* 正确：绿色高亮，1秒后跳转到"拼" */
       btn.classList.add("selected");
       btn.classList.add("correct");
-      recordWordPracticeResult(w, true);
+      recordWordPracticeResult(w, true, { evidenceType: "vocabulary_practice_correct" });
       wpDone.add(wpIndex);
       /* 禁用所有选项 */
       opts.forEach(o => o.disabled = true);
@@ -7656,7 +7994,7 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
       /* 错误：红色高亮显示1秒后恢复原样 */
       btn.classList.add("selected");
       btn.classList.add("wrong");
-      recordWordPracticeResult(w, false);
+      recordWordPracticeResult(w, false, { evidenceType: "vocabulary_practice_wrong" });
       wpReview.add(wpIndex);
       /* 1秒后恢复原样 */
       setTimeout(() => {
@@ -9536,6 +9874,16 @@ function srReviewWord(text, knew, context = {}) {
   const store = STORE.getJSON(STORE.KEYS.WORDS, {});
   const key = String(text || "").toLowerCase().trim();
   if (!key) return;
+  recordVocabularyEvidence({
+    type: context.evidenceType || (knew ? "vocabulary_recall_correct" : "vocabulary_recall_wrong"),
+    word: text,
+    source: context.source || "word_training_runtime_v1",
+    lessonId: context.lessonId || null,
+    courseId: context.courseId || null,
+    hintUsed: context.hintUsed === true,
+    score: knew ? 1 : 0,
+    quality: context.quality || null
+  });
   const w = store[key] || store[text] || {
     text: String(text || "").trim(),
     trans: context.trans || "",
@@ -9569,11 +9917,41 @@ function srReviewWord(text, knew, context = {}) {
   window.LearningState?.syncLegacyWordMemory?.(store);
 }
 
-function recordWordPracticeResult(word, knew) {
+function recordVocabularyEvidence(input = {}) {
+  const word = String(input.word || "").trim();
+  const type = String(input.type || "").trim();
+  if (!word || !type) return null;
+  try {
+    return window.LearningState?.recordVocabularyMemoryEvidence?.({
+      type,
+      word,
+      lemma: input.lemma || null,
+      source: input.source || "word_training_runtime_v1",
+      articleId: input.articleId || null,
+      lessonId: input.lessonId || null,
+      courseId: input.courseId || null,
+      hintUsed: input.hintUsed === true,
+      attemptCount: Number.isFinite(input.attemptCount) ? input.attemptCount : null,
+      score: Number.isFinite(input.score) ? input.score : null,
+      quality: input.quality || null,
+      timestamp: input.timestamp || new Date().toISOString(),
+      eventId: input.eventId || null
+    }) || null;
+  } catch (error) {
+    console.warn("[memory] vocabulary evidence skipped", error);
+    return null;
+  }
+}
+
+function recordWordPracticeResult(word, knew, options = {}) {
   if (!word?.word) return;
   srReviewWord(word.word, knew, {
     trans: word.meaning || "",
-    type: "word-practice"
+    type: "word-practice",
+    evidenceType: options.evidenceType || (knew ? "vocabulary_recall_correct" : "vocabulary_recall_wrong"),
+    hintUsed: options.hintUsed === true,
+    quality: options.quality || null,
+    source: options.source || "word_training_runtime_v1"
   });
   syncWordPractice();
 }
@@ -12239,12 +12617,20 @@ function showToast(msg, duration) {
   function wordTrack(text, trans, type, struggled, metadata = {}) {
     const store = wordStore();
     const key = text.toLowerCase().trim();
+    const existed = !!store[key];
+    const articleId = metadata.articleId || (type === "reading" ? getCurrentReadingArticleId() : null);
+    recordVocabularyEvidence({
+      type: type === "reading" ? "reading_word_added" : (existed ? "vocabulary_word_seen" : "vocabulary_word_added"),
+      word: text,
+      source: metadata.source || (type === "reading" ? "reader_runtime_v1" : "word_training_runtime_v1"),
+      articleId,
+      quality: "tracked"
+    });
     const entry = store[key] || { text, trans, type, count: 0, struggles: 0, lastSeen: 0, reviews: 0 };
     entry.count++;
     entry.lastSeen = Date.now();
     entry.userTracked = true;
     if (type === "reading") {
-      const articleId = metadata.articleId || getCurrentReadingArticleId();
       entry.source = metadata.source || "reading";
       if (articleId) {
         entry.articleId = articleId;
@@ -12285,6 +12671,11 @@ function showToast(msg, duration) {
     const store = wordStore();
     const key = text.toLowerCase().trim();
     if (store[key]) {
+      recordVocabularyEvidence({
+        type: "vocabulary_review_acknowledged",
+        word: text,
+        source: "word_training_runtime_v1"
+      });
       store[key].reviews++;
       store[key].lastSeen = Date.now();
       wordSave(store);

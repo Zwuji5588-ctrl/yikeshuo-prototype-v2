@@ -558,6 +558,14 @@
     return adapter.getVocabularyViewModel();
   }
 
+  function getAdaptiveVocabularyRuntimeState() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getRuntimeState !== "function") {
+      return { status: "unavailable", session: null };
+    }
+    return adapter.getRuntimeState();
+  }
+
   function startAdaptiveVocabularyPractice(options) {
     var adapter = getAdaptiveListeningAdapter();
     if (!adapter || typeof adapter.startVocabularyPractice !== "function") {
@@ -630,6 +638,7 @@
     resetAdaptiveListeningPractice: resetAdaptiveListeningPractice,
     getAdaptiveVocabularyOpportunity: getAdaptiveVocabularyOpportunity,
     getAdaptiveVocabularyViewModel: getAdaptiveVocabularyViewModel,
+    getAdaptiveVocabularyRuntimeState: getAdaptiveVocabularyRuntimeState,
     startAdaptiveVocabularyPractice: startAdaptiveVocabularyPractice,
     submitAdaptiveVocabularyAnswer: submitAdaptiveVocabularyAnswer,
     getAdaptiveGrammarOpportunity: getAdaptiveGrammarOpportunity,

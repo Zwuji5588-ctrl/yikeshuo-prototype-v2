@@ -19,10 +19,44 @@
   function normalizeProjection(value) {
     var source = value && typeof value === "object" ? value : {};
     return {
-      version: 1,
+      version: 2,
       processedEvidenceIds: source.processedEvidenceIds && typeof source.processedEvidenceIds === "object" ? clone(source.processedEvidenceIds) : {},
       legacyWordFingerprints: source.legacyWordFingerprints && typeof source.legacyWordFingerprints === "object" ? clone(source.legacyWordFingerprints) : {},
-      legacyWordSnapshots: source.legacyWordSnapshots && typeof source.legacyWordSnapshots === "object" ? clone(source.legacyWordSnapshots) : {}
+      legacyWordSnapshots: source.legacyWordSnapshots && typeof source.legacyWordSnapshots === "object" ? clone(source.legacyWordSnapshots) : {},
+      legacyCutover: source.legacyCutover && typeof source.legacyCutover === "object"
+        ? { version: 1, itemKeys: source.legacyCutover.itemKeys && typeof source.legacyCutover.itemKeys === "object" ? clone(source.legacyCutover.itemKeys) : {} }
+        : { version: 1, itemKeys: {} }
+    };
+  }
+
+  function isFormalVocabularyEvidence(event) {
+    return event && [
+      "vocabulary_word_added",
+      "reading_word_added",
+      "vocabulary_word_seen",
+      "vocabulary_recall_correct",
+      "vocabulary_recall_wrong",
+      "vocabulary_practice_correct",
+      "vocabulary_practice_wrong",
+      "vocabulary_self_assessed_known",
+      "vocabulary_skipped",
+      "vocabulary_removed",
+      "vocabulary_review_acknowledged"
+    ].indexOf(event.type) >= 0 && event.source !== "memory_legacy_word_adapter_v1";
+  }
+
+  function markCutover(memoryProjection, itemKey, event) {
+    if (!memoryProjection.legacyCutover || typeof memoryProjection.legacyCutover !== "object") {
+      memoryProjection.legacyCutover = { version: 1, itemKeys: {} };
+    }
+    if (!memoryProjection.legacyCutover.itemKeys || typeof memoryProjection.legacyCutover.itemKeys !== "object") {
+      memoryProjection.legacyCutover.itemKeys = {};
+    }
+    if (memoryProjection.legacyCutover.itemKeys[itemKey]) return;
+    memoryProjection.legacyCutover.itemKeys[itemKey] = {
+      authority: "evidence_v1",
+      cutoverAt: event.timestamp || null,
+      legacyFingerprintAtCutover: memoryProjection.legacyWordFingerprints[itemKey] || null
     };
   }
 
@@ -62,6 +96,7 @@
         diagnostics.push({ reason: "unprojectable_evidence", eventId: eventId });
         return;
       }
+      if (isFormalVocabularyEvidence(event)) markCutover(memoryProjection, identity.itemKey, event);
       var scheduled = scheduler.scheduleMemoryItem({
         item: memoryItems[identity.itemKey] || null,
         evidence: event,

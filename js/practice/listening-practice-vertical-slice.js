@@ -105,6 +105,19 @@
       return host;
     }
 
+    function isPracticeHomeHost(el) {
+      return !!(el && el.closest && el.closest(".page-practice"));
+    }
+
+    function showHost(el) {
+      if (isPracticeHomeHost(el)) {
+        renderUnavailable();
+        return false;
+      }
+      el.hidden = false;
+      return true;
+    }
+
     function getCurrentTask() {
       if (!adapter || typeof adapter.getRuntimeState !== "function") return null;
       var state = adapter.getRuntimeState();
@@ -120,7 +133,7 @@
     }
 
     function renderEntry(el, label) {
-      el.hidden = false;
+      if (!showHost(el)) return { rendered: true, visible: false };
       el.innerHTML = [
         '<article class="adaptive-listening-card" data-adaptive-listening-card>',
         '<div class="adaptive-listening-head">',
@@ -147,11 +160,13 @@
         if (!viewModel.visible && (!opportunity || opportunity.available !== true)) return renderUnavailable();
       }
 
+      if (viewModel.completed) return renderUnavailable();
+
       if (!viewModel.visible || viewModel.status === "available") {
         return renderEntry(el, "\u5f00\u59cb");
       }
       if (viewModel.deferred) {
-        el.hidden = false;
+        if (!showHost(el)) return { rendered: true, visible: false };
         el.innerHTML = [
           '<article class="adaptive-listening-card" data-adaptive-listening-card>',
           '<div class="adaptive-listening-title">', escapeHtml(viewModel.title), '</div>',
@@ -161,7 +176,7 @@
         return { rendered: true, visible: true, mode: "deferred" };
       }
       if (viewModel.completed && viewModel.nextActionLabel) {
-        el.hidden = false;
+        if (!showHost(el)) return { rendered: true, visible: false };
         el.innerHTML = [
           '<article class="adaptive-listening-card" data-adaptive-listening-card>',
           '<div class="adaptive-listening-title">', escapeHtml(viewModel.title), '</div>',
@@ -188,7 +203,7 @@
           '</button>';
       }).join("");
 
-      el.hidden = false;
+      if (!showHost(el)) return { rendered: true, visible: false };
       el.innerHTML = [
         '<article class="adaptive-listening-card" data-adaptive-listening-card>',
         '<div class="adaptive-listening-title">', escapeHtml(viewModel.title), '</div>',
