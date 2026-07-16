@@ -1,7 +1,7 @@
 # 我的页面视觉优化 v2 设计文档
 
 **日期：** 2026-07-16  
-**项目：** yikeshow-prototype-v2  
+**项目：** yikeshuo-prototype-v2
 **分支基线：** `feature-profile` / `7b4f8027c84de6678c0a3fcea799335015d3baf6`
 
 > **状态：已弃用，不得继续实施。**

@@ -3,7 +3,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 
 const ROOT = process.cwd();
-const SKIP_DIRS = new Set([".git", "node_modules", "dist", "build", "flutter_app"]);
+const SKIP_ENTRIES = new Set([".git"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", "build", "flutter_app"]);
 const LEGACY_PATTERN = /yikeshow|yike\s+show/gi;
 const LEGACY_KEY = "yikeshow_learning_state_v1";
 
@@ -20,6 +21,11 @@ const FULL_FILE_ALLOWLIST = new Set([
   "docs/practice-runtime-wiring-v1.md",
   "docs/practice-module-framework-v1.md",
 ]);
+
+const PROFILE_DESIGN_DOCS = [
+  "docs/superpowers/specs/2026-07-16-profile-page-optimization-v1-design.md",
+  "docs/superpowers/specs/2026-07-16-profile-page-visual-refinement-v2-design.md",
+];
 
 const LINE_ALLOWLIST = {
   "styles.css": {
@@ -70,6 +76,7 @@ function isAllowlisted(relPath, match) {
 
 function walk(dir, files) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_ENTRIES.has(entry.name)) continue;
     if (entry.isDirectory() && SKIP_DIRS.has(entry.name)) continue;
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(fullPath, files);
@@ -127,6 +134,9 @@ check(8, findLegacyMatches("YikeShow yike show yikeShow Yikeshow").length === 4,
 check(9, !isAllowlisted("js/example.js", { line: 1, text: "const name = 'YikeShow';" }), "non-allowlist match is rejected");
 check(10, isAllowlisted("js/engines/learning-state.js", { line: 10, text: `const LEGACY_STORAGE_KEY = "${LEGACY_KEY}";` }), "legacy storage key is allowlisted");
 check(11, learningStateSource.includes(`LEGACY_STORAGE_KEY = "${LEGACY_KEY}"`), "legacy storage key remains in learning-state.js");
+check(11.1, scriptSource.includes("const SKIP_ENTRIES = new Set([\".git\"])") && scriptSource.includes("if (SKIP_ENTRIES.has(entry.name)) continue;"), "scanner skips .git entries whether file or directory");
+check(11.2, PROFILE_DESIGN_DOCS.every((relPath) => !FULL_FILE_ALLOWLIST.has(relPath)), "profile design docs are not bypassed by full-file allowlist");
+check(11.3, PROFILE_DESIGN_DOCS.every((relPath) => !read(relPath).includes("项目：** yikeshow-prototype-v2")), "profile design docs no longer use legacy project metadata");
 check(12, docSource.includes("# Legacy Naming Audit & Guard v1"), "document contains title");
 check(13, docSource.includes("yikeshow") && docSource.includes("yikeshuo"), "document explains old and current naming");
 check(14, docSource.includes(LEGACY_KEY), "document contains legacy storage key");
