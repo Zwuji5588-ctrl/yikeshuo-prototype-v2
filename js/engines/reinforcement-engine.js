@@ -283,7 +283,7 @@
    * 注意：本能力只输出"该复习什么"的候选项，不插入课程、不改 UI、不实现完整 FSRS。
    * Leitner / SM-2 / FSRS 字段只做预留，不做真实计算。
    */
-  var ALLOWED_SOURCE_TYPES = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson"];
+  var ALLOWED_SOURCE_TYPES = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson", "memory_schedule"];
   var ALLOWED_TARGET_TYPES = ["expression", "word", "grammar_pattern", "scenario", "phoneme", "microtask_skill"];
   var ALLOWED_SURFACES = ["practice", "in_lesson", "light_review"];
   var ALLOWED_REASONS = [

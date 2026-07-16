@@ -750,7 +750,7 @@
       const typedWeaknesses = getActiveWeaknesses(state).filter((w) =>
         w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar" || w.type === "listening"
       );
-      if (typedWeaknesses.length === 0) {
+      if (!vocabularyRec && typedWeaknesses.length === 0) {
         const defaultIdx = recs.findIndex((r) => r.type === "default");
         if (defaultIdx > 0) {
           const [defaultRec] = recs.splice(defaultIdx, 1);

@@ -79,6 +79,9 @@ const ENGINE_FILES = [
   "data/mvp-learning-data.js", // window.MvpLearningData（数据源，最先）
   "engines/assessment-engine.js", // window.AssessmentEngine（被 CourseEngine 依赖）
   "engines/course-engine.js", // window.CourseEngine
+  "domain/memory/memory-item-identity.js",
+  "domain/memory/vocabulary-memory-read-model.js",
+  "domain/memory/vocabulary-memory-consumer-projection.js",
   "engines/reinforcement-engine.js", // window.ReinforcementEngine
   "engines/stage-engine.js", // window.StageEngine（依赖 ReinforcementEngine/MvpLearningData）
   "engines/learning-state.js", // window.LearningState
@@ -103,6 +106,14 @@ const {
   LearningState,
   PracticeEngine,
 } = global.window;
+
+function buildVocabularyProjection(memoryItems, legacyWords = {}) {
+  return global.window.VocabularyMemoryConsumerProjection.buildVocabularyMemoryConsumerProjection({
+    memoryItems,
+    legacyWords,
+    now: "2026-07-16T12:00:00.000Z",
+  });
+}
 
 // ────────────────────────────────────────────────────────────────────────────
 // 3) 极简断言工具（不依赖任何测试框架）
@@ -1099,22 +1110,48 @@ console.log("✅ PracticeEngine multi-source recommendations passed");
     checkRecFields(first, "weak-rec 3 pronunciation");
   }
 
-  // 4) vocabulary weakness → vocabulary 推荐
+  // 4) Phase 2D: vocabulary recommendation comes from memory projection, not legacy vocabulary weakness.
+  {
+    const projection = buildVocabularyProjection({
+      "word:thank": {
+        itemKey: "word:thank",
+        itemType: "word",
+        text: "thank",
+        status: "focus",
+        category: "focus",
+        priority: 96,
+        lessonId: "pre-a1-005",
+      },
+    }, {
+      thank: { text: "thank", meaning: "谢谢", source: "reading" },
+    });
+    const state = {
+      pendingRescuePacks: [],
+      weakChunks: [],
+      weaknesses: [],
+      vocabularyMemoryProjection: projection,
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    const first = recs[0];
+    ok(first?.type === "vocabulary", "weak-rec 4: first rec vocabulary from memory projection", () => first?.type);
+    ok(first?.priority === 75, "weak-rec 4: memory focus priority 75", () => first?.priority);
+    ok(first?.targetId === "thank", "weak-rec 4: targetId thank", () => first?.targetId);
+    ok(first?.source === "vocabulary_memory_consumer_projection", "weak-rec 4: source memory projection", () => first?.source);
+    ok(first?.memoryItemKey === "word:thank", "weak-rec 4: memory item key word:thank", () => first?.memoryItemKey);
+    checkRecFields(first, "weak-rec 4 vocabulary memory");
+  }
+
+  // 4b) Legacy vocabulary weaknesses no longer create formal vocabulary recommendations.
   {
     const state = {
       pendingRescuePacks: [],
       weakChunks: [],
       weaknesses: [
         { type: "vocabulary", id: "word_thank", label: "thank", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you", recommendationType: "vocabulary" }
-      ]
+      ],
     };
     const recs = PracticeEngine.getRecommendations(state);
-    const first = recs[0];
-    ok(first?.type === "vocabulary", "weak-rec 4: first rec vocabulary", () => first?.type);
-    ok(first?.priority === 50, "weak-rec 4: priority 50", () => first?.priority);
-    ok(first?.targetId === "word_thank", "weak-rec 4: targetId word_thank", () => first?.targetId);
-    ok(first?.source === "weakness", "weak-rec 4: source weakness", () => first?.source);
-    checkRecFields(first, "weak-rec 4 vocabulary");
+    ok(!recs.some((r) => r.type === "vocabulary"), "weak-rec 4b: legacy vocabulary weakness alone does not create vocabulary recommendation", () => recs.map((r) => r.type));
   }
 
   // 5) grammar weakness → grammar 推荐
@@ -1186,20 +1223,33 @@ console.log("✅ PracticeEngine multi-source recommendations passed");
     ok(top && first && top.id === first.id, "weak-rec 9: getTopRecommendation === getRecommendations[0]", () => ({ topId: top?.id, firstId: first?.id }));
   }
 
-  // 10) 多个 typed weaknesses 同时存在 → 按 priority 降序（pronunciation > vocabulary > grammar > default）
+  // 10) Multiple sources: memory vocabulary recommendation plus non-vocabulary weaknesses.
   {
+    const projection = buildVocabularyProjection({
+      "word:thank": {
+        itemKey: "word:thank",
+        itemType: "word",
+        text: "thank",
+        status: "focus",
+        category: "focus",
+        priority: 90,
+        lessonId: "pre-a1-005",
+      },
+    }, {
+      thank: { text: "thank", meaning: "谢谢" },
+    });
     const state = {
       pendingRescuePacks: [],
       weakChunks: [],
       weaknesses: [
         { type: "grammar", id: "grammar_i_want", label: "I want + 名词", status: "active", relatedLessonId: "pre-a1-004", relatedChunkId: "chunk_i_want" },
-        { type: "vocabulary", id: "word_thank", label: "thank", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you" },
         { type: "pronunciation", id: "phonetics_th", label: "th 发音", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you" }
-      ]
+      ],
+      vocabularyMemoryProjection: projection,
     };
     const recs = PracticeEngine.getRecommendations(state);
-    ok(recs[0]?.type === "pronunciation", "weak-rec 10: first pronunciation", () => recs[0]?.type);
-    ok(recs[1]?.type === "vocabulary", "weak-rec 10: second vocabulary", () => recs[1]?.type);
+    ok(recs[0]?.type === "vocabulary", "weak-rec 10: first vocabulary from memory projection", () => recs[0]?.type);
+    ok(recs[1]?.type === "pronunciation", "weak-rec 10: second pronunciation", () => recs[1]?.type);
     ok(recs[2]?.type === "grammar", "weak-rec 10: third grammar", () => recs[2]?.type);
     // default 应在 typed weaknesses 之后
     const defIdx = recs.findIndex((r) => r.type === "default");

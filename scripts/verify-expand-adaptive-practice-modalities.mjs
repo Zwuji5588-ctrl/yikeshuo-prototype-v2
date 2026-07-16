@@ -30,6 +30,9 @@ const materializer = await req("js/domain/practice/candidate-materializer.js");
 const sessionGenerator = await req("js/domain/practice/practice-session-generator.js");
 const stateMachine = await req("js/domain/practice/reinforcement-reassessment-state-machine.js");
 const schedulerFactory = await req("js/domain/practice/adaptive-reinforcement-scheduler.js");
+await req("js/domain/memory/memory-item-identity.js");
+await req("js/domain/memory/vocabulary-memory-read-model.js");
+const consumerProjection = await req("js/domain/memory/vocabulary-memory-consumer-projection.js");
 await req("js/engines/reinforcement-engine.js");
 const reinforcementEngine = window.ReinforcementEngine;
 await req("js/engines/learning-state.js");
@@ -267,7 +270,33 @@ check("LearningState creates precise vocabulary weakness only for valid raw wron
   window.LearningState.saveLearningState(before);
 });
 
-check("ReinforcementEngine generates word candidate with KP and targetId", () => {
+check("ReinforcementEngine generates word candidate from memory projection", () => {
+  const vocabularyMemoryProjection = consumerProjection.buildVocabularyMemoryConsumerProjection({
+    now: "2026-07-14T00:00:00.000Z",
+    memoryItems: {
+      "word:seed-vocab-001": {
+        itemKey: "word:seed-vocab-001",
+        itemType: "word",
+        text: "seed-vocab-001",
+        status: "focus",
+        category: "focus",
+        priority: 100,
+        lessonId: "pre-a1-001"
+      }
+    },
+    legacyWords: {
+      "seed-vocab-001": { text: "seed-vocab-001", meaning: "hello", source: "vocabulary" }
+    }
+  });
+  const schedule = reinforcementEngine.getMemorySchedule({ learningEvidenceEvents: [] }, { now: "2026-07-14T00:00:00.000Z", vocabularyMemoryProjection });
+  const candidate = schedule.candidates.find((item) => item.targetType === "word");
+  assert.equal(candidate.targetId, "seed-vocab-001");
+  assert.deepEqual(candidate.knowledgePointIds, ["word:seed-vocab-001"]);
+  assert.equal(candidate.metadata.itemKey, "word:seed-vocab-001");
+  assert.equal(candidate.metadata.vocabularyMemoryProjection, true);
+});
+
+check("Legacy vocabulary weakness alone does not generate word candidate", () => {
   const state = {
     weakChunks: ["vocabulary:lesson=pre-a1-001:task=vocabulary-choice-hello-meaning:target=seed-vocab-001"],
     weaknesses: [{
@@ -283,12 +312,10 @@ check("ReinforcementEngine generates word candidate with KP and targetId", () =>
     learningEvidenceEvents: []
   };
   const schedule = reinforcementEngine.getMemorySchedule(state, { now: "2026-07-14T00:00:00.000Z" });
-  const candidate = schedule.candidates.find((item) => item.targetType === "word");
-  assert.equal(candidate.targetId, "seed-vocab-001");
-  assert.deepEqual(candidate.knowledgePointIds, ["kp-pre-a1-001-vocabulary-hello-meaning"]);
+  assert.equal(schedule.candidates.some((item) => item.targetType === "word"), false);
 });
 
-check("Runtime adapter exposes vocabulary opportunity without playback", () => {
+check("Runtime adapter does not expose legacy vocabulary weakness as formal opportunity", () => {
   const evidence = [makeRawWrong()];
   const recorded = [];
   const weakness = {
@@ -330,33 +357,9 @@ check("Runtime adapter exposes vocabulary opportunity without playback", () => {
     sessionIdProvider: () => "runtime-vocab-session-1"
   });
   const opportunity = adapter.inspectVocabularyOpportunity();
-  assert.equal(opportunity.available, true);
-  const started = adapter.startVocabularyPractice();
-  assert.equal(started.started, true);
-  assert.equal(started.state.status, "awaiting_answer");
-  assert.equal(adapter.getVocabularyViewModel().canPlay, false);
-  const task = adapter.getRuntimeState().session.tasks[0];
-  const wrongAnswer = task.options.find((option) => option !== task.correctAnswer);
-  const wrong = adapter.submitVocabularyAnswer({
-    sessionId: started.state.session.sessionId,
-    taskId: task.taskId,
-    selectedAnswer: wrongAnswer
-  });
-  assert.equal(wrong.submitted, true);
-  assert.equal(wrong.evaluation.correct, false);
-  assert.equal(wrong.state.status, "awaiting_answer");
-  assert.equal(adapter.getVocabularyViewModel().canSubmit, true);
-  assert.equal(recorded.length, 1);
-  const correct = adapter.submitVocabularyAnswer({
-    sessionId: started.state.session.sessionId,
-    taskId: task.taskId,
-    selectedAnswer: task.correctAnswer
-  });
-  assert.equal(correct.submitted, true);
-  assert.equal(correct.evaluation.correct, true);
-  assert.equal(correct.state.status, "completed");
-  assert.equal(recorded.length, 2);
-  assert.equal(new Set(recorded.map((event) => event.metadata.runtimeSessionId)).size, 1);
+  assert.equal(opportunity.available, false);
+  assert.equal(adapter.startVocabularyPractice().started, false);
+  assert.equal(recorded.length, 0);
 });
 
 check("Vocabulary vertical slice module exposes API", () => {
