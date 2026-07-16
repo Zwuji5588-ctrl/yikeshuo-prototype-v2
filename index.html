@@ -411,17 +411,19 @@
                 <p class="profile-username" id="profileUsername">可可</p>
                 <div class="profile-badges">
                   <span id="profileBadge">新手</span>
-                  <span>连续 3 天</span>
                 </div>
-                <button class="xp-line-btn" id="profileXpLine" aria-label="点击查看等级详情" type="button">
-                  <div class="xp-line-labels">
-                    <span class="level-current-label" id="xpLevelLeft">当前：新手</span>
+                <div class="profile-ability-growth" id="profileXpLine">
+                  <div class="profile-ability-row">
+                    <div class="profile-ability-label">
+                      <span>能力成长</span>
+                      <button class="profile-ability-info" id="profileAbilityInfoButton" type="button" aria-label="了解能力成长值"><span aria-hidden="true">ⓘ</span></button>
+                    </div>
+                    <strong id="profileAbilityValue">0 / 1000</strong>
                   </div>
                   <div class="xp-line">
                     <span id="profileXpBar"></span>
                   </div>
-                  <p id="profileNextLevel">能力成长值 0/1000</p>
-                </button>
+                </div>
               </div>
               </div>
             </section>
@@ -494,6 +496,7 @@
                   <g id="grDots"></g>
                 </svg>
                 <div class="gr-chart-labels" id="grChartLabels"></div>
+                <p class="gr-chart-empty" id="grChartEmpty" hidden>完成一次学习后，这里会显示你的成长趋势</p>
               </div>
               <div class="gr-expand-hint">
                 <span>查看完整成长记录</span>
@@ -3381,6 +3384,7 @@
                   <g id="grDetailDots"></g>
                 </svg>
                 <div class="gr-chart-labels" id="grDetailLabels"></div>
+                <p class="gr-chart-empty" id="grDetailChartEmpty" hidden>完成一次学习后，这里会显示你的成长趋势</p>
               </div>
 
               <!-- 数据维度切换 -->

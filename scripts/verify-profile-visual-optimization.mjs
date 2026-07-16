@@ -67,8 +67,8 @@ check(11, !tabLabels.includes("学习"), "no learning tab is introduced");
 
 const requiredIds = [
   "greetingProfile", "profileUserAvatar", "profileDefaultAvatar", "profileUsername", "profileBadge",
-  "profileXpLine", "xpLevelLeft", "profileXpBar", "profileNextLevel", "memberStatus", "memberSubtitle",
-  "growthRecordCard", "grStreakBadge", "grChartWrap", "grChart", "grArea", "grLine", "grDots", "grChartLabels",
+  "profileXpLine", "profileAbilityValue", "profileAbilityInfoButton", "profileXpBar", "memberStatus", "memberSubtitle",
+  "growthRecordCard", "grStreakBadge", "grChartWrap", "grChart", "grArea", "grLine", "grDots", "grChartLabels", "grChartEmpty",
   "profileWeeklyMinutes", "profileWeeklyLessons", "profileWeeklyPractice", "profileWeeklyReading",
 ];
 check(12, requiredIds.every((id) => profileHtml.includes(`id="${id}"`)), "all original Profile ids remain present");
@@ -121,12 +121,24 @@ check(49, /\.page-profile\s+\.profile-section-heading\s+h2[^}]*font-size:\s*18px
 check(50, /\.page-profile\s+\.gr-title[^}]*color:\s*var\(--muted\)[^}]*font-size:\s*12px[^}]*font-weight:\s*600/s.test(profileCss), "growth card title is visually subordinate to the growth section title");
 check(51, /\.page-profile\s+\.member-center-card\s*\+\s*\.profile-weekly-section[^}]*margin-top:\s*1[4-8]px/s.test(profileCss)
   && /\.page-profile\s+\.profile-weekly-section\s*\+\s*\.profile-growth-section[^}]*margin-top:\s*1[4-8]px/s.test(profileCss), "membership-to-weekly and weekly-to-growth spacing are tightened without overlap");
-check(52, /\.page-profile\s+\.xp-line-btn\s+\.xp-line\s+span[^}]*background:\s*var\(--moss-700\)/s.test(profileCss), "XP fill uses a clearer existing brand-green contrast");
+check(52, /\.page-profile\s+\.profile-ability-growth\s+\.xp-line\s+span[^}]*background:\s*var\(--moss-700\)/s.test(profileCss), "ability growth fill uses a clearer existing brand-green contrast");
 check(53, /\.page-profile\s+\.badge-grid\s+article\.unlocked\s+\.badge-orb[^}]*border-color:\s*var\(--moss-100\)/s.test(profileCss)
   && /\.page-profile\s+\.badge-grid\s+article\.unlocked\s+\.badge-orb-label[^}]*color:\s*var\(--text-2\)[^}]*font-weight:\s*700/s.test(profileCss), "unlocked badges receive a clearer icon and label treatment");
 check(54, /\.page-profile\s+\.badge-grid\s+article\.locked\s+\.badge-orb[^}]*color:\s*var\(--muted\)/s.test(profileCss)
   && /\.page-profile\s+\.badge-grid\s+article\.locked\s+\.badge-orb-label[^}]*color:\s*var\(--muted\)/s.test(profileCss), "locked badges remain visibly subdued without disappearing");
 check(55, /\.page-profile\s+\.profile-service-copy\s*>\s*span[^}]*color:\s*rgba\(var\(--muted-rgb\),\s*0\.78\)[^}]*font-size:\s*11px/s.test(profileCss), "service supporting copy remains readable but subordinate to its primary action");
+check(56, (profileHtml.match(/class="profile-badges"[\s\S]*?<\/div>/) || [""])[0].match(/<span/g)?.length === 1, "personal card keeps only the current-stage badge without a duplicate streak pill");
+check(57, !profileHtml.includes('id="xpLevelLeft"') && !profileHtml.includes('id="profileNextLevel"'), "personal card removes duplicate current-stage and long growth-explanation labels");
+check(58, profileHtml.includes('id="profileAbilityInfoButton"') && profileHtml.includes('aria-label="了解能力成长值"'), "ability growth information button has an accessible label");
+check(59, profileHtml.includes('id="profileAbilityValue"') && profileHtml.includes('能力成长'), "personal card presents a concise ability-growth label and current value");
+check(60, app.includes('abilityGrowth:') && app.includes('showSettingsSheet("abilityGrowth")'), "ability growth explanation reuses the existing settings sheet");
+check(61, app.includes('能力成长值根据你完成的课程、练习、阅读和口语表现综合计算') && app.includes('当前成长值：') && app.includes('当前阶段：'), "ability growth sheet explains only existing signals and real current values");
+check(62, !app.includes("trigger?.addEventListener('click', openCefr)"), "the full ability-growth row is not a competing sheet trigger");
+check(63, profileHtml.includes('id="grChartEmpty"') && profileHtml.includes('完成一次学习后，这里会显示你的成长趋势'), "growth record provides an in-card empty state");
+check(64, app.includes('const hasTrend = data.filter') && app.includes("chartEl?.toggleAttribute('hidden', !hasTrend)") && app.includes("emptyEl?.toggleAttribute('hidden', hasTrend)"), "growth chart switches between real trend rendering and an explicit empty state");
+check(65, !/setTimeout\s*\(/.test(extractBetween(app, 'function renderGrowthChart', 'function getGrowthMetric')), "growth chart rendering does not add timing-based initialization");
+check(66, /\.page-profile\s+\.profile-ability-info[^}]*width:\s*44px[^}]*height:\s*44px/s.test(profileCss), "ability information button keeps a 44px touch target");
+check(67, /\.page-profile\s+\.gr-chart-empty[^}]*display:\s*grid/s.test(profileCss), "growth chart empty state has scoped presentation without a second card");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

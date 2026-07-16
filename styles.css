@@ -20277,42 +20277,61 @@ svg {
   line-height: 18px;
 }
 
-.page-profile .xp-line-btn {
+.page-profile .profile-ability-growth {
   width: 100%;
+  margin-top: 10px;
+}
+
+.page-profile .profile-ability-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-height: 44px;
-  margin-top: 8px;
-  padding: 3px 0 0;
 }
 
-.page-profile .xp-line-labels {
-  margin-bottom: 5px;
-}
-
-.page-profile .level-current-label {
+.page-profile .profile-ability-label {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
   color: var(--text-2);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 20px;
 }
 
-.page-profile .xp-line-btn .xp-line {
+.page-profile .profile-ability-info {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: var(--rounded-pill);
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.page-profile .profile-ability-row > strong {
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.page-profile .profile-ability-growth .xp-line {
   height: 7px;
   margin: 0;
   background: var(--surface-2);
 }
 
-.page-profile .xp-line-btn .xp-line span {
+.page-profile .profile-ability-growth .xp-line span {
   background: var(--moss-700);
-}
-
-.page-profile .xp-line-btn #profileNextLevel {
-  overflow: hidden;
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 17px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .page-profile .member-center-card {
@@ -20543,6 +20562,18 @@ svg {
   padding: 0 8px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.page-profile .gr-chart-empty {
+  display: grid;
+  min-height: 102px;
+  margin: 0;
+  padding: 0 24px;
+  place-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .page-profile .gr-expand-hint {

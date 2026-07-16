@@ -2521,6 +2521,7 @@ const growthLabels = {
 function renderGrowthChart(metric, range, prefix) {
   const data = getGrowthChartData(metric, range);
   const labels = growthLabels[range] || [];
+  const hasTrend = data.filter(function(v) { return Number.isFinite(v) && v > 0; }).length >= 2;
   const W = 320, H = 100, padX = 16, padY = 14;
   const maxV = (data && data.length) ? Math.max(...data.filter(function(v) { return v > 0; }), 1) : 1;
   const minV = Math.min(...data, maxV);
@@ -2539,7 +2540,21 @@ function renderGrowthChart(metric, range, prefix) {
   const areaEl = document.getElementById(prefix + 'Area');
   const dotsEl = document.getElementById(prefix + 'Dots');
   const labelsEl = document.getElementById(prefix === 'gr' ? 'grChartLabels' : 'grDetailLabels');
-  
+  const chartEl = document.getElementById(prefix + 'Chart');
+  const emptyEl = document.getElementById(prefix === 'gr' ? 'grChartEmpty' : 'grDetailChartEmpty');
+
+  chartEl?.toggleAttribute('hidden', !hasTrend);
+  labelsEl?.toggleAttribute('hidden', !hasTrend);
+  emptyEl?.toggleAttribute('hidden', hasTrend);
+
+  if (!hasTrend) {
+    if (lineEl) lineEl.setAttribute('d', '');
+    if (areaEl) areaEl.setAttribute('d', '');
+    if (dotsEl) dotsEl.innerHTML = '';
+    if (labelsEl) labelsEl.innerHTML = '';
+    return;
+  }
+
   if (lineEl) lineEl.setAttribute('d', lineD);
   if (areaEl) areaEl.setAttribute('d', areaD);
   
@@ -2893,21 +2908,10 @@ function renderProfileViewModel(viewModel) {
   };
   setText("#profileUsername", viewModel.profileHeader.displayName);
   setText("#profileBadge", viewModel.levelDisplay.badge);
-  setText(".profile-badges span:last-child", `连续 ${viewModel.streakSummary.streakDays} 天`);
-  setText("#cefrCurrentLabel", viewModel.levelDisplay.label);
   const xpBar = document.getElementById("profileXpBar");
-  const xpLine = document.getElementById("profileXpLine");
-  const nextLevel = document.getElementById("profileNextLevel");
+  const abilityValue = document.getElementById("profileAbilityValue");
   if (xpBar) xpBar.style.width = viewModel.levelDisplay.xpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
-  if (nextLevel) {
-    if (viewModel.levelDisplay.isAbilityGrowth) {
-      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}（基于近期学习表现生成的参考）`;
-    } else {
-      /* legacy fallback：abilityGrowth 不可用时仍使用能力成长值文案，不展示旧"经验值"措辞 */
-      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`;
-    }
-  }
+  if (abilityValue) abilityValue.textContent = `${viewModel.levelDisplay.xpCurrent} / ${viewModel.levelDisplay.xpMax}`;
   const memberCard = document.querySelector(".member-center-card");
   if (memberCard) {
     memberCard.classList.remove("free", "trial", "yearly", "lifetime");
@@ -6675,6 +6679,16 @@ const settingsSheet = document.getElementById("settingsSheet");
 const settingsSheetBody = document.getElementById("settingsSheetBody");
 
 const settingsSheetContent = {
+  abilityGrowth: {
+    title: "能力成长值",
+    get body() {
+      const viewModel = buildProfileViewModel();
+      const level = viewModel?.profileHeader?.level || "-";
+      const current = Number(viewModel?.levelDisplay?.xpCurrent || 0);
+      const maximum = Number(viewModel?.levelDisplay?.xpMax || 0);
+      return `<p>能力成长值根据你完成的课程、练习、阅读和口语表现综合计算，用来反映近期英语能力的稳定提升。</p><p><strong>当前成长值：</strong>${current} / ${maximum}</p><p><strong>当前阶段：</strong>${level}</p>`;
+    },
+  },
   membership: {
     title: "会员状态",
     get body() { return getMemberDetailBody(); },
@@ -6717,6 +6731,10 @@ settingsSheet?.addEventListener("click", (e) => {
   if (e.target === settingsSheet || e.target.classList.contains("settings-sheet-close")) {
     hideSettingsSheet();
   }
+});
+
+document.getElementById("profileAbilityInfoButton")?.addEventListener("click", () => {
+  showSettingsSheet("abilityGrowth");
 });
 
 /* 点击 settings-link 条目（仅"查看/进入"按钮触发） */
@@ -11578,9 +11596,6 @@ const updateStreakColors = (days) => {
   if (streakStrong) streakStrong.style.color = color;
 
   /* 我的页 — profile badge "连续 X 天" */
-  const profileBadge = document.querySelector(".profile-badges span:last-child");
-  if (profileBadge) profileBadge.style.color = color;
-
   /* 课程完成页 — ld-streak */
   const ldStreak = document.querySelector(".ld-streak strong");
   if (ldStreak) ldStreak.style.color = color;
@@ -13774,7 +13789,6 @@ pageHooks.lesson = {
 (function () {
   const sheet = document.getElementById('cefrSheet');
   const handle = document.getElementById('cefrSheetHandle');
-  const trigger = document.getElementById('profileXpLine');
 
   function openCefr() {
     if (!sheet) return;
@@ -13803,7 +13817,6 @@ pageHooks.lesson = {
   // 暴露到全局以便其他地方调用
   window.closeCefr = closeCefr;
 
-  trigger?.addEventListener('click', openCefr);
   handle?.addEventListener('click', closeCefr);
 })();
 
