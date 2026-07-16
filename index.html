@@ -418,7 +418,7 @@
                     <span class="level-current-label" id="xpLevelLeft">当前：新手</span>
                   </div>
                   <div class="xp-line">
-                    <span id="profileXpBar" style="width: 68%"></span>
+                    <span id="profileXpBar"></span>
                   </div>
                   <p id="profileNextLevel">能力成长值 0/1000</p>
                 </button>
@@ -444,7 +444,36 @@
               </div>
             </section>
 
+            <section class="profile-weekly-section" aria-labelledby="profileWeeklyTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <span class="profile-section-eyebrow">学习概览</span>
+                  <h2 id="profileWeeklyTitle">本周学习</h2>
+                </div>
+              </div>
+              <div class="profile-growth-container" id="profileGrowthSummaryPanel">
+                <section class="profile-weekly-card" aria-label="本周学习概览">
+                  <div class="profile-weekly-primary">
+                    <span>本周学习时长</span>
+                    <p><strong id="profileWeeklyMinutes">0</strong><em>分钟</em></p>
+                  </div>
+                  <div class="profile-weekly-stats">
+                    <article><strong id="profileWeeklyLessons">0</strong><span>课程</span></article>
+                    <article><strong id="profileWeeklyPractice">0</strong><span>练习</span></article>
+                    <article><strong id="profileWeeklyReading">0</strong><span>阅读</span></article>
+                  </div>
+                </section>
+              </div>
+            </section>
+
             <!-- ═══ 成长记录（折叠卡片）═══ -->
+            <section class="profile-growth-section" aria-labelledby="profileGrowthTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <span class="profile-section-eyebrow">学习趋势</span>
+                  <h2 id="profileGrowthTitle">成长数据</h2>
+                </div>
+              </div>
             <section class="growth-record" aria-label="成长记录" role="button" tabindex="0" id="growthRecordCard">
               <div class="gr-header">
                 <span class="gr-title">成长记录</span>
@@ -473,9 +502,10 @@
                 <svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </div>
             </section>
+            </section>
 
             <!-- ═══ 成就徽章 ═══ -->
-            <section class="badge-section extended-section" aria-label="成就徽章">
+            <section class="badge-section profile-achievement-section extended-section" aria-label="成就徽章">
               <div class="section-title">
                 <span>成就徽章</span>
               </div>
@@ -507,14 +537,36 @@
               </div>
             </section>
 
-            <section class="makeup-card extended-section compact-profile-card" aria-label="补签机会">
-              <h2>本月还有 1 次免费补签</h2>
-              <button type="button">使用</button>
-            </section>
+            <section class="profile-services-section" aria-labelledby="profileServicesTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <span class="profile-section-eyebrow">常用入口</span>
+                  <h2 id="profileServicesTitle">学习服务</h2>
+                </div>
+              </div>
+              <div class="profile-service-list">
+                <section class="makeup-card profile-service-row extended-section compact-profile-card" aria-label="补签机会">
+                  <div class="profile-service-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m8 14 2.5 2.5L16 11"/></svg>
+                  </div>
+                  <div class="profile-service-copy">
+                    <h2>本月还有 1 次免费补签</h2>
+                    <span>历史最长连续天数会一直保留</span>
+                  </div>
+                  <button class="profile-service-action" type="button">使用</button>
+                </section>
 
-            <section class="share-card extended-section compact-profile-card" aria-label="学习记录">
-              <h2>生成一张今天的学习记录</h2>
-              <button type="button" data-target="share">生成</button>
+                <section class="share-card profile-service-row extended-section compact-profile-card" aria-label="学习记录">
+                  <div class="profile-service-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+                  </div>
+                  <div class="profile-service-copy">
+                    <h2>生成一张今天的学习记录</h2>
+                    <span>回顾并分享今天的学习收获</span>
+                  </div>
+                  <button class="profile-service-action" type="button" data-target="share">生成</button>
+                </section>
+              </div>
             </section>
 
           </section>

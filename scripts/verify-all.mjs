@@ -24,6 +24,7 @@ const SCRIPTS = [
   "scripts/verify-app-development-status-audit.mjs",
   "scripts/verify-profile-runtime-wiring.mjs",
   "scripts/verify-profile-data-unification.mjs",
+  "scripts/verify-profile-visual-optimization.mjs",
   "scripts/verify-lesson-runtime-wiring.mjs",
   "scripts/verify-vocabulary-runtime-wiring.mjs",
   "scripts/verify-reading-runtime-wiring.mjs",

@@ -1,0 +1,121 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { execFileSync } from "node:child_process";
+
+const ROOT = process.cwd();
+const passed = [];
+const failed = [];
+const verifierPath = "scripts/verify-profile-visual-optimization.mjs";
+const profileDataPath = "js/system/profile-data-view-model.js";
+const EXPECTED_PROFILE_DATA_SHA256 = "e4a09e32597cb05d20ff68c9ce9198a92ba0f9fbcb18ab17d4834c34055badfa";
+
+function check(id, condition, label) {
+  const line = `[${condition ? "PASS" : "FAIL"}] ${id}. ${label}`;
+  (condition ? passed : failed).push(line);
+}
+
+function read(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), "utf8");
+}
+
+function sha256(rel) {
+  return crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, rel))).digest("hex");
+}
+
+function syntaxOk(rel) {
+  try {
+    execFileSync(process.execPath, ["--check", rel], { cwd: ROOT, stdio: "pipe" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function extractBetween(source, start, end) {
+  const startIndex = source.indexOf(start);
+  const endIndex = source.indexOf(end, startIndex + start.length);
+  if (startIndex < 0 || endIndex < 0) return "";
+  return source.slice(startIndex, endIndex);
+}
+
+const html = read("index.html");
+const styles = read("styles.css");
+const app = read("app.js");
+const verifyAll = read("scripts/verify-all.mjs");
+const verifyRunner = read("scripts/verify-verify-all-runner.mjs");
+const verifierSource = read(verifierPath);
+const profileHtml = extractBetween(html, '<section class="page page-profile"', '<section class="page page-share"');
+const profileCss = extractBetween(styles, "/* Profile Visual Optimization v1 */", "/* End Profile Visual Optimization v1 */");
+const profileHook = extractBetween(app, "pageHooks.profile =", "/* 点击昵称跳转到个人主页 */");
+const tabHtml = extractBetween(html, '<nav class="tab-bar"', "</nav>");
+const tabLabels = [...tabHtml.matchAll(/<span>(首页|练习|阅读|我的|学习)<\/span>/g)].map((match) => match[1]);
+
+check(1, fs.existsSync(path.join(ROOT, verifierPath)), "Profile visual verifier exists");
+check(2, syntaxOk(verifierPath), "Profile visual verifier syntax is valid");
+check(3, sha256(profileDataPath) === EXPECTED_PROFILE_DATA_SHA256, "ProfileDataViewModel remains byte-for-byte unchanged");
+check(4, app.includes("renderProfileAchievementPreview(viewModel.profileData?.achievements)") && app.includes("achievements.recentBadges"), "achievement preview renders from the existing ProfileDataViewModel snapshot");
+check(5, profileHtml.includes('class="settings-button"') && profileHtml.includes('data-target="settings"'), "settings entry remains available");
+check(6, profileHtml.includes('class="member-center-card free"') && profileHtml.includes('data-target="member"'), "membership entry remains available");
+check(7, profileHtml.includes('class="makeup-card') && profileHtml.includes("本月还有 1 次免费补签"), "make-up entry remains available");
+check(8, profileHtml.includes('class="share-card') && profileHtml.includes('data-target="share"'), "learning record share entry remains available");
+check(9, profileHtml.includes('data-action="open-badge"'), "achievement overview entry remains available");
+check(10, tabLabels.filter((label) => ["首页", "练习", "阅读", "我的"].includes(label)).length === 4, "bottom navigation retains four tabs");
+check(11, !tabLabels.includes("学习"), "no learning tab is introduced");
+
+const requiredIds = [
+  "greetingProfile", "profileUserAvatar", "profileDefaultAvatar", "profileUsername", "profileBadge",
+  "profileXpLine", "xpLevelLeft", "profileXpBar", "profileNextLevel", "memberStatus", "memberSubtitle",
+  "growthRecordCard", "grStreakBadge", "grChartWrap", "grChart", "grArea", "grLine", "grDots", "grChartLabels",
+  "profileWeeklyMinutes", "profileWeeklyLessons", "profileWeeklyPractice", "profileWeeklyReading",
+];
+check(12, requiredIds.every((id) => profileHtml.includes(`id="${id}"`)), "all original Profile ids remain present");
+check(13, ["settings", "member", "share"].every((target) => profileHtml.includes(`data-target="${target}"`)), "critical Profile data-target selectors remain present");
+check(14, !/\sstyle\s*=/.test(profileHtml), "Profile markup contains no inline style attributes");
+check(15, !/(getBoundingClientRect|innerWidth|clientWidth|style\.(height|minHeight|maxHeight|padding|margin))/.test(profileHook), "Profile page hook does not calculate visual dimensions in JavaScript");
+check(16, !/setTimeout\s*\(/.test(profileHook), "Profile page hook contains no setTimeout layout patch");
+check(17, profileCss.length > 0, "scoped Profile visual CSS block exists");
+check(18, profileCss.includes("--profile-page-padding") && profileCss.includes("--profile-card-radius") && profileCss.includes("--profile-section-gap"), "Profile visual block defines local spacing and card tokens");
+check(19, ["var(--paper)", "var(--moss-600)", "var(--ink)", "var(--border)", "var(--rounded-lg)", "var(--shadow-card)"].every((token) => profileCss.includes(token)), "Profile visual block reuses existing app design tokens");
+check(20, profileHtml.includes('class="profile-hero"') && profileHtml.includes('class="profile-info-card"'), "user identity hierarchy remains explicit");
+check(21, profileHtml.includes('class="member-center-card'), "membership card hierarchy remains explicit");
+check(22, profileHtml.includes('class="profile-weekly-section"') && profileHtml.includes('id="profileGrowthSummaryPanel"'), "weekly learning section has a stable fixed container");
+check(23, profileHtml.includes('class="profile-growth-section"') && profileHtml.includes('id="growthRecordCard"'), "growth data section hierarchy is explicit");
+check(24, profileHtml.includes('class="badge-section') && profileHtml.includes('class="badge-grid"'), "achievement section hierarchy is explicit");
+check(25, profileHtml.includes('class="profile-services-section"') && profileHtml.includes('class="profile-service-list"'), "learning services are grouped in one list container");
+check(26, /\.page-profile\s+\.settings-button[^}]*\b(min-)?width\s*:\s*4[04]px[^}]*\b(min-)?height\s*:\s*4[04]px/s.test(profileCss), "settings control keeps at least a 40-44px touch target");
+check(27, /padding-bottom\s*:\s*calc\([^;]*env\(safe-area-inset-bottom/.test(profileCss), "Profile page reserves bottom safe-area space");
+check(28, /overflow-x\s*:\s*hidden/.test(profileCss) && !/overflow-x\s*:\s*(auto|scroll)/.test(profileCss), "Profile page prevents horizontal scrolling");
+check(29, /@media\s*\(max-width:\s*360px\)/.test(profileCss) && /@media\s*\(min-width:\s*400px\)/.test(profileCss), "Profile visual CSS covers narrow and wide phone breakpoints");
+check(30, profileCss.includes("border-radius: var(--profile-card-radius)"), "major Profile cards share one local radius token");
+check(31, (profileHtml.match(/id="profileGrowthSummaryPanel"/g) || []).length === 1, "weekly summary has exactly one stable DOM mount");
+
+const orderSelectors = ["profile-hero", "member-center-card", "profile-weekly-section", "profile-growth-section", "badge-section", "profile-services-section"];
+const orderIndexes = orderSelectors.map((name) => profileHtml.indexOf(name));
+check(32, orderIndexes.every((index) => index >= 0) && orderIndexes.every((index, i) => i === 0 || index > orderIndexes[i - 1]), "Profile visual sections follow the approved vertical hierarchy");
+check(33, (profileHtml.match(/class="unlocked"/g) || []).length === 3 && (profileHtml.match(/data-action="open-badge"/g) || []).length === 1, "achievement preview keeps three badges and one overview action");
+check(34, !profileCss.includes("!important"), "Profile visual block does not rely on !important");
+
+const profileCssForSelectors = profileCss
+  .replace(/\/\*[\s\S]*?\*\//g, "")
+  .replace(/@media[^\{]+\{/g, "");
+const selectorHeaders = [...profileCssForSelectors.matchAll(/(?:^|\})\s*([^@{}][^{}]*)\{/gm)].map((match) => match[1].trim());
+check(35, selectorHeaders.every((header) => header.split(",").every((selector) => selector.trim().startsWith(".page-profile"))), "all visual selectors stay scoped to .page-profile");
+check(36, !/(^|\})\s*(button|article|section)(\s|,|\{|:)/m.test(profileCss), "Profile visual CSS does not pollute global button/article/section selectors");
+check(37, /\.page-profile\s*\{[^}]*background\s*:\s*var\(--cream-50\)/s.test(profileCss), "Profile page uses the app surface token for its background");
+check(38, /\.page-profile\s+\.profile-service-(row|action)[^}]*min-height\s*:\s*(5[6-9]|6[0-4])px/s.test(profileCss), "service rows keep a 56-64px minimum height");
+check(39, profileCss.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "achievement preview uses a stable three-column grid");
+check(40, profileCss.includes("font-size: 22px") && profileCss.includes("font-size: 12px"), "Profile hierarchy includes distinct primary and supporting text sizes");
+check(41, profileCss.includes("profile-weekly-card") && profileCss.includes("profile-weekly-stats"), "weekly summary receives scoped visual treatment");
+check(42, profileCss.includes("prefers-reduced-motion"), "Profile interactions respect reduced-motion preference");
+check(43, (verifyAll.match(/scripts\/verify-profile-visual-optimization\.mjs/g) || []).length === 1, "Profile visual verifier is registered once in verify-all");
+check(44, (verifyRunner.match(/scripts\/verify-profile-visual-optimization\.mjs/g) || []).length === 1, "Profile visual verifier is registered once in verify-verify-all-runner");
+check(45, !/execFileSync\([^\n]+verify-all|spawnSync\([^\n]+verify-all/.test(verifierSource), "focused visual verifier does not run verify-all");
+check(46, app.includes("renderProfileWeeklySummary(viewModel.profileData)") && app.includes("weeklyStudyMinutes") && app.includes("weeklyActivity"), "weekly card renders from the existing ProfileDataViewModel snapshot");
+
+passed.forEach((line) => console.log(line));
+failed.forEach((line) => console.error(line));
+console.log(`\nPassed: ${passed.length}`);
+console.log(`Failed: ${failed.length}`);
+if (failed.length) process.exit(1);
+console.log("All profile visual optimization checks passed");

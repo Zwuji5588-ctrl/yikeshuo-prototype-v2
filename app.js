@@ -2851,6 +2851,40 @@ function buildProfileViewModel() {
   };
 }
 
+function renderProfileAchievementPreview(achievements) {
+  const badges = Array.isArray(achievements?.recentBadges) ? achievements.recentBadges : [];
+  const previewItems = document.querySelectorAll('.page-profile .badge-grid article:not([data-action="open-badge"])');
+
+  previewItems.forEach((item, index) => {
+    const badge = badges[index];
+    item.toggleAttribute("hidden", !badge);
+    if (!badge) return;
+
+    const unlocked = badge.status === "unlocked";
+    item.classList.toggle("unlocked", unlocked);
+    item.classList.toggle("locked", !unlocked);
+    item.setAttribute("aria-label", `${badge.title}，${unlocked ? "已解锁" : "未解锁"}`);
+    const label = item.querySelector(".badge-orb-label");
+    if (label) label.textContent = badge.title;
+  });
+}
+
+function renderProfileWeeklySummary(profileData) {
+  const weekly = profileData?.growth?.weeklyActivity || {};
+  const learning = profileData?.learning || {};
+  const values = {
+    profileWeeklyMinutes: Number(learning.weeklyStudyMinutes || weekly.totalMinutes || 0),
+    profileWeeklyLessons: Number(weekly.completedLessonCount || 0),
+    profileWeeklyPractice: Number(weekly.practiceCount || 0),
+    profileWeeklyReading: Number(weekly.readingCount || 0),
+  };
+
+  Object.entries(values).forEach(([id, value]) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = String(Math.max(0, value));
+  });
+}
+
 function renderProfileViewModel(viewModel) {
   if (!viewModel) return;
   const setText = (selector, value) => {
@@ -2881,6 +2915,8 @@ function renderProfileViewModel(viewModel) {
   }
   setText("#memberStatus", viewModel.membershipDisplay.title);
   setText("#memberSubtitle", viewModel.membershipDisplay.subtitle);
+  renderProfileWeeklySummary(viewModel.profileData);
+  renderProfileAchievementPreview(viewModel.profileData?.achievements);
 }
 
 pageHooks.profile = {
@@ -2890,25 +2926,6 @@ pageHooks.profile = {
     syncGrowthRecord(viewModel.profileData);
     loadUserAvatar();
     renderProfileViewModel(viewModel);
-    try {
-      const growthSummary = window.ProfileGrowthSummary;
-      if (growthSummary && typeof growthSummary.renderProfileGrowthSummary === "function") {
-        const profilePage = document.querySelector(".page-profile");
-        let container = document.getElementById("profileGrowthSummaryPanel");
-        if (!container && profilePage) {
-          container = document.createElement("div");
-          container.id = "profileGrowthSummaryPanel";
-          container.className = "profile-growth-container";
-          const memberCard = profilePage.querySelector(".member-center-card");
-          if (memberCard && memberCard.parentNode) memberCard.parentNode.insertBefore(container, memberCard.nextSibling);
-          else profilePage.insertBefore(container, profilePage.firstChild);
-        }
-
-        if (container && viewModel.growthState) growthSummary.renderProfileGrowthSummary(container, viewModel.growthState);
-      }
-    } catch (e) {
-      console.warn("ProfileGrowthSummary unavailable", e);
-    }
     document.getElementById("vocabularyReviewPanel")?.remove();
   },
 };
