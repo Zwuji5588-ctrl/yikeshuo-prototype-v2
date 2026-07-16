@@ -104,7 +104,7 @@ const profileCssForSelectors = profileCss
 const selectorHeaders = [...profileCssForSelectors.matchAll(/(?:^|\})\s*([^@{}][^{}]*)\{/gm)].map((match) => match[1].trim());
 check(35, selectorHeaders.every((header) => header.split(",").every((selector) => selector.trim().startsWith(".page-profile"))), "all visual selectors stay scoped to .page-profile");
 check(36, !/(^|\})\s*(button|article|section)(\s|,|\{|:)/m.test(profileCss), "Profile visual CSS does not pollute global button/article/section selectors");
-check(37, /\.page-profile\s*\{[^}]*background\s*:\s*var\(--cream-50\)/s.test(profileCss), "Profile page uses the app surface token for its background");
+check(37, /\.page-profile\s*\{[^}]*background\s*:\s*var\(--moss-100\)/s.test(profileCss), "Profile page uses the existing mint page background token");
 check(38, /\.page-profile\s+\.profile-service-(row|action)[^}]*min-height\s*:\s*(5[6-9]|6[0-4])px/s.test(profileCss), "service rows keep a 56-64px minimum height");
 check(39, profileCss.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "achievement preview uses a stable three-column grid");
 check(40, profileCss.includes("font-size: 22px") && profileCss.includes("font-size: 12px"), "Profile hierarchy includes distinct primary and supporting text sizes");
@@ -139,6 +139,10 @@ check(64, app.includes('const hasTrend = data.filter') && app.includes("chartEl?
 check(65, !/setTimeout\s*\(/.test(extractBetween(app, 'function renderGrowthChart', 'function getGrowthMetric')), "growth chart rendering does not add timing-based initialization");
 check(66, /\.page-profile\s+\.profile-ability-info[^}]*width:\s*44px[^}]*height:\s*44px/s.test(profileCss), "ability information button keeps a 44px touch target");
 check(67, /\.page-profile\s+\.gr-chart-empty[^}]*display:\s*grid/s.test(profileCss), "growth chart empty state has scoped presentation without a second card");
+check(68, /\.page-profile\s+\.(profile-info-card|member-center-card|profile-weekly-card|growth-record|badge-section|profile-service-list)[^}]*background:\s*var\(--paper\)/s.test(profileCss), "Profile cards retain the existing white card surface");
+check(69, !/\.page-profile\s*\{[^}]*background\s*:\s*(?:#fff|white|var\(--paper\))/s.test(profileCss), "Profile scroll surface no longer uses a white page background");
+check(70, !profileHtml.includes('class="profile-section-eyebrow">常用入口</span>') && !profileHtml.includes('class="profile-section-eyebrow">甯哥敤鍏ュ彛</span>'), "learning services removes the auxiliary common-entry eyebrow");
+check(71, /<h2 id="profileServicesTitle">(?:学习服务|瀛︿範鏈嶅姟)<\/h2>/.test(profileHtml) && !/profileServicesTitle[\s\S]{0,180}profile-section-eyebrow/.test(profileHtml), "learning services keeps one primary title without an empty eyebrow placeholder");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

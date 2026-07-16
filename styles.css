@@ -20138,7 +20138,7 @@ svg {
   overflow-x: hidden;
   padding: 0 var(--profile-page-padding);
   padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
-  background: var(--cream-50);
+  background: var(--moss-100);
 }
 
 .page-profile > * {
