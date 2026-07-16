@@ -143,7 +143,7 @@ check(64, app.includes('const hasTrend = data.filter') && app.includes("chartEl?
 check(65, !/setTimeout\s*\(/.test(extractBetween(app, 'function renderGrowthChart', 'function getGrowthMetric')), "growth chart rendering does not add timing-based initialization");
 check(66, /\.page-profile\s+\.profile-ability-info[^}]*width:\s*44px[^}]*height:\s*44px/s.test(profileCss), "ability information button keeps a 44px touch target");
 check(67, /\.page-profile\s+\.gr-chart-empty[^}]*display:\s*grid/s.test(profileCss), "growth chart empty state has scoped presentation without a second card");
-check(68, /\.page-profile\s+\.(profile-info-card|member-center-card|profile-weekly-card|growth-record|badge-section|profile-service-list)[^}]*background:\s*var\(--paper\)/s.test(profileCss), "Profile cards retain the existing white card surface");
+check(68, /\.page-profile\s+\.growth-record[^}]*background:\s*(?:rgba\(var\(--paper-rgb\),\s*0\.72\)|var\(--paper\))/s.test(profileCss), "growth data retains a readable content-bearing surface");
 check(69, !/\.page-profile\s*\{[^}]*background\s*:\s*(?:#fff|white|var\(--paper\))/s.test(profileCss), "Profile scroll surface no longer uses a white page background");
 check(70, !profileHtml.includes('class="profile-section-eyebrow">常用入口</span>') && !profileHtml.includes('class="profile-section-eyebrow">甯哥敤鍏ュ彛</span>'), "learning services removes the auxiliary common-entry eyebrow");
 check(71, /<h2 id="profileServicesTitle">(?:学习服务|瀛︿範鏈嶅姟)<\/h2>/.test(profileHtml) && !/profileServicesTitle[\s\S]{0,180}profile-section-eyebrow/.test(profileHtml), "learning services keeps one primary title without an empty eyebrow placeholder");
@@ -163,8 +163,24 @@ check(84, !/<button\b[^>]*class="[^"]*(?:locked|unlocked)[^"]*"/.test(badgeSecti
 check(85, app.includes("querySelectorAll('.page-profile .badge-grid article:not([data-action=\"open-badge\"])')"), "achievement renderer only targets real badge articles");
 check(86, !profileCss.includes("top: -48px") && !/\.page-profile\s+\.badge-grid\s+article\[data-action="open-badge"\][^}]*position:\s*absolute/s.test(profileCss), "badge overview action no longer uses absolute positioning");
 check(87, !/\.page-profile\s+\.badge-grid[^}]*margin:\s*-[^;}]+/s.test(profileCss) && !/\.page-profile\s+\.badge-grid-action[^}]*margin:\s*-[^;}]+/s.test(profileCss), "badge four-column layout does not rely on negative margins");
-check(88, /\.page-profile\s+\.badge-section[^}]*background:\s*var\(--paper\)/s.test(profileCss), "achievement card keeps the existing white card surface");
+check(88, /\.page-profile\s+\.badge-section[^}]*background:\s*rgba\(var\(--paper-rgb\),\s*0\.58\)/s.test(profileCss), "achievement card keeps a light paper-derived content surface");
 check(89, !profileCss.includes('article[data-action="open-badge"]') && profileCss.includes(".badge-grid-action"), "old article-based overview action styles are removed");
+check(90, /\.page-profile\s+\.profile-info-card\s*\{[^}]*position:\s*relative[^}]*overflow:\s*hidden[^}]*background:\s*(?:radial-gradient|linear-gradient)/s.test(profileCss)
+  && !/\.page-profile\s+\.profile-info-card\s*\{[^}]*background:\s*var\(--paper\)/s.test(profileCss), "identity card uses one controlled mint composite surface instead of a plain paper card");
+check(91, /\.page-profile\s+\.profile-info-card::before\s*\{[^}]*position:\s*absolute[^}]*z-index:\s*0[^}]*background:\s*radial-gradient/s.test(profileCss)
+  && /\.page-profile\s+\.profile-info-card\s*>\s*\*\s*\{[^}]*position:\s*relative[^}]*z-index:\s*1/s.test(profileCss), "identity decoration stays behind readable card content");
+check(92, /\.page-profile\s+\.profile-info-card\s*\{[^}]*box-shadow:\s*0\s+8px\s+2[4-9]px/s.test(profileCss)
+  && /\.page-profile\s+\.member-center-card\s*\{[^}]*box-shadow:\s*0\s+4px\s+1[4-9]px/s.test(profileCss), "identity card shadow is stronger than membership card shadow");
+check(93, !/\.page-profile\s+\.member-center-card\.(?:free|trial|yearly|lifetime)[^}]*background:\s*var\(--paper\)/s.test(profileCss)
+  && /\.page-profile\s+\.member-center-card\s*\{[^}]*background:\s*rgba\(var\(--moss-100-rgb\),\s*0\.48\)/s.test(profileCss), "membership states share a restrained translucent mint surface instead of a forced white heavy card");
+check(94, /\.page-profile\s+\.profile-weekly-card\s*\{[^}]*background:\s*rgba\(var\(--paper-rgb\),\s*0\.78\)[^}]*box-shadow:\s*none/s.test(profileCss), "weekly card is lighter than the membership surface");
+check(95, /\.page-profile\s+\.growth-record\s*\{[^}]*border:\s*1px\s+solid\s+rgba\(var\(--border-rgb\),\s*0\.44\)[^}]*box-shadow:\s*0\s+3px/s.test(profileCss), "growth card keeps a restrained content surface below the weekly card");
+check(96, /\.page-profile\s+\.badge-section\s*\{[^}]*background:\s*rgba\(var\(--paper-rgb\),\s*0\.58\)[^}]*box-shadow:\s*none/s.test(profileCss), "achievement card uses a lighter translucent surface without a heavy shadow");
+check(97, /\.page-profile\s+\.profile-service-list\s*\{[^}]*border:\s*0[^}]*background:\s*transparent[^}]*box-shadow:\s*none/s.test(profileCss), "learning services no longer sit inside a white card shell");
+check(98, /\.page-profile\s+\.profile-service-row\s*\{[^}]*background:\s*(?:transparent|rgba\(var\(--paper-rgb\),\s*0\.[0-3]\))[^}]*box-shadow:\s*none/s.test(profileCss)
+  && /\.page-profile\s+\.profile-service-row\s*\+\s*\.profile-service-row[^}]*border-top:\s*1px\s+solid\s+rgba\(var\(--border-rgb\),\s*0\.32\)/s.test(profileCss), "service rows stay lightweight and use a subtle divider");
+check(99, profileHtml.includes('class="makeup-card profile-service-row') && profileHtml.includes('class="share-card profile-service-row') && profileHtml.includes('data-target="share"'), "make-up and share service entries remain intact");
+check(100, !/\.page-profile\s+[^,{]*(?:nth-child|nth-of-type)/.test(profileCss), "Profile hierarchy is bound to explicit component classes rather than DOM order");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

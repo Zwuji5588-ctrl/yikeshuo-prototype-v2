@@ -20207,16 +20207,34 @@ svg {
 }
 
 .page-profile .profile-info-card {
+  position: relative;
   display: grid;
   grid-template-columns: 68px minmax(0, 1fr);
   gap: 16px;
   align-items: center;
   min-height: 136px;
+  overflow: hidden;
   padding: var(--profile-card-padding);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(var(--moss-500-rgb), 0.2);
   border-radius: var(--profile-card-radius);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  background:
+    linear-gradient(145deg, rgba(var(--paper-rgb), 0.96), rgba(var(--moss-100-rgb), 0.7)),
+    var(--paper);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.055);
+}
+
+.page-profile .profile-info-card::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: radial-gradient(circle at 88% 10%, rgba(var(--moss-500-rgb), 0.13), transparent 40%);
+  pointer-events: none;
+}
+
+.page-profile .profile-info-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .page-profile .profile-avatar {
@@ -20339,19 +20357,19 @@ svg {
   gap: 13px;
   margin-top: 14px;
   padding: 16px 17px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(var(--moss-500-rgb), 0.16);
   border-radius: var(--profile-card-radius);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  background: rgba(var(--moss-100-rgb), 0.48);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 .page-profile .member-center-card.free,
 .page-profile .member-center-card.trial,
 .page-profile .member-center-card.yearly,
 .page-profile .member-center-card.lifetime {
-  border-color: var(--border);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  border-color: rgba(var(--moss-500-rgb), 0.16);
+  background: rgba(var(--moss-100-rgb), 0.48);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
 
 .page-profile .mcc-icon,
@@ -20447,10 +20465,10 @@ svg {
   gap: 16px;
   align-items: stretch;
   padding: var(--profile-card-padding);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(var(--border-rgb), 0.42);
   border-radius: var(--profile-card-radius);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  background: rgba(var(--paper-rgb), 0.78);
+  box-shadow: none;
 }
 
 .page-profile .profile-weekly-primary {
@@ -20520,10 +20538,10 @@ svg {
 .page-profile .growth-record {
   margin: 0;
   padding: var(--profile-card-padding);
-  border: 1px solid var(--border);
+  border: 1px solid rgba(var(--border-rgb), 0.44);
   border-radius: var(--profile-card-radius);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  background: rgba(var(--paper-rgb), 0.72);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.025);
 }
 
 .page-profile .gr-header {
@@ -20585,10 +20603,10 @@ svg {
 .page-profile .badge-section {
   display: block;
   padding: 16px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(var(--border-rgb), 0.34);
   border-radius: var(--profile-card-radius);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  background: rgba(var(--paper-rgb), 0.58);
+  box-shadow: none;
 }
 
 .page-profile .badge-grid {
@@ -20693,10 +20711,10 @@ svg {
 
 .page-profile .profile-service-list {
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--profile-card-radius);
-  background: var(--paper);
-  box-shadow: var(--shadow-card);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .page-profile .profile-service-row {
@@ -20713,7 +20731,7 @@ svg {
 }
 
 .page-profile .profile-service-row + .profile-service-row {
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid rgba(var(--border-rgb), 0.32);
 }
 
 .page-profile .profile-service-icon {
