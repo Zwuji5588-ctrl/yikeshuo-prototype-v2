@@ -1536,6 +1536,17 @@ const pageHooks = {
   },
 };
 
+function isKnownPageTarget(target, availablePages = pages) {
+  const normalizedTarget = String(target || "").replace(/^#/, "").trim() || "home";
+  const pageList = Array.from(availablePages || []);
+  return pageList.some((page) => page?.dataset?.page === normalizedTarget);
+}
+
+function resolvePageTarget(target, availablePages = pages) {
+  const normalizedTarget = String(target || "").replace(/^#/, "").trim() || "home";
+  return isKnownPageTarget(normalizedTarget, availablePages) ? normalizedTarget : "home";
+}
+
 function switchPage(target, options = {}) {
   /* warn when leaving mid-lesson (step 2-4) to a main tab */
   if (!options.silent && mainPages.has(target) && currentPage === "lesson" &&
@@ -5249,6 +5260,8 @@ tabs.forEach((tab) => {
 document.querySelectorAll("[data-target]").forEach((trigger) => {
   if (trigger.classList.contains("tab")) return;
   trigger.addEventListener("click", (e) => {
+    const target = trigger.dataset.target || "home";
+    if (!isKnownPageTarget(target, pages)) return;
     if (trigger.hasAttribute("data-confirm-exit")) {
       e.preventDefault();
       showConfirm("确认退出？进度已保存，下次继续。", "确认退出", () => {
@@ -5257,9 +5270,9 @@ document.querySelectorAll("[data-target]").forEach((trigger) => {
       return;
     }
 
-    if (trigger.dataset.target === "phonetics") recommendedPhonemes = [];
-    if (trigger.dataset.target === "word-practice") setWordPracticeNormalEntryState("explicit_navigation");
-    switchPage(trigger.dataset.target || "home");
+    if (target === "phonetics") recommendedPhonemes = [];
+    if (target === "word-practice") setWordPracticeNormalEntryState("explicit_navigation");
+    switchPage(target);
   });
 });
 
@@ -6297,8 +6310,7 @@ let bootstrapCurrentRouteCalled = false;
 function bootstrapCurrentRoute() {
   if (bootstrapCurrentRouteCalled) return;
   bootstrapCurrentRouteCalled = true;
-  const target = window.location.hash.replace("#", "") || "home";
-  const validTarget = document.querySelector(`[data-page="${target}"]`) ? target : "home";
+  const validTarget = resolvePageTarget(window.location.hash, pages);
   switchPage(validTarget, { silent: true });
   if (!window.location.hash) {
     history.replaceState(null, "", "#home");
@@ -12316,7 +12328,7 @@ screen?.addEventListener("pointercancel", () => {
 
 /* ── Browser back/forward: sync page to hash ── */
 window.addEventListener("hashchange", () => {
-  const target = window.location.hash.replace("#", "") || "home";
+  const target = resolvePageTarget(window.location.hash, pages);
   switchPage(target, { silent: true });
 });
 
