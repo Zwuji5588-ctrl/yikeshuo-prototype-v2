@@ -20583,35 +20583,26 @@ svg {
 }
 
 .page-profile .badge-section {
-  position: relative;
   display: block;
-  padding: var(--profile-card-padding);
+  padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--profile-card-radius);
   background: var(--paper);
   box-shadow: var(--shadow-card);
 }
 
-.page-profile .badge-section .section-title {
-  min-height: 24px;
-  margin: 0 0 12px;
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 24px;
-}
-
 .page-profile .badge-grid {
-  position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.page-profile .badge-grid article {
+.page-profile .badge-grid article,
+.page-profile .badge-grid-action {
   min-width: 0;
   height: 92px;
   padding: 0;
+  border: 0;
   border-radius: var(--rounded-md);
   background: transparent;
 }
@@ -20686,35 +20677,18 @@ svg {
   white-space: nowrap;
 }
 
-.page-profile .badge-grid article[data-action="open-badge"] {
-  position: absolute;
-  top: -48px;
-  right: 0;
-  width: auto;
-  height: 44px;
-  min-height: 44px;
-}
-
-.page-profile .badge-grid article[data-action="open-badge"] .badge-orb {
-  width: auto;
-  height: 44px;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  padding: 0 2px 0 10px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.page-profile .badge-grid article[data-action="open-badge"] .badge-orb svg {
-  display: none;
-}
-
-.page-profile .badge-grid article[data-action="open-badge"] .badge-orb-label {
+.page-profile .badge-grid-action .badge-orb {
+  background: var(--surface-2);
   color: var(--moss-700);
-  font-size: 13px;
-  font-weight: 650;
+}
+
+.page-profile .badge-grid-action .badge-orb svg {
+  color: var(--moss-700);
+}
+
+.page-profile .badge-grid-action .badge-orb-label {
+  color: var(--moss-700);
+  font-weight: 700;
 }
 
 .page-profile .profile-service-list {
@@ -20801,7 +20775,7 @@ svg {
 
 .page-profile .member-center-card:focus-visible,
 .page-profile .growth-record:focus-visible,
-.page-profile .badge-grid article[data-action="open-badge"]:focus-visible,
+.page-profile .badge-grid-action:focus-visible,
 .page-profile .settings-button:focus-visible,
 .page-profile .profile-service-action:focus-visible {
   outline: 2px solid var(--moss-600);

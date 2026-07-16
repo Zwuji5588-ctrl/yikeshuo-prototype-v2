@@ -53,7 +53,9 @@ const profileHook = extractBetween(app, "pageHooks.profile =", "/* 点击昵称�
 const tabHtml = extractBetween(html, '<nav class="tab-bar"', "</nav>");
 const tabLabels = [...tabHtml.matchAll(/<span>(首页|练习|阅读|我的|学习)<\/span>/g)].map((match) => match[1]);
 const weeklySectionHtml = extractBetween(profileHtml, '<section class="profile-weekly-section"', '<section class="profile-growth-section"');
-const growthSectionHtml = extractBetween(profileHtml, '<section class="profile-growth-section"', '<section class="badge-section');
+const growthSectionHtml = extractBetween(profileHtml, '<section class="profile-growth-section"', '<section class="profile-achievement-section');
+const achievementSectionHtml = extractBetween(profileHtml, '<section class="profile-achievement-section"', '<section class="profile-services-section"');
+const badgeSectionHtml = extractBetween(achievementSectionHtml, '<section class="badge-section', "</section>");
 
 check(1, fs.existsSync(path.join(ROOT, verifierPath)), "Profile visual verifier exists");
 check(2, syntaxOk(verifierPath), "Profile visual verifier syntax is valid");
@@ -85,7 +87,7 @@ check(20, profileHtml.includes('class="profile-hero"') && profileHtml.includes('
 check(21, profileHtml.includes('class="member-center-card'), "membership card hierarchy remains explicit");
 check(22, profileHtml.includes('class="profile-weekly-section"') && profileHtml.includes('id="profileGrowthSummaryPanel"'), "weekly learning section has a stable fixed container");
 check(23, profileHtml.includes('class="profile-growth-section"') && profileHtml.includes('id="growthRecordCard"'), "growth data section hierarchy is explicit");
-check(24, profileHtml.includes('class="badge-section') && profileHtml.includes('class="badge-grid"'), "achievement section hierarchy is explicit");
+check(24, achievementSectionHtml.includes('class="profile-section-heading"') && badgeSectionHtml.includes('class="badge-grid"'), "achievement section hierarchy is explicit");
 check(25, profileHtml.includes('class="profile-services-section"') && profileHtml.includes('class="profile-service-list"'), "learning services are grouped in one list container");
 check(26, /\.page-profile\s+\.settings-button[^}]*\b(min-)?width\s*:\s*4[04]px[^}]*\b(min-)?height\s*:\s*4[04]px/s.test(profileCss), "settings control keeps at least a 40-44px touch target");
 check(27, /padding-bottom\s*:\s*calc\([^;]*env\(safe-area-inset-bottom/.test(profileCss), "Profile page reserves bottom safe-area space");
@@ -97,7 +99,7 @@ check(31, (profileHtml.match(/id="profileGrowthSummaryPanel"/g) || []).length ==
 const orderSelectors = ["profile-hero", "member-center-card", "profile-weekly-section", "profile-growth-section", "badge-section", "profile-services-section"];
 const orderIndexes = orderSelectors.map((name) => profileHtml.indexOf(name));
 check(32, orderIndexes.every((index) => index >= 0) && orderIndexes.every((index, i) => i === 0 || index > orderIndexes[i - 1]), "Profile visual sections follow the approved vertical hierarchy");
-check(33, (profileHtml.match(/class="unlocked"/g) || []).length === 3 && (profileHtml.match(/data-action="open-badge"/g) || []).length === 1, "achievement preview keeps three badges and one overview action");
+check(33, (badgeSectionHtml.match(/<article\b/g) || []).length === 3 && (achievementSectionHtml.match(/data-action="open-badge"/g) || []).length === 1, "achievement preview keeps three badges and one overview action");
 check(34, !profileCss.includes("!important"), "Profile visual block does not rely on !important");
 
 const profileCssForSelectors = profileCss
@@ -108,7 +110,7 @@ check(35, selectorHeaders.every((header) => header.split(",").every((selector) =
 check(36, !/(^|\})\s*(button|article|section)(\s|,|\{|:)/m.test(profileCss), "Profile visual CSS does not pollute global button/article/section selectors");
 check(37, /\.screen\s*\{[^}]*background:\s*radial-gradient\(circle at 78% 15%, rgba\(var\(--moss-100-rgb\), 0\.42\), transparent 24%\),\s*linear-gradient\(180deg, rgba\(var\(--paper-rgb\), 0\.7\) 0%, rgba\(var\(--cream-50-rgb\), 0\) 34%\),\s*#F7F4EE/s.test(styles), "shared screen keeps the existing composite app background");
 check(38, /\.page-profile\s+\.profile-service-(row|action)[^}]*min-height\s*:\s*(5[6-9]|6[0-4])px/s.test(profileCss), "service rows keep a 56-64px minimum height");
-check(39, profileCss.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "achievement preview uses a stable three-column grid");
+check(39, profileCss.includes("grid-template-columns: repeat(4, minmax(0, 1fr))"), "achievement preview uses a stable four-column grid");
 check(40, profileCss.includes("font-size: 22px") && profileCss.includes("font-size: 12px"), "Profile hierarchy includes distinct primary and supporting text sizes");
 check(41, profileCss.includes("profile-weekly-card") && profileCss.includes("profile-weekly-stats"), "weekly summary receives scoped visual treatment");
 check(42, profileCss.includes("prefers-reduced-motion"), "Profile interactions respect reduced-motion preference");
@@ -149,6 +151,20 @@ check(72, !/\bbackground\s*:/.test(genericPageCss), "generic page remains transp
 check(73, !/\bbackground\s*:/.test(profilePageShellCss), "Profile page does not override the shared screen background");
 check(74, !/(?:radial-gradient|linear-gradient)/.test(profilePageShellCss), "Profile page does not duplicate the shared screen gradients");
 check(75, !/(?:var\(--moss-100\)|var\(--cream-50\)|var\(--paper\)|\bwhite\b|#fff)/i.test(profilePageShellCss), "Profile page shell has no independent color background");
+check(76, achievementSectionHtml.includes('class="profile-section-heading"') && achievementSectionHtml.includes('id="profileAchievementTitle"'), "achievement title uses the shared external section heading");
+check(77, (achievementSectionHtml.match(/id="profileAchievementTitle"/g) || []).length === 1, "achievement title id is unique");
+check(78, /<h2 id="profileAchievementTitle">[^<]+<\/h2>/.test(achievementSectionHtml), "achievement title is rendered as the primary heading");
+check(79, !badgeSectionHtml.includes('id="profileAchievementTitle"') && !badgeSectionHtml.includes('class="section-title"'), "achievement card does not contain a duplicate internal title");
+check(80, /\.page-profile\s+\.badge-grid\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/s.test(profileCss), "badge grid CSS defines four equal columns");
+check(81, (badgeSectionHtml.match(/<article\b/g) || []).length === 3, "badge grid contains three real badge articles");
+check(82, /<button\b[^>]*class="badge-grid-action"[^>]*data-action="open-badge"[\s\S]*<\/button>/.test(badgeSectionHtml), "badge overview entry is a button inside the grid");
+check(83, /<button\b[^>]*type="button"[^>]*class="badge-grid-action"[^>]*data-action="open-badge"[^>]*aria-label="[^"]+"/s.test(badgeSectionHtml), "badge overview button keeps button type, data-action, and aria-label");
+check(84, !/<button\b[^>]*class="[^"]*(?:locked|unlocked)[^"]*"/.test(badgeSectionHtml), "badge overview button is not marked as locked or unlocked");
+check(85, app.includes("querySelectorAll('.page-profile .badge-grid article:not([data-action=\"open-badge\"])')"), "achievement renderer only targets real badge articles");
+check(86, !profileCss.includes("top: -48px") && !/\.page-profile\s+\.badge-grid\s+article\[data-action="open-badge"\][^}]*position:\s*absolute/s.test(profileCss), "badge overview action no longer uses absolute positioning");
+check(87, !/\.page-profile\s+\.badge-grid[^}]*margin:\s*-[^;}]+/s.test(profileCss) && !/\.page-profile\s+\.badge-grid-action[^}]*margin:\s*-[^;}]+/s.test(profileCss), "badge four-column layout does not rely on negative margins");
+check(88, /\.page-profile\s+\.badge-section[^}]*background:\s*var\(--paper\)/s.test(profileCss), "achievement card keeps the existing white card surface");
+check(89, !profileCss.includes('article[data-action="open-badge"]') && profileCss.includes(".badge-grid-action"), "old article-based overview action styles are removed");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));
