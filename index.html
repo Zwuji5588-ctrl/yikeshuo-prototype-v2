@@ -1029,6 +1029,13 @@
               </div>
             </section>
 
+            <section class="vocab-new-section" aria-label="新词" hidden>
+              <div>
+                <h2>新词 <span id="vocabNewCount">0</span></h2>
+                <p>先判断是否认识，再进入学习计划</p>
+              </div>
+            </section>
+
             <section class="flash-card" aria-label="单词翻卡复习">
               <div class="fc-head">
                 <h2></h2>
@@ -1071,8 +1078,8 @@
             </section>
 
             <section class="vocab-no-results" aria-label="筛选无结果" hidden>
-              <p>当前筛选下没有单词</p>
-              <span>试试切换分类或来源。</span>
+              <p>暂无待复习单词</p>
+              <span></span>
             </section>
 
             <section class="vocab-review-done" aria-label="复习完成" hidden>
@@ -3589,6 +3596,7 @@
     <script src="./js/domain/memory/memory-scheduler.js?v=1"></script>
     <script src="./js/domain/memory/memory-state-projector.js?v=1"></script>
     <script src="./js/domain/memory/memory-legacy-word-migration.js?v=1"></script>
+    <script src="./js/domain/memory/vocabulary-memory-read-model.js?v=1"></script>
     <script src="./js/engines/learning-state.js?v=2"></script>
     <script src="./js/engines/assessment-engine.js?v=1"></script>
     <script src="./js/engines/course-engine.js?v=1"></script>

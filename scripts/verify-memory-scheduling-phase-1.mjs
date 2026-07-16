@@ -349,10 +349,12 @@ function functionSlice(source, name) {
   return source.slice(start, next < 0 ? source.length : next);
 }
 
-check("32. vocabulary UI and srGetDueWords do not read memoryItems", () => {
+check("32. vocabulary UI reads the Phase 2B memory projection through its read model", () => {
   const appSource = require("node:fs").readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.equal(/memoryItems|memoryProjection/.test(functionSlice(appSource, "getVocabularyTrainingState")), false);
-  assert.equal(/memoryItems|memoryProjection/.test(functionSlice(appSource, "srGetDueWords")), false);
+  assert.match(functionSlice(appSource, "getVocabularyTrainingState"), /VocabularyMemoryReadModel/);
+  assert.match(functionSlice(appSource, "getVocabularyTrainingState"), /memoryItems/);
+  assert.match(functionSlice(appSource, "srGetDueWords"), /vocabularyState\.focus/);
+  assert.match(functionSlice(appSource, "srGetDueWords"), /vocabularyState\.review/);
 });
 
 check("33. Daily Recommendation and PracticeEngine do not consume the shadow projection", () => {

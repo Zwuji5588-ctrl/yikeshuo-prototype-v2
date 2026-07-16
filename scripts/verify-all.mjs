@@ -42,6 +42,7 @@ const SCRIPTS = [
   "scripts/verify-memory-scheduling.mjs",
   "scripts/verify-memory-scheduling-phase-1.mjs",
   "scripts/verify-memory-scheduling-phase-2a.mjs",
+  "scripts/verify-memory-scheduling-phase-2b.mjs",
   "scripts/verify-curriculum-aware-reinforcement.mjs",
   "scripts/verify-cross-lesson-recall-network.mjs",
   "scripts/verify-practice-resource-pool-binding.mjs",

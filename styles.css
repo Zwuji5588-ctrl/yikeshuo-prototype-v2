@@ -6335,6 +6335,30 @@ svg {
   color: #4d7084;
 }
 
+.vocab-new-section {
+  margin-top: 16px;
+  padding: 0 2px;
+}
+
+.vocab-new-section h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.vocab-new-section h2 span {
+  color: var(--moss-600);
+}
+
+.vocab-new-section p {
+  margin: 3px 0 0;
+  color: var(--clay);
+  font-size: 12px;
+  line-height: 18px;
+}
+
 .flash-card {
   min-height: 172px;
   margin-top: 16px;

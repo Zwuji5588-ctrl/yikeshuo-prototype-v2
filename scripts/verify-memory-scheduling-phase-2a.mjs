@@ -295,12 +295,17 @@ check("32. scheduler uses only supplied now for interval timestamps", () => {
   assert.equal(item.nextReviewAt, "2026-07-17T10:00:00.000Z");
 });
 
-check("33. getVocabularyTrainingState has not switched to memoryItems", () => {
-  assert.equal(/memoryItems|memoryProjection/.test(functionSlice(read("app.js"), "getVocabularyTrainingState")), false);
+check("33. getVocabularyTrainingState switches to the Phase 2B memory read model", () => {
+  const slice = functionSlice(read("app.js"), "getVocabularyTrainingState");
+  assert.match(slice, /VocabularyMemoryReadModel/);
+  assert.match(slice, /memoryItems/);
 });
 
-check("34. srGetDueWords has not switched to memoryItems", () => {
-  assert.equal(/memoryItems|memoryProjection/.test(functionSlice(read("app.js"), "srGetDueWords")), false);
+check("34. srGetDueWords returns only focus and due memory categories", () => {
+  const slice = functionSlice(read("app.js"), "srGetDueWords");
+  assert.match(slice, /vocabularyState\.focus/);
+  assert.match(slice, /vocabularyState\.review/);
+  assert.equal(/srNextDue\(/.test(slice), false);
 });
 
 check("35. Daily Recommendation has not switched to memoryItems", () => {

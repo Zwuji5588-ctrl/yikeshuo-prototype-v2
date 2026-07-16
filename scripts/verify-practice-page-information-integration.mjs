@@ -2,8 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 
 const ROOT = process.cwd();
+const require = createRequire(import.meta.url);
+const VocabularyMemoryReadModel = require(path.join(ROOT, "js/domain/memory/vocabulary-memory-read-model.js"));
 const passed = [];
 const failed = [];
 
@@ -43,8 +46,15 @@ const classifierStart = app.indexOf("const SR_INTERVALS");
 const classifierEnd = app.indexOf("/* 计算某个词的下次到期时间 */", classifierStart);
 let getVocabularyTrainingState = null;
 let getWordPracticeSummary = null;
+const classifierMemoryItems = {};
 if (classifierStart >= 0 && classifierEnd > classifierStart) {
-  const sandbox = { globalThis: {} };
+  const sandbox = {
+    window: {
+      VocabularyMemoryReadModel,
+      LearningState: { getLearningState() { return { memoryItems: classifierMemoryItems }; } }
+    },
+    globalThis: {}
+  };
   const summaryExport = app.slice(classifierStart, classifierEnd).includes("function getWordPracticeSummary")
     ? "\nglobalThis.getWordPracticeSummary = getWordPracticeSummary;"
     : "";
@@ -154,10 +164,10 @@ check(38, countMatches(vocabTabs, /data-vocab-filter=/g) === 3, "vocabulary trai
 check(39, ["review", "focus", "mastered"].every((filter) => vocabTabs.includes(`data-vocab-filter="${filter}"`)), "vocabulary filters use stable status identifiers");
 check(40, vocabTabs.includes('id="vocabReviewCount"') && vocabTabs.includes('id="vocabFocusCount"') && vocabTabs.includes('id="vocabMasteredCount"'), "each vocabulary filter has a dynamic count");
 check(41, !vocabTabs.includes("vocabTotalCount") && !vocabTabs.includes('\u5171<em') && !app.includes('setVocabCount("vocabTotalCount"'), "vocabulary training does not expose total vocabulary count");
-check(42, app.includes("function getVocabularyTrainingState") && app.includes("word.userTracked !== true") && app.includes("nextReviewAt") && app.includes('? "review"'), "one explicit classifier owns vocabulary training status");
+check(42, app.includes("function getVocabularyTrainingState") && app.includes("VocabularyMemoryReadModel") && app.includes("memoryItems"), "one explicit memory read model owns vocabulary training status");
 check(43, !app.includes("seed demo data on first visit") && !app.includes("seed.forEach(w => { store[w.text] = w; })"), "mock seed words are not persisted as user vocabulary progress");
 check(44, app.includes("const dueWords = vocabularyState.review") && app.includes("const focusWords = vocabularyState.focus") && app.includes("const masteredWords = vocabularyState.mastered"), "counts derive from mutually exclusive classified word sets");
-check(45, app.includes("function srGetDueWords()") && app.includes("getVocabularyTrainingState(Object.values(store), now).review"), "review candidates use the same training-state authority");
+check(45, app.includes("function srGetDueWords()") && app.includes("vocabularyState.focus") && app.includes("vocabularyState.review"), "review candidates use the same memory training-state authority");
 check(46, app.includes("entry.userTracked = true") && app.includes("w.userTracked = true"), "real word interactions mark vocabulary records as user-tracked");
 check(47, app.includes("STORE.KEYS.WORDS") && app.includes("STORE.KEYS.FAVORITES"), "word state and favorites reuse existing persisted sources");
 check(48, !app.includes("FAVORITES_FREE_LIMIT") && !app.includes("favorites.length >=") && !app.includes('\u5355\u8bcd\u65e0\u9650\u6536\u85cf'), "favorite actions have no quota or membership interception");
@@ -167,14 +177,20 @@ check(51, countMatches(vocabTabs, /<button\b/g) === 3 && !vocabTabs.includes("vo
 check(52, /\.vocab-tabs\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s.test(styles), "three vocabulary status filters share equal width");
 check(53, !/\.vocab-total-count\s*\{/s.test(styles) && !/\.favorites-capacity\s*\{/s.test(styles) && !/\.vocab-limit\s*\{/s.test(styles), "obsolete total-count and favorite capacity styles are removed");
 const classifierNow = 1_000_000;
+Object.assign(classifierMemoryItems, {
+  "word:new": { itemKey: "word:new", itemType: "word", status: "new" },
+  "word:due": { itemKey: "word:due", itemType: "word", status: "learning", nextReviewAt: classifierNow - 1 },
+  "word:focus": { itemKey: "word:focus", itemType: "word", status: "focus", nextReviewAt: classifierNow + 1 },
+  "word:mastered": { itemKey: "word:mastered", itemType: "word", status: "mastered", nextReviewAt: classifierNow + 1 }
+});
 const classifiedState = getVocabularyTrainingState?.([
-  { text: "new", userTracked: true, nextReviewAt: classifierNow + 1, box: 0, struggles: 0 },
-  { text: "due", userTracked: true, nextReviewAt: classifierNow - 1, box: 6, struggles: 2 },
-  { text: "focus", userTracked: true, nextReviewAt: classifierNow + 1, box: 0, struggles: 1 },
-  { text: "mastered", userTracked: true, nextReviewAt: classifierNow + 1, box: 6, struggles: 0 },
+  { text: "new", userTracked: true, nextReviewAt: classifierNow - 1, box: 6, struggles: 99 },
+  { text: "due", userTracked: true, nextReviewAt: classifierNow + 1, box: 0, struggles: 0 },
+  { text: "focus", userTracked: true, nextReviewAt: classifierNow + 1, box: 0, struggles: 0 },
+  { text: "mastered", userTracked: true, nextReviewAt: classifierNow - 1, box: 0, struggles: 0 },
   { text: "legacy-seed", nextReviewAt: classifierNow - 1, box: 6, struggles: 2 }
 ], classifierNow);
-check(54, classifiedState?.review.length === 1 && classifiedState?.focus.length === 1 && classifiedState?.mastered.length === 1 && classifiedState?.tracked.length === 4, "new and legacy seed records do not inflate mutually exclusive training statuses");
+check(54, classifiedState?.review.length === 1 && classifiedState?.focus.length === 1 && classifiedState?.mastered.length === 1 && classifiedState?.tracked.length === 4 && classifiedState?.new.length === 1, "memory categories stay mutually exclusive and legacy scheduling fields do not inflate them");
 const syncFavoritesStart = app.indexOf("function syncFavorites()");
 const syncFavoritesEnd = app.indexOf("pageHooks.favorites", syncFavoritesStart);
 const syncFavoritesSource = syncFavoritesStart >= 0 && syncFavoritesEnd > syncFavoritesStart ? app.slice(syncFavoritesStart, syncFavoritesEnd) : "";
@@ -186,6 +202,12 @@ check(57, wordPractice.includes('id="wpCoreWordCount"') && wordPractice.includes
 check(58, app.includes("function getWordPracticeSummary") && app.includes("getVocabularyTrainingState(records, now)") && app.includes("srGetDueWords()"), "word practice summary delegates review state to the shared vocabulary classifier");
 check(59, !app.includes("const errorBook = STORE.getJSON(STORE.KEYS.ERRORBOOK") && !app.includes("lastSeen && w.lastSeen > todayCutoff"), "word practice no longer substitutes error-book or recent views for review status");
 const summaryNow = new Date("2026-07-15T10:00:00.000Z").getTime();
+Object.keys(classifierMemoryItems).forEach((key) => delete classifierMemoryItems[key]);
+Object.assign(classifierMemoryItems, {
+  "word:fresh": { itemKey: "word:fresh", itemType: "word", status: "learning", nextReviewAt: summaryNow + 1, lastReviewedAt: new Date(summaryNow).toISOString() },
+  "word:due": { itemKey: "word:due", itemType: "word", status: "learning", nextReviewAt: summaryNow - 1, lastReviewedAt: new Date(summaryNow).toISOString() },
+  "word:old": { itemKey: "word:old", itemType: "word", status: "mastered", nextReviewAt: summaryNow + 1, lastReviewedAt: new Date(summaryNow - 86400000).toISOString() }
+});
 const wordPracticeSummary = getWordPracticeSummary?.([
   { text: "legacy", nextReviewAt: summaryNow - 1, lastSeen: summaryNow, box: 6 },
   { text: "fresh", userTracked: true, nextReviewAt: summaryNow + 1, lastCompletedAt: summaryNow, box: 0 },
@@ -202,6 +224,7 @@ if (classifierStart >= 0 && wordRecordEnd > classifierStart) {
   const FakeDate = class extends Date {
     static now() { return fixedNow; }
   };
+  const recordMemoryItems = {};
   const sandbox = {
     Date: FakeDate,
     STORE: {
@@ -210,14 +233,21 @@ if (classifierStart >= 0 && wordRecordEnd > classifierStart) {
       setJSON(_key, value) { Object.assign(recordStore, value); }
     },
     syncWordPractice() {},
-    window: { LearningState: { syncLegacyWordMemory() {}, recordVocabularyMemoryEvidence() {} } },
+    window: {
+      VocabularyMemoryReadModel,
+      LearningState: {
+        getLearningState() { return { memoryItems: recordMemoryItems }; },
+        syncLegacyWordMemory() {},
+        recordVocabularyMemoryEvidence() {}
+      }
+    },
     globalThis: {}
   };
   vm.runInNewContext(`${app.slice(classifierStart, wordRecordEnd)}\nglobalThis.srReviewWord = srReviewWord;\nglobalThis.getVocabularyTrainingState = getVocabularyTrainingState;`, sandbox);
   srReviewWord = sandbox.globalThis.srReviewWord;
   srReviewWord?.("coffee", false, { trans: "咖啡", type: "word-practice" });
   const recordedState = sandbox.globalThis.getVocabularyTrainingState(Object.values(recordStore), fixedNow);
-check(62, recordStore.coffee?.userTracked === true && recordStore.coffee?.lastCompletedAt === fixedNow && recordedState.focus.length === 1 && recordedState.review.length === 0, "a real incorrect word-practice result persists one tracked focus record");
+check(62, recordStore.coffee?.userTracked === true && recordStore.coffee?.lastCompletedAt === fixedNow && recordedState.tracked.length === 0, "a real incorrect word-practice result keeps its legacy write while memory state remains the classifier authority");
 } else {
   check(62, false, "a real incorrect word-practice result persists one tracked focus record");
 }
