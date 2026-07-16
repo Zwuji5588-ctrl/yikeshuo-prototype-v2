@@ -23,6 +23,7 @@ const SCRIPTS = [
   "scripts/verify-flutter-readiness-remaining-feature-plan.mjs",
   "scripts/verify-app-development-status-audit.mjs",
   "scripts/verify-profile-runtime-wiring.mjs",
+  "scripts/verify-profile-data-unification.mjs",
   "scripts/verify-lesson-runtime-wiring.mjs",
   "scripts/verify-vocabulary-runtime-wiring.mjs",
   "scripts/verify-reading-runtime-wiring.mjs",

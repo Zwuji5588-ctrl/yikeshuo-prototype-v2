@@ -2306,10 +2306,147 @@ pageHooks.home = {
   },
 };
 
-/* ── 我的页数据同步 — 与首页 localStorage 联动 ── */
-function syncProfileStats() {
+function getCurrentProfileDataViewModel() {
+  const runtimeSummary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  const learningState = window.LearningState?.getLearningState?.() || {};
+  const nowIso = new Date().toISOString();
+  let vocabularyProjection = runtimeSummary.vocabularyMemoryProjection || null;
+  if (!vocabularyProjection && window.VocabularyMemoryConsumerProjection?.buildVocabularyMemoryConsumerProjection) {
+    vocabularyProjection = window.VocabularyMemoryConsumerProjection.buildVocabularyMemoryConsumerProjection({
+      memoryItems: learningState.memoryItems || {},
+      legacyWords: STORE.getJSON(STORE.KEYS.WORDS, {}) || {},
+      now: nowIso
+    });
+  }
+
+  let readingState = {
+    summary: {
+      completedCount: runtimeSummary.articlesRead || 0,
+      readingMinutes: runtimeSummary.readingMinutes || 0,
+      todayNewWords: runtimeSummary.todayNewWords || 0,
+      savedArticleCount: 0
+    }
+  };
+  try {
+    if (window.ReadingUserState?.getReadingStateProjection && window.ReadingContentRegistry?.getAllReadingArticles) {
+      const projection = window.ReadingUserState.getReadingStateProjection({
+        state: window.ReadingUserState.loadReadingUserState?.() || {},
+        articles: window.ReadingContentRegistry.getAllReadingArticles(),
+        now: nowIso
+      });
+      readingState = {
+        ...(projection || {}),
+        summary: {
+          ...(projection?.summary || {}),
+          savedArticleCount: Array.isArray(projection?.readLaterIds) ? projection.readLaterIds.length : 0
+        }
+      };
+    }
+  } catch (e) {}
+
+  let growthState = null;
+  try {
+    const growthSummary = window.ProfileGrowthSummary;
+    growthState = growthSummary?.createProfileGrowthSnapshot?.({
+      state: growthSummary.getCurrentProfileGrowthSummaryState?.(),
+      homeState: window.HomeLearningState?.getCurrentHomeLearningState?.() || null,
+      practiceSummary: window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null,
+      readingSummary: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
+      learningState
+    }) || null;
+    if (growthState && typeof runtimeSummary.streakDays === "number") {
+      growthState.streak.currentDays = runtimeSummary.streakDays;
+      growthState.streak.bestDays = Math.max(growthState.streak.bestDays, runtimeSummary.streakDays);
+    }
+    if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
+  } catch (e) {}
+
+  const savedProfile = STORE.getJSON("yks_user_profile", {}) || {};
+  let membershipState = { tier: "free", isMember: false, expiryAt: null, upgradeAvailable: true, shareRewardAvailable: false };
+  try {
+    if (typeof Membership !== "undefined" && Membership.isMember()) {
+      const status = Membership.getStatus?.() || {};
+      const source = Membership.getSource?.() || status.source || "";
+      const remainingDays = Number(Membership.getRemainingDays?.() || 0);
+      membershipState = {
+        tier: source === "trial" ? "trial" : remainingDays > 365 ? "lifetime" : "yearly",
+        isMember: true,
+        expiryAt: status.expireDate || null,
+        upgradeAvailable: true,
+        shareRewardAvailable: false,
+        remainingDays,
+        source
+      };
+    } else if (typeof InviteService !== "undefined") {
+      const records = InviteService.getRecords?.() || {};
+      membershipState.shareRewardAvailable = Number(records.invitedCount || 0) > 0;
+      membershipState.invitedCount = Number(records.invitedCount || 0);
+    }
+  } catch (e) {}
+
+  const streakState = STORE.getJSON(STORE.KEYS.STREAK, {}) || {};
+  const profileData = window.ProfileDataViewModel?.buildProfileDataViewModel?.({
+    learningState,
+    runtimeProgressSummary: {
+      ...runtimeSummary,
+      totalStudyMinutes: Number(runtimeSummary.totalStudyMinutes || runtimeSummary.weeklyMinutes || 0)
+    },
+    vocabularyProjection,
+    readingState,
+    growthState,
+    streakState: {
+      days: typeof runtimeSummary.streakDays === "number" ? runtimeSummary.streakDays : Number(streakState.days || 0),
+      longestDays: Math.max(Number(streakState.longestDays || 0), Number(streakState.days || 0), Number(runtimeSummary.streakDays || 0))
+    },
+    achievementState: { badges: runtimeSummary.badgeProgressList || [] },
+    membershipState,
+    userProfile: {
+      nickname: savedProfile.nickname || "",
+      avatar: localStorage.getItem(AVATAR_KEY) || "",
+      level: runtimeSummary.currentLevel || learningState.currentCefrStage || getUserLevel()
+    },
+    servicesState: {
+      makeUpCheckInRemaining: typeof makeupRemaining === "number" ? makeupRemaining : 0,
+      learningRecordShareAvailable: true,
+      settingsAvailable: true
+    },
+    now: nowIso
+  }) || null;
+
+  if (profileData) {
+    profileData.runtimeProgressSummary = runtimeSummary;
+    profileData.growthState = growthState;
+    profileData.membershipDisplay = buildMembershipDisplayFromProfileData(profileData);
+  }
+  return profileData;
+}
+
+function buildMembershipDisplayFromProfileData(profileData) {
+  const membership = profileData?.membership || {};
+  const invitedCount = Number(membership.invitedCount || 0);
+  if (membership.isMember) {
+    const remainingDays = Number(membership.remainingDays || 0);
+    if (membership.tier === "trial" || remainingDays <= 30) {
+      return { planClass: "trial", title: "👑 试用中", subtitle: `剩余 ${remainingDays} 天` };
+    }
+    if (membership.tier === "yearly") {
+      const date = membership.expiryAt ? new Date(membership.expiryAt) : null;
+      const formatted = date && !Number.isNaN(date.getTime()) ? `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}` : "";
+      return { planClass: "yearly", title: "👑 年度会员", subtitle: formatted ? `有效期至 ${formatted}` : `剩余 ${remainingDays} 天` };
+    }
+    return { planClass: "lifetime", title: "👑 终身会员", subtitle: "已解锁全部学习权益" };
+  }
+  return {
+    planClass: "free",
+    title: "👑 免费版",
+    subtitle: invitedCount > 0 ? `已邀请 ${invitedCount} 位好友` : "解锁全部课程与训练"
+  };
+}
+
+/* ── 我的页数据同步 – 与首页 localStorage 联动 ── */
+function syncProfileStats(profileData) {
   /* ── 累计天数（复用统一函数） ── */
-  const streak = getStreak();
+  const streak = Number(profileData?.learning?.streakDays ?? getStreak());
 
   /* ── 连续打卡里程碑 ── */
   const streakBodyStrong = document.querySelector(".streak-body strong");
@@ -2446,7 +2583,7 @@ function getGrowthStreak() {
   return getStreak();
 }
 
-function syncGrowthRecord() {
+function syncGrowthRecord(profileData) {
   const metric = getGrowthMetric();
   const range = getGrowthRange();
   /* 渲染折叠卡片图表 */
@@ -2454,7 +2591,7 @@ function syncGrowthRecord() {
   /* 渲染详情弹窗图表 */
   renderGrowthChart(metric, range, 'grDetail');
   
-  const streak = getGrowthStreak();
+  const streak = Number(profileData?.learning?.streakDays ?? getGrowthStreak());
   const text = '已坚持 ' + streak + ' 天';
   const badge = document.getElementById('grStreakBadge');
   const detailBadge = document.getElementById('grDetailStreak');
@@ -2656,8 +2793,8 @@ function closeGrowthDetail() {
 /* 进入我的页时刷新数据 */
 function buildProfileViewModel() {
   const runtime = window.ProfileRuntimeWiring;
-  const growthSummary = window.ProfileGrowthSummary;
-  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  const profileData = getCurrentProfileDataViewModel();
+  const summary = profileData?.runtimeProgressSummary || {};
   let base = {};
   try {
     base = runtime?.mapProfileRuntimeToViewModel?.() || runtime?.getProfileFallbackData?.() || {};
@@ -2665,30 +2802,11 @@ function buildProfileViewModel() {
     console.warn("ProfileRuntimeWiring unavailable", e);
   }
 
-  let growthState = null;
-  try {
-    growthState = growthSummary?.createProfileGrowthSnapshot?.({
-      state: growthSummary.getCurrentProfileGrowthSummaryState?.(),
-      homeState: window.HomeLearningState?.getCurrentHomeLearningState?.() || null,
-      practiceSummary: window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null,
-      readingSummary: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
-      learningState: window.LearningState?.getLearningState?.() || null,
-    }) || null;
-    if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
-  } catch (e) {
-    console.warn("ProfileGrowthSummary unavailable", e);
-  }
-
-  if (growthState && typeof summary.streakDays === "number") {
-    growthState.streak.currentDays = summary.streakDays;
-    growthState.streak.bestDays = Math.max(growthState.streak.bestDays, summary.streakDays);
-  }
-
-  const level = summary.currentLevel || getUserLevel();
+  const growthState = profileData?.growthState || null;
+  const level = profileData?.user?.cefrStage || summary.currentLevel || getUserLevel();
   const levelConfig = levelContentMap[level] || levelContentMap["Pre-A1"];
-  const savedProfile = STORE.getJSON("yks_user_profile", {}) || {};
-  const displayName = savedProfile.nickname || document.getElementById("profileUsername")?.textContent?.trim() || base.profileHeader?.displayName || "可可";
-  const streakDays = Math.max(summary.streakDays || getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
+  const displayName = profileData?.user?.nickname || base.profileHeader?.displayName || "可可";
+  const streakDays = Number(profileData?.learning?.streakDays || 0);
   const xp = UserState.getXpBarData(levelConfig);
   if (!xp.isAbilityGrowth) {
     const learningXp = summary.xp || Number(growthState?.growthStats?.totalMockXp || 0);
@@ -2699,24 +2817,7 @@ function buildProfileViewModel() {
     }
   }
 
-  let membershipDisplay = { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
-  if (typeof Membership !== "undefined" && Membership.isMember()) {
-    const remainingDays = Membership.getRemainingDays();
-    const source = Membership.getSource();
-    if (source === "trial" || remainingDays <= 30) {
-      membershipDisplay = { planClass: "trial", title: "👑 试用中", subtitle: `剩余 ${remainingDays} 天` };
-    } else if (remainingDays <= 365) {
-      const expireDate = Membership.getStatus().expireDate;
-      const date = expireDate ? new Date(expireDate) : null;
-      const formatted = date && !Number.isNaN(date.getTime()) ? `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}` : "";
-      membershipDisplay = { planClass: "yearly", title: "👑 年度会员", subtitle: formatted ? `有效期至 ${formatted}` : `剩余 ${remainingDays} 天` };
-    } else {
-      membershipDisplay = { planClass: "lifetime", title: "👑 终身会员", subtitle: "已解锁全部学习权益" };
-    }
-  } else if (typeof InviteService !== "undefined") {
-    const invitedCount = Number(InviteService.getRecords?.().invitedCount || 0);
-    if (invitedCount > 0) membershipDisplay.subtitle = `已邀请 ${invitedCount} 位好友`;
-  }
+  const membershipDisplay = profileData?.membershipDisplay || { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
 
   const linkageActivityStats = window.LearningContextLinker?.getActivityStats?.() || {};
 
@@ -2739,8 +2840,9 @@ function buildProfileViewModel() {
     ...base,
     profileHeader: { ...(base.profileHeader || {}), displayName, level },
     streakSummary: { ...(base.streakSummary || {}), streakDays },
+    profileData,
     growthState,
-    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + (summary.currentLevel || getUserLevel()), nextLevel: levelConfig.profileNextLevel, ...xp },
+    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + level, nextLevel: levelConfig.profileNextLevel, ...xp },
     membershipDisplay,
     linkageActivityStats,
     linkageBadgeProgress: summary.badgeProgressList || {},
@@ -2783,9 +2885,11 @@ function renderProfileViewModel(viewModel) {
 
 pageHooks.profile = {
   onEnter() {
-    syncProfileStats();
-    syncGrowthRecord();
+    const viewModel = buildProfileViewModel();
+    syncProfileStats(viewModel.profileData);
+    syncGrowthRecord(viewModel.profileData);
     loadUserAvatar();
+    renderProfileViewModel(viewModel);
     try {
       const growthSummary = window.ProfileGrowthSummary;
       if (growthSummary && typeof growthSummary.renderProfileGrowthSummary === "function") {
@@ -2800,8 +2904,6 @@ pageHooks.profile = {
           else profilePage.insertBefore(container, profilePage.firstChild);
         }
 
-        const viewModel = buildProfileViewModel();
-        renderProfileViewModel(viewModel);
         if (container && viewModel.growthState) growthSummary.renderProfileGrowthSummary(container, viewModel.growthState);
       }
     } catch (e) {
@@ -3472,41 +3574,24 @@ document.addEventListener('click', (e) => {
    成长分享页数据同步
    ══════════════════════════════════════════ */
 function syncShareStats() {
+  const profileData = getCurrentProfileDataViewModel();
   /* ── 连续天数 ── */
-  let streak = 0;
-  try {
-    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
-    const today = new Date().toISOString().slice(0, 10);
-    if (data.lastDate === today) {
-      streak = data.days;
-    } else {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      streak = data.lastDate === yesterday ? data.days + 1 : 1;
-    }
-  } catch {}
+  const streak = Number(profileData?.learning?.streakDays || 0);
   const shareStreak = document.getElementById("shareStreak");
   if (shareStreak) shareStreak.textContent = streak;
 
   /* ── 掌握词汇 ── */
-  let totalWords = 0;
-  try {
-    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
-    totalWords = Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0);
-  } catch {}
+  const totalWords = Number(profileData?.vocabulary?.total || 0);
   const shareWords = document.getElementById("shareWords");
   if (shareWords) shareWords.textContent = totalWords;
 
   /* ── 跟读次数 ── */
-  let speakCount = 0;
-  try {
-    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
-    speakCount = Math.max(Number(summary.practiceCompletedCount || 0), totalWords * 2);
-  } catch {}
+  const speakCount = Number(profileData?.learning?.practiceCompletedCount || 0);
   const shareSpeakCount = document.getElementById("shareSpeakCount");
   if (shareSpeakCount) shareSpeakCount.textContent = speakCount;
 
   /* ── 用户等级 ── */
-  const userLevel = getUserLevel();
+  const userLevel = profileData?.learning?.currentStage || getUserLevel();
   const levelLabels = {
     "Pre-A1": "A1 破冰期",
     "A1": "A1 入门期",
