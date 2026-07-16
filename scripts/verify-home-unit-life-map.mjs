@@ -181,7 +181,7 @@ check(34, ["home", "practice", "reading", "profile"].every((target) => index.inc
     ["live", "lesson"].join("_"),
     ["insert", "after", "task"].join("_"),
   ];
-  const learningPathCode = app.slice(app.indexOf("buildLearningPathPreview"), app.indexOf("renderLearningPathPreview"));
+const learningPathCode = app.slice(app.indexOf("buildLearningPathPreview"), app.indexOf("renderLearningPathPreview"));
   check(38, !liveLessonTerms.some((term) => learningPathCode.includes(term)), "no live lesson insertion path is added");
 check(39, verifyAll.includes('"scripts/verify-home-unit-life-map.mjs"') && runner.includes('"scripts/verify-home-unit-life-map.mjs"'), "verifier remains registered under existing filename");
 check(40, runtimeProbe.cardHidden === false && runtimeProbe.renderedNodes.length === 4, "runtime render produces visible four-node path");
@@ -193,6 +193,15 @@ check(43, pathTitleValues.length >= 5 && pathTitleValues.every((title) => /^[\u4
 check(44, !/pre-a1-002[\s\S]{0,80}初次见面|pre-a1-003[\s\S]{0,80}表达喜好|pre-a1-004[\s\S]{0,80}表达需求/.test(app), "app.js does not contain a lessonId-to-label hardcoded table");
 check(45, app.includes("title: formalLesson?.scene?.title || formalLesson?.title || \"\""), "Hero continues using formal lesson scene/title, not pathTitle");
 check(46, app.includes("typeof lesson?.pathTitle === \"string\" ? lesson.pathTitle : \"\"") && !app.includes("lesson?.pathTitle || node.title"), "missing pathTitle does not silently fall back to full title");
+check(47, app.includes("HOME_LESSON_ICON_BY_ID") && app.includes('"pre-a1-001": "coffee"') && app.includes('"pre-a1-002": "handshake"') && app.includes('"pre-a1-003": "heart"') && app.includes('"pre-a1-004": "message"'), "learning path icon map uses stable lesson IDs");
+check(48, app.includes("HOME_SCENARIO_ICON_BY_ID") && app.includes('"coffee-shop-order": "coffee"') && app.includes('"first-meeting": "handshake"') && app.includes('"preference": "heart"') && app.includes('"want": "message"'), "learning path icon map can use stable scenario IDs");
+check(49, !/title\.includes|includes\("咖啡"\)|includes\('咖啡'\)|pathTitle\.includes/.test(app.slice(app.indexOf("HOME_LESSON_ICON_BY_ID"), app.indexOf("function renderLearningPathPreview"))), "learning path icons are not selected by title substring");
+check(50, app.includes("handshake:") && app.includes("heart:") && app.includes("message:"), "SVG path registry includes required course icons");
+check(51, app.includes('createUnitLifeMapIcon(node.iconKey') && !app.includes('nodeStatus === "completed"\n      ? "check"'), "rendered learning path uses course icon instead of completed check");
+check(52, app.includes('"learning-path-preview__svg"'), "learning path SVG uses the learning-path-preview svg class");
+check(53, /\.learning-path-preview__svg[\s\S]*stroke:\s*currentColor/.test(styles), "learning path SVG uses currentColor");
+check(54, !/[\u{1F300}-\u{1FAFF}]/u.test(app.slice(app.indexOf("HOME_LESSON_ICON_BY_ID"), app.indexOf("function renderLearningPathPreview"))), "learning path icons do not use emoji");
+check(55, styles.includes("overflow-x: hidden") || !/overflow-x:\s*scroll|overflow-x:\s*auto/.test(styles.slice(styles.indexOf(".learning-path-preview"), styles.indexOf(".unit-life-map"))), "learning path CSS does not introduce horizontal scrolling");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

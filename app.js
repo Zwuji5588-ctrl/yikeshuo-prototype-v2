@@ -1,4 +1,4 @@
-/* ── localStorage 数据迁移 ── */
+﻿/* ── localStorage 数据迁移 ── */
 try { STORE.migrate(); } catch(e) {}
 
 /* ── 加载持久化的薄弱点数据 ── */
@@ -1869,6 +1869,9 @@ function getUnitLifeMapIconPath(iconKey) {
     people: "M7 19c0-3 2-5 5-5s5 2 5 5M9 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0M4 17c0-2 1.3-3.6 3.2-4.4M16.8 12.6C18.7 13.4 20 15 20 17M5 8c1.2-1.4 2.4-2.1 3.6-2.2M19 8c-1.2-1.4-2.4-2.1-3.6-2.2",
     person: "M8 19c0-2.7 1.8-4.5 4-4.5s4 1.8 4 4.5M9 8a3 3 0 1 0 6 0 3 3 0 0 0-6 0M6 12.5c-1.2.8-2 2.1-2 3.7M18 12.5c1.2.8 2 2.1 2 3.7",
     coffee: "M6 8h9v6a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V8ZM15 10h2a2 2 0 0 1 0 4h-2M8 5c0-.8.5-1.3 1-2M12 5c0-.8.5-1.3 1-2M6 20h10",
+    handshake: "M7.5 12.8l2.4-2.4a2.1 2.1 0 0 1 3 0l1.2 1.2M5.8 14.5l2 2a2 2 0 0 0 2.8 0l.7-.7M12.6 15.9l1 1a2 2 0 0 0 2.8 0l1.8-1.8M3.8 10.4l3.5-3.5 3.2 3.2M20.2 10.4l-3.5-3.5-2.6 2.6M7.4 12.7l4.7 4.7M4.8 9.4l-2 2 4.4 4.4M19.2 9.4l2 2-4.4 4.4",
+    heart: "M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z",
+    message: "M5 6.5h14a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H10l-5 3v-3H5a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2ZM7.5 11h9M7.5 14h5.5",
     shopping: "M7 8h10l-.8 11H7.8L7 8ZM9 8a3 3 0 0 1 6 0M10 12h4",
     goodbye: "M8 18c1.2.8 2.5 1.2 4 1.2 4 0 7-3 7-7s-3-7-7-7c-1.5 0-2.9.4-4 1.2M10 9l-4 3 4 3M6 12h9",
     help: "M8 11c0-2.2 1.8-4 4-4s4 1.6 4 3.7c0 2.8-4 3-4 5.3M12 20h.1M6 18a8 8 0 1 1 12 0",
@@ -1879,9 +1882,9 @@ function getUnitLifeMapIconPath(iconKey) {
   return icons[iconKey] || "M7 12h10M12 7v10";
 }
 
-function createUnitLifeMapIcon(iconKey) {
+function createUnitLifeMapIcon(iconKey, className = "unit-life-map__svg") {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "unit-life-map__svg");
+  svg.setAttribute("class", className);
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("focusable", "false");
@@ -1921,6 +1924,31 @@ function renderHomeUnitLifeMap(unitLifeMap) {
   });
 }
 
+const HOME_LESSON_ICON_BY_ID = Object.freeze({
+  "pre-a1-001": "coffee",
+  "pre-a1-002": "handshake",
+  "pre-a1-003": "heart",
+  "pre-a1-004": "message",
+  "pre-a1-005": "heart"
+});
+
+const HOME_SCENARIO_ICON_BY_ID = Object.freeze({
+  "coffee-shop-order": "coffee",
+  "first-meeting": "handshake",
+  "preference": "heart",
+  "want": "message",
+  "thanks": "heart"
+});
+
+function getHomeLearningPathIconKey(node) {
+  if (!node) return "person";
+  if (node.type === "stage_challenge") return "challenge";
+  if (node.type !== "lesson") return "person";
+  return HOME_LESSON_ICON_BY_ID[node.lessonId] ||
+    HOME_SCENARIO_ICON_BY_ID[node.scenarioId] ||
+    "person";
+}
+
 function buildLearningPathPreview(currentLessonId, stageStatus) {
   if (!window.CourseContentDomain || typeof window.CourseContentDomain.getLearningPathWindow !== "function") {
     return null;
@@ -1956,17 +1984,27 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
   const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
   return {
     ...rawPreview,
-    nodes: rawPreview.nodes.slice(0, 4).map((node, index) => ({
-      ...node,
-      title: resolvePathTitle(node),
-      status: index < safeCurrentIndex
-        ? "completed"
-        : index === safeCurrentIndex
-          ? "current"
-          : index === safeCurrentIndex + 1
-            ? "upcoming"
-            : "future"
-    })),
+    nodes: rawPreview.nodes.slice(0, 4).map((node, index) => {
+      const formalLesson = node && node.type === "lesson" && node.lessonId && typeof window.CourseContentDomain.getLesson === "function"
+        ? window.CourseContentDomain.getLesson(node.lessonId)
+        : null;
+      const enrichedNode = {
+        ...node,
+        title: resolvePathTitle(node),
+        scenarioId: formalLesson?.scenarioId || node?.scenarioId || "",
+        status: index < safeCurrentIndex
+          ? "completed"
+          : index === safeCurrentIndex
+            ? "current"
+            : index === safeCurrentIndex + 1
+              ? "upcoming"
+              : "future"
+      };
+      return {
+        ...enrichedNode,
+        iconKey: getHomeLearningPathIconKey(enrichedNode)
+      };
+    }),
     currentNodeIndex: safeCurrentIndex
   };
 }
@@ -2008,12 +2046,7 @@ function renderLearningPathPreview(learningPathPreview) {
 
     const icon = document.createElement("span");
     icon.className = "learning-path-preview__icon";
-    const iconKey = nodeStatus === "completed"
-      ? "check"
-      : node.type === "stage_challenge"
-        ? "challenge"
-        : "person";
-    icon.appendChild(createUnitLifeMapIcon(iconKey));
+    icon.appendChild(createUnitLifeMapIcon(node.iconKey || getHomeLearningPathIconKey(node), "learning-path-preview__svg"));
 
     const label = document.createElement("span");
     label.className = "learning-path-preview__label";
@@ -2068,6 +2101,55 @@ function syncHomeProgress() {
   renderStageAdvanceCard();
 }
 
+function getHomeLessonEvidenceEvents(lessonId, learningState) {
+  if (!lessonId) return [];
+  try {
+    if (window.LearningState && typeof window.LearningState.getLearningEvidenceEventsForLesson === "function") {
+      return window.LearningState.getLearningEvidenceEventsForLesson(lessonId) || [];
+    }
+  } catch (e) {}
+  const events = Array.isArray(learningState?.learningEvidenceEvents)
+    ? learningState.learningEvidenceEvents
+    : [];
+  return events.filter((event) => event && event.lessonId === lessonId);
+}
+
+function isHomeLessonCompleted(lessonId, learningState, events) {
+  if (!lessonId) return false;
+  const lessonResult = learningState?.lessonResults?.[lessonId] || null;
+  const status = lessonResult?.status || lessonResult?.completionStatus || "";
+  const completedLessons = Array.isArray(learningState?.completedLessons)
+    ? learningState.completedLessons
+    : [];
+  return events.some((event) => event?.type === "lesson_completed") ||
+    completedLessons.some((item) => (typeof item === "string" ? item : item?.lessonId) === lessonId) ||
+    ["passed", "mastered", "completed"].includes(status);
+}
+
+function deriveHomeLessonCtaState({ lessonId, learningState } = {}) {
+  const state = learningState || window.LearningState?.getLearningState?.() || {};
+  const events = getHomeLessonEvidenceEvents(lessonId, state);
+  const completed = isHomeLessonCompleted(lessonId, state, events);
+  const lessonResult = lessonId ? state?.lessonResults?.[lessonId] : null;
+  const hasStartedEvidence = events.some((event) => [
+    "lesson_started",
+    "task_started",
+    "task_completed",
+    "listen_choice_correct",
+    "listen_choice_wrong",
+    "tap_understanding_completed",
+    "politeness_choice_completed",
+    "speech_completed",
+    "substitution_completed",
+    "scenario_completed"
+  ].includes(event?.type));
+  const hasRecoverableProgress = !!lessonResult && !completed;
+  if (!completed && (hasStartedEvidence || hasRecoverableProgress)) {
+    return { state: "in_progress", label: "继续学习" };
+  }
+  return { state: "not_started", label: "开始学习" };
+}
+
 /* 进入首页时刷新数据 */
 function buildHomeViewModel() {
   const runtime = window.HomeRuntimeWiring;
@@ -2119,7 +2201,7 @@ function buildHomeViewModel() {
   let heroActionTarget = "lesson";
   const heroCourseIdentity = resolveHomeHeroCourseIdentity({ nextSuggestion, summary, course });
   let heroCourseId = heroCourseIdentity.lessonId;
-  let heroActionLabel = "继续学习";
+  let heroActionLabel = "开始学习";
 
   if (stageStatus) {
     switch (stageStatusType) {
@@ -2131,7 +2213,7 @@ function buildHomeViewModel() {
         heroSubtitle = heroCourseIdentity.subtitle || plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
         heroActionTarget = "lesson";
         heroCourseId = heroCourseIdentity.lessonId;
-        heroActionLabel = stageStatus.primaryActionLabel || "继续下一课";
+        heroActionLabel = "开始学习";
         break;
       case "challenge_ready":
         if (stageStatus.challengeRecommended) {
@@ -2183,10 +2265,14 @@ function buildHomeViewModel() {
         : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle));
     heroSubtitle = heroCourseIdentity.subtitle || plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
     heroActionTarget = ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson";
-    heroActionLabel = "继续学习";
+    heroActionLabel = "开始学习";
   }
 
   const isLessonLearningState = !stageStatus || stageStatus.status === "learning";
+  const heroLessonCtaState = deriveHomeLessonCtaState({ lessonId: heroCourseId, learningState });
+  if (isLessonLearningState && heroActionTarget === "lesson") {
+    heroActionLabel = heroLessonCtaState.label;
+  }
 
   const learningPathPreview = buildLearningPathPreview(heroCourseId, stageStatus);
 
@@ -2247,13 +2333,7 @@ function renderHomeViewModel(viewModel) {
   setText("homeLearningSubtitle", viewModel.subtitle);
   setText("heroLevel", viewModel.continueLearningCard.levelLabel);
   setText("heroDay", viewModel.continueLearningCard.dayLabel);
-  // 根据阶段状态调整 hero 标题前缀
-  const stageStatus = viewModel.stageStatus;
-  const heroTitlePrefix = stageStatus
-    ? (["learning", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"].includes(stageStatus.status) && stageStatus.status !== "learning"
-      ? "" : "今日课程：")
-    : "今日课程：";
-  setText("heroTitle", heroTitlePrefix + viewModel.continueLearningCard.title);
+  setText("heroTitle", viewModel.continueLearningCard.title);
   setText("heroDesc", viewModel.continueLearningCard.subtitle);
   setText("heroProgressText", viewModel.continueLearningCard.progressLabel);
   setText("mpStreak", viewModel.today.streakDays);

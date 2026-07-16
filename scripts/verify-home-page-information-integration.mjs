@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import vm from "node:vm";
 
 const ROOT = process.cwd();
 const DOC = "docs/home-page-information-integration-v1.md";
@@ -20,6 +21,41 @@ function unchanged(rel) {
   } catch { return false; }
 }
 
+function runHomeCtaProbe(appSrc) {
+  const start = appSrc.indexOf("function getHomeLessonEvidenceEvents");
+  const end = appSrc.indexOf("function buildHomeViewModel", start);
+  if (start < 0 || end <= start) return null;
+  const sandbox = {
+    window: {
+      LearningState: {
+        getLearningEvidenceEventsForLesson(lessonId) {
+          return (sandbox.__events || []).filter((event) => event.lessonId === lessonId);
+        }
+      }
+    },
+    __events: []
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(`${appSrc.slice(start, end)}
+window.__deriveHomeLessonCtaState = deriveHomeLessonCtaState;`, sandbox);
+  const derive = sandbox.window.__deriveHomeLessonCtaState;
+  sandbox.__events = [];
+  const notStarted = derive({ lessonId: "pre-a1-001", learningState: { learningEvidenceEvents: [] } });
+  sandbox.__events = [{ type: "lesson_started", lessonId: "pre-a1-001" }];
+  const started = derive({ lessonId: "pre-a1-001", learningState: { learningEvidenceEvents: sandbox.__events } });
+  sandbox.__events = [{ type: "task_completed", lessonId: "pre-a1-001" }];
+  const partial = derive({ lessonId: "pre-a1-001", learningState: { learningEvidenceEvents: sandbox.__events } });
+  sandbox.__events = [{ type: "lesson_completed", lessonId: "pre-a1-001" }];
+  const nextUnstarted = derive({
+    lessonId: "pre-a1-002",
+    learningState: {
+      learningEvidenceEvents: sandbox.__events,
+      completedLessons: ["pre-a1-001"]
+    }
+  });
+  return { notStarted, started, partial, nextUnstarted };
+}
+
 check(1, exists(DOC), `${DOC} exists`);
 check(2, exists(SCRIPT), `${SCRIPT} exists`);
 try {
@@ -30,9 +66,22 @@ try {
 const doc = exists(DOC) ? read(DOC) : "";
 const index = read("index.html");
 const app = read("app.js");
+const lessonShell = read("js/lesson-session/lesson-session-shell.js");
 const homeStart = index.indexOf('<section class="page page-home');
 const homeEnd = index.indexOf('<section class="page page-practice', homeStart);
 const homeUi = homeStart >= 0 && homeEnd > homeStart ? index.slice(homeStart, homeEnd) : "";
+const buildHomeStart = app.indexOf("function buildHomeViewModel");
+const buildHomeEnd = app.indexOf("function renderHomeViewModel", buildHomeStart);
+const buildHomeSlice = buildHomeStart >= 0 && buildHomeEnd > buildHomeStart ? app.slice(buildHomeStart, buildHomeEnd) : "";
+const renderHomeStart = app.indexOf("function renderHomeViewModel");
+const renderHomeEnd = app.indexOf("function integrateHomeLearningInformation", renderHomeStart);
+const renderHomeSlice = renderHomeStart >= 0 && renderHomeEnd > renderHomeStart ? app.slice(renderHomeStart, renderHomeEnd) : "";
+const ctaSupportStart = app.indexOf("function getHomeLessonEvidenceEvents");
+const ctaStateStart = app.indexOf("function deriveHomeLessonCtaState");
+const ctaStateEnd = ctaStateStart >= 0 ? app.indexOf("function buildHomeViewModel", ctaStateStart) : -1;
+const ctaStateSlice = ctaStateStart >= 0 && ctaStateEnd > ctaStateStart ? app.slice(ctaStateStart, ctaStateEnd) : "";
+const ctaSupportSlice = ctaSupportStart >= 0 && ctaStateEnd > ctaSupportStart ? app.slice(ctaSupportStart, ctaStateEnd) : ctaStateSlice;
+const ctaProbe = runHomeCtaProbe(app);
 
 [
   "Home Page Information Integration v1",
@@ -50,7 +99,7 @@ const homeUi = homeStart >= 0 && homeEnd > homeStart ? index.slice(homeStart, ho
 const forbidden = ["memory mock", "Content Expansion", "不写存储", "更新时间", "下一课占位", "placeholder", "debug"];
 forbidden.forEach((text, index) => check(index + 14, !homeUi.toLowerCase().includes(text.toLowerCase()), `home UI excludes ${text}`));
 
-check(21, homeUi.includes("今日课程"), "home UI contains 今日课程");
+check(21, !homeUi.includes("今日课程："), "home UI no longer contains 今日课程 prefix");
 check(22, homeUi.includes("继续学习"), "home UI contains 继续学习");
 check(23, homeUi.includes("学习路径"), "home UI contains 学习路径");
 check(24, homeUi.includes("连续天数"), "home UI contains 连续天数");
@@ -93,6 +142,20 @@ check(37, unchanged("js/data/mvp-learning-data.js") && (unchanged("js/data/cours
 check(38, unchanged("js/vocabulary/vocabulary-review-framework.js"), "no word content added");
 check(39, read("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && read("data/reader-enhance.js").includes("ReadingUserState"), "reading integration retains framework and unified-state boundaries");
 check(40, unchanged("js/practice/practice-module-framework.js"), "no practice content added");
+check(41, !/<h2[^>]+id="heroTitle"[^>]*>\s*今日课程：/.test(homeUi), "static home hero title does not include 今日课程 prefix");
+check(42, renderHomeSlice.includes('setText("heroTitle", viewModel.continueLearningCard.title)') && !renderHomeSlice.includes("heroTitlePrefix"), "runtime home hero title does not add 今日课程 prefix");
+check(43, app.includes("function deriveHomeLessonCtaState"), "home CTA has formal derived lesson state helper");
+check(44, ctaSupportSlice.includes("getLearningEvidenceEventsForLesson") && ctaSupportSlice.includes("lesson_started"), "home CTA state derives from formal lesson evidence");
+check(45, ctaStateSlice.includes('label: "开始学习"') && ctaStateSlice.includes('label: "继续学习"'), "home CTA exposes only start/continue labels");
+check(46, !buildHomeSlice.includes('heroActionLabel = stageStatus.primaryActionLabel || "继续下一课"') && buildHomeSlice.includes("deriveHomeLessonCtaState"), "home learning CTA does not pass through stage 下一课 copy");
+check(47, !ctaStateSlice.includes("localStorage") && !ctaStateSlice.includes("STORE.setJSON"), "home CTA state helper does not write parallel storage");
+check(48, !ctaStateSlice.includes("heroProgress") && !ctaStateSlice.includes("querySelector"), "home CTA state helper does not infer from DOM progress");
+check(49, !ctaStateSlice.includes("includes(\"咖啡\")") && !ctaStateSlice.includes("includes('咖啡')"), "home CTA state helper does not infer from Chinese title");
+check(50, lessonShell.includes("recordEvidenceEvent(\"lesson_started\"") || lessonShell.includes("recordEvidenceEvent('lesson_started'"), "lesson entry still records formal lesson_started evidence");
+check(51, ctaProbe?.notStarted?.label === "开始学习" && ctaProbe?.notStarted?.state === "not_started", "unstarted current lesson returns 开始学习");
+check(52, ctaProbe?.started?.label === "继续学习" && ctaProbe?.started?.state === "in_progress", "lesson_started current lesson returns 继续学习");
+check(53, ctaProbe?.partial?.label === "继续学习" && ctaProbe?.partial?.state === "in_progress", "partial task evidence returns 继续学习");
+check(54, ctaProbe?.nextUnstarted?.label === "开始学习" && ctaProbe?.nextUnstarted?.state === "not_started", "completed previous lesson with next unstarted returns 开始学习");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));
