@@ -161,14 +161,56 @@
   }
 
   /* ── 词汇统计 ── */
+  function getVocabularyConsumerProjection() {
+    try {
+      var projectionApi = window.VocabularyMemoryConsumerProjection;
+      if (!projectionApi || typeof projectionApi.buildVocabularyMemoryConsumerProjection !== "function") return null;
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      var legacyWords = window.STORE?.getJSON?.("yks_words", {}) || {};
+      return projectionApi.buildVocabularyMemoryConsumerProjection({
+        memoryItems: learningState.memoryItems || {},
+        legacyWords: legacyWords,
+        now: nowISO()
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
   function getVocabularyStats() {
     try {
-      var wordStore = window.STORE?.getJSON?.("yks_words", {}) || {};
+      var projection = getVocabularyConsumerProjection();
+      var counts = projection?.counts || {};
+      var capability = projection?.capability || {};
+      var signals = projection?.recommendationSignals || {};
       return {
-        vocabularyLearnedCount: Object.keys(wordStore).length,
+        vocabularyLearnedCount: safeNumber(counts.total, 0),
+        vocabularyTotalCount: safeNumber(counts.total, 0),
+        vocabularyNewCount: safeNumber(counts.new, 0),
+        vocabularyDueCount: safeNumber(counts.due, 0),
+        vocabularyFocusCount: safeNumber(counts.focus, 0),
+        vocabularyLearningCount: safeNumber(counts.learning, 0),
+        vocabularyMasteredCount: safeNumber(counts.mastered, 0),
+        vocabularySuspendedCount: safeNumber(counts.suspended, 0),
+        vocabularyAttemptedCount: safeNumber(counts.attempted, 0),
+        vocabularyCapabilityScore: safeNumber(capability.score, 0),
+        vocabularyRecommendationSignals: signals,
+        vocabularyMemoryProjection: projection
       };
     } catch (e) {
-      return { vocabularyLearnedCount: 0 };
+      return {
+        vocabularyLearnedCount: 0,
+        vocabularyTotalCount: 0,
+        vocabularyNewCount: 0,
+        vocabularyDueCount: 0,
+        vocabularyFocusCount: 0,
+        vocabularyLearningCount: 0,
+        vocabularyMasteredCount: 0,
+        vocabularySuspendedCount: 0,
+        vocabularyAttemptedCount: 0,
+        vocabularyCapabilityScore: 0,
+        vocabularyRecommendationSignals: {}
+      };
     }
   }
 
@@ -410,40 +452,20 @@
   /* ── 能力成长值：词汇掌握分（180 分）── */
   function computeVocabularyScore() {
     try {
-      var wordStore = window.STORE?.getJSON?.("yks_words", {}) || {};
-      var wordEntries = Object.values(wordStore).filter(function (w) { return w && typeof w === "object"; });
-      var totalWords = wordEntries.length;
-
-      /* 只有经过复习验证（reviews > 0）的词才可计入掌握 */
-      var reviewedWords = wordEntries.filter(function (w) {
-        return safeNumber(w.reviews, 0) > 0;
-      });
-
-      var masteredWords = reviewedWords.filter(function (w) {
-        return safeNumber(w.struggles, 0) === 0;
-      }).length;
-
-      var partialWords = reviewedWords.filter(function (w) {
-        return safeNumber(w.struggles, 0) > 0;
-      }).length;
-
-      var effectiveTotal = Math.max(totalWords, 20);
-      var rawScore = (masteredWords * 1.0 + partialWords * 0.3) / effectiveTotal * 180;
-
-      if (totalWords < 10) {
-        rawScore *= (totalWords / 10);
-      }
-
-      var score = Math.max(0, Math.min(180, Math.round(rawScore)));
-
+      var projection = getVocabularyConsumerProjection();
+      var capability = projection?.capability || {};
       return {
-        score: score,
-        maxScore: 180,
-        confidence: Math.min(1, reviewedWords.length / 20),
-        evidenceCount: reviewedWords.length,
+        score: safeNumber(capability.score, 0),
+        maxScore: 100,
+        confidence: Math.min(1, safeNumber(capability.attemptedCount, 0) / 20),
+        evidenceCount: safeNumber(capability.attemptedCount, 0),
+        masteredRatio: safeNumber(capability.masteredRatio, 0),
+        focusRatio: safeNumber(capability.focusRatio, 0),
+        dueRatio: safeNumber(capability.dueRatio, 0),
+        learningRatio: safeNumber(capability.learningRatio, 0)
       };
     } catch (e) {
-      return { score: 0, maxScore: 180, confidence: 0, evidenceCount: 0 };
+      return { score: 0, maxScore: 100, confidence: 0, evidenceCount: 0 };
     }
   }
 
@@ -676,6 +698,17 @@
       todayNewWords: readingStats.todayNewWords,
       todayReadingProgressPercent: readingStats.todayReadingProgressPercent,
       vocabularyLearnedCount: vocabStats.vocabularyLearnedCount,
+      vocabularyTotalCount: vocabStats.vocabularyTotalCount,
+      vocabularyNewCount: vocabStats.vocabularyNewCount,
+      vocabularyDueCount: vocabStats.vocabularyDueCount,
+      vocabularyFocusCount: vocabStats.vocabularyFocusCount,
+      vocabularyLearningCount: vocabStats.vocabularyLearningCount,
+      vocabularyMasteredCount: vocabStats.vocabularyMasteredCount,
+      vocabularySuspendedCount: vocabStats.vocabularySuspendedCount,
+      vocabularyAttemptedCount: vocabStats.vocabularyAttemptedCount,
+      vocabularyCapabilityScore: vocabStats.vocabularyCapabilityScore,
+      vocabularyRecommendationSignals: vocabStats.vocabularyRecommendationSignals,
+      vocabularyMemoryProjection: vocabStats.vocabularyMemoryProjection,
       mistakeFixedCount: mistakeStats.mistakeFixedCount,
       pronunciationPracticeCount: practiceStats.practiceCompletedCount,
       listeningPracticeCount: practiceStats.practiceCompletedCount,

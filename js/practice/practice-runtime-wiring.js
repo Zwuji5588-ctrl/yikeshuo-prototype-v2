@@ -241,6 +241,20 @@
 
   /* ── fallback ── */
 
+  function buildVocabularyMemoryProjection(state) {
+    try {
+      var api = typeof window !== "undefined" ? window.VocabularyMemoryConsumerProjection : null;
+      if (!api || typeof api.buildVocabularyMemoryConsumerProjection !== "function") return null;
+      return api.buildVocabularyMemoryConsumerProjection({
+        memoryItems: state && state.memoryItems || {},
+        legacyWords: window.STORE?.getJSON?.(window.STORE.KEYS.WORDS, {}) || {},
+        now: new Date().toISOString()
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
   function getPracticeRecommendationViewModel() {
     var learningStateApi = typeof window !== "undefined" ? window.LearningState : null;
     var practiceEngine = typeof window !== "undefined" ? window.PracticeEngine : null;
@@ -254,6 +268,11 @@
       completedRescuePacks: [],
       lightReviews: []
     };
+    var vocabularyMemoryProjection = buildVocabularyMemoryProjection(fallbackState);
+    fallbackState = Object.assign({}, fallbackState, {
+      vocabularyMemoryProjection: vocabularyMemoryProjection,
+      vocabularyRecommendationSignals: vocabularyMemoryProjection && vocabularyMemoryProjection.recommendationSignals || null
+    });
     var recommendations = practiceEngine && typeof practiceEngine.getRecommendations === "function"
       ? practiceEngine.getRecommendations(fallbackState)
       : [];

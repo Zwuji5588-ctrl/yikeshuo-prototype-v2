@@ -92,16 +92,30 @@
   }
   function getActiveLearningTarget() { try { return window.STORE?.getJSON?.(ACTIVE_TARGET_KEY, null); } catch (e) { return null; } }
   function clearActiveLearningTarget() { try { window.STORE?.setJSON?.(ACTIVE_TARGET_KEY, null); } catch (e) {} }
+  function buildVocabularyMemoryProjection(state, now) {
+    try {
+      var api = window.VocabularyMemoryConsumerProjection;
+      if (!api || typeof api.buildVocabularyMemoryConsumerProjection !== "function") return null;
+      return api.buildVocabularyMemoryConsumerProjection({
+        memoryItems: state && state.memoryItems || {},
+        legacyWords: window.STORE?.getJSON?.(window.STORE.KEYS.WORDS, {}) || {},
+        now: now || new Date().toISOString()
+      });
+    } catch (e) {
+      return null;
+    }
+  }
 
   function buildCurrentLearningContext(options) {
     var opts = options || {}; var state = opts.learningState || learningState(); var completed = array(state.completedLessons);
+    var vocabularyMemoryProjection = opts.vocabularyMemoryProjection || buildVocabularyMemoryProjection(state, opts.now);
     var currentLessonId = opts.currentLessonId || state.lastRecommendedLessonId || completed[completed.length - 1] || "pre-a1-001";
     var currentLesson = lessonById(currentLessonId) || lessonById("pre-a1-001") || {};
     var recentLessonIds = unique(completed.slice(-3).reverse()); var recentLessons = recentLessonIds.map(lessonById).filter(Boolean);
     var nearbyLessonIds = array(domain()?.lessons).filter(function (lesson) { return lesson.seriesId && lesson.seriesId === currentLesson.seriesId && lesson.lessonId !== currentLesson.lessonId; }).sort(function (a, b) { return (a.seriesOrder || 0) - (b.seriesOrder || 0); }).slice(0, 3).map(function (lesson) { return lesson.lessonId; });
     var currentWords = wordsForLesson(currentLesson); var recentWords = recentLessons.flatMap(wordsForLesson);
     var mistakes = enrichMistakeItems(opts.mistakeItems || readErrorbook(), { currentLessonId: currentLessonId });
-    var resourcePool = window.PracticeEngine?.getPracticeResourcePool?.(state, { lessonId: currentLessonId }) || { resources: [] };
+    var resourcePool = window.PracticeEngine?.getPracticeResourcePool?.(state, { lessonId: currentLessonId, vocabularyMemoryProjection: vocabularyMemoryProjection, now: opts.now }) || { resources: [] };
     return {
       currentLessonId: currentLessonId, currentStage: currentLesson.stageId || "pre-a1", currentLevel: opts.currentLevel || getLevel(), currentTopic: currentLesson.scenarioId || currentLesson.seriesId || "daily",
       recentLessonIds: recentLessonIds, nearbyLessonIds: nearbyLessonIds, currentCourseWords: currentWords, recentCourseWords: recentWords,
@@ -109,7 +123,10 @@
       currentGrammarPoints: grammarForLesson(currentLesson), recentGrammarPoints: recentLessons.flatMap(grammarForLesson),
       currentPhonemeTargets: phonemesForLesson(currentLesson), recentPhonemeTargets: recentLessons.flatMap(phonemesForLesson),
       currentCollocations: collocationsForWords(currentWords), recentCollocations: collocationsForWords(recentWords),
-      weakChunks: array(state.weakChunks).slice(), mistakeItems: mistakes, reviewTargets: array(state.reviewHistory).slice(-10),
+      weakChunks: array(state.weakChunks).slice(), mistakeItems: mistakes,
+      reviewTargets: array(vocabularyMemoryProjection?.contextItems).concat(array(state.reviewHistory).slice(-10)),
+      vocabularyMemory: vocabularyMemoryProjection,
+      vocabularyContextItems: array(vocabularyMemoryProjection?.contextItems),
       recommendedPracticeTargets: array(resourcePool.resources).length ? resourcePool.resources : (window.PracticeEngine?.getRecommendations?.(state) || []),
       readingLevel: opts.readingLevel || getLevel(), activityStats: getActivityStats(), pendingRescuePacks: array(state.pendingRescuePacks).slice(),
       activeTarget: getActiveLearningTarget(), sourcePriority: ["current_course", "recent_courses", "current_stage", "weaknesses", "fallback"]
@@ -118,7 +135,8 @@
 
   function getCoreTrainingPlan(context) {
     var ctx = context || buildCurrentLearningContext();
-    var words = unique(ctx.currentCourseWords.concat(ctx.recentCourseWords).map(function (item) { return item.word || item.text; }).concat(ctx.mistakeItems.filter(function (m) { return m.wordId; }).map(function (m) { return m.correctWord; })).concat(FALLBACK_WORDS)).slice(0, 12);
+    var memoryWords = array(ctx.vocabularyContextItems).map(function (item) { return item.text || item.targetId; });
+    var words = unique(memoryWords.concat(ctx.currentCourseWords.concat(ctx.recentCourseWords).map(function (item) { return item.word || item.text; }).concat(ctx.mistakeItems.filter(function (m) { return m.wordId; }).map(function (m) { return m.correctWord; })).concat(FALLBACK_WORDS))).slice(0, 12);
     var pronunciation = ctx.mistakeItems.filter(function (m) { return m.targetFeature === "pronunciation_practice"; }).map(function (m) { return m.phonemeId; }).concat(ctx.currentPhonemeTargets.map(function (p) { return p.phonemeId || p.symbol; }));
     var grammar = ctx.mistakeItems.filter(function (m) { return m.targetFeature === "grammar_practice"; }).concat(ctx.currentGrammarPoints);
     return {

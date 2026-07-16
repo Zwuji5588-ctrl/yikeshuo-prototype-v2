@@ -74,6 +74,31 @@
     };
   }
 
+  function buildVocabularySecondaryTask(signals, existingTask) {
+    if (!signals || signals.hasVocabularyWork !== true) return null;
+    var reason = signals.primaryReason || "none";
+    if (reason === "new" && existingTask) return null;
+    if (reason !== "focus" && reason !== "due" && reason !== "new") return null;
+    var item = Array.isArray(signals.recommendedItems) ? signals.recommendedItems[0] : null;
+    var itemKey = Array.isArray(signals.recommendedItemKeys) ? signals.recommendedItemKeys[0] : null;
+    var targetId = item && (item.text || item.targetId) || (itemKey ? String(itemKey).replace(/^word:/, "") : "");
+    if (!isNonEmptyString(itemKey) && item && isNonEmptyString(item.itemKey)) itemKey = item.itemKey;
+    if (!isNonEmptyString(targetId)) return null;
+    return {
+      taskType: "adaptive_practice",
+      modality: "vocabulary",
+      practiceType: "vocabulary_choice",
+      purpose: reason === "due" ? "reassessment" : "reinforcement",
+      scheduleItemId: "vocabulary-memory:" + reason + ":" + encodePart(itemKey || targetId),
+      weaknessKey: "vocabulary-memory:" + (itemKey || targetId),
+      targetId: targetId,
+      lessonId: item && item.lessonId || "memory-vocabulary",
+      sourceTaskId: "vocabulary-memory-consumer-projection",
+      estimatedMinutes: 5,
+      reason: "vocabulary_memory_" + reason
+    };
+  }
+
   function buildPlanId(date, learningPath, secondaryTask) {
     var primaryId = learningPath && learningPath.id || "course";
     var secondaryId = secondaryTask && secondaryTask.scheduleItemId || "course-only";
@@ -95,6 +120,10 @@
     var primaryTask = normalizeLearningPath(learningPath);
     var nextItem = safeInput.adaptiveSchedule && safeInput.adaptiveSchedule.nextItem || null;
     var secondaryTask = buildSecondaryTask(nextItem);
+    var vocabularyTask = buildVocabularySecondaryTask(safeInput.vocabularyRecommendationSignals, secondaryTask);
+    if (vocabularyTask && (!secondaryTask || safeInput.vocabularyRecommendationSignals.primaryReason === "focus" || safeInput.vocabularyRecommendationSignals.primaryReason === "due")) {
+      secondaryTask = vocabularyTask;
+    }
 
     if (!secondaryTask) {
       primaryTask.estimatedMinutes = 15;

@@ -380,28 +380,8 @@
       var matchingWeakness = weaknesses.find(function (weakness) {
         return weakness && (weakness.relatedChunkId === chunkId || weakness.id === chunkId);
       }) || null;
-      if (matchingWeakness && matchingWeakness.type === "vocabulary" && matchingWeakness.targetId) {
-        candidates.push(createCandidate({
-          sourceType: "weak_chunk",
-          sourceId: chunkId,
-          targetType: "word",
-          targetId: matchingWeakness.targetId,
-          weakChunkId: chunkId,
-          lessonId: matchingWeakness.relatedLessonId || null,
-          priority: 100,
-          reason: "weak_chunk",
-          suggestedSurface: "practice",
-          difficultyWeight: 0.7,
-          lastSeenAt: nowIso(),
-          dueAt: now.toISOString(),
-          knowledgePointIds: matchingWeakness.knowledgePointIds || (matchingWeakness.knowledgePointId ? [matchingWeakness.knowledgePointId] : []),
-          metadata: {
-            weaknessType: "vocabulary",
-            taskId: matchingWeakness.taskId || null,
-            modality: "vocabulary",
-            practiceType: "vocabulary_choice"
-          }
-        }));
+      var matchingType = matchingWeakness && (matchingWeakness.weaknessType || matchingWeakness.type);
+      if (matchingType === "vocabulary") {
         continue;
       }
       if (matchingWeakness && matchingWeakness.type === "grammar" && matchingWeakness.targetId) {
@@ -449,6 +429,35 @@
   }
 
   // 从 pendingRescuePacks 生成 candidate
+  function candidatesFromVocabularyMemoryProjection(projection, now) {
+    var source = projection && Array.isArray(projection.reinforcementCandidates)
+      ? projection.reinforcementCandidates
+      : [];
+    return source.map(function (item) {
+      return createCandidate({
+        id: item.id,
+        sourceType: "memory_schedule",
+        sourceId: item.itemKey || item.sourceId,
+        targetType: "word",
+        targetId: item.targetId || item.text,
+        lessonId: item.lessonId || null,
+        priority: Number(item.priority) || (item.memoryReason === "focus" ? 95 : 75),
+        reason: item.reason === "due_review" ? "due_review" : "weak_chunk",
+        suggestedSurface: "practice",
+        difficultyWeight: item.memoryReason === "focus" ? 0.8 : 0.55,
+        dueAt: item.nextReviewAt || (now && now.toISOString ? now.toISOString() : null),
+        knowledgePointIds: item.itemKey ? [item.itemKey] : [],
+        metadata: Object.assign({}, item.metadata || {}, {
+          vocabularyMemoryProjection: true,
+          modality: "vocabulary",
+          practiceType: "vocabulary_choice",
+          itemKey: item.itemKey || null,
+          memoryReason: item.memoryReason || item.reason || null
+        })
+      });
+    }).filter(Boolean);
+  }
+
   function candidatesFromPendingRescuePacks(state, now) {
     var candidates = [];
     var pending = Array.isArray(state?.pendingRescuePacks) ? state.pendingRescuePacks : [];
@@ -789,6 +798,7 @@
 
     state = state || {};
     var all = [];
+    all = all.concat(candidatesFromVocabularyMemoryProjection(opts.vocabularyMemoryProjection || state.vocabularyMemoryProjection, now));
     // 1. weakChunks 优先级最高
     all = all.concat(candidatesFromWeakChunks(state, now));
     // 2. pendingRescuePacks

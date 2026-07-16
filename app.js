@@ -464,19 +464,71 @@ let todayPracticeRecommendationViewModel = null;
 let currentDailyRecommendationPlan = null;
 const invalidAdaptiveRecommendationTaskIds = new Set();
 
+function buildVocabularyMemoryConsumerProjection(nowIso = new Date().toISOString()) {
+  try {
+    const api = window.VocabularyMemoryConsumerProjection;
+    if (!api || typeof api.buildVocabularyMemoryConsumerProjection !== "function") return null;
+    const state = window.LearningState?.getLearningState?.() || {};
+    const legacyWords = STORE.getJSON(STORE.KEYS.WORDS, {});
+    return api.buildVocabularyMemoryConsumerProjection({
+      memoryItems: state.memoryItems || {},
+      legacyWords,
+      now: nowIso
+    });
+  } catch {
+    return null;
+  }
+}
+
+function vocabularySignalsToAdaptiveWeaknesses(signals) {
+  if (!signals || signals.hasVocabularyWork !== true) return [];
+  const primaryReason = signals.primaryReason || "none";
+  if (primaryReason !== "focus" && primaryReason !== "due" && primaryReason !== "new") return [];
+  return (signals.recommendedItems || []).slice(0, 6).map((item) => {
+    const itemKey = item.itemKey || `word:${item.text || item.targetId || "unknown"}`;
+    return {
+      id: `vocabulary-memory-${itemKey}`,
+      type: "vocabulary",
+      modality: "vocabulary",
+      weaknessType: "vocabulary",
+      weaknessKey: `vocabulary-memory:${itemKey}`,
+      label: item.text || item.targetId || itemKey.replace(/^word:/, ""),
+      status: "active",
+      severity: primaryReason === "focus" ? "high" : "medium",
+      source: "vocabulary_memory_consumer_projection",
+      relatedLessonId: item.lessonId || null,
+      relatedChunkId: `vocabulary-memory:${itemKey}`,
+      taskId: `vocabulary-memory:${primaryReason}`,
+      sourceTaskId: `vocabulary-memory:${primaryReason}`,
+      targetId: item.text || item.targetId || itemKey.replace(/^word:/, ""),
+      targetText: item.text || item.targetId || "",
+      knowledgePointIds: [itemKey],
+      nextReviewAt: item.nextReviewAt || null,
+      memoryItemKey: itemKey,
+      memoryCategory: item.category || item.status || primaryReason
+    };
+  });
+}
+
 function buildAdaptiveScheduleForDailyRecommendationPlan(nowIso, timezoneOffsetMinutes) {
   try {
     if (!window.AdaptiveReinforcementScheduler ||
         !window.ReinforcementReassessmentStateMachine ||
         !window.LearningState) return null;
     const state = window.LearningState.getLearningState?.() || {};
+    const vocabularyMemoryProjection = buildVocabularyMemoryConsumerProjection(nowIso);
+    const vocabularyWeaknesses = vocabularySignalsToAdaptiveWeaknesses(vocabularyMemoryProjection?.recommendationSignals);
+    const nonVocabularyWeaknesses = (Array.isArray(state.weaknesses) ? state.weaknesses : [])
+      .filter((weakness) => weakness && weakness.type !== "vocabulary" && weakness.weaknessType !== "vocabulary");
     const scheduler = window.AdaptiveReinforcementScheduler.createAdaptiveReinforcementScheduler({
       stateMachine: window.ReinforcementReassessmentStateMachine
     });
     const schedule = scheduler.createSchedule({
-      weaknesses: Array.isArray(state.weaknesses) ? state.weaknesses : [],
+      weaknesses: nonVocabularyWeaknesses.concat(vocabularyWeaknesses),
       evidenceEvents: Array.isArray(state.learningEvidenceEvents) ? state.learningEvidenceEvents : [],
       resolutionHistory: Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [],
+      vocabularyRecommendationSignals: vocabularyMemoryProjection?.recommendationSignals || null,
+      vocabularyMemoryProjection,
       now: nowIso,
       timezoneOffsetMinutes
     });
@@ -499,7 +551,8 @@ function buildDailyRecommendationPlan(learningPath) {
       now,
       timezoneOffsetMinutes,
       learningPath: learningPath || (typeof LearningPathStore !== "undefined" ? LearningPathStore.current?.() : null),
-      adaptiveSchedule: buildAdaptiveScheduleForDailyRecommendationPlan(now, timezoneOffsetMinutes)
+      adaptiveSchedule: buildAdaptiveScheduleForDailyRecommendationPlan(now, timezoneOffsetMinutes),
+      vocabularyRecommendationSignals: buildVocabularyMemoryConsumerProjection(now)?.recommendationSignals || null
     });
   } catch (error) {
     return null;
@@ -1323,9 +1376,10 @@ function updateTrainingBadges() {
       parts.push(`${phonemeDesc} 发音`);
     }
     
-    // 如果有薄弱单词，添加单词复习提示
-    if (weakWords.length > 0) {
-      parts.push(`${weakWords.length}个单词`);
+    const vocabularySignals = buildVocabularyMemoryConsumerProjection()?.recommendationSignals || {};
+    const vocabularyWorkCount = Number(vocabularySignals.focusCount || 0) + Number(vocabularySignals.dueCount || 0);
+    if (vocabularyWorkCount > 0) {
+      parts.push(`${vocabularyWorkCount}个单词`);
     }
     
     // 如果有薄弱语法点，添加语法复习提示
@@ -1979,8 +2033,8 @@ function syncHomeProgress() {
   /* ── 累计词汇 ── */
   let totalWords = 0;
   try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    totalWords = Object.keys(store).length;
+    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+    totalWords = Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0);
   } catch {}
   const mpWords = document.getElementById("mpWords");
   if (mpWords) mpWords.textContent = totalWords;
@@ -1988,12 +2042,8 @@ function syncHomeProgress() {
   /* ── 今日分钟（估算：每词约0.5分钟） ── */
   let todayMins = 0;
   try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    const today = Date.now() - 86400000;
-    Object.values(store).forEach(w => {
-      if (w.lastSeen > today) todayMins += 0.5;
-    });
-    todayMins = Math.max(0, Math.round(todayMins));
+    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+    todayMins = Math.max(0, Math.round(Number(summary.todayMinutes || 0)));
   } catch {}
   const mpMins = document.getElementById("mpMins");
   if (mpMins) mpMins.textContent = todayMins;
@@ -2150,7 +2200,7 @@ function buildHomeViewModel() {
     today: {
       minutes: todayMinutes,
       streakDays: summary.streakDays || getStreak() || Number(base.progressSnapshot?.streakDays || 0),
-      vocabularyCount: summary.vocabularyLearnedCount || Object.keys(STORE.getJSON(STORE.KEYS.WORDS, {})).length,
+      vocabularyCount: Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0),
       xp: summary.xp || Number(homeState.today?.xp || userState.xp || 0),
     },
     continueLearningCard: {
@@ -2436,6 +2486,28 @@ const GrowthRecord = {
     if (!data.scores[metric]) data.scores[metric] = [];
     data.scores[metric].push({ date: today, score });
     if (data.scores[metric].length > 36) data.scores[metric].shift();
+    STORE.setJSON(STORE.KEYS.GROWTH_RECORD, data);
+  },
+
+  recordVocabularySnapshot(snapshot = {}) {
+    const data = this.getData();
+    const today = new Date().toISOString().slice(0, 10);
+    const total = Number(snapshot.total || 0);
+    const mastered = Number(snapshot.mastered || 0);
+    const capabilityScore = Number(snapshot.capabilityScore || 0);
+    if (!data.firstSpeakDate) {
+      data.firstSpeakDate = today;
+      data.firstSpeakScore = total;
+    }
+    if (!data.scores.vocabulary) data.scores.vocabulary = [];
+    data.scores.vocabulary.push({
+      date: today,
+      score: total,
+      total,
+      mastered,
+      capabilityScore
+    });
+    if (data.scores.vocabulary.length > 36) data.scores.vocabulary.shift();
     STORE.setJSON(STORE.KEYS.GROWTH_RECORD, data);
   },
 
@@ -3418,8 +3490,8 @@ function syncShareStats() {
   /* ── 掌握词汇 ── */
   let totalWords = 0;
   try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    totalWords = Object.keys(store).length;
+    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+    totalWords = Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0);
   } catch {}
   const shareWords = document.getElementById("shareWords");
   if (shareWords) shareWords.textContent = totalWords;
@@ -3427,11 +3499,8 @@ function syncShareStats() {
   /* ── 跟读次数 ── */
   let speakCount = 0;
   try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      speakCount += (w.practiceCount || 0);
-    });
-    speakCount = Math.max(speakCount, totalWords * 2);
+    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+    speakCount = Math.max(Number(summary.practiceCompletedCount || 0), totalWords * 2);
   } catch {}
   const shareSpeakCount = document.getElementById("shareSpeakCount");
   if (shareSpeakCount) shareSpeakCount.textContent = speakCount;
@@ -3624,8 +3693,8 @@ pageHooks["ai-buddy"] = {
     try {
       const streakData = STORE.getJSON(STORE.KEYS.STREAK) || {};
       const streakDays = streakData.days || 0;
-      const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
-      const mastered = wpProgress.mastered || 0;
+      const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+      const mastered = Number(summary.vocabularyMasteredCount || 0);
       const level = (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
       const levelMap = { "Pre-A1":"新手","A1":"学徒","A2":"口语者","B1":"交流者","B2":"精通者" };
       document.getElementById("abStatusStreak").textContent = `连续 ${streakDays} 天`;
@@ -3639,9 +3708,9 @@ pageHooks["ai-buddy"] = {
     /* ── AI 主动开场（含诊断 + 快捷建议） ── */
     let masteredCount = 0, reviewCount = 0, errorCount = 0, streakDays = 0;
     try {
-      const wp = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
-      masteredCount = wp.mastered || 0;
-      reviewCount = wp.review || 0;
+      const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+      masteredCount = Number(summary.vocabularyMasteredCount || 0);
+      reviewCount = Number(summary.vocabularyDueCount || 0) + Number(summary.vocabularyFocusCount || 0);
       errorCount = (STORE.getJSON("eb_items") || []).length;
       streakDays = (STORE.getJSON(STORE.KEYS.STREAK) || {}).days || 0;
     } catch(e) {}
@@ -12811,9 +12880,12 @@ function showToast(msg, duration) {
         window.LearningContextLinker?.recordActivity?.("reading_word_added", { articleId, targetId: key, source: "reader_runtime_v1" });
       }
     }
-    const updatedStore = metadataResult?.records || wordStore();
-    /* 记录词汇量到成长记录 */
-    GrowthRecord.recordScore('vocabulary', Object.keys(updatedStore).length);
+    const projection = buildVocabularyMemoryConsumerProjection();
+    GrowthRecord.recordVocabularySnapshot({
+      total: projection?.counts?.total || 0,
+      mastered: projection?.counts?.mastered || 0,
+      capabilityScore: projection?.capability?.score || 0
+    });
     /* 同步更新连续天数 */
     try {
       const today = new Date().toISOString().slice(0, 10);
