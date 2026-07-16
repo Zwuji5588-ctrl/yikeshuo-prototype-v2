@@ -1,4 +1,4 @@
-import assert from "node:assert/strict";
+﻿import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,7 +102,7 @@ check("阅读器不再以 22 作为缺省进度", () => assert.equal(enhanceSour
 check("首页正文加载通过统一内容注册表", () => assert.match(appSource, /ReadingContentRegistry.*getReadingArticleById/));
 check("上一篇和下一篇通过统一加载入口切换正文", () => assert.match(appSource, /openReadingArticle\(readerChapters\[currentChapter [+-] 1\]\.id\)/));
 check("运行时统计读取统一阅读用户状态", () => assert.match(summarySource, /ReadingUserState/));
-check("阅读加入生词写入关联 articleId", () => assert.match(appSource, /entry\.articleId = articleId/));
+check("阅读加入生词写入关联 articleId", () => assert.match(appSource, /upsertLegacyVocabularyMetadata\(\{[\s\S]*articleId/));
 check("全局收藏键仍是唯一文章收藏入口", () => assert.match(appSource, /STORE\.KEYS\.FAVORITES/));
 check("Framework 默认用户进度为空", () => {
   const framework = require(path.join(ROOT, "js/reading/reading-module-framework.js"));
@@ -111,7 +111,7 @@ check("Framework 默认用户进度为空", () => {
 check("首页无阅读历史时使用开始阅读而不是继续阅读进度", () => assert.match(appSource, /continueItem \? `读到/));
 check("阅读状态使用独立持久化键而非文章标题键", () => assert.equal(userState.STATE_KEY, "yks_reading_user_state"));
 check("阅读 evidence 通过既有 LearningContext 管道携带 articleId", () => assert.match(contextSource, /articleId: data\.articleId/));
-check("阅读生词统一入口会写入 WORDS 的 reading 来源和文章关联", () => assert.match(appSource, /function recordReadingNewWord[\s\S]*wordTrack\([\s\S]*source: "reading"[\s\S]*function wordTrack[\s\S]*entry\.source = metadata\.source \|\| "reading"[\s\S]*entry\.articleId = articleId/));
+check("阅读生词统一入口会写入 WORDS 的 reading 来源和文章关联", () => assert.match(appSource, /function recordReadingNewWord[\s\S]*wordTrack\([\s\S]*source: "reading"[\s\S]*function wordTrack[\s\S]*upsertLegacyVocabularyMetadata\(\{[\s\S]*source: metadata\.source \|\| \(type === "reading" \? "reading" : type\)[\s\S]*articleId/));
 check("首次、重复、第二个不同阅读生词按当天唯一值统计", () => {
   let state = userState.createReadingUserState();
   state = userState.recordNewWord({ state, articleId: "article_001", wordId: "barista", timestamp: "2026-07-15T08:00:00.000Z" });

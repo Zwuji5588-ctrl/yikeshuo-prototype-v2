@@ -1,4 +1,4 @@
-import fs from "node:fs";
+﻿import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 const ROOT = process.cwd();
 const require = createRequire(import.meta.url);
 const VocabularyMemoryReadModel = require(path.join(ROOT, "js/domain/memory/vocabulary-memory-read-model.js"));
+const VocabularyLegacyMetadataAdapter = require(path.join(ROOT, "js/domain/memory/vocabulary-legacy-metadata-adapter.js"));
 const passed = [];
 const failed = [];
 
@@ -168,7 +169,7 @@ check(42, app.includes("function getVocabularyTrainingState") && app.includes("V
 check(43, !app.includes("seed demo data on first visit") && !app.includes("seed.forEach(w => { store[w.text] = w; })"), "mock seed words are not persisted as user vocabulary progress");
 check(44, app.includes("const dueWords = vocabularyState.review") && app.includes("const focusWords = vocabularyState.focus") && app.includes("const masteredWords = vocabularyState.mastered"), "counts derive from mutually exclusive classified word sets");
 check(45, app.includes("function srGetDueWords()") && app.includes("vocabularyState.focus") && app.includes("vocabularyState.review"), "review candidates use the same memory training-state authority");
-check(46, app.includes("entry.userTracked = true") && app.includes("w.userTracked = true"), "real word interactions mark vocabulary records as user-tracked");
+check(46, app.includes("recordVocabularyEvidence({") && app.includes("upsertLegacyVocabularyMetadata({") && !app.includes("entry.userTracked = true") && !app.includes("w.userTracked = true"), "real word interactions use formal evidence plus metadata-only WORDS writes");
 check(47, app.includes("STORE.KEYS.WORDS") && app.includes("STORE.KEYS.FAVORITES"), "word state and favorites reuse existing persisted sources");
 check(48, !app.includes("FAVORITES_FREE_LIMIT") && !app.includes("favorites.length >=") && !app.includes('\u5355\u8bcd\u65e0\u9650\u6536\u85cf'), "favorite actions have no quota or membership interception");
 check(49, !/\u6536\u85cf\u4e0a\u9650\s*20\s*\u4e2a|\u5355\u8bcd\u65e0\u9650\u6536\u85cf|\u5347\u7ea7\u540e\u65e0\u9650\u6536\u85cf|\u66f4\u591a\u6536\u85cf\u989d\u5ea6/.test(index), "membership pages no longer promote favorite capacity benefits");
@@ -215,8 +216,8 @@ const wordPracticeSummary = getWordPracticeSummary?.([
   { text: "old", userTracked: true, nextReviewAt: summaryNow + 1, lastCompletedAt: summaryNow - 86400000, box: 6 }
 ], [{ word: "hello" }, { word: "coffee" }], summaryNow);
 check(60, wordPracticeSummary?.coreWordCount === 2 && wordPracticeSummary?.practicedTodayCount === 2 && wordPracticeSummary?.reviewCount === 1, "core, practiced-today, and due counts use real resources and mutually consistent tracked records");
-check(61, app.includes("lastCompletedAt") && app.includes("userTracked = true"), "real word practice completion writes a tracked completion timestamp");
-const wordRecordEnd = app.indexOf("/* 生成\"下次复习\"的展示文字 */", classifierStart);
+check(61, app.includes("recordVocabularyEvidence({") && app.includes("upsertLegacyVocabularyMetadata({") && !/w\.lastCompletedAt\s*=|entry\.lastSeen\s*=|entry\.nextReviewAt\s*=/.test(app), "real word practice completion no longer writes legacy scheduling timestamps");
+const wordRecordEnd = app.indexOf("function recordWordPracticeResult", classifierStart);
 const recordStore = {};
 let srReviewWord = null;
 if (classifierStart >= 0 && wordRecordEnd > classifierStart) {
@@ -234,6 +235,7 @@ if (classifierStart >= 0 && wordRecordEnd > classifierStart) {
     },
     syncWordPractice() {},
     window: {
+      VocabularyLegacyMetadataAdapter,
       VocabularyMemoryReadModel,
       LearningState: {
         getLearningState() { return { memoryItems: recordMemoryItems }; },
@@ -247,9 +249,9 @@ if (classifierStart >= 0 && wordRecordEnd > classifierStart) {
   srReviewWord = sandbox.globalThis.srReviewWord;
   srReviewWord?.("coffee", false, { trans: "咖啡", type: "word-practice" });
   const recordedState = sandbox.globalThis.getVocabularyTrainingState(Object.values(recordStore), fixedNow);
-check(62, recordStore.coffee?.userTracked === true && recordStore.coffee?.lastCompletedAt === fixedNow && recordedState.tracked.length === 0, "a real incorrect word-practice result keeps its legacy write while memory state remains the classifier authority");
+check(62, recordStore.coffee?.text === "coffee" && !("userTracked" in recordStore.coffee) && !("lastCompletedAt" in recordStore.coffee) && !("nextReviewAt" in recordStore.coffee) && recordedState.tracked.length === 0, "a real incorrect word-practice result keeps only metadata while memory state remains the classifier authority");
 } else {
-  check(62, false, "a real incorrect word-practice result persists one tracked focus record");
+  check(62, false, "a real incorrect word-practice result keeps only metadata while memory state remains the classifier authority");
 }
 const finishDeckStart = app.indexOf("const finishWPDeck = () =>");
 const finishDeckMatch = finishDeckStart >= 0 ? app.slice(finishDeckStart).match(/^const finishWPDeck = \(\) => \{[\s\S]*?^\};/m) : null;

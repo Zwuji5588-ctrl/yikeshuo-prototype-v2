@@ -9901,6 +9901,18 @@ function srNextDue(word) {
 }
 
 /* 获取今天需要复习的单词列表 */
+function upsertLegacyVocabularyMetadata(input = {}) {
+  const adapter = window.VocabularyLegacyMetadataAdapter;
+  if (!adapter || typeof adapter.upsertVocabularyLegacyMetadata !== "function") return null;
+  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const result = adapter.upsertVocabularyLegacyMetadata(store, input);
+  if (result?.changed) {
+    STORE.setJSON(STORE.KEYS.WORDS, result.records);
+    window.LearningState?.syncLegacyWordMemory?.(result.records);
+  }
+  return result;
+}
+
 function srGetDueWords() {
   const store = STORE.getJSON(STORE.KEYS.WORDS, {});
   const now = Date.now();
@@ -9910,7 +9922,6 @@ function srGetDueWords() {
 
 /* 复习后更新单词状态：knew=true表示"认识" */
 function srReviewWord(text, knew, context = {}) {
-  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
   const key = String(text || "").toLowerCase().trim();
   if (!key) return;
   recordVocabularyEvidence({
@@ -9923,37 +9934,14 @@ function srReviewWord(text, knew, context = {}) {
     score: knew ? 1 : 0,
     quality: context.quality || null
   });
-  const w = store[key] || store[text] || {
+  upsertLegacyVocabularyMetadata({
     text: String(text || "").trim(),
     trans: context.trans || "",
     type: context.type || "word-practice",
-    count: 0,
-    struggles: 0,
-    reviews: 0,
-    box: 0
-  };
-
-  const completedAt = Date.now();
-  w.text = w.text || String(text || "").trim();
-  w.trans = w.trans || context.trans || "";
-  w.type = w.type || context.type || "word-practice";
-  w.lastSeen = completedAt;
-  w.lastCompletedAt = completedAt;
-  w.reviews = (w.reviews || 0) + 1;
-  w.userTracked = true;
-
-  if (knew) {
-    w.box = Math.min((w.box || 0) + 1, SR_MAX_BOX);
-  } else {
-    w.box = Math.max((w.box || 0) - 1, 0);
-    w.struggles = (w.struggles || 0) + 1;
-  }
-
-  w.nextReviewAt = srNextDue(w);
-
-  store[key] = w;
-  STORE.setJSON(STORE.KEYS.WORDS, store);
-  window.LearningState?.syncLegacyWordMemory?.(store);
+    source: context.source || "word_training_runtime_v1",
+    lessonId: context.lessonId || null,
+    courseId: context.courseId || null
+  });
 }
 
 function recordVocabularyEvidence(input = {}) {
@@ -12804,14 +12792,17 @@ function showToast(msg, duration) {
       articleId,
       quality: "tracked"
     });
-    const entry = store[key] || { text, trans, type, count: 0, struggles: 0, lastSeen: 0, reviews: 0 };
-    entry.count++;
-    entry.lastSeen = Date.now();
-    entry.userTracked = true;
+    const metadataResult = upsertLegacyVocabularyMetadata({
+      text,
+      trans,
+      type,
+      source: metadata.source || (type === "reading" ? "reading" : type),
+      articleId,
+      lessonId: metadata.lessonId || null,
+      courseId: metadata.courseId || null
+    });
     if (type === "reading") {
-      entry.source = metadata.source || "reading";
       if (articleId) {
-        entry.articleId = articleId;
         const stateApi = window.ReadingUserState;
         if (stateApi) {
           const nextState = stateApi.recordNewWord({ state: stateApi.loadReadingUserState(), articleId, wordId: key, timestamp: new Date().toISOString() });
@@ -12820,13 +12811,9 @@ function showToast(msg, duration) {
         window.LearningContextLinker?.recordActivity?.("reading_word_added", { articleId, targetId: key, source: "reader_runtime_v1" });
       }
     }
-    if (struggled) entry.struggles++;
-    entry.nextReviewAt = srNextDue(entry);
-    store[key] = entry;
-    wordSave(store);
-    window.LearningState?.syncLegacyWordMemory?.(store);
+    const updatedStore = metadataResult?.records || wordStore();
     /* 记录词汇量到成长记录 */
-    GrowthRecord.recordScore('vocabulary', Object.keys(store).length);
+    GrowthRecord.recordScore('vocabulary', Object.keys(updatedStore).length);
     /* 同步更新连续天数 */
     try {
       const today = new Date().toISOString().slice(0, 10);
@@ -12845,21 +12832,6 @@ function showToast(msg, duration) {
     return getVocabularyTrainingState(Object.values(store)).review.slice();
   }
 
-  function wordMarkReviewed(text) {
-    const store = wordStore();
-    const key = text.toLowerCase().trim();
-    if (store[key]) {
-      recordVocabularyEvidence({
-        type: "vocabulary_review_acknowledged",
-        word: text,
-        source: "word_training_runtime_v1"
-      });
-      store[key].reviews++;
-      store[key].lastSeen = Date.now();
-      wordSave(store);
-      window.LearningState?.syncLegacyWordMemory?.(store);
-    }
-  }
   let themeIndex   = 0;
   let stageIndex   = 0;
   let recording    = false;
