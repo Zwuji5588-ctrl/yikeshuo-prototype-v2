@@ -6686,7 +6686,7 @@ const settingsSheetContent = {
       const level = viewModel?.profileHeader?.level || "-";
       const current = Number(viewModel?.levelDisplay?.xpCurrent || 0);
       const maximum = Number(viewModel?.levelDisplay?.xpMax || 0);
-      return `<p>能力成长值根据你完成的课程、练习、阅读和口语表现综合计算，用来反映近期英语能力的稳定提升。</p><p><strong>当前成长值：</strong>${current} / ${maximum}</p><p><strong>当前阶段：</strong>${level}</p>`;
+      return `<p>能力成长值根据你完成的课程、练习、阅读和口语表现综合计算，用来反映近期英语能力的稳定提升。</p><p>该数值仅作为成长参考，不直接决定课程解锁或阶段挑战资格。</p><p><strong>当前成长值：</strong>${current} / ${maximum}</p><p><strong>当前阶段：</strong>${level}</p>`;
     },
   },
   membership: {

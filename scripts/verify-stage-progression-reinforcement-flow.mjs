@@ -441,10 +441,19 @@ check(129,
   "profile page does not show 'X away from next stage'"
 );
 
-/* 130. 我的页显示"基于近期学习表现生成的参考" */
+/* 130. 能力成长值保留参考性质，但不再把长说明堆在个人主卡 */
 check(130,
-  appSrc.includes("基于近期学习表现生成的参考"),
-  "profile page shows ability growth as reference only"
+  indexHtml.includes("能力成长") &&
+    indexHtml.includes("profileAbilityValue") &&
+    indexHtml.includes("profileAbilityInfoButton") &&
+    !appSrc.includes("基于近期学习表现生成的参考") &&
+    !indexHtml.includes("基于近期学习表现生成的参考") &&
+    appSrc.includes("能力成长值") &&
+    appSrc.includes("该数值仅作为成长参考") &&
+    appSrc.includes("不直接决定课程解锁或阶段挑战资格") &&
+    stageEngineSrc.includes("getStageChallengeReadiness") &&
+    stageEngineSrc.includes("canEnterStageChallenge"),
+  "profile page keeps concise ability growth with reference-only disclosure in info sheet"
 );
 
 /* 131. 首页 challenge_ready 状态根据 recommended 显示不同标题 */
