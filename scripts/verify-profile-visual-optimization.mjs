@@ -47,6 +47,8 @@ const verifyRunner = read("scripts/verify-verify-all-runner.mjs");
 const verifierSource = read(verifierPath);
 const profileHtml = extractBetween(html, '<section class="page page-profile"', '<section class="page page-share"');
 const profileCss = extractBetween(styles, "/* Profile Visual Optimization v1 */", "/* End Profile Visual Optimization v1 */");
+const genericPageCss = extractBetween(styles, ".page {", ".page::-webkit-scrollbar");
+const profilePageShellCss = extractBetween(profileCss, ".page-profile {", ".page-profile > * {");
 const profileHook = extractBetween(app, "pageHooks.profile =", "/* 点击昵称跳转到个人主页 */");
 const tabHtml = extractBetween(html, '<nav class="tab-bar"', "</nav>");
 const tabLabels = [...tabHtml.matchAll(/<span>(首页|练习|阅读|我的|学习)<\/span>/g)].map((match) => match[1]);
@@ -104,7 +106,7 @@ const profileCssForSelectors = profileCss
 const selectorHeaders = [...profileCssForSelectors.matchAll(/(?:^|\})\s*([^@{}][^{}]*)\{/gm)].map((match) => match[1].trim());
 check(35, selectorHeaders.every((header) => header.split(",").every((selector) => selector.trim().startsWith(".page-profile"))), "all visual selectors stay scoped to .page-profile");
 check(36, !/(^|\})\s*(button|article|section)(\s|,|\{|:)/m.test(profileCss), "Profile visual CSS does not pollute global button/article/section selectors");
-check(37, /\.page-profile\s*\{[^}]*background\s*:\s*var\(--moss-100\)/s.test(profileCss), "Profile page uses the existing mint page background token");
+check(37, /\.screen\s*\{[^}]*background:\s*radial-gradient\(circle at 78% 15%, rgba\(var\(--moss-100-rgb\), 0\.42\), transparent 24%\),\s*linear-gradient\(180deg, rgba\(var\(--paper-rgb\), 0\.7\) 0%, rgba\(var\(--cream-50-rgb\), 0\) 34%\),\s*#F7F4EE/s.test(styles), "shared screen keeps the existing composite app background");
 check(38, /\.page-profile\s+\.profile-service-(row|action)[^}]*min-height\s*:\s*(5[6-9]|6[0-4])px/s.test(profileCss), "service rows keep a 56-64px minimum height");
 check(39, profileCss.includes("grid-template-columns: repeat(3, minmax(0, 1fr))"), "achievement preview uses a stable three-column grid");
 check(40, profileCss.includes("font-size: 22px") && profileCss.includes("font-size: 12px"), "Profile hierarchy includes distinct primary and supporting text sizes");
@@ -143,6 +145,10 @@ check(68, /\.page-profile\s+\.(profile-info-card|member-center-card|profile-week
 check(69, !/\.page-profile\s*\{[^}]*background\s*:\s*(?:#fff|white|var\(--paper\))/s.test(profileCss), "Profile scroll surface no longer uses a white page background");
 check(70, !profileHtml.includes('class="profile-section-eyebrow">常用入口</span>') && !profileHtml.includes('class="profile-section-eyebrow">甯哥敤鍏ュ彛</span>'), "learning services removes the auxiliary common-entry eyebrow");
 check(71, /<h2 id="profileServicesTitle">(?:学习服务|瀛︿範鏈嶅姟)<\/h2>/.test(profileHtml) && !/profileServicesTitle[\s\S]{0,180}profile-section-eyebrow/.test(profileHtml), "learning services keeps one primary title without an empty eyebrow placeholder");
+check(72, !/\bbackground\s*:/.test(genericPageCss), "generic page remains transparent and delegates its background to screen");
+check(73, !/\bbackground\s*:/.test(profilePageShellCss), "Profile page does not override the shared screen background");
+check(74, !/(?:radial-gradient|linear-gradient)/.test(profilePageShellCss), "Profile page does not duplicate the shared screen gradients");
+check(75, !/(?:var\(--moss-100\)|var\(--cream-50\)|var\(--paper\)|\bwhite\b|#fff)/i.test(profilePageShellCss), "Profile page shell has no independent color background");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));
