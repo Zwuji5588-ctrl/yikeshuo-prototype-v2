@@ -6053,12 +6053,16 @@ if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
   applyUserLevel(getUserLevel());
 }
 
-const initialTarget = initialPage && document.querySelector(`[data-page="${initialPage}"]`) ? initialPage : "home";
-switchPage(initialTarget, { silent: true });
-
-/* Ensure hash is set so history.back() always lands on a known page */
-if (!window.location.hash) {
-  history.replaceState(null, "", "#home");
+let bootstrapCurrentRouteCalled = false;
+function bootstrapCurrentRoute() {
+  if (bootstrapCurrentRouteCalled) return;
+  bootstrapCurrentRouteCalled = true;
+  const target = window.location.hash.replace("#", "") || "home";
+  const validTarget = document.querySelector(`[data-page="${target}"]`) ? target : "home";
+  switchPage(validTarget, { silent: true });
+  if (!window.location.hash) {
+    history.replaceState(null, "", "#home");
+  }
 }
 
 /* ── 阅读器交互 ── */
@@ -15924,3 +15928,5 @@ document.addEventListener("click", function (event) {
 document.querySelector('.page-daily-challenge [data-target="coach"]')?.addEventListener("click", function () {
   window.pendingDailyChallengeCompletion = true;
 });
+
+bootstrapCurrentRoute();
