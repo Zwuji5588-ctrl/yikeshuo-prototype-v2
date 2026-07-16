@@ -76,6 +76,9 @@ const buildHomeSlice = buildHomeStart >= 0 && buildHomeEnd > buildHomeStart ? ap
 const renderHomeStart = app.indexOf("function renderHomeViewModel");
 const renderHomeEnd = app.indexOf("function integrateHomeLearningInformation", renderHomeStart);
 const renderHomeSlice = renderHomeStart >= 0 && renderHomeEnd > renderHomeStart ? app.slice(renderHomeStart, renderHomeEnd) : "";
+const syncHomeStart = app.indexOf("function syncHomeProgress");
+const syncHomeEnd = app.indexOf("function getHomeLessonEvidenceEvents", syncHomeStart);
+const syncHomeSlice = syncHomeStart >= 0 && syncHomeEnd > syncHomeStart ? app.slice(syncHomeStart, syncHomeEnd) : "";
 const ctaSupportStart = app.indexOf("function getHomeLessonEvidenceEvents");
 const ctaStateStart = app.indexOf("function deriveHomeLessonCtaState");
 const ctaStateEnd = ctaStateStart >= 0 ? app.indexOf("function buildHomeViewModel", ctaStateStart) : -1;
@@ -156,6 +159,11 @@ check(51, ctaProbe?.notStarted?.label === "开始学习" && ctaProbe?.notStarted
 check(52, ctaProbe?.started?.label === "继续学习" && ctaProbe?.started?.state === "in_progress", "lesson_started current lesson returns 继续学习");
 check(53, ctaProbe?.partial?.label === "继续学习" && ctaProbe?.partial?.state === "in_progress", "partial task evidence returns 继续学习");
 check(54, ctaProbe?.nextUnstarted?.label === "开始学习" && ctaProbe?.nextUnstarted?.state === "not_started", "completed previous lesson with next unstarted returns 开始学习");
+
+check(55, homeUi.includes("本课进度") && !homeUi.includes("今日进度 18%"), "static home hero progress label uses 本课进度");
+check(56, buildHomeSlice.includes("summary.currentLessonProgressPercent") && !buildHomeSlice.includes("storedProgress.progress") && !buildHomeSlice.includes("levelConfig.heroProgress"), "home hero progress comes from RuntimeProgressSummary lesson progress");
+check(57, !syncHomeSlice.includes("heroProgressFill") && !syncHomeSlice.includes("heroProgressText") && !syncHomeSlice.includes("THEME_PROGRESS"), "syncHomeProgress no longer overrides hero progress from legacy theme progress");
+check(58, renderHomeSlice.includes('setText("heroProgressText", viewModel.continueLearningCard.progressLabel)') && renderHomeSlice.includes("heroProgressFill"), "renderHomeViewModel remains the single hero progress renderer");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

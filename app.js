@@ -2081,20 +2081,6 @@ function syncHomeProgress() {
   const mpMins = document.getElementById("mpMins");
   if (mpMins) mpMins.textContent = todayMins;
 
-  /* ── 同步学习进度（Hero 标题由 buildHomeViewModel / renderHomeViewModel 统一负责） ── */
-  try {
-    const progressData = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
-    if (progressData && typeof progressData.progress === "number") {
-      const heroBar = document.getElementById("heroProgressFill");
-      const heroPct = document.getElementById("heroProgressText");
-      if (heroBar) heroBar.style.width = progressData.progress + "%";
-      if (heroPct) {
-        heroPct.textContent = "今日进度 " + progressData.progress + "%";
-        heroPct.closest(".hero-progress")?.setAttribute("aria-label", "今日进度 " + progressData.progress + "%");
-      }
-    }
-  } catch {}
-
   renderHomeLearningPath(levelContentMap[getUserLevel()] || levelContentMap["Pre-A1"], UserState.build());
 
   // 阶段完成卡片：如果 canAdvance，在 hero-card 下方插入阶段完成结果
@@ -2183,9 +2169,7 @@ function buildHomeViewModel() {
     .sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || "")));
   const recent = learningResults[0]
     || (Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null);
-  const storedProgress = STORE.getJSON(STORE.KEYS.THEME_PROGRESS, {});
-  const isReady = course.status === "ready" && Number(homeState.today?.completedLessonCount || 0) === 0;
-  const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? summary.currentLessonProgressPercent ?? 0);
+  const progress = Math.max(0, Math.min(100, Math.round(Number(summary.currentLessonProgressPercent || 0))));
   const todayMinutes = Number(homeState.today?.studyMinutes || summary.todayMinutes || 0);
 
   let nextSuggestion = null;
@@ -2304,7 +2288,7 @@ function buildHomeViewModel() {
       actionLabel: heroActionLabel,
       canStart: true,
       progress,
-      progressLabel: `今日进度 ${progress}%`,
+      progressLabel: `本课进度 ${progress}%`,
       levelLabel: levelConfig.heroLevel,
       dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
     },

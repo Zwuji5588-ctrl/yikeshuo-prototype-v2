@@ -26,8 +26,27 @@
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
+  function clampPercent(value) {
+    var number = safeNumber(value, 0);
+    return Math.max(0, Math.min(100, Math.round(number)));
+  }
+
+  function getLessonById(lessonId) {
+    try {
+      var domain = window.CourseContentDomain;
+      if (domain && typeof domain.getLesson === "function") {
+        return domain.getLesson(lessonId) || null;
+      }
+    } catch (e) {}
+    return null;
+  }
+
   function getLessonTaskCount(lessonId, fallback) {
     try {
+      var lesson = getLessonById(lessonId);
+      if (lesson && Array.isArray(lesson.microTasks) && lesson.microTasks.length > 0) {
+        return lesson.microTasks.length;
+      }
       var domain = window.CourseContentDomain;
       if (domain && typeof domain.getTasksByLesson === "function") {
         var tasks = domain.getTasksByLesson(lessonId);
@@ -35,6 +54,26 @@
       }
     } catch (e) {}
     return fallback;
+  }
+
+  function getLessonSessionProgress(lessonId, fallbackTotal) {
+    var totalSteps = getLessonTaskCount(lessonId, fallbackTotal);
+    var completedSteps = 0;
+    var progressPercent = 0;
+    try {
+      var draft = window.LearningState && typeof window.LearningState.getLessonSessionDraft === "function"
+        ? window.LearningState.getLessonSessionDraft(lessonId)
+        : null;
+      if (draft && draft.lessonId === lessonId && Number.isInteger(draft.currentTaskIndex)) {
+        completedSteps = Math.max(0, Math.min(totalSteps, draft.currentTaskIndex));
+        progressPercent = totalSteps > 0 ? clampPercent((completedSteps / totalSteps) * 100) : 0;
+      }
+    } catch (e) {}
+    return {
+      completedSteps: completedSteps,
+      totalSteps: totalSteps,
+      progressPercent: progressPercent,
+    };
   }
 
   /* ── 获取当前课程进度 ── */
@@ -69,13 +108,10 @@
         }
       }
 
-      try {
-        var storedProgress = window.STORE?.getJSON?.("yks_theme_progress", {}) || {};
-        currentLessonProgressPercent = safeNumber(storedProgress.progress, 0);
-      } catch (e) {}
-
-      if (currentLessonProgressPercent >= 100) currentLessonProgressPercent = 100;
-      currentLessonTotalSteps = getLessonTaskCount(currentLessonId, currentLessonTotalSteps);
+      var sessionProgress = getLessonSessionProgress(currentLessonId, currentLessonTotalSteps);
+      currentLessonCompletedSteps = sessionProgress.completedSteps;
+      currentLessonTotalSteps = sessionProgress.totalSteps;
+      currentLessonProgressPercent = sessionProgress.progressPercent;
 
       return {
         currentLessonId: currentLessonId,
