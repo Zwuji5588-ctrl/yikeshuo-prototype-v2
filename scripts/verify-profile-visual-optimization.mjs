@@ -50,6 +50,8 @@ const profileCss = extractBetween(styles, "/* Profile Visual Optimization v1 */"
 const profileHook = extractBetween(app, "pageHooks.profile =", "/* 点击昵称跳转到个人主页 */");
 const tabHtml = extractBetween(html, '<nav class="tab-bar"', "</nav>");
 const tabLabels = [...tabHtml.matchAll(/<span>(首页|练习|阅读|我的|学习)<\/span>/g)].map((match) => match[1]);
+const weeklySectionHtml = extractBetween(profileHtml, '<section class="profile-weekly-section"', '<section class="profile-growth-section"');
+const growthSectionHtml = extractBetween(profileHtml, '<section class="profile-growth-section"', '<section class="badge-section');
 
 check(1, fs.existsSync(path.join(ROOT, verifierPath)), "Profile visual verifier exists");
 check(2, syntaxOk(verifierPath), "Profile visual verifier syntax is valid");
@@ -112,6 +114,19 @@ check(43, (verifyAll.match(/scripts\/verify-profile-visual-optimization\.mjs/g) 
 check(44, (verifyRunner.match(/scripts\/verify-profile-visual-optimization\.mjs/g) || []).length === 1, "Profile visual verifier is registered once in verify-verify-all-runner");
 check(45, !/execFileSync\([^\n]+verify-all|spawnSync\([^\n]+verify-all/.test(verifierSource), "focused visual verifier does not run verify-all");
 check(46, app.includes("renderProfileWeeklySummary(viewModel.profileData)") && app.includes("weeklyStudyMinutes") && app.includes("weeklyActivity"), "weekly card renders from the existing ProfileDataViewModel snapshot");
+check(47, weeklySectionHtml.includes('id="profileWeeklyTitle"') && !weeklySectionHtml.includes('class="profile-section-eyebrow"'), "weekly section keeps one primary title without an auxiliary eyebrow");
+check(48, growthSectionHtml.includes('id="profileGrowthTitle"') && !growthSectionHtml.includes('class="profile-section-eyebrow"'), "growth section keeps one primary title without an auxiliary eyebrow");
+check(49, /\.page-profile\s+\.profile-section-heading\s+h2[^}]*font-size:\s*18px[^}]*font-weight:\s*700[^}]*line-height:\s*24px/s.test(profileCss)
+  && /\.page-profile\s+\.profile-section-heading[^}]*margin-bottom:\s*1[0-4]px/s.test(profileCss), "weekly and growth headings share the same compact primary treatment");
+check(50, /\.page-profile\s+\.gr-title[^}]*color:\s*var\(--muted\)[^}]*font-size:\s*12px[^}]*font-weight:\s*600/s.test(profileCss), "growth card title is visually subordinate to the growth section title");
+check(51, /\.page-profile\s+\.member-center-card\s*\+\s*\.profile-weekly-section[^}]*margin-top:\s*1[4-8]px/s.test(profileCss)
+  && /\.page-profile\s+\.profile-weekly-section\s*\+\s*\.profile-growth-section[^}]*margin-top:\s*1[4-8]px/s.test(profileCss), "membership-to-weekly and weekly-to-growth spacing are tightened without overlap");
+check(52, /\.page-profile\s+\.xp-line-btn\s+\.xp-line\s+span[^}]*background:\s*var\(--moss-700\)/s.test(profileCss), "XP fill uses a clearer existing brand-green contrast");
+check(53, /\.page-profile\s+\.badge-grid\s+article\.unlocked\s+\.badge-orb[^}]*border-color:\s*var\(--moss-100\)/s.test(profileCss)
+  && /\.page-profile\s+\.badge-grid\s+article\.unlocked\s+\.badge-orb-label[^}]*color:\s*var\(--text-2\)[^}]*font-weight:\s*700/s.test(profileCss), "unlocked badges receive a clearer icon and label treatment");
+check(54, /\.page-profile\s+\.badge-grid\s+article\.locked\s+\.badge-orb[^}]*color:\s*var\(--muted\)/s.test(profileCss)
+  && /\.page-profile\s+\.badge-grid\s+article\.locked\s+\.badge-orb-label[^}]*color:\s*var\(--muted\)/s.test(profileCss), "locked badges remain visibly subdued without disappearing");
+check(55, /\.page-profile\s+\.profile-service-copy\s*>\s*span[^}]*color:\s*rgba\(var\(--muted-rgb\),\s*0\.78\)[^}]*font-size:\s*11px/s.test(profileCss), "service supporting copy remains readable but subordinate to its primary action");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

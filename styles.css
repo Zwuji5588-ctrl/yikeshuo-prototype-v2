@@ -20302,7 +20302,7 @@ svg {
 }
 
 .page-profile .xp-line-btn .xp-line span {
-  background: var(--moss-600);
+  background: var(--moss-700);
 }
 
 .page-profile .xp-line-btn #profileNextLevel {
@@ -20387,6 +20387,11 @@ svg {
 .page-profile .profile-achievement-section,
 .page-profile .profile-services-section {
   margin-top: var(--profile-section-gap);
+}
+
+.page-profile .member-center-card + .profile-weekly-section,
+.page-profile .profile-weekly-section + .profile-growth-section {
+  margin-top: 16px;
 }
 
 .page-profile .profile-section-heading {
@@ -20508,9 +20513,10 @@ svg {
 }
 
 .page-profile .gr-title {
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
 }
 
 .page-profile .gr-streak {
@@ -20582,6 +20588,32 @@ svg {
 
 .page-profile .badge-grid article.locked {
   opacity: 0.48;
+}
+
+.page-profile .badge-grid article.unlocked .badge-orb {
+  border-color: var(--moss-100);
+  background: var(--paper);
+  color: var(--moss-700);
+}
+
+.page-profile .badge-grid article.unlocked .badge-orb svg {
+  color: var(--moss-700);
+  stroke-width: 2;
+}
+
+.page-profile .badge-grid article.unlocked .badge-orb-label {
+  color: var(--text-2);
+  font-weight: 700;
+}
+
+.page-profile .badge-grid article.locked .badge-orb {
+  border-color: var(--divider);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.page-profile .badge-grid article.locked .badge-orb-label {
+  color: var(--muted);
 }
 
 .page-profile .badge-orb {
@@ -20719,8 +20751,8 @@ svg {
   display: block;
   overflow: hidden;
   margin-top: 2px;
-  color: var(--muted);
-  font-size: 12px;
+  color: rgba(var(--muted-rgb), 0.78);
+  font-size: 11px;
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
