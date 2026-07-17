@@ -1,4 +1,4 @@
-﻿import fs from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
@@ -308,7 +308,35 @@ check(71, repeatedEntryHookSource.includes('navigation.target !== "word-practice
 check(72, adaptiveEntrySource.includes("setWordPracticeStandardContentHidden(true)") && adaptiveEntrySource.includes("host.hidden = false"), "adaptive entry keeps normal controls hidden and its host visible");
 const invalidAdaptiveBranch = repeatedEntryHookSource.match(/if \(resolution\.mode === "invalid_adaptive"\) \{([\s\S]*?)\n    \}/)?.[1] || "";
 check(73, invalidAdaptiveBranch.includes("handleInvalidAdaptiveVocabularyLaunch") && invalidAdaptiveBranch.includes("return;") && !invalidAdaptiveBranch.includes("enterNormalWordPractice"), "invalid adaptive identity returns safely instead of opening the normal deck");
-check(74, app.includes('trigger.dataset.target === "word-practice"') && app.includes('setWordPracticeNormalEntryState("explicit_navigation")'), "explicit core word-practice navigation establishes normal mode");
+(() => {
+  const normalEntryStart = app.indexOf("function setWordPracticeNormalEntryState");
+  const normalEntryEnd = app.indexOf("function clearWordPracticeAdaptiveLaunchContext", normalEntryStart);
+  const adaptiveEntryStart = app.indexOf("function setWordPracticeAdaptiveLaunchContext");
+  const adaptiveEntryEnd = app.indexOf("function setWordPracticeNormalEntryState", adaptiveEntryStart);
+  const normalEntrySrc = normalEntryStart >= 0 && normalEntryEnd > normalEntryStart ? app.slice(normalEntryStart, normalEntryEnd) : "";
+  const adaptiveEntrySrc = adaptiveEntryStart >= 0 && adaptiveEntryEnd > adaptiveEntryStart ? app.slice(adaptiveEntryStart, adaptiveEntryEnd) : "";
+
+  let normalModeCheck = false;
+  let adaptiveCheck = false;
+  try {
+    const sandbox = {
+      console,
+      document: { getElementById: () => null },
+      wordPracticeEntryState: null,
+      wordPracticeAdaptiveLaunchContext: null,
+      globalThis: {}
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(`${normalEntrySrc}\n${adaptiveEntrySrc}\nsetWordPracticeNormalEntryState("explicit_navigation");\nnormalModeCheck = wordPracticeEntryState && wordPracticeEntryState.mode === "normal" && wordPracticeEntryState.source === "explicit_navigation";\nsetWordPracticeAdaptiveLaunchContext({mode: "adaptive_reinforcement", taskType: "vocabulary", source: "daily_recommendation", sessionId: "s1", taskId: "t1", scheduleItemId: "sch1", returnPage: "practice"});\nadaptiveCheck = wordPracticeEntryState && String(wordPracticeEntryState.mode).startsWith("adaptive_");`, sandbox);
+    normalModeCheck = sandbox.normalModeCheck;
+    adaptiveCheck = sandbox.adaptiveCheck;
+  } catch (e) {
+    // ignore sandbox errors
+  }
+
+  const clickHandlerCheck = app.includes('setWordPracticeNormalEntryState("explicit_navigation")');
+  check(74, normalModeCheck && adaptiveCheck && clickHandlerCheck, "explicit core word-practice navigation establishes normal mode");
+})();
 check(75, app.includes('setWordPracticePageTitle("单词复测")') && app.includes('setWordPracticePageTitle("单词练习")'), "adaptive and normal word-practice modes expose distinct titles");
 check(76, !fs.existsSync(path.join(ROOT, "js/practice/adaptive-launch-debug.js")), "temporary adaptive debug module is deleted");
 check(77, !/sessionId[^\n]*(?:startsWith|includes|match)[^\n]*adaptive-listening/.test(app), "vocabulary modality does not depend on the legacy sessionId prefix");
