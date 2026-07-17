@@ -1,9 +1,9 @@
 /* verify-lesson-review-navigation-v1.mjs
- * 课程学习页上一步、历史回顾与重练证据 v1 验证脚本（权威行为版）
+ * 课程学习页双向普通课程导航 v1 验证脚本
  *
  * 主要验证对象：js/lesson-session/lesson-session-shell.js
- * 通过最小 DOM harness 真实渲染微任务课程并触发按钮事件，
- * 不再用字符串存在性冒充行为验证。
+ * 通过最小 DOM harness 真实渲染微任务课程并触发按钮事件。
+ * 验证上一步为普通双向学习导航（非只读回顾、非重练模式）。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -125,10 +125,8 @@ class FakeElement {
 }
 
 function _matchSel(el, selector) {
-  // 支持 .class1.class2 和 单 .class
   const tokens = selector.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return false;
-  // 只处理类选择器组合
   return tokens.every(tok => {
     if (tok.startsWith(".")) {
       return el.classList && el.classList.contains(tok.slice(1));
@@ -222,7 +220,6 @@ function findAllByClass(root, className) {
 function findByText(root, text) {
   if (!root) return null;
   if (root.textContent && root.textContent.indexOf(text) >= 0) {
-    // 优先返回最接近的叶子节点
     for (const child of (root.children || [])) {
       const found = findByText(child, text);
       if (found) return found;
@@ -236,6 +233,31 @@ function findByText(root, text) {
   return null;
 }
 function clickBtn(btn) { if (btn) btn.click({ preventDefault() {}, stopPropagation() {} }); }
+
+function getHelperLabels(container) {
+  const helpersSection = findByClass(container, "ls-actions");
+  const allHelperBtns = helpersSection ? findAllByClass(helpersSection, "ls-act-btn") : [];
+  return allHelperBtns.map(b => {
+    const span = b.children.find(c => c.tagName === "SPAN");
+    return span ? span.textContent : "";
+  });
+}
+function getPrimaryBtn(container) { return findByClass(container, "ls-mic"); }
+function getPrevBtn(container) { return findByClass(container, "ls-prev"); }
+function getProgressFill(container) { return findByClass(container, "ls-progress-fill"); }
+function clickPrimary(container) { clickBtn(getPrimaryBtn(container)); }
+function clickPrev(container) {
+  const btn = getPrevBtn(container);
+  if (btn && !btn.disabled) clickBtn(btn);
+}
+function clickOption(container, value) {
+  const options = findAllByClass(container, "lesson-session__micro-option");
+  for (const opt of options) {
+    const text = (opt.textContent || "").replace(/^[A-Z]\.\s*/, "").trim();
+    if (text === value) { clickBtn(opt); return true; }
+  }
+  return false;
+}
 
 /* ═══════════════════════════════════════════════════
  * 0. 语法检查
@@ -273,357 +295,283 @@ try {
 }
 
 /* ═══════════════════════════════════════════════════
- * Mock 微任务课程（2 个普通任务，用于回顾/重练）
+ * Mock 微任务课程（3 个任务：intro / politeness_choice / substitution）
  * ═══════════════════════════════════════════════════ */
 const mockLesson = {
   lessonId: "test-shell-001",
   title: "测试课程",
-  goal: "验证回顾与重练",
+  goal: "验证双向导航",
   microTasks: [
     { id: "t1", taskId: "t1", type: "intro", buttonLabel: "继续", prompt: "任务一：场景引入", targetText: "Hello", internalLearningPhase: "introduce", learningObjective: "greet" },
-    { id: "t2", taskId: "t2", type: "listen", buttonLabel: "我听懂了", prompt: "任务二：听懂这句话", targetText: "I'd like a coffee", internalLearningPhase: "practice", learningObjective: "order" }
+    { id: "t2", taskId: "t2", type: "politeness_choice", buttonLabel: "继续", prompt: "任务二：选择礼貌表达", targetText: "Could you help me", internalLearningPhase: "practice", learningObjective: "polite", options: ["Could you help me", "Help me", "You help me"], correctAnswer: "Could you help me", successMessage: "很好" },
+    { id: "t3", taskId: "t3", type: "substitution", buttonLabel: "继续", prompt: "任务三：替换练习", targetText: "I'd like a coffee", internalLearningPhase: "apply", learningObjective: "order", options: ["I'd like a tea", "I'd like a water"] }
   ]
 };
 
-/* ═══════════════════════════════════════════════════
- * 渲染并交互
- * ═══════════════════════════════════════════════════ */
-const container = new FakeElement("div");
-let shellState = null;
-try {
-  shellState = shell.renderLessonSessionShell(container, { lesson: mockLesson, onExit() {}, onComplete() {} });
-} catch (e) {
-  // 渲染失败时后续测试会自然失败
-}
-
-const helpersSection = findByClass(container, "ls-actions");
-const allHelperBtns = helpersSection ? findAllByClass(helpersSection, "ls-act-btn") : [];
-const helperLabels = allHelperBtns.map(b => {
-  const span = b.children.find(c => c.tagName === "SPAN");
-  return span ? span.textContent : "";
-});
-const lsReplayBtn = findByClass(container, "ls-replay");
-const lsPrevBtn = findByClass(container, "ls-prev");
-const lsListenBtn = findByClass(container, "ls-listen");
-const lsFollowBtn = findByClass(container, "ls-follow");
-const primaryBtn = findByClass(container, "ls-mic");
-const closeBtn = findByClass(container, "ls-close");
-
-/* ═══════════════════════════════════════════════════
- * 一、渲染结构（行为 1-3）
- * ═══════════════════════════════════════════════════ */
-
-/* 1. 正式 Shell 不得渲染课程级 ls-replay / 收藏 */
-check(1, !lsReplayBtn, "正式微任务 Shell 不渲染课程级 ls-replay / 收藏");
-
-/* 2. 正式 Shell 操作顺序：上一步 / 慢速 / 提示 */
-const expectedOrder = ["上一步", "慢速", "提示"];
-const orderMatch = helperLabels.length >= 3 &&
-  expectedOrder.every((t, i) => helperLabels[i] === t);
-check(2, orderMatch, `正式 Shell 辅助操作顺序为 上一步 / 慢速 / 提示 (实际: ${JSON.stringify(helperLabels)})`);
-
-/* 3. 正式 Shell 中不得存在课程级 ls-replay（再次确认） */
-const noReplayAnywhere = !findByClass(container, "ls-replay");
-check(3, noReplayAnywhere, "正式 Shell DOM 中不存在任何 ls-replay");
-
-/* ═══════════════════════════════════════════════════
- * 二、上一步按钮状态（行为 4-5）
- * ═══════════════════════════════════════════════════ */
-
-/* 4. 第一个任务的上一步禁用 */
-check(4, !!lsPrevBtn && lsPrevBtn.disabled === true, "第一个正式任务的上一步必须禁用");
-
-/* 5. currentTaskIndex > 0 时上一步启用 */
-let task2PrevEnabled = false;
-{
-  /* 通过正式 API 推进到任务二，再检查上一步按钮启用 */
-  shell.destroyLessonSessionShell();
+function resetAndRender() {
   mockLS.drafts["test-shell-001"] = undefined;
   mockLS.events.length = 0;
-  const container5 = new FakeElement("div");
-  let state5 = null;
+  shell.destroyLessonSessionShell();
+  const c = new FakeElement("div");
+  let s = null;
   try {
-    state5 = shell.renderLessonSessionShell(container5, { lesson: mockLesson, onExit() {}, onComplete() {} });
+    s = shell.renderLessonSessionShell(c, { lesson: mockLesson, onExit() {}, onComplete() {} });
   } catch (e) {}
-  if (state5 && state5.microTaskState) {
-    const p1 = findByClass(container5, "ls-mic");
-    if (p1) clickBtn(p1);
-    const prev2 = findByClass(container5, "ls-prev");
-    task2PrevEnabled = !!prev2 && prev2.disabled !== true;
-  }
+  return { container: c, state: s };
 }
-check(5, task2PrevEnabled, "currentTaskIndex > 0 时上一步启用");
 
 /* ═══════════════════════════════════════════════════
- * 三、历史回顾（行为 6-18）
- * 重置课程并推进到任务二，再点击上一步进入回顾
+ * 一、初始渲染：操作顺序 + 第一任务上一步禁用（检查 1-2）
  * ═══════════════════════════════════════════════════ */
-mockLS.drafts["test-shell-001"] = undefined;
-mockLS.events.length = 0;
-shell.destroyLessonSessionShell();
-const container2 = new FakeElement("div");
-let state2 = null;
-try {
-  state2 = shell.renderLessonSessionShell(container2, { lesson: mockLesson, onExit() {}, onComplete() {} });
-} catch (e) {}
+const scene1 = resetAndRender();
 
-/* 推进到任务二：点击主按钮 */
-let advanced = false;
-if (state2 && state2.microTaskState) {
-  const p1 = findByClass(container2, "ls-mic");
-  if (p1) { clickBtn(p1); advanced = true; }
-}
-const currentIdxAfterAdvance = state2 ? state2.microTaskState.currentTaskIndex : -1;
-const isAtTask2 = advanced && currentIdxAfterAdvance === 1;
+/* 1. 正式 Shell 操作顺序为：上一步 / 慢速 / 提示 */
+const helperLabels1 = getHelperLabels(scene1.container);
+const orderMatch = helperLabels1.length >= 3 &&
+  helperLabels1[0] === "上一步" && helperLabels1[1] === "慢速" && helperLabels1[2] === "提示";
+check(1, orderMatch, `正式 Shell 操作顺序为 上一步 / 慢速 / 提示 (实际: ${JSON.stringify(helperLabels1)})`);
 
-/* 推进到任务二后、进入回顾前，捕获基线快照 */
-const eventsBeforeReview = mockLS.events.length;
-const completedBeforeReview = state2 ? (state2.microTaskState.completedTaskIds || []).slice() : [];
-const startedBeforeReview = state2 ? (state2.microTaskState.startedTaskIds || []).slice() : [];
-const taskStartedBeforeReview = mockLS.events.filter(e => e.type === "task_started").length;
-
-/* 点击上一步进入回顾 */
-let reviewEntered = false;
-if (isAtTask2) {
-  const prevBtn = findByClass(container2, "ls-prev");
-  if (prevBtn && !prevBtn.disabled) {
-    clickBtn(prevBtn);
-    reviewEntered = true;
-  }
-}
-
-const draftAfterReview = mockLS.drafts["test-shell-001"];
-const eventsAfterReview = mockLS.events.length;
-const reviewMode = draftAfterReview && draftAfterReview.interactionMode;
-const currentIdxAfterReview = state2 ? state2.microTaskState.currentTaskIndex : -1;
-const completedAfterReview = state2 ? (state2.microTaskState.completedTaskIds || []).slice() : [];
-const startedAfterReview = state2 ? (state2.microTaskState.startedTaskIds || []).slice() : [];
-
-/* 6. 点击上一步进入 history_review */
-check(6, reviewEntered && reviewMode === "history_review", "点击上一步进入 history_review");
-
-/* 7. 进入回顾时正式 currentTaskIndex 不下降 */
-check(7, isAtTask2 && currentIdxAfterReview === 1, "进入 history_review 时 currentTaskIndex 不下降");
-
-/* 8. 进入回顾时 completedTaskIds 不改变 */
-const completedUnchanged = completedBeforeReview.length === completedAfterReview.length &&
-  completedBeforeReview.every(id => completedAfterReview.indexOf(id) >= 0);
-check(8, completedUnchanged, "进入 history_review 时 completedTaskIds 不改变");
-
-/* 9. 进入回顾时 startedTaskIds 不重复增加 */
-const startedUnchanged = startedBeforeReview.length === startedAfterReview.length &&
-  startedBeforeReview.every(id => startedAfterReview.indexOf(id) >= 0);
-check(9, startedUnchanged, "进入 history_review 时 startedTaskIds 不重复增加");
-
-/* 10. 进入回顾时不写 task_started */
-const taskStartedAfterReview = mockLS.events.filter(e => e.type === "task_started").length;
-check(10, taskStartedAfterReview === taskStartedBeforeReview, "进入 history_review 时不写 task_started");
-
-/* 11. 进入回顾时不写 task_completed */
-const taskCompletedAfterReview = mockLS.events.filter(e => e.type === "task_completed").length;
-check(11, taskCompletedAfterReview === 1, "进入 history_review 时不写新的 task_completed (只应有一次首次完成)");
-
-/* 12. 进入回顾时不写 lesson_completed */
-const lessonCompletedCount = mockLS.events.filter(e => e.type === "lesson_completed").length;
-check(12, lessonCompletedCount === 0, "进入 history_review 时不写 lesson_completed");
-
-/* 13. 进入回顾时不产生奖励/成长值/爱心变化 */
-const rewardEvents = mockLS.events.filter(e => /reward|growth|xp|energy|coin|badge/i.test(e.type)).length;
-check(13, rewardEvents === 0, "进入 history_review 时不产生奖励 / 成长值 / 爱心变化");
-
-/* 14. history_review 展示的是前一个任务 */
-const reviewTaskIndex = draftAfterReview && draftAfterReview.reviewTaskIndex;
-const showingTask1 = reviewTaskIndex === 0;
-check(14, reviewEntered && showingTask1, "history_review 展示的是前一个任务 (reviewTaskIndex=0)");
-
-/* 15. history_review 只读 */
-const isReadOnly = draftAfterReview && draftAfterReview.interactionMode === "history_review" && draftAfterReview.readOnly !== false;
-check(15, reviewEntered && isReadOnly, "history_review 为只读");
-
-/* 16. history_review 右侧辅助操作显示"解析" */
-const followBtnReview = findByClass(container2, "ls-follow");
-const followSpanReview = followBtnReview ? followBtnReview.children.find(c => c.tagName === "SPAN") : null;
-const followLabelReview = followSpanReview ? followSpanReview.textContent : "";
-check(16, reviewEntered && followLabelReview === "解析", `history_review 右侧辅助操作显示"解析" (实际: ${followLabelReview})`);
-
-/* 17. history_review 主操作显示"返回当前步骤" */
-const primaryReview = findByClass(container2, "ls-mic");
-const primarySpanReview = primaryReview ? primaryReview.children.find(c => c.tagName === "SPAN") : null;
-const primaryLabelReview = primarySpanReview ? primarySpanReview.textContent : "";
-check(17, reviewEntered && primaryLabelReview === "返回当前步骤", `history_review 主操作显示"返回当前步骤" (实际: ${primaryLabelReview})`);
-
-/* 18. history_review 提供独立的"重新练习本步骤"入口 */
-const retryEntry = reviewEntered ? findByText(container2, "重新练习本步骤") : null;
-check(18, !!retryEntry, "history_review 提供独立的'重新练习本步骤'入口");
+/* 2. 第一任务上一步禁用 */
+const prevBtn1 = getPrevBtn(scene1.container);
+check(2, !!prevBtn1 && prevBtn1.disabled === true, "第一个任务的上一步必须禁用");
 
 /* ═══════════════════════════════════════════════════
- * 四、返回当前步骤（行为 19-22）
+ * 二、推进到 t3 并测试双向导航（检查 3-16）
  * ═══════════════════════════════════════════════════ */
-let returnedCurrent = false;
-if (reviewEntered) {
-  const returnBtn = findByText(container2, "返回当前步骤");
-  if (returnBtn) { clickBtn(returnBtn); returnedCurrent = true; }
-}
-const draftAfterReturn = mockLS.drafts["test-shell-001"];
-const modeAfterReturn = draftAfterReturn && draftAfterReturn.interactionMode;
-const idxAfterReturn = state2 ? state2.microTaskState.currentTaskIndex : -1;
+const scene3 = resetAndRender();
+// t1 → t2
+clickPrimary(scene3.container);
+const atT2AfterFirstAdvance = scene3.state && scene3.state.microTaskState.currentTaskIndex === 1;
 
-/* 19. 点击返回当前步骤恢复原正式任务 */
-check(19, returnedCurrent && modeAfterReturn !== "history_review" && idxAfterReturn === 1, "点击返回当前步骤恢复原正式任务 (currentTaskIndex=1)");
+/* 3. 后续任务上一步启用 */
+const prevBtnAtT2 = getPrevBtn(scene3.container);
+check(3, atT2AfterFirstAdvance && !!prevBtnAtT2 && prevBtnAtT2.disabled !== true,
+  "后续任务上一步启用 (currentTaskIndex=1)");
 
-/* 20. 返回后恢复原选择、taskProgress、按钮可用状态和反馈状态 */
-const taskProgressRestored = draftAfterReturn && draftAfterReturn.taskProgress && typeof draftAfterReturn.taskProgress === "object";
-check(20, returnedCurrent && taskProgressRestored, "返回后恢复原 taskProgress");
+// t2: 选择正确选项 → 主按钮启用 → 推进
+clickOption(scene3.container, "Could you help me");
+clickPrimary(scene3.container);
+const atT3AfterAdvance = scene3.state && scene3.state.microTaskState.currentTaskIndex === 2;
 
-/* 21. 返回后不自动播放音频 */
-const noAutoAudio = returnedCurrent && !mockLS.events.some(e => /audio|play|speak/i.test(e.type) && e.type !== "speech_completed");
-check(21, noAutoAudio, "返回后不自动播放音频");
+// t3: 选择一个选项（保存 selectedOptionByTask[t3] 和 taskProgress[t3]）
+clickOption(scene3.container, "I'd like a tea");
+const selectedOptionT3 = scene3.state && scene3.state.microTaskState.selectedOptionByTask.t3;
+const taskProgressT3 = scene3.state && scene3.state.microTaskState.taskProgress.t3;
 
-/* 22. 返回后不重复写 task_started */
-const taskStartedAfterReturn = mockLS.events.filter(e => e.type === "task_started").length;
-check(22, returnedCurrent && taskStartedAfterReturn === taskStartedBeforeReview, "返回后不重复写 task_started");
+// 记录基线（在 t3 未完成时）
+const highestBeforeBack = scene3.state ? scene3.state.microTaskState.highestReachedTaskIndex : -1;
+const taskStartedBeforeBack = mockLS.events.filter(e => e.type === "task_started").length;
+const taskCompletedBeforeBack = mockLS.events.filter(e => e.type === "task_completed").length;
+
+/* 点击上一步：t3 → t2 */
+clickPrev(scene3.container);
+const currentIdxAfterBack = scene3.state ? scene3.state.microTaskState.currentTaskIndex : -1;
+const highestAfterBack = scene3.state ? scene3.state.microTaskState.highestReachedTaskIndex : -1;
+
+/* 4. 点击上一步使 currentTaskIndex 减 1 */
+check(4, atT3AfterAdvance && currentIdxAfterBack === 1,
+  `点击上一步使 currentTaskIndex 减 1 (从 2 → 1, 实际: ${currentIdxAfterBack})`);
+
+/* 5. 上一步不改变 highestReachedTaskIndex */
+check(5, highestBeforeBack === 2 && highestAfterBack === 2,
+  `上一步不改变 highestReachedTaskIndex (前后均为 2, 实际: before=${highestBeforeBack}, after=${highestAfterBack})`);
+
+/* 6. 进度条依据 highestReachedTaskIndex */
+const progressFillAfterBack = getProgressFill(scene3.container);
+const progressWidthAfterBack = progressFillAfterBack ? progressFillAfterBack.style.width : "";
+// highestReachedTaskIndex=2, total=3 → 67%
+const progressMatchesHighest = progressWidthAfterBack === "67%";
+check(6, progressMatchesHighest,
+  `进度条依据 highestReachedTaskIndex (期望 67%, 实际: ${progressWidthAfterBack})`);
+
+/* 9. 返回后的任务不会因旧 ready 状态自动完成（主按钮应禁用） */
+const primaryAtT2Revisit = getPrimaryBtn(scene3.container);
+check(9, !!primaryAtT2Revisit && primaryAtT2Revisit.disabled === true,
+  "返回后的任务不会因旧 ready 状态自动完成 (主按钮应禁用)");
+
+/* 7. 返回后的任务可正常选择 */
+const optionClicked = clickOption(scene3.container, "Could you help me");
+check(7, optionClicked, "返回后的任务可正常选择");
+
+/* 8. 返回后的任务可正常完成（选择正确选项后主按钮启用） */
+const primaryAfterOption = getPrimaryBtn(scene3.container);
+check(8, !!primaryAfterOption && primaryAfterOption.disabled !== true,
+  "返回后的任务可正常完成 (选择正确选项后主按钮启用)");
+
+/* 点击主按钮：重新完成 t2 → 推进到 t3 */
+clickPrimary(scene3.container);
+const currentIdxAfterRecomplete = scene3.state ? scene3.state.microTaskState.currentTaskIndex : -1;
+const highestAfterRecomplete = scene3.state ? scene3.state.microTaskState.highestReachedTaskIndex : -1;
+
+/* 10. 返回后的任务完成后 currentTaskIndex 加 1 */
+check(10, currentIdxAfterRecomplete === 2,
+  `返回后的任务完成后 currentTaskIndex 加 1 (期望 2, 实际: ${currentIdxAfterRecomplete})`);
+
+/* 11. 返回后的任务完成后 highestReachedTaskIndex 不变 */
+check(11, highestAfterRecomplete === 2,
+  `返回后的任务完成后 highestReachedTaskIndex 不变 (期望 2, 实际: ${highestAfterRecomplete})`);
+
+/* 14. 返回到原最远任务后恢复原 taskProgress */
+const taskProgressT3AfterReturn = scene3.state && scene3.state.microTaskState.taskProgress.t3;
+const taskProgressRestored = !!taskProgressT3AfterReturn && !!taskProgressT3 &&
+  JSON.stringify(taskProgressT3AfterReturn) === JSON.stringify(taskProgressT3);
+check(14, taskProgressRestored,
+  "返回到原最远任务后恢复原 taskProgress");
+
+/* 15. 返回到原最远任务后恢复原 selectedOptionByTask */
+const selectedOptionT3AfterReturn = scene3.state && scene3.state.microTaskState.selectedOptionByTask.t3;
+check(15, selectedOptionT3AfterReturn === selectedOptionT3,
+  `返回到原最远任务后恢复原 selectedOptionByTask (期望 ${selectedOptionT3}, 实际: ${selectedOptionT3AfterReturn})`);
+
+/* 16. 返回后不重复写 task_started */
+const taskStartedAfterBack = mockLS.events.filter(e => e.type === "task_started").length;
+check(16, taskStartedAfterBack === taskStartedBeforeBack,
+  `返回后不重复写 task_started (前后均为 ${taskStartedBeforeBack}, 实际: ${taskStartedAfterBack})`);
 
 /* ═══════════════════════════════════════════════════
- * 五、历史重练（行为 23-33）
- * 重新进入回顾，点击"重新练习本步骤"进入重练
+ * 三、连续后退与连续前进（检查 12-13）
+ * 从 t3 连续上一步到 t1，再连续重新完成到 t3
  * ═══════════════════════════════════════════════════ */
-shell.destroyLessonSessionShell();
-mockLS.drafts["test-shell-001"] = undefined;
-mockLS.events.length = 0;
-const container3 = new FakeElement("div");
-let state3 = null;
-try {
-  state3 = shell.renderLessonSessionShell(container3, { lesson: mockLesson, onExit() {}, onComplete() {} });
-} catch (e) {}
+clickPrev(scene3.container); // t3 → t2
+clickPrev(scene3.container); // t2 → t1
+const currentIdxAfterConsecutiveBack = scene3.state ? scene3.state.microTaskState.currentTaskIndex : -1;
 
-/* 推进到任务二 */
-if (state3 && state3.microTaskState) {
-  const p1 = findByClass(container3, "ls-mic");
-  if (p1) clickBtn(p1);
-}
-/* 进入回顾 */
-const prevBtn3 = findByClass(container3, "ls-prev");
-if (prevBtn3 && !prevBtn3.disabled) clickBtn(prevBtn3);
+/* 12. 连续两次上一步可以连续后退 */
+check(12, currentIdxAfterConsecutiveBack === 0,
+  `连续两次上一步可以连续后退 (期望 0, 实际: ${currentIdxAfterConsecutiveBack})`);
 
-/* 进入重练 */
-let retryEntered = false;
-const retryEntry3 = findByText(container3, "重新练习本步骤");
-if (retryEntry3) { clickBtn(retryEntry3); retryEntered = true; }
+// t1 (revisit): 主按钮始终启用 → 重新完成 → t2
+clickPrimary(scene3.container);
+const atT2AfterRecomplete1 = scene3.state && scene3.state.microTaskState.currentTaskIndex === 1;
+// t2 (revisit): 选择正确选项 → 主按钮启用 → 重新完成 → t3
+clickOption(scene3.container, "Could you help me");
+clickPrimary(scene3.container);
+const atT3AfterRecomplete2 = scene3.state && scene3.state.microTaskState.currentTaskIndex === 2;
 
-const draftInRetry = mockLS.drafts["test-shell-001"];
-const retryMode = draftInRetry && draftInRetry.interactionMode;
-const idxInRetry = state3 ? state3.microTaskState.currentTaskIndex : -1;
-
-/* 23. history_retry 与 history_review 明确分离 */
-check(23, retryEntered && retryMode === "history_retry", "history_retry 与 history_review 明确分离");
-
-/* 24. history_retry 左侧动作显示"退出重练"，不能复用顶部 × */
-const leftBtnRetry = findByClass(container3, "ls-prev");
-const leftSpanRetry = leftBtnRetry ? leftBtnRetry.children.find(c => c.tagName === "SPAN") : null;
-const leftLabelRetry = leftSpanRetry ? leftSpanRetry.textContent : "";
-const topCloseStillSeparate = !!findByClass(container3, "ls-close");
-check(24, retryEntered && leftLabelRetry === "退出重练" && topCloseStillSeparate, `history_retry 左侧显示"退出重练"且不复用顶部 × (实际: ${leftLabelRetry})`);
-
-/* 25. 放弃未提交重练不写 retry evidence */
-const eventsBeforeAbandon = mockLS.events.length;
-if (retryEntered) {
-  /* 点击退出重练（不先提交） */
-  const exitBtn = findByText(container3, "退出重练");
-  if (exitBtn) clickBtn(exitBtn);
-}
-const retryEvidenceAfterAbandon = mockLS.events.filter(e => e.type === "task_retry_submitted").length;
-check(25, retryEvidenceAfterAbandon === 0, "放弃未提交重练不写 retry evidence");
-
-/* 26. 放弃未提交重练不增加 retryOrdinalInCycle */
-const draftAfterAbandon = mockLS.drafts["test-shell-001"];
-const retryStateAfterAbandon = draftAfterAbandon && draftAfterAbandon.retryStateByTask;
-const ordinalAfterAbandon = retryStateAfterAbandon && retryStateAfterAbandon.t1 ? retryStateAfterAbandon.t1.retryOrdinalInCycle : 0;
-check(26, ordinalAfterAbandon === 0, "放弃未提交重练不增加 retryOrdinalInCycle");
-
-/* 重新进入重练并提交，用于测试 27-33 */
-shell.destroyLessonSessionShell();
-mockLS.drafts["test-shell-001"] = undefined;
-mockLS.events.length = 0;
-const container4 = new FakeElement("div");
-let state4 = null;
-try {
-  state4 = shell.renderLessonSessionShell(container4, { lesson: mockLesson, onExit() {}, onComplete() {} });
-} catch (e) {}
-if (state4 && state4.microTaskState) {
-  const p1 = findByClass(container4, "ls-mic");
-  if (p1) clickBtn(p1);
-}
-const prevBtn4 = findByClass(container4, "ls-prev");
-if (prevBtn4 && !prevBtn4.disabled) clickBtn(prevBtn4);
-const retryEntry4 = findByText(container4, "重新练习本步骤");
-if (retryEntry4) clickBtn(retryEntry4);
-
-/* 提交重练：点击主按钮 */
-let retrySubmitted = false;
-const primaryRetry = findByClass(container4, "ls-mic");
-if (primaryRetry) { clickBtn(primaryRetry); retrySubmitted = true; }
-
-const retryEvents = mockLS.events.filter(e => e.type === "task_retry_submitted");
-
-/* 27. 成功提交重练只写一次正式 evidence event */
-check(27, retrySubmitted && retryEvents.length === 1, `成功提交重练只写一次正式 evidence event (实际: ${retryEvents.length})`);
-
-/* 28. 重复提交或重复回调不能重复写 evidence */
-if (retrySubmitted) {
-  const pRetry2 = findByClass(container4, "ls-mic");
-  if (pRetry2) clickBtn(pRetry2);
-}
-const retryEventsAfterDup = mockLS.events.filter(e => e.type === "task_retry_submitted").length;
-check(28, retryEventsAfterDup === 1, "重复提交不重复写 evidence");
-
-/* 29. retry evidence 包含完整字段 */
-const ev = retryEvents[0];
-const hasAllFields = ev && ["attemptKind", "retryCycleId", "retryOrdinalInCycle", "retryCountTotal", "originAttemptId", "evidenceWeight", "affectsCourseProgress", "affectsCourseReward"].every(f => {
-  const v = ev[f] != null ? ev[f] : (ev.metadata && ev.metadata[f]);
-  return v != null;
-}) && ev.attemptKind === "retry" && ev.affectsCourseProgress === false && ev.affectsCourseReward === false;
-check(29, hasAllFields, "retry evidence 包含完整字段 (attemptKind/retryCycleId/retryOrdinalInCycle/retryCountTotal/originAttemptId/evidenceWeight/affectsCourseProgress=false/affectsCourseReward=false)");
-
-/* 30. 重练权重 0.5 / 0.25 / 0.125 */
-const w1 = retryEvents[0] && (retryEvents[0].evidenceWeight != null ? retryEvents[0].evidenceWeight : retryEvents[0].metadata && retryEvents[0].metadata.evidenceWeight);
-check(30, w1 === 0.5, `第一次重练权重为 0.5 (实际: ${w1})`);
-
-/* 31. 重练不改变正式 currentTaskIndex */
-const idxAfterRetry = state4 ? state4.microTaskState.currentTaskIndex : -1;
-check(31, retrySubmitted && idxAfterRetry === 1, "重练不改变正式 currentTaskIndex");
-
-/* 32. 重练不覆盖 firstAttemptResult */
-const firstAttemptResult = draft4firstAttempt();
-function draft4firstAttempt() {
-  const d = mockLS.drafts["test-shell-001"];
-  if (!d || !d.retryStateByTask || !d.retryStateByTask.t1) return null;
-  return d.retryStateByTask.t1.firstAttemptResult;
-}
-check(32, firstAttemptResult != null, "重练不覆盖 firstAttemptResult (首次结果已冻结)");
-
-/* 33. 重练不重复完成课程 */
-const lessonCompletedAfterRetry = mockLS.events.filter(e => e.type === "lesson_completed").length;
-check(33, lessonCompletedAfterRetry === 0, "重练不重复完成课程");
+/* 13. 连续重新完成后可以逐步前进 */
+check(13, atT2AfterRecomplete1 && atT3AfterRecomplete2,
+  `连续重新完成后可以逐步前进 (t1→t2: ${atT2AfterRecomplete1}, t2→t3: ${atT3AfterRecomplete2})`);
 
 /* ═══════════════════════════════════════════════════
- * 六、源码边界检查（行为 34-37）
+ * 四、首次完成不可变 + reassessment evidence（检查 17-25）
+ * ═══════════════════════════════════════════════════ */
+const taskCompletedEvents = mockLS.events.filter(e => e.type === "task_completed");
+const reassessmentEvents = mockLS.events.filter(e => e.type === "task_reassessment_completed");
+const lessonCompletedEvents = mockLS.events.filter(e => e.type === "lesson_completed");
+const rewardEvents = mockLS.events.filter(e => /reward|growth|xp|energy|coin|badge|heart/i.test(e.type));
+
+/* 17. 首次完成只写一次 task_completed（t1 和 t2 各一次，共 2 次） */
+check(17, taskCompletedEvents.length === 2 && taskCompletedEvents.filter(e => e.taskId === "t1").length === 1,
+  `首次完成只写一次 task_completed (期望 t1=1, 总数=2, 实际总数: ${taskCompletedEvents.length})`);
+
+/* 18. 再次完成不写第二次 task_completed（t1 仍只 1 次 task_completed） */
+const t1TaskCompletedCount = taskCompletedEvents.filter(e => e.taskId === "t1").length;
+check(18, t1TaskCompletedCount === 1,
+  `再次完成不写第二次 task_completed (t1 仍为 1 次, 实际: ${t1TaskCompletedCount})`);
+
+/* 19. 再次完成不写 lesson_completed */
+check(19, lessonCompletedEvents.length === 0,
+  `再次完成不写 lesson_completed (期望 0, 实际: ${lessonCompletedEvents.length})`);
+
+/* 20. 再次完成不重复奖励 */
+check(20, rewardEvents.length === 0,
+  `再次完成不重复奖励 (期望 0, 实际: ${rewardEvents.length})`);
+
+/* 21. 再次完成不改变爱心结算（无 energy/heart 事件） */
+const heartEnergyEvents = mockLS.events.filter(e => /energy|heart|爱心/i.test(e.type));
+check(21, heartEnergyEvents.length === 0,
+  `再次完成不改变爱心结算 (期望 0, 实际: ${heartEnergyEvents.length})`);
+
+/* 22. 再次完成通过正式 pipeline 写 reassessment evidence */
+check(22, reassessmentEvents.length >= 2,
+  `再次完成通过正式 pipeline 写 reassessment evidence (期望 >=2, 实际: ${reassessmentEvents.length})`);
+
+/* 23. reassessment 标记 affectsCourseProgress=false */
+const allReassessmentNoProgress = reassessmentEvents.length > 0 &&
+  reassessmentEvents.every(e => e.affectsCourseProgress === false);
+check(23, allReassessmentNoProgress,
+  "reassessment 标记 affectsCourseProgress=false");
+
+/* 24. reassessment 标记 affectsCourseReward=false */
+const allReassessmentNoReward = reassessmentEvents.length > 0 &&
+  reassessmentEvents.every(e => e.affectsCourseReward === false);
+check(24, allReassessmentNoReward,
+  "reassessment 标记 affectsCourseReward=false");
+
+/* 25. 重复提交不重复写 reassessment（同一 revisit 内只写一次） */
+// 当前在 t3（刚刚重新完成 t2 后推进到 t3）
+// 再返回 t2 并连续点击主按钮两次：第一次推进，第二次在 t3 上（disabled 或不同 task）
+const reassessmentBeforeDup = mockLS.events.filter(e => e.type === "task_reassessment_completed").length;
+clickPrev(scene3.container); // t3 → t2
+clickOption(scene3.container, "Could you help me"); // 启用主按钮
+clickPrimary(scene3.container); // 重新完成 t2 → 推进到 t3（写一次 reassessment）
+const reassessmentAfterFirstClick = mockLS.events.filter(e => e.type === "task_reassessment_completed").length;
+// 在 t3 上再点一次主按钮（如已 ready 则会推进/完成；如未 ready 则无效）
+clickPrimary(scene3.container);
+const reassessmentAfterSecondClick = mockLS.events.filter(e => e.type === "task_reassessment_completed").length;
+const noDuplicateReassessment = reassessmentAfterFirstClick === reassessmentBeforeDup + 1 &&
+  reassessmentAfterSecondClick === reassessmentAfterFirstClick;
+check(25, noDuplicateReassessment,
+  `重复提交不重复写 reassessment (基线=${reassessmentBeforeDup}, 首次=${reassessmentAfterFirstClick}, 二次=${reassessmentAfterSecondClick})`);
+
+/* ═══════════════════════════════════════════════════
+ * 五、UI 不存在特殊回顾/重练按钮（检查 26-28）
+ * ═══════════════════════════════════════════════════ */
+const scene5 = resetAndRender();
+clickPrimary(scene5.container); // t1 → t2
+clickPrev(scene5.container); // t2 → t1 (revisit)
+
+/* 26. 页面不存在"返回当前步骤" */
+check(26, !findByText(scene5.container, "返回当前步骤"),
+  "页面不存在'返回当前步骤'");
+
+/* 27. 页面不存在"重新练习本步骤" */
+check(27, !findByText(scene5.container, "重新练习本步骤"),
+  "页面不存在'重新练习本步骤'");
+
+/* 28. 页面不存在"退出重练" */
+check(28, !findByText(scene5.container, "退出重练"),
+  "页面不存在'退出重练'");
+
+/* ═══════════════════════════════════════════════════
+ * 六、源码边界检查（检查 29-34）
+ * ═══════════════════════════════════════════════════ */
+const shellSource = readFile("js/lesson-session/lesson-session-shell.js");
+
+/* 29. 正式 Shell 不存在 history_review */
+check(29, !/history_review/.test(shellSource),
+  "正式 Shell 不存在 history_review");
+
+/* 30. 正式 Shell 不存在 history_retry */
+check(30, !/history_retry/.test(shellSource),
+  "正式 Shell 不存在 history_retry");
+
+/* 31. 正式 Shell 不存在 history_retry_completed */
+check(31, !/history_retry_completed/.test(shellSource),
+  "正式 Shell 不存在 history_retry_completed");
+
+/* 32. 正式 Shell 不存在 reviewTaskIndex */
+check(32, !/reviewTaskIndex/.test(shellSource),
+  "正式 Shell 不存在 reviewTaskIndex");
+
+/* 33. 正式 Shell 不存在 resumeSnapshot */
+check(33, !/resumeSnapshot/.test(shellSource),
+  "正式 Shell 不存在 resumeSnapshot");
+
+/* 34. 正式 Shell 不存在 retryStateByTask */
+check(34, !/retryStateByTask/.test(shellSource),
+  "正式 Shell 不存在 retryStateByTask");
+
+/* ═══════════════════════════════════════════════════
+ * 七、单一真源检查（检查 35-36）
  * ═══════════════════════════════════════════════════ */
 const appSource = readFile("app.js");
 const indexSource = readFile("index.html");
-const shellSource = readFile("js/lesson-session/lesson-session-shell.js");
 
-/* 34. 正式课程不再依赖 app.js 中新建的随机 lessonSessionId */
-const hasRandomSessionId = /lessonSessionId\s*=\s*["']lesson-["']\s*\+\s*Date\.now/.test(appSource);
-check(34, !hasRandomSessionId, "app.js 不再包含新建的随机 lessonSessionId");
-
-/* 35. 正式课程不再写独立的 LESSON_RETRY_EVIDENCE 本地数组 */
-const hasRetryStore = /LESSON_RETRY_EVIDENCE|lesson_retry_evidence/.test(appSource);
-check(35, !hasRetryStore, "app.js 不再写独立的 LESSON_RETRY_EVIDENCE 本地数组");
-
-/* 36. index.html 课程页只保留正式 Shell 所需的路由和挂载容器 */
+/* 35. index.html 仍只有课程挂载容器 */
 const lessonPageMatch = indexSource.match(/<section[^>]*data-page="lesson"[^>]*>([\s\S]*?)<\/section>/);
 const lessonPageInner = lessonPageMatch ? lessonPageMatch[1] : "";
-const hasStaticTopbar = /class="[^"]*ls-topbar[^"]*"/.test(lessonPageInner) && /<header/.test(lessonPageInner);
+const hasStaticTopbar = /class="[^"]*ls-topbar[^"]*"/.test(lessonPageInner);
 const hasStaticCard = /class="[^"]*ls-card[^"]*"/.test(lessonPageInner);
 const hasStaticActions = /<section[^>]*class="[^"]*ls-actions[^"]*"/.test(lessonPageInner);
 const hasStaticMic = /class="[^"]*ls-mic[^"]*"/.test(lessonPageInner);
@@ -631,32 +579,58 @@ const hasStaticReturnCurrent = /class="[^"]*ls-return-current[^"]*"/.test(lesson
 const hasStaticRetryStep = /class="[^"]*ls-retry-step[^"]*"/.test(lessonPageInner);
 const hasStaticConfirmPanel = /class="[^"]*ls-confirm-panel[^"]*"/.test(lessonPageInner);
 const hasStaticBird = /class="[^"]*ls-bird[^"]*"/.test(lessonPageInner);
-const staticContentRemoved = !hasStaticTopbar && !hasStaticCard && !hasStaticActions && !hasStaticMic && !hasStaticReturnCurrent && !hasStaticRetryStep && !hasStaticConfirmPanel && !hasStaticBird;
-check(36, staticContentRemoved, "index.html 课程页静态模板已删除，只保留路由和挂载容器");
+const hasMountContainer = /class="[^"]*lesson-mount[^"]*"/.test(lessonPageInner);
+const staticContentRemoved = !hasStaticTopbar && !hasStaticCard && !hasStaticActions && !hasStaticMic &&
+  !hasStaticReturnCurrent && !hasStaticRetryStep && !hasStaticConfirmPanel && !hasStaticBird;
+check(35, staticContentRemoved && hasMountContainer,
+  "index.html 课程页只保留路由和挂载容器 (无静态模板, 有 lesson-mount)");
 
-/* 37. app.js 不再包含竞争性的静态课程状态机和静态课程事件处理 */
-const hasStaticIife = /lessonInteractionMode/.test(appSource) || /resolveLessonActions/.test(appSource) || /enterHistoryReview/.test(appSource) || /function\s+returnCurrentTask/.test(appSource) || /enterHistoryRetry/.test(appSource) || /function\s+exitRetry/.test(appSource);
-check(37, !hasStaticIife, "app.js 不再包含竞争性静态课程状态机 (lessonInteractionMode/resolveLessonActions/enterHistoryReview/returnCurrentTask/enterHistoryRetry/exitRetry)");
+/* 36. app.js 不存在第二套课程状态机 */
+const hasStaticIife = /lessonInteractionMode/.test(appSource) ||
+  /resolveLessonActions/.test(appSource) ||
+  /enterHistoryReview/.test(appSource) ||
+  /function\s+returnCurrentTask/.test(appSource) ||
+  /enterHistoryRetry/.test(appSource) ||
+  /function\s+exitRetry/.test(appSource) ||
+  /history_review/.test(appSource) ||
+  /history_retry/.test(appSource) ||
+  /retryStateByTask/.test(appSource);
+check(36, !hasStaticIife,
+  "app.js 不存在第二套课程状态机 (无 lessonInteractionMode/resolveLessonActions/enterHistoryReview/returnCurrentTask/enterHistoryRetry/exitRetry/history_review/history_retry/retryStateByTask)");
 
 /* ═══════════════════════════════════════════════════
- * 七、保留功能（行为 38-40）
+ * 八、保留功能检查（检查 37-40）
  * ═══════════════════════════════════════════════════ */
 
-/* 38. 单词级收藏、阅读收藏及收藏页保持存在 */
+/* 37. 当前任务答错后再次作答仍可用 */
+const scene37 = resetAndRender();
+clickPrimary(scene37.container); // t1 → t2
+// 在 t2 选择错误选项
+const wrongClicked = clickOption(scene37.container, "Help me");
+const feedbackAfterWrong = scene37.state ? scene37.state.microTaskState.feedback : "";
+// 再选择正确选项
+const correctClicked = clickOption(scene37.container, "Could you help me");
+const primaryAfterCorrect = getPrimaryBtn(scene37.container);
+check(37, wrongClicked && feedbackAfterWrong && correctClicked &&
+  !!primaryAfterCorrect && primaryAfterCorrect.disabled !== true,
+  `当前任务答错后再次作答仍可用 (错选=${wrongClicked}, 反馈="${feedbackAfterWrong}", 正选=${correctClicked}, 主按钮启用=${primaryAfterCorrect && primaryAfterCorrect.disabled !== true})`);
+
+/* 38. 单词级收藏仍存在 */
 const hasWordFav = indexSource.includes("data-add-to-vocab");
+check(38, hasWordFav, "单词级收藏仍存在 (data-add-to-vocab)");
+
+/* 39. 阅读收藏仍存在 */
 const hasFavPage = indexSource.includes('data-page="favorites"');
 const hasFavStore = appSource.includes("STORE.KEYS.FAVORITES");
-check(38, hasWordFav && hasFavPage && hasFavStore, "单词级收藏、阅读收藏及收藏页保持存在");
+check(39, hasFavPage && hasFavStore,
+  `阅读收藏仍存在 (favorites 页=${hasFavPage}, STORE.KEYS.FAVORITES=${hasFavStore})`);
 
-/* 39. 四 Tab 保持：首页 / 练习 / 阅读 / 我的 */
-const hasFourTabs = indexSource.includes('data-page="home"') && indexSource.includes('data-page="practice"') && indexSource.includes('data-page="reader"') && indexSource.includes('data-page="profile"');
-check(39, hasFourTabs, "四 Tab 保持：首页 / 练习 / 阅读 / 我的");
-
-/* 40. mock capability boundary 保持明确 */
-const hasMockBoundary = shellSource.includes("mock") || /speechMock|SpeechMock|requiresSpeechMock/.test(shellSource);
-const noRealAsr = !/getUserMedia|MediaRecorder|AudioContext/.test(shellSource);
-const noRealNetwork = !/fetch\(|XMLHttpRequest|WebSocket/.test(shellSource);
-check(40, hasMockBoundary && noRealAsr && noRealNetwork, "mock capability boundary 保持明确 (无真实 ASR / 网络 / 麦克风)");
+/* 40. 四 Tab 保持：首页 / 练习 / 阅读 / 我的 */
+const hasFourTabs = indexSource.includes('data-page="home"') &&
+  indexSource.includes('data-page="practice"') &&
+  indexSource.includes('data-page="reader"') &&
+  indexSource.includes('data-page="profile"');
+check(40, hasFourTabs, "四 Tab 保持：首页 / 练习 / 阅读 / 我的");
 
 /* ═══════════════════════════════════════════════════
  * 输出
