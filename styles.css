@@ -5910,8 +5910,141 @@ svg {
   background: rgba(155, 155, 255, 0.15);
 }
 
+/* ── 上一步按钮（取代原收藏按钮，复用 ls-act-btn 视觉） ── */
+.ls-prev > svg {
+  color: var(--clay);
+  background: rgba(var(--border-rgb), 0.38);
+}
+
 .ls-act-btn:active > svg {
   transform: scale(0.95);
+}
+
+/* ── 返回当前步骤 / 重新练习本步骤（历史回顾态出现的辅助按钮） ── */
+.ls-return-current,
+.ls-retry-step {
+  width: 100%;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(var(--border-rgb), 0.32);
+  color: var(--clay);
+  font-size: 15px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.ls-return-current > svg,
+.ls-retry-step > svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ls-return-current:active,
+.ls-retry-step:active {
+  transform: scale(0.985);
+}
+
+/* 课程页辅助按钮：减少动态效果时移除缩放位移，保留颜色和禁用态 */
+@media (prefers-reduced-motion: reduce) {
+  .ls-prev:active > svg,
+  .ls-return-current:active,
+  .ls-retry-step:active {
+    transform: none;
+  }
+}
+
+/* ── 录音/重练中断确认面板 ── */
+.ls-confirm-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 20, 30, 0.42);
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.ls-confirm-panel[hidden] {
+  display: none;
+}
+
+.ls-confirm-content {
+  width: 100%;
+  max-width: 340px;
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 22px 20px 18px;
+  box-shadow: 0 18px 40px rgba(20, 20, 40, 0.22);
+}
+
+.ls-confirm-content h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #1f2433;
+}
+
+.ls-confirm-content p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #5a6175;
+}
+
+.ls-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.ls-confirm-actions button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 999px;
+  border: none;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ls-confirm-actions button[data-ls-confirm="cancel"] {
+  background: rgba(var(--border-rgb), 0.4);
+  color: var(--clay);
+}
+
+.ls-confirm-actions button[data-ls-confirm="ok"] {
+  background: linear-gradient(135deg, #4e86ff 0%, #3574ff 100%);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .ls-confirm-content {
+  background: #2a2f3e;
+}
+
+[data-theme="dark"] .ls-confirm-content h3 {
+  color: #f3f5fa;
+}
+
+[data-theme="dark"] .ls-confirm-content p {
+  color: #b7bdcc;
+}
+
+[data-theme="dark"] .ls-return-current,
+[data-theme="dark"] .ls-retry-step {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d4d9e6;
 }
 
 .ls-mic {

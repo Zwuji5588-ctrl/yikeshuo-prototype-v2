@@ -1,4 +1,4 @@
-﻿/* ── localStorage 数据迁移 ── */
+/* ── localStorage 数据迁移 ── */
 try { STORE.migrate(); } catch(e) {}
 
 /* ── 加载持久化的薄弱点数据 ── */
@@ -13105,9 +13105,279 @@ function showToast(msg, duration) {
   let needsHelp    = false;  /* 用户在当前阶段是否用了重听/听原音 */
   let energy       = 1;      /* 能量值，完成阶段后增加 */
 
+  /* ── 课程交互状态合同 v1 ── */
+  let lessonInteractionMode = "first_learning"; /* first_learning | current_task_completed | history_review | history_retry | history_retry_completed */
+  let highestCompletedIndex = 0;  /* 课程最高完成任务索引，不因回顾或重练下降 */
+  let resumeTaskIndex = -1;       /* 返回当前步骤所需快照 */
+  let resumeSnapshot = null;      /* 当前任务快照 */
+  let lessonSessionId = "lesson-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+  let evaluationStatus = "none";  /* none | pending | completed | evaluation_failed */
+  let evaluationRequestId = null;
+  let attemptId = null;
+  let attemptSubmitted = false;
+  let taskCompleted = false;
+  let retryOrdinalInCycle = 0;
+  let retryCountTotal = 0;
+  let retryCycleId = null;
+  let audioPosition = 0;
+  let audioSpeed = 1;
+  let hintUsed = false;
+
   function ct()  { const deck = getLessonDeck(); return deck[themeIndex % deck.length]; }
   function cs()  { return ct().stages[stageIndex]; }
   function total(){ return ct().stages.length; }
+
+  /* ── 状态解析器：根据当前条件返回交互模式 ── */
+  function resolveLessonInteractionMode(opts) {
+    opts = opts || {};
+    if (opts.isRetrying) return "history_retry";
+    if (opts.retryCompleted) return "history_retry_completed";
+    if (opts.isReviewing) return "history_review";
+    if (opts.taskCompleted || evaluated) return "current_task_completed";
+    return "first_learning";
+  }
+
+  /* ── 状态驱动辅助操作配置 ── */
+  function resolveLessonActions(state) {
+    state = state || {};
+    /* 对外部状态变量使用 typeof 保护，便于被 verifier 提取后在纯沙箱中执行 */
+    const mode = state.lessonInteractionMode || (typeof lessonInteractionMode !== "undefined" ? lessonInteractionMode : "first_learning");
+    const taskIndex = state.taskIndex !== undefined ? state.taskIndex : (typeof stageIndex !== "undefined" ? stageIndex : 0);
+    const hasPrevious = state.hasPrevious !== undefined ? state.hasPrevious : taskIndex > 0;
+    const isPending = (typeof evaluationStatus !== "undefined" ? evaluationStatus : "none") === "pending";
+    const isEvaluated = state.isEvaluated !== undefined ? state.isEvaluated : (typeof evaluated !== "undefined" ? evaluated : false);
+
+    const configs = {
+      first_learning: {
+        leftAction: { icon: "left-arrow", label: "上一步", handler: "enterHistoryReview", disabled: !hasPrevious || isPending, confirmationPolicy: "none" },
+        slowAction: { label: "慢速", handler: "slowPlayback", disabled: false },
+        hintAction: { label: "提示", handler: "showHint", disabled: false },
+        primaryButton: { label: "继续", disabled: !isEvaluated, action: "advance" },
+        showRetryStep: false,
+        showReturnCurrent: false,
+        accessibilityLabel: "上一步"
+      },
+      current_task_completed: {
+        leftAction: { icon: "left-arrow", label: "上一步", handler: "enterHistoryReview", disabled: !hasPrevious || isPending, confirmationPolicy: "none" },
+        slowAction: { label: "慢速", handler: "slowPlayback", disabled: false },
+        hintAction: { label: "解析", handler: "showAnalysis", disabled: false },
+        primaryButton: { label: "继续", disabled: false, action: "advance" },
+        showRetryStep: false,
+        showReturnCurrent: false,
+        accessibilityLabel: "上一步"
+      },
+      history_review: {
+        leftAction: { icon: "left-arrow", label: "上一步", handler: "viewEarlierTask", disabled: !hasPrevious || isPending, confirmationPolicy: "none" },
+        slowAction: { label: "慢速", handler: "slowPlayback", disabled: false },
+        hintAction: { label: "解析", handler: "showAnalysis", disabled: false },
+        primaryButton: { label: "返回当前步骤", disabled: false, action: "returnCurrent" },
+        showRetryStep: true,
+        showReturnCurrent: true,
+        accessibilityLabel: "上一步",
+        isReadOnly: true
+      },
+      history_retry: {
+        leftAction: { icon: "undo-arrow", label: "退出重练", handler: "exitRetry", disabled: isPending, confirmationPolicy: "confirmIfDirty" },
+        slowAction: { label: "慢速", handler: "slowPlayback", disabled: false },
+        hintAction: { label: "提示", handler: "showHint", disabled: false },
+        primaryButton: { label: "继续", disabled: false, action: "submitRetry" },
+        showRetryStep: false,
+        showReturnCurrent: false,
+        accessibilityLabel: "退出重练"
+      },
+      history_retry_completed: {
+        leftAction: { icon: "left-arrow", label: "上一步", handler: "viewEarlierTask", disabled: !hasPrevious || isPending, confirmationPolicy: "none" },
+        slowAction: { label: "慢速", handler: "slowPlayback", disabled: false },
+        hintAction: { label: "解析", handler: "showAnalysis", disabled: false },
+        primaryButton: { label: "返回当前步骤", disabled: false, action: "returnCurrent" },
+        showRetryStep: false,
+        showReturnCurrent: true,
+        accessibilityLabel: "上一步"
+      }
+    };
+    return configs[mode] || configs.first_learning;
+  }
+
+  /* ── 当前任务快照保存 ── */
+  function saveTaskSnapshot() {
+    resumeSnapshot = {
+      resumeTaskId: "task-" + themeIndex + "-" + stageIndex,
+      resumeTaskIndex: stageIndex,
+      taskContentState: wordEl ? wordEl.textContent : "",
+      selectedAnswer: null,
+      inputDraft: null,
+      audioPosition: audioPosition,
+      audioSpeed: audioSpeed,
+      hintState: needsHelp,
+      primaryButtonEnabled: evaluated,
+      scrollPosition: 0,
+      recordingResult: null,
+      evaluationResult: evaluated ? { score: true } : null
+    };
+    resumeTaskIndex = stageIndex;
+  }
+
+  /* ── 当前任务快照恢复 ── */
+  function restoreTaskSnapshot() {
+    if (!resumeSnapshot) return;
+    stageIndex = resumeSnapshot.resumeTaskIndex;
+    audioPosition = resumeSnapshot.audioPosition || 0;
+    audioSpeed = resumeSnapshot.audioSpeed || 1;
+    needsHelp = resumeSnapshot.hintState || false;
+    evaluated = resumeSnapshot.primaryButtonEnabled || false;
+    resumeSnapshot = null;
+    resumeTaskIndex = -1;
+  }
+
+  /* ── 重练权重计算 ── */
+  function calculateRetryWeight(ordinal) {
+    /* evidenceWeight = max(0.125, 0.5 ^ retryOrdinalInCycle) */
+    return Math.max(0.125, Math.pow(0.5, ordinal));
+  }
+
+  /* ── 重练周期管理 ── */
+  function startNewRetryCycleIfNeeded() {
+    const now = Date.now();
+    const lastRetryKey = "lastRetryTime_" + themeIndex + "_" + stageIndex;
+    let lastRetryTime = 0;
+    try { lastRetryTime = parseInt(STORE.get(lastRetryKey) || "0", 10); } catch {}
+    if (!retryCycleId || (now - lastRetryTime) > 86400000) {
+      retryCycleId = "cycle-" + now + "-" + Math.floor(Math.random() * 100000);
+      retryOrdinalInCycle = 0;
+    }
+    try { STORE.set(lastRetryKey, String(now)); } catch {}
+  }
+
+  /* ── 录音中断确认 ── */
+  function showRecordingInterruptionConfirm(onConfirm) {
+    const panel = document.getElementById("lessonConfirmPanel");
+    if (!panel) { onConfirm(); return; }
+    const title = document.getElementById("lessonConfirmTitle");
+    const body = document.getElementById("lessonConfirmBody");
+    const cancelBtn = panel.querySelector('[data-ls-confirm="cancel"]');
+    const okBtn = panel.querySelector('[data-ls-confirm="ok"]');
+    if (title) title.textContent = "正在录音";
+    if (body) body.textContent = "返回上一步将结束并丢弃本次未完成的录音。";
+    if (cancelBtn) cancelBtn.textContent = "继续录音";
+    if (okBtn) okBtn.textContent = "结束并返回";
+    panel.hidden = false;
+    const cleanup = () => {
+      panel.hidden = true;
+      cancelBtn?.removeEventListener("click", onCancel);
+      okBtn?.removeEventListener("click", onOk);
+    };
+    const onCancel = () => { cleanup(); };
+    const onOk = () => { cleanup(); discardRecording(); onConfirm(); };
+    cancelBtn?.addEventListener("click", onCancel);
+    okBtn?.addEventListener("click", onOk);
+  }
+
+  /* ── 丢弃录音 ── */
+  function discardRecording() {
+    /* 停止录音，删除未完成临时音频，不写 evidence，不评分 */
+    if (timer) { clearTimeout(timer); timer = null; }
+    recording = false;
+    attemptSubmitted = false;
+    taskCompleted = false;
+    evaluationStatus = "none";
+    micBtn?.classList.remove("recording");
+  }
+
+  /* ── 重练退出确认 ── */
+  function showRetryExitConfirm(onConfirm) {
+    const panel = document.getElementById("lessonConfirmPanel");
+    if (!panel) { onConfirm(); return; }
+    const title = document.getElementById("lessonConfirmTitle");
+    const body = document.getElementById("lessonConfirmBody");
+    const cancelBtn = panel.querySelector('[data-ls-confirm="cancel"]');
+    const okBtn = panel.querySelector('[data-ls-confirm="ok"]');
+    if (title) title.textContent = "放弃本次重练？";
+    if (body) body.textContent = "当前尚未提交的内容不会保存。";
+    if (cancelBtn) cancelBtn.textContent = "继续重练";
+    if (okBtn) okBtn.textContent = "放弃并返回";
+    panel.hidden = false;
+    const cleanup = () => {
+      panel.hidden = true;
+      cancelBtn?.removeEventListener("click", onCancel);
+      okBtn?.removeEventListener("click", onOk);
+    };
+    const onCancel = () => { cleanup(); };
+    const onOk = () => { cleanup(); onConfirm(); };
+    cancelBtn?.addEventListener("click", onCancel);
+    okBtn?.addEventListener("click", onOk);
+  }
+
+  /* ── 提交重练证据 ── */
+  function submitRetryEvidence(score, isCorrect) {
+    startNewRetryCycleIfNeeded();
+    retryOrdinalInCycle++;
+    retryCountTotal++;
+    const evidenceWeight = calculateRetryWeight(retryOrdinalInCycle);
+    const retryEvidence = {
+      type: "lesson_retry_submitted",
+      attemptKind: "retry",
+      retryCycleId: retryCycleId,
+      retryOrdinalInCycle: retryOrdinalInCycle,
+      retryCountTotal: retryCountTotal,
+      originAttemptId: attemptId,
+      evidenceWeight: evidenceWeight,
+      affectsCourseProgress: false,
+      affectsCourseReward: false,
+      score: score,
+      isCorrect: isCorrect,
+      taskId: "task-" + themeIndex + "-" + stageIndex,
+      lessonSessionId: lessonSessionId,
+      timestamp: Date.now()
+    };
+    /* 写入重练证据（低权重，不影响课程进度和奖励） */
+    try {
+      const evidence = STORE.getJSON(STORE.KEYS.LESSON_RETRY_EVIDENCE || "lesson_retry_evidence", []);
+      evidence.push(retryEvidence);
+      STORE.setJSON(STORE.KEYS.LESSON_RETRY_EVIDENCE || "lesson_retry_evidence", evidence);
+    } catch {}
+    evaluationStatus = "completed";
+    lessonInteractionMode = "history_retry_completed";
+  }
+
+  /* ── 异步评分身份绑定 ── */
+  function createEvaluationRequest(taskId) {
+    evaluationRequestId = "eval-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+    attemptId = "attempt-" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+    evaluationStatus = "pending";
+    return {
+      evaluationRequestId: evaluationRequestId,
+      attemptId: attemptId,
+      taskId: taskId,
+      lessonSessionId: lessonSessionId,
+      attemptKind: lessonInteractionMode === "history_retry" ? "retry" : "first",
+      submittedAt: new Date().toISOString(),
+      evaluationStatus: "pending"
+    };
+  }
+
+  /* ── 评分结果写回（幂等） ── */
+  function writeEvaluationResult(requestId, result) {
+    if (requestId !== evaluationRequestId) return false;
+    if (evaluationStatus === "completed" || evaluationStatus === "evaluation_failed") return true; /* 幂等 */
+    if (result.failed) {
+      evaluationStatus = "evaluation_failed";
+      /* 评分失败不算答错，不写错误学习证据 */
+      return true;
+    }
+    evaluationStatus = "completed";
+    attemptSubmitted = true;
+    return true;
+  }
+
+  /* ── 评分超时处理 ── */
+  const EVALUATION_TIMEOUT_MS = 20000;
+  function handleEvaluationTimeout() {
+    /* 20 秒后显示"评分处理中，可稍后查看"，不判错 */
+    if (evaluationStatus === "pending") {
+      showToast("评分处理中，可稍后查看", 2200);
+      /* 允许用户离开，不自动推进课程 */
+    }
+  }
 
   const roleLabels = { clerk: "店员", other: "对方", user: "轮到你" };
 
@@ -13139,20 +13409,8 @@ function showToast(msg, duration) {
     return Boolean(s.listenOnly || (s.type === "dialogue" && s.role && s.role !== "user"));
   }
 
-  /* 检查收藏状态 */
-  function checkFavoriteStatus() {
-    const s = cs();
-    const term = s.text || "lesson_" + stageIndex;
-    try {
-      const favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
-      const exists = favorites.some(f => f.term === term);
-      const replayBtn = document.querySelector(".ls-replay");
-      if (replayBtn) {
-        replayBtn.classList.toggle("active", exists);
-        replayBtn.setAttribute("aria-pressed", exists ? "true" : "false");
-      }
-    } catch {}
-  }
+  /* 课程页通用收藏入口已移除：checkFavoriteStatus 函数已删除，
+     单词级收藏（data-add-to-vocab）仍保留，收藏页和 STORE.KEYS.FAVORITES 不变。 */
 
   function loadStage() {
     const s = cs();
@@ -13177,8 +13435,6 @@ function showToast(msg, duration) {
     if (isListenStage(s)) {
       setTimeout(() => speakLessonText(1), 420);
     }
-    /* 检查收藏状态 */
-    checkFavoriteStatus();
     /* 重置慢速和提示按钮状态 */
     document.querySelector(".ls-listen")?.classList.remove("active");
     document.querySelector(".ls-follow")?.classList.remove("active");
@@ -13265,6 +13521,9 @@ function showToast(msg, duration) {
     }
     /* 跟读反馈已在录音完成时显示，此处不再重复显示 */
     navigator.vibrate?.([10, 80, 10]);
+
+    /* 课程进度不倒退：记录最高已完成任务索引，回顾或重练不会使其下降 */
+    highestCompletedIndex = Math.max(highestCompletedIndex, stageIndex);
 
     /* 更新能量值 - 完成阶段后增加 */
     energy++;
@@ -13382,18 +13641,16 @@ function showToast(msg, duration) {
     showToast(hint, 2200);
   };
 
-  const toggleLessonFavorite = (btn) => {
-    const active = btn.classList.toggle("active");
-    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  /* 历史回顾态显示"解析"：与首次学习的"提示"区分，查看解析不消耗首次提示次数 */
+  const showLessonAnalysis = () => {
     const s = cs();
-    const term = s.text || "lesson_" + stageIndex;
-    const subText = s.sub || "";
-    if (active) {
-      addFavorite(term, "lesson", subText);
-    } else {
-      removeFavorite(term);
-    }
+    const analysis = s.hint || s.trans || s.text || "";
+    showToast(analysis, 2400);
   };
+
+  /* 课程页通用收藏 handler（toggleLessonFavorite）已移除，
+     原因：语义不明确且与单词级收藏混淆。单词收藏 data-add-to-vocab、收藏页、
+     STORE.KEYS.FAVORITES 均保持不变。 */
 
   const cardSound = document.querySelector(".ls-card-sound");
   cardSound?.setAttribute("role", "button");
@@ -13415,12 +13672,115 @@ function showToast(msg, duration) {
 
   document.querySelector(".ls-follow")?.addEventListener("click", (e) => {
     e.currentTarget.classList.add("active");
-    showLessonHint();
+    /* 根据当前交互模式决定是"提示"还是"解析" */
+    if (lessonInteractionMode === "history_review" || lessonInteractionMode === "current_task_completed" || lessonInteractionMode === "history_retry_completed") {
+      showLessonAnalysis();
+    } else {
+      showLessonHint();
+    }
   });
 
-  document.querySelector(".ls-replay")?.addEventListener("click", (e) => {
-    toggleLessonFavorite(e.currentTarget);
+  /* ── 上一步：进入历史回顾 ── */
+  /* 行为由 lessonInteractionMode 状态决定，不依赖按钮文字 */
+  function enterHistoryReview() {
+    const actions = resolveLessonActions({ lessonInteractionMode, taskIndex: stageIndex, hasPrevious: stageIndex > 0 });
+    if (actions.leftAction.disabled) return; /* 第一任务或评分中禁用 */
+
+    /* 录音中需要先确认 */
+    const proceed = () => {
+      /* 暂停音频并保存位置 */
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+      /* 保存当前任务快照（仅首次进入回顾时保存） */
+      if (lessonInteractionMode !== "history_review" && lessonInteractionMode !== "history_retry_completed") {
+        saveTaskSnapshot();
+      }
+      lessonInteractionMode = "history_review";
+      stageIndex = Math.max(0, stageIndex - 1);
+      loadStage();
+      /* 显示返回当前步骤与重新练习本步骤入口 */
+      document.querySelector(".ls-return-current")?.removeAttribute("hidden");
+      document.querySelector(".ls-retry-step")?.removeAttribute("hidden");
+    };
+
+    if (recording) {
+      showRecordingInterruptionConfirm(proceed);
+    } else if (lessonInteractionMode === "history_retry") {
+      showRetryExitConfirm(proceed);
+    } else {
+      proceed();
+    }
+  }
+
+  /* ── 返回当前步骤：恢复快照 ── */
+  function returnCurrentTask() {
+    restoreTaskSnapshot();
+    lessonInteractionMode = evaluated ? "current_task_completed" : "first_learning";
+    loadStage();
+    document.querySelector(".ls-return-current")?.setAttribute("hidden", "");
+    document.querySelector(".ls-retry-step")?.setAttribute("hidden", "");
+  }
+
+  /* ── 重新练习本步骤：进入重练 ── */
+  function enterHistoryRetry() {
+    /* 保存当前回顾位置快照，便于重练完成后返回 */
+    saveTaskSnapshot();
+    lessonInteractionMode = "history_retry";
+    /* 重置任务级临时状态，允许重新作答 */
+    evaluated = false;
+    needsHelp = false;
+    if (timer) { clearTimeout(timer); timer = null; }
+    recording = false;
+    micBtn?.classList.remove("recording");
+    card?.classList.remove("passed");
+    loadStage();
+    document.querySelector(".ls-retry-step")?.setAttribute("hidden", "");
+  }
+
+  /* ── 提交重练：写入低权重证据 ── */
+  function submitRetryAttempt() {
+    if (evaluationStatus === "pending") return; /* 评分中禁止重复提交 */
+    const req = createEvaluationRequest("task-" + themeIndex + "-" + stageIndex);
+    /* mock 评分（保持 mock capability boundary） */
+    const randomFactor = Math.floor((Math.random() - 0.3) * 25);
+    const score = Math.min(95, Math.max(45, coachBaseScore - 15 + randomFactor));
+    const isCorrect = score >= 60;
+    writeEvaluationResult(req.evaluationRequestId, { failed: false, score });
+    submitRetryEvidence(score, isCorrect);
+    showToast(randomFeedback(cs().type, score), 2200);
+    /* 重练完成后显示返回当前步骤 */
+    document.querySelector(".ls-return-current")?.removeAttribute("hidden");
+  }
+
+  /* ── 退出重练：根据临时状态决定直接退出或确认 ── */
+  function exitRetry() {
+    const proceed = () => {
+      lessonInteractionMode = "history_review";
+      loadStage();
+    };
+    if (recording) {
+      showRecordingInterruptionConfirm(proceed);
+    } else if (attemptSubmitted) {
+      /* 已提交不可撤销，直接回到回顾 */
+      proceed();
+    } else {
+      showRetryExitConfirm(proceed);
+    }
+  }
+
+  /* 上一步按钮（取代原 ls-replay 收藏按钮） */
+  document.querySelector(".ls-prev")?.addEventListener("click", () => {
+    if (lessonInteractionMode === "history_retry") {
+      exitRetry();
+    } else {
+      enterHistoryReview();
+    }
   });
+
+  /* 返回当前步骤按钮 */
+  document.querySelector(".ls-return-current")?.addEventListener("click", returnCurrentTask);
+
+  /* 重新练习本步骤按钮 */
+  document.querySelector(".ls-retry-step")?.addEventListener("click", enterHistoryRetry);
 
 pageHooks.lesson = {
     ...pageHooks.lesson,

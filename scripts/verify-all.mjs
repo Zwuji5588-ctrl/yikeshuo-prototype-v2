@@ -1,4 +1,4 @@
-﻿/* 鈹€鈹€ Verify All Runner v1 鈹€鈹€
+/* 鈹€鈹€ Verify All Runner v1 鈹€鈹€
  * 缁熶竴楠岃瘉鍏ュ彛锛氭寜鍥哄畾椤哄簭涓茶杩愯椤圭洰鍏ㄩ儴楠岃瘉鑴氭湰銆? * - 浣跨敤 Node.js 鏍囧噯搴擄紝鏃犵涓夋柟渚濊禆
  * - 浣跨敤 child_process.spawnSync + process.execPath
  * - 涓€斿け璐ヤ篃缁х画杩愯鍓╀綑鑴氭湰锛屾渶鍚庣粺涓€姹囨€? * - 涓嶉€掑綊璋冪敤鑷繁锛屼笉淇敼鏂囦欢锛屼笉 commit锛屼笉 push
@@ -67,6 +67,7 @@ const SCRIPTS = [
   "scripts/verify-real-runtime-data-display-binding.mjs",
   "scripts/verify-ability-growth-score-runtime.mjs",
   "scripts/verify-stage-progression-reinforcement-flow.mjs",
+  "scripts/verify-lesson-review-navigation-v1.mjs",
 ];
 
 const passed = [];

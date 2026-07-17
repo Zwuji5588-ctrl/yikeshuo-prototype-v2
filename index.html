@@ -1024,17 +1024,17 @@
 
               <div class="ls-bottom">
                 <section class="ls-actions" aria-label="练习操作">
-                  <button class="ls-act-btn ls-listen" type="button" aria-label="慢速播放">
+                  <button class="ls-act-btn ls-prev" type="button" aria-label="上一步" data-ls-action="prev">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
+                    <span>上一步</span>
+                  </button>
+                  <button class="ls-act-btn ls-listen" type="button" aria-label="慢速播放" data-ls-action="slow">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z"/><path d="M12 8v4l3 2"/><path d="M7 4 5 2M17 4l2-2"/></svg>
                     <span>慢速</span>
                   </button>
-                  <button class="ls-act-btn ls-follow" type="button" aria-label="发音提示">
+                  <button class="ls-act-btn ls-follow" type="button" aria-label="提示" data-ls-action="hint">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z"/><path d="M9 22h6"/><path d="M10 18h4"/><path d="M9.5 10.5h5"/><path d="M12 8v5"/></svg>
                     <span>提示</span>
-                  </button>
-                  <button class="ls-act-btn ls-replay" type="button" aria-label="收藏当前内容">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>
-                    <span>收藏</span>
                   </button>
                 </section>
 
@@ -1044,6 +1044,27 @@
                 </button>
 
                 <p class="ls-mic-hint">松开结束录音</p>
+
+                <button class="ls-return-current" type="button" aria-label="返回当前步骤" data-ls-action="return-current" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 5 5v6"/></svg>
+                  <span>返回当前步骤</span>
+                </button>
+
+                <button class="ls-retry-step" type="button" aria-label="重新练习本步骤" data-ls-action="retry-step" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 4v5h5"/></svg>
+                  <span>重新练习本步骤</span>
+                </button>
+              </div>
+
+              <div class="ls-confirm-panel" id="lessonConfirmPanel" hidden>
+                <div class="ls-confirm-content">
+                  <h3 id="lessonConfirmTitle"></h3>
+                  <p id="lessonConfirmBody"></p>
+                  <div class="ls-confirm-actions">
+                    <button type="button" data-ls-confirm="cancel"></button>
+                    <button type="button" data-ls-confirm="ok"></button>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
