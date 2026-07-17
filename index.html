@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
@@ -956,117 +956,8 @@
           </section>
 
           <section class="page page-lesson-detail" data-page="lesson" aria-label="课程页">
-            <div class="lesson-shell" aria-label="跟读练习">
-              <!-- ───────────────── TOP BAR ───────────────── -->
-              <header class="ls-topbar">
-                <button class="ls-close" type="button" data-target="home" data-confirm-exit aria-label="退出课程">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7 5.7 18.3M5.7 5.7l12.6 12.6"/></svg>
-                </button>
-
-                <div class="ls-progress" aria-label="课程进度 34%">
-                  <div class="ls-progress-track"></div>
-                  <div class="ls-progress-fill" id="lessonProgressFill"></div>
-                </div>
-
-                <div class="ls-energy" aria-label="剩余爱心 3">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"/></svg>
-                  <span id="lessonEnergy">3</span>
-                </div>
-              </header>
-
-              <section class="lesson-copy" aria-labelledby="lessonTitle">
-                <h1 id="lessonTitle">在咖啡店点单</h1>
-                <p>认识单词 · 1/17</p>
-              </section>
-
-              <section class="lesson-visual" aria-label="跟读区域">
-                <div class="ls-card">
-                  <div class="ls-card-sound" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M11 5 6.5 8.5H3v7h3.5L11 19V5Z"/><path d="M15.3 8.8a4.6 4.6 0 0 1 0 6.4"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg>
-                  </div>
-                  <div>
-                    <div class="ls-card-sentence">coffee</div>
-                    <div class="ls-card-divider"></div>
-                    <div class="ls-card-trans">咖啡</div>
-                  </div>
-                </div>
-
-                <div class="ls-bird" aria-hidden="true">
-                  <span>🙂</span>
-                  <div class="lesson-sun"></div>
-                  <div class="lesson-cloud lesson-cloud-a"></div>
-                  <div class="lesson-cloud lesson-cloud-b"></div>
-                  <div class="lesson-spark lesson-spark-a"></div>
-                  <div class="lesson-spark lesson-spark-b"></div>
-                  <div class="lesson-kid">
-                    <div class="kid-hair kid-hair-a"></div>
-                    <div class="kid-hair kid-hair-b"></div>
-                    <div class="kid-head">
-                      <i class="kid-ear kid-ear-left"></i>
-                      <i class="kid-ear kid-ear-right"></i>
-                      <i class="kid-eye kid-eye-left"></i>
-                      <i class="kid-eye kid-eye-right"></i>
-                      <i class="kid-mouth"></i>
-                    </div>
-                    <div class="kid-arm kid-arm-left"></div>
-                    <div class="kid-arm kid-arm-right"></div>
-                    <div class="kid-body"></div>
-                    <div class="kid-leg kid-leg-left"></div>
-                    <div class="kid-leg kid-leg-right"></div>
-                    <div class="kid-shoe kid-shoe-left"></div>
-                    <div class="kid-shoe kid-shoe-right"></div>
-                  </div>
-                  <div class="lesson-ground"></div>
-                  <div class="lesson-shrub lesson-shrub-left"></div>
-                  <div class="lesson-shrub lesson-shrub-right"></div>
-                </div>
-              </section>
-
-              <div class="ls-bottom">
-                <section class="ls-actions" aria-label="练习操作">
-                  <button class="ls-act-btn ls-prev" type="button" aria-label="上一步" data-ls-action="prev">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18 9 12l6-6"/></svg>
-                    <span>上一步</span>
-                  </button>
-                  <button class="ls-act-btn ls-listen" type="button" aria-label="慢速播放" data-ls-action="slow">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z"/><path d="M12 8v4l3 2"/><path d="M7 4 5 2M17 4l2-2"/></svg>
-                    <span>慢速</span>
-                  </button>
-                  <button class="ls-act-btn ls-follow" type="button" aria-label="提示" data-ls-action="hint">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z"/><path d="M9 22h6"/><path d="M10 18h4"/><path d="M9.5 10.5h5"/><path d="M12 8v5"/></svg>
-                    <span>提示</span>
-                  </button>
-                </section>
-
-                <button class="ls-mic" type="button" aria-label="按住说话">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8 22h8"/></svg>
-                  <span>按住说话</span>
-                </button>
-
-                <p class="ls-mic-hint">松开结束录音</p>
-
-                <button class="ls-return-current" type="button" aria-label="返回当前步骤" data-ls-action="return-current" hidden>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 5 5v6"/></svg>
-                  <span>返回当前步骤</span>
-                </button>
-
-                <button class="ls-retry-step" type="button" aria-label="重新练习本步骤" data-ls-action="retry-step" hidden>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 4v5h5"/></svg>
-                  <span>重新练习本步骤</span>
-                </button>
-              </div>
-
-              <div class="ls-confirm-panel" id="lessonConfirmPanel" hidden>
-                <div class="ls-confirm-content">
-                  <h3 id="lessonConfirmTitle"></h3>
-                  <p id="lessonConfirmBody"></p>
-                  <div class="ls-confirm-actions">
-                    <button type="button" data-ls-confirm="cancel"></button>
-                    <button type="button" data-ls-confirm="ok"></button>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <!-- 课程页由 lesson-session-shell.js 动态渲染，无静态模板 -->
+            <div class="lesson-mount" aria-label="课程挂载点"></div>
           </section>
 
           <section class="page page-vocab" data-page="vocab" aria-label="单词训练页">

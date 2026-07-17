@@ -746,7 +746,19 @@
       taskProgress: {},
       speechCompletedTaskIds: [],
       selectedOptionByTask: {},
-      feedback: ""
+      feedback: "",
+      /* 课程学习页上一步、历史回顾与重练证据 v1
+       * interactionMode: first_learning | history_review | history_retry | history_retry_completed
+       * reviewTaskIndex: 回顾/重练时展示的任务下标（不改 currentTaskIndex）
+       * resumeTaskIndex / resumeTaskId / resumeSnapshot: 进入回顾时保存的当前任务快照
+       * retryStateByTask: 每个任务的重练状态（retryCycleId/retryOrdinalInCycle/retryCountTotal/originAttemptId/firstAttemptResult/lastAttemptResult）
+       */
+      interactionMode: "first_learning",
+      reviewTaskIndex: null,
+      resumeTaskIndex: null,
+      resumeTaskId: null,
+      resumeSnapshot: null,
+      retryStateByTask: {}
     };
   }
 
@@ -779,7 +791,13 @@
         startedTaskIds: state.startedTaskIds || [],
         taskProgress: taskProgress,
         speechCompletedTaskIds: state.speechCompletedTaskIds || [],
-        selectedOptionByTask: state.selectedOptionByTask || {}
+        selectedOptionByTask: state.selectedOptionByTask || {},
+        interactionMode: state.interactionMode || "first_learning",
+        reviewTaskIndex: state.reviewTaskIndex,
+        resumeTaskIndex: state.resumeTaskIndex,
+        resumeTaskId: state.resumeTaskId,
+        resumeSnapshot: state.resumeSnapshot,
+        retryStateByTask: state.retryStateByTask || {}
       });
     } catch (e) {}
   }
@@ -847,18 +865,28 @@
   }
 
   function getMicroTaskViewModel(lesson, state) {
-    var task = getCurrentMicroTask(lesson, state);
     var total = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks.length : 0;
+    var interactionMode = state.interactionMode || "first_learning";
+    var inReviewMode = interactionMode === "history_review" || interactionMode === "history_retry" || interactionMode === "history_retry_completed";
+    var effectiveIndex = state.currentTaskIndex;
+    if (inReviewMode && Number.isInteger(state.reviewTaskIndex)) {
+      effectiveIndex = state.reviewTaskIndex;
+    }
+    var task = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks[effectiveIndex] : null;
     return task ? {
       lessonId: lesson.lessonId,
       lessonTitle: lesson.title,
       task: task,
       currentTaskIndex: state.currentTaskIndex,
+      effectiveTaskIndex: effectiveIndex,
       totalTasks: total,
       progressPercent: total ? Math.round((state.currentTaskIndex / total) * 100) : 0,
       canGoBack: state.currentTaskIndex > 0,
       feedback: state.feedback || "",
-      evidence: getMicroTaskEvidence(lesson, state)
+      evidence: getMicroTaskEvidence(lesson, state),
+      interactionMode: interactionMode,
+      reviewTaskIndex: Number.isInteger(state.reviewTaskIndex) ? state.reviewTaskIndex : null,
+      isReadOnly: interactionMode === "history_review"
     } : null;
   }
 
@@ -957,6 +985,152 @@
     state.currentTaskIndex += 1;
     saveMicroTaskLessonDraft(lesson, state);
     recordCurrentTaskStarted(lesson, state);
+    rerender();
+  }
+
+  /* ── 课程学习页上一步、历史回顾与重练证据 v1
+   * 回顾 / 重练状态转换：所有快照复用 LearningState 正式 draft，
+   * 不引入独立 retry store，不写随机 lessonSessionId。
+   * 重练证据统一通过 recordEvidenceEvent → recordLearningEvidenceEvent 写入。
+   */
+  function enterHistoryReview() {
+    if (!currentShellState || !currentShellState.microTaskState) return;
+    var state = currentShellState.microTaskState;
+    if (state.currentTaskIndex <= 0) return;
+    if (state.interactionMode === "history_review" || state.interactionMode === "history_retry") return;
+    state.resumeTaskIndex = state.currentTaskIndex;
+    var currentTask = getCurrentMicroTask(currentShellState.lesson, state);
+    state.resumeTaskId = currentTask ? currentTask.id : null;
+    state.resumeSnapshot = {
+      taskProgress: JSON.parse(JSON.stringify(state.taskProgress || {})),
+      feedback: state.feedback || "",
+      selectedOptionByTask: JSON.parse(JSON.stringify(state.selectedOptionByTask || {})),
+      speechCompletedTaskIds: (state.speechCompletedTaskIds || []).slice()
+    };
+    state.reviewTaskIndex = state.currentTaskIndex - 1;
+    state.interactionMode = "history_review";
+    state.feedback = "";
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
+    rerender();
+  }
+
+  function returnToCurrentTask() {
+    if (!currentShellState || !currentShellState.microTaskState) return;
+    var state = currentShellState.microTaskState;
+    if (state.resumeSnapshot) {
+      state.taskProgress = JSON.parse(JSON.stringify(state.resumeSnapshot.taskProgress || {}));
+      state.feedback = state.resumeSnapshot.feedback || "";
+      state.selectedOptionByTask = JSON.parse(JSON.stringify(state.resumeSnapshot.selectedOptionByTask || {}));
+      state.speechCompletedTaskIds = (state.resumeSnapshot.speechCompletedTaskIds || []).slice();
+    }
+    state.resumeTaskIndex = null;
+    state.resumeTaskId = null;
+    state.resumeSnapshot = null;
+    state.reviewTaskIndex = null;
+    state.interactionMode = "first_learning";
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
+    rerender();
+  }
+
+  function enterHistoryRetry() {
+    if (!currentShellState || !currentShellState.microTaskState) return;
+    var state = currentShellState.microTaskState;
+    if (!Number.isInteger(state.reviewTaskIndex)) return;
+    var task = currentShellState.lesson.microTasks[state.reviewTaskIndex];
+    if (!task) return;
+    if (!state.retryStateByTask) state.retryStateByTask = {};
+    if (!state.retryStateByTask[task.id]) {
+      state.retryStateByTask[task.id] = {
+        retryCycleId: "rc-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        retryOrdinalInCycle: 0,
+        retryCountTotal: 0,
+        originAttemptId: "att-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+        firstAttemptResult: null,
+        lastAttemptResult: null
+      };
+    }
+    state.interactionMode = "history_retry";
+    state.feedback = "";
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
+    rerender();
+  }
+
+  function exitHistoryRetry() {
+    if (!currentShellState || !currentShellState.microTaskState) return;
+    var state = currentShellState.microTaskState;
+    state.interactionMode = "history_review";
+    state.feedback = "";
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
+    rerender();
+  }
+
+  function submitRetryAttempt() {
+    if (!currentShellState || !currentShellState.microTaskState) return;
+    var state = currentShellState.microTaskState;
+    if (state.interactionMode !== "history_retry") return;
+    if (!Number.isInteger(state.reviewTaskIndex)) return;
+    var task = currentShellState.lesson.microTasks[state.reviewTaskIndex];
+    if (!task) return;
+    if (!state.retryStateByTask || !state.retryStateByTask[task.id]) return;
+    var rs = state.retryStateByTask[task.id];
+    /* 重复回调不重复写 evidence：一旦本周期已提交则进入 completed 状态 */
+    if (rs.submittedThisCycle) {
+      state.interactionMode = "history_retry_completed";
+      saveMicroTaskLessonDraft(currentShellState.lesson, state);
+      rerender();
+      return;
+    }
+    rs.retryOrdinalInCycle = (rs.retryOrdinalInCycle || 0) + 1;
+    rs.retryCountTotal = (rs.retryCountTotal || 0) + 1;
+    var weight = Math.max(0.125, Math.pow(0.5, rs.retryOrdinalInCycle));
+    var attemptResult = { score: 1, isCorrect: true, submittedAt: new Date().toISOString() };
+    if (!rs.firstAttemptResult) rs.firstAttemptResult = attemptResult;
+    rs.lastAttemptResult = attemptResult;
+    rs.submittedThisCycle = true;
+    recordEvidenceEvent("task_retry_submitted", {
+      taskId: task.id,
+      taskType: task.type,
+      targetText: task.targetText,
+      internalLearningPhase: task.internalLearningPhase,
+      learningObjective: task.learningObjective,
+      attemptKind: "retry",
+      retryCycleId: rs.retryCycleId,
+      retryOrdinalInCycle: rs.retryOrdinalInCycle,
+      retryCountTotal: rs.retryCountTotal,
+      originAttemptId: rs.originAttemptId,
+      evidenceWeight: weight,
+      affectsCourseProgress: false,
+      affectsCourseReward: false,
+      result: attemptResult,
+      metadata: {
+        attemptKind: "retry",
+        retryCycleId: rs.retryCycleId,
+        retryOrdinalInCycle: rs.retryOrdinalInCycle,
+        retryCountTotal: rs.retryCountTotal,
+        originAttemptId: rs.originAttemptId,
+        evidenceWeight: weight,
+        affectsCourseProgress: false,
+        affectsCourseReward: false
+      }
+    });
+    state.interactionMode = "history_retry_completed";
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
+    rerender();
+  }
+
+  function returnFromRetryCompleted() {
+    if (!currentShellState || !currentShellState.microTaskState) return;
+    var state = currentShellState.microTaskState;
+    if (state.interactionMode !== "history_retry_completed") return;
+    if (Number.isInteger(state.reviewTaskIndex)) {
+      var task = currentShellState.lesson.microTasks[state.reviewTaskIndex];
+      if (task && state.retryStateByTask && state.retryStateByTask[task.id]) {
+        state.retryStateByTask[task.id].submittedThisCycle = false;
+      }
+    }
+    state.interactionMode = "history_review";
+    state.feedback = "";
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
     rerender();
   }
 
@@ -1167,27 +1341,80 @@
     root.appendChild(body);
 
     var bottom = el("div", "lesson-session__bottom ls-bottom");
+    var interactionMode = state.interactionMode || "first_learning";
+    var inReviewMode = interactionMode === "history_review";
+    var inRetryMode = interactionMode === "history_retry";
+    var inRetryCompletedMode = interactionMode === "history_retry_completed";
+    var inNormalMode = !inReviewMode && !inRetryMode && !inRetryCompletedMode;
     if (!isCompletionSummary) {
-    var helpers = el("section", "lesson-session__helpers ls-actions");
-    var slow = createLessonHelperButton("ls-listen", "慢速", ["M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z", "M12 8v4l3 2"]);
-    var hint = createLessonHelperButton("ls-follow", "提示", ["M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z", "M9 22h6"]);
-    var favorite = createLessonHelperButton("ls-replay", "收藏", ["M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"]);
-    if (task.hintText) hint.addEventListener("click", function () {
-      state.feedback = task.hintText;
-      rerender();
-      setTimeout(function () { if (currentShellState && currentShellState.microTaskState) { currentShellState.microTaskState.feedback = ""; rerender(); } }, 1800);
-    });
-    helpers.appendChild(slow); helpers.appendChild(hint); helpers.appendChild(favorite); bottom.appendChild(helpers);
+      var helpers = el("section", "lesson-session__helpers ls-actions");
+
+      /* 上一步按钮：普通模式显示"上一步"，重练模式显示"退出重练" */
+      var prevLabel = inRetryMode ? "退出重练" : "上一步";
+      var prevBtn = createLessonHelperButton("ls-prev", prevLabel, ["M15 18l-6-6 6-6"]);
+      prevBtn.type = "button";
+      if (inNormalMode && state.currentTaskIndex <= 0) {
+        prevBtn.disabled = true;
+      }
+      if (inReviewMode) {
+        prevBtn.disabled = true;
+      }
+      prevBtn.addEventListener("click", function () {
+        if (inRetryMode) {
+          exitHistoryRetry();
+        } else if (inNormalMode && state.currentTaskIndex > 0) {
+          enterHistoryReview();
+        }
+      });
+
+      var slow = createLessonHelperButton("ls-listen", "慢速", ["M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z", "M12 8v4l3 2"]);
+      var hintLabel = inReviewMode ? "解析" : "提示";
+      var hint = createLessonHelperButton("ls-follow", hintLabel, ["M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z", "M9 22h6"]);
+      if (task.hintText && inNormalMode) hint.addEventListener("click", function () {
+        state.feedback = task.hintText;
+        rerender();
+        setTimeout(function () { if (currentShellState && currentShellState.microTaskState) { currentShellState.microTaskState.feedback = ""; rerender(); } }, 1800);
+      });
+      helpers.appendChild(prevBtn); helpers.appendChild(slow); helpers.appendChild(hint); bottom.appendChild(helpers);
+
+      /* history_review 提供独立的"重新练习本步骤"入口 */
+      if (inReviewMode) {
+        var retryEntry = el("button", "lesson-session__retry-entry ls-retry-step", "重新练习本步骤");
+        retryEntry.type = "button";
+        retryEntry.setAttribute("aria-label", "重新练习本步骤");
+        retryEntry.addEventListener("click", function () {
+          enterHistoryRetry();
+        });
+        bottom.appendChild(retryEntry);
+      }
     }
     var actions = el("div", "lesson-session__actions");
-    var primary = el("button", "lesson-session__primary-button ls-mic", task.buttonLabel);
+    var primaryLabel = task.buttonLabel;
+    if (inReviewMode) {
+      primaryLabel = "返回当前步骤";
+    } else if (inRetryMode) {
+      primaryLabel = "提交本步重练";
+    } else if (inRetryCompletedMode) {
+      primaryLabel = "返回回顾";
+    }
+    var primary = el("button", "lesson-session__primary-button ls-mic");
     primary.type = "button";
-    if (!task.requiresSpeechMock && !ready) primary.disabled = true;
-    if (task.requiresSpeechMock && task.options.length && !ready) primary.disabled = true;
+    primary.appendChild(el("span", "", primaryLabel));
+    /* 仅普通学习模式遵循 ready/disabled 规则；回顾/重练模式主按钮始终可用 */
+    if (inNormalMode) {
+      if (!task.requiresSpeechMock && !ready) primary.disabled = true;
+      if (task.requiresSpeechMock && task.options.length && !ready) primary.disabled = true;
+    }
     actions.appendChild(primary); bottom.appendChild(actions); root.appendChild(bottom); container.appendChild(root);
 
     closeBtn.addEventListener("click", function () { if (options && typeof options.onExit === "function") options.onExit(); });
-    if (task.requiresSpeechMock) {
+    if (inReviewMode) {
+      primary.addEventListener("click", function () { returnToCurrentTask(); });
+    } else if (inRetryMode) {
+      primary.addEventListener("click", function () { submitRetryAttempt(); });
+    } else if (inRetryCompletedMode) {
+      primary.addEventListener("click", function () { returnFromRetryCompleted(); });
+    } else if (task.requiresSpeechMock) {
       var holdStartedAt = 0;
       primary.addEventListener("pointerdown", function (event) { event.preventDefault(); holdStartedAt = Date.now(); primary.textContent = "正在听你说…"; primary.setPointerCapture && primary.setPointerCapture(event.pointerId); });
       primary.addEventListener("pointerup", function (event) {
