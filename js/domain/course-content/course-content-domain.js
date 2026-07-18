@@ -26,6 +26,7 @@
     var lessons = Array.isArray(model.lessons) ? model.lessons : [];
     var knowledgePoints = Array.isArray(model.knowledgePoints) ? model.knowledgePoints : [];
     var tasks = Array.isArray(model.tasks) ? model.tasks : [];
+    var VALID_HINT_POLICIES = ["none", "single", "progressive"];
 
     function findById(items, id) {
       if (!id) return null;
@@ -152,6 +153,51 @@
         taskType: task.type || task.taskType || null,
         suggestedPracticeType: task.suggestedPracticeType || null
       };
+    }
+
+    function validateHintPolicyOverride(task) {
+      var errors = [];
+      if (!task || !task.hintPolicyOverride) return { ok: true, valid: true, errors: errors };
+      if (VALID_HINT_POLICIES.indexOf(task.hintPolicyOverride) < 0) {
+        errors.push("task " + (task.id || task.taskId || "unknown") + " has invalid hintPolicyOverride");
+      }
+      if (task.hintPolicyOverride === "none" && (task.hintText || task.hints || task.hintLevels)) {
+        errors.push("task " + (task.id || task.taskId || "unknown") + " cannot define hint content when hintPolicyOverride is none");
+      }
+      return { ok: errors.length === 0, valid: errors.length === 0, errors: errors };
+    }
+
+    function validateLessonShortTitle(lesson) {
+      var errors = [];
+      if (!lesson || lesson.shortTitle == null) return { ok: true, valid: true, errors: errors };
+      if (typeof lesson.shortTitle !== "string") {
+        errors.push("lesson " + (lesson.id || lesson.lessonId || "unknown") + " shortTitle must be a string");
+        return { ok: false, valid: false, errors: errors };
+      }
+      var trimmed = lesson.shortTitle.trim();
+      if (!trimmed) errors.push("lesson " + (lesson.id || lesson.lessonId || "unknown") + " shortTitle cannot be blank");
+      if (trimmed.length > 8) errors.push("lesson " + (lesson.id || lesson.lessonId || "unknown") + " shortTitle should be 8 characters or fewer");
+      if (/[:：]/.test(trimmed)) errors.push("lesson " + (lesson.id || lesson.lessonId || "unknown") + " shortTitle cannot contain a colon prefix");
+      if (/第\s*\d+\s*课|咖啡店\s*\d+/i.test(trimmed)) errors.push("lesson " + (lesson.id || lesson.lessonId || "unknown") + " shortTitle cannot contain management sequence text");
+      return { ok: errors.length === 0, valid: errors.length === 0, errors: errors };
+    }
+
+    function validateLessonShortDescription(lesson) {
+      var errors = [];
+      if (!lesson || lesson.shortDescription == null) return { ok: true, valid: true, errors: errors };
+      var lessonId = lesson.id || lesson.lessonId || "unknown";
+      if (typeof lesson.shortDescription !== "string") {
+        errors.push("lesson " + lessonId + " shortDescription must be a string");
+        return { ok: false, valid: false, errors: errors };
+      }
+      var trimmed = lesson.shortDescription.trim();
+      if (!trimmed) errors.push("lesson " + lessonId + " shortDescription cannot be blank");
+      if (/[\r\n]/.test(trimmed)) errors.push("lesson " + lessonId + " shortDescription cannot contain line breaks");
+      if (Array.from(trimmed).length > 8) errors.push("lesson " + lessonId + " shortDescription should be 8 visible characters or fewer");
+      if (/[。。，，,:：；;！!？?]/.test(trimmed)) errors.push("lesson " + lessonId + " shortDescription cannot contain punctuation");
+      if (/第\s*\d+\s*课|咖啡店\s*\d+/i.test(trimmed)) errors.push("lesson " + lessonId + " shortDescription cannot contain management sequence text");
+      if (/建立稳定节奏|提升核心能力|掌握核心能力/.test(trimmed)) errors.push("lesson " + lessonId + " shortDescription must be a concrete learning outcome");
+      return { ok: errors.length === 0, valid: errors.length === 0, errors: errors };
     }
 
     function getAllLessonIds() {
@@ -296,11 +342,17 @@
         lessonIds.add(id);
         if (!stageIds.has(lesson.stageId)) errors.push("lesson " + id + " references missing stage " + lesson.stageId);
         if (lesson.unitId && !unitIds.has(lesson.unitId)) errors.push("lesson " + id + " references missing unit " + lesson.unitId);
+        var shortTitleValidation = validateLessonShortTitle(lesson);
+        if (!shortTitleValidation.ok) errors.push.apply(errors, shortTitleValidation.errors);
+        var shortDescriptionValidation = validateLessonShortDescription(lesson);
+        if (!shortDescriptionValidation.ok) errors.push.apply(errors, shortDescriptionValidation.errors);
       });
       tasks.forEach(function (task) {
         if (taskIds.has(task.id)) errors.push("duplicate task id " + task.id);
         taskIds.add(task.id);
         if (!lessonIds.has(task.lessonId)) errors.push("task " + task.id + " references missing lesson " + task.lessonId);
+        var hintPolicyValidation = validateHintPolicyOverride(task);
+        if (!hintPolicyValidation.ok) errors.push.apply(errors, hintPolicyValidation.errors);
         (task.knowledgePointIds || []).forEach(function (kpId) {
           if (!kpIds.has(kpId) && !knowledgePoints.some(function (kp) { return kp.id === kpId; })) errors.push("task " + task.id + " references missing knowledge point " + kpId);
         });
@@ -360,10 +412,13 @@
       getLesson: getLesson,
       getTask: getTask,
       getTasksByLesson: getTasksByLesson,
+      validateLessonShortTitle: validateLessonShortTitle,
+      validateLessonShortDescription: validateLessonShortDescription,
       getKnowledgePoint: getKnowledgePoint,
       getKnowledgePointsByLesson: getKnowledgePointsByLesson,
       resolveTaskContext: resolveTaskContext,
       resolveEvidenceContext: resolveEvidenceContext,
+      validateHintPolicyOverride: validateHintPolicyOverride,
       getAllLessonIds: getAllLessonIds,
       getGlobalLearningPath: getGlobalLearningPath,
       getLearningPathWindow: getLearningPathWindow,

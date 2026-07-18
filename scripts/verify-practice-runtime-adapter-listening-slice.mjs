@@ -41,10 +41,70 @@ function onlyAddsPathTitle(rel) {
     .slice(1)
     .replace(/,\s*pathTitle:\s*"[^"]+"/g, "")
     .replace(/\s*pathTitle:\s*"[^"]+",?\s*/g, "")
+    .replace(/,\s*shortTitle:\s*"[^"]+"/g, "")
+    .replace(/\s*shortTitle:\s*"[^"]+",?\s*/g, "")
+    .replace(/,\s*shortDescription:\s*"[^"]+"/g, "")
+    .replace(/\s*shortDescription:\s*"[^"]+",?\s*/g, "")
     .trim();
   const removed = changedLines.filter((line) => line.startsWith("-")).map(normalize).filter(Boolean);
   const added = changedLines.filter((line) => line.startsWith("+")).map(normalize).filter(Boolean);
   return changedLines.length > 0 && JSON.stringify(removed) === JSON.stringify(added);
+}
+
+function onlyAddsHintPolicyValidation(rel) {
+  const diff = spawnSync("git", ["diff", "--unified=0", "HEAD", "--", rel], { cwd: root, encoding: "utf8" }).stdout || "";
+  const changedLines = diff.split(/\r?\n/)
+    .filter((line) => /^[+-]/.test(line) && !line.startsWith("+++") && !line.startsWith("---"));
+  const allowedAdditions = [
+    /^var VALID_HINT_POLICIES = \["none", "single", "progressive"\];$/,
+    /^function validateHintPolicyOverride\(task\) \{$/,
+    /^var errors = \[\];$/,
+    /^if \(!task \|\| !task\.hintPolicyOverride\) return \{ ok: true, valid: true, errors: errors \};$/,
+    /^if \(VALID_HINT_POLICIES\.indexOf\(task\.hintPolicyOverride\) < 0\) \{$/,
+    /^errors\.push\("task " \+ \(task\.id \|\| task\.taskId \|\| "unknown"\) \+ " has invalid hintPolicyOverride"\);$/,
+    /^if \(task\.hintPolicyOverride === "none" && \(task\.hintText \|\| task\.hints \|\| task\.hintLevels\)\) \{$/,
+    /^errors\.push\("task " \+ \(task\.id \|\| task\.taskId \|\| "unknown"\) \+ " cannot define hint content when hintPolicyOverride is none"\);$/,
+    /^return \{ ok: errors\.length === 0, valid: errors\.length === 0, errors: errors \};$/,
+    /^\}$/,
+    /^var hintPolicyValidation = validateHintPolicyOverride\(task\);$/,
+    /^if \(!hintPolicyValidation\.ok\) errors\.push\.apply\(errors, hintPolicyValidation\.errors\);$/,
+    /^validateHintPolicyOverride: validateHintPolicyOverride,$/
+    ,
+    /^function validateLessonShortTitle\(lesson\) \{$/,
+    /^if \(!lesson \|\| lesson\.shortTitle == null\) return \{ ok: true, valid: true, errors: errors \};$/,
+    /^if \(typeof lesson\.shortTitle !== "string"\) \{$/,
+    /^errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle must be a string"\);$/,
+    /^var trimmed = lesson\.shortTitle\.trim\(\);$/,
+    /^if \(!trimmed\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle cannot be blank"\);$/,
+    /^if \(trimmed\.length > 8\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle should be 8 characters or fewer"\);$/,
+    /^return \{ ok: false, valid: false, errors: errors \};$/,
+    /^if \(\/\[:：\]\/\.test\(trimmed\)\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle cannot contain a colon prefix"\);$/,
+    /^if \(\/第\\s\*\\d\+\\s\*课\|咖啡店\\s\*\\d\+\/i\.test\(trimmed\)\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle cannot contain management sequence text"\);$/,
+    /^var shortTitleValidation = validateLessonShortTitle\(lesson\);$/,
+    /^if \(!shortTitleValidation\.ok\) errors\.push\.apply\(errors, shortTitleValidation\.errors\);$/,
+    /^validateLessonShortTitle: validateLessonShortTitle,$/,
+    /^function validateLessonShortDescription\(lesson\) \{$/,
+    /^if \(!lesson \|\| lesson\.shortDescription == null\) return \{ ok: true, valid: true, errors: errors \};$/,
+    /^var lessonId = lesson\.id \|\| lesson\.lessonId \|\| "unknown";$/,
+    /^if \(typeof lesson\.shortDescription !== "string"\) \{$/,
+    /^errors\.push\("lesson " \+ lessonId \+ " shortDescription must be a string"\);$/,
+    /^var trimmed = lesson\.shortDescription\.trim\(\);$/,
+    /^if \(!trimmed\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot be blank"\);$/,
+    /^if \(\/\[\\r\\n\]\/\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot contain line breaks"\);$/,
+    /^if \(Array\.from\(trimmed\)\.length > 8\) errors\.push\("lesson " \+ lessonId \+ " shortDescription should be 8 visible characters or fewer"\);$/,
+    /^if \(\/\[。。，，,:：；;！!？\?\]\/\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot contain punctuation"\);$/,
+    /^if \(\/第\\s\*\\d\+\\s\*课\|咖啡店\\s\*\\d\+\/i\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot contain management sequence text"\);$/,
+    /^if \(\/建立稳定节奏\|提升核心能力\|掌握核心能力\/\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription must be a concrete learning outcome"\);$/,
+    /^var shortDescriptionValidation = validateLessonShortDescription\(lesson\);$/,
+    /^if \(!shortDescriptionValidation\.ok\) errors\.push\.apply\(errors, shortDescriptionValidation\.errors\);$/,
+    /^validateLessonShortDescription: validateLessonShortDescription,$/
+  ];
+  return changedLines.length > 0 && changedLines.every((line) => {
+    if (line.startsWith("-")) return false;
+    const text = line.slice(1).trim();
+    if (!text) return true;
+    return allowedAdditions.some((pattern) => pattern.test(text));
+  });
 }
 
 function runCheck(rel) {
@@ -827,7 +887,7 @@ check(124, read("js/domain/practice/practice-resource-registry.js").includes("ge
 check(125, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target fields");
 check(126, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("evaluatePracticeTaskResponse") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract-driven practice type support");
 check(127, !read("scripts/verify-all.mjs").includes("planningOnly"), "planningOnly not modified");
-check(128, (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")) && unchanged("js/domain/course-content/course-content-domain.js"), "Pre-A1 domain content unchanged except pathTitle labels");
+check(128, (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")) && (unchanged("js/domain/course-content/course-content-domain.js") || onlyAddsHintPolicyValidation("js/domain/course-content/course-content-domain.js")), "Pre-A1 domain content unchanged except pathTitle/shortTitle/shortDescription labels and hint/title validation");
 check(129, unchanged("js/data/pre-a1-001-microtasks.js"), "18 microtasks unchanged");
 check(130, (unchanged("styles.css") || read("styles.css").includes("unit-life-map")) && !indexSrc.includes("adaptive-listening-host") ? false : true, "UI change is scoped to Practice host/controller");
 const statusLinesForFlutter = spawnSync("git", ["status", "--short"], { cwd: root, encoding: "utf8" }).stdout

@@ -632,6 +632,20 @@ svg {
   line-height: 32px;
 }
 
+.page-home .hero-desc {
+  margin: 12px 0 0;
+  color: var(--clay);
+  white-space: nowrap;
+}
+
+.page-home .hero-progress {
+  margin-top: 20px;
+}
+
+.page-home .hero-cta {
+  margin-top: 16px;
+}
+
 .hero-progress {
   display: flex;
   align-items: center;
@@ -20259,6 +20273,43 @@ svg {
 }
 .lesson-session--microtasks .lesson-session__tap-sentence {
   text-align: center;
+}
+
+.lesson-session--microtasks .lesson-session__hint-target {
+  border-color: rgba(34, 197, 94, 0.62);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12);
+  animation: lesson-hint-pulse 0.9s ease-in-out 2;
+}
+
+.lesson-session--microtasks .lesson-session__hint-muted {
+  opacity: 0.48;
+}
+
+.lesson-session--microtasks .lesson-session__analysis {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(var(--primary-rgb), 0.18);
+  border-radius: 14px;
+  background: rgba(var(--primary-rgb), 0.07);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.lesson-session--practice-shell .ls-listen.active > svg,
+.lesson-session--practice-shell .ls-listen.active span {
+  color: var(--moss-700);
+}
+
+@keyframes lesson-hint-pulse {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lesson-session--microtasks .lesson-session__hint-target {
+    animation: none;
+  }
 }
 
 /* Profile Visual Optimization v1 */

@@ -26,6 +26,7 @@ const SCRIPTS = [
   "scripts/verify-profile-data-unification.mjs",
   "scripts/verify-profile-visual-optimization.mjs",
   "scripts/verify-lesson-runtime-wiring.mjs",
+  "scripts/verify-lesson-slow-hint-runtime-v1.mjs",
   "scripts/verify-vocabulary-runtime-wiring.mjs",
   "scripts/verify-reading-runtime-wiring.mjs",
   "scripts/verify-reading-vocabulary-practice-pipeline.mjs",

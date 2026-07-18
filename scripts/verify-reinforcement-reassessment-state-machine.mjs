@@ -34,6 +34,10 @@ function onlyAddsPathTitle(path) {
       .slice(1)
       .replace(/,\s*pathTitle:\s*"[^"]+"/g, "")
       .replace(/\s*pathTitle:\s*"[^"]+",?\s*/g, "")
+      .replace(/,\s*shortTitle:\s*"[^"]+"/g, "")
+      .replace(/\s*shortTitle:\s*"[^"]+",?\s*/g, "")
+      .replace(/,\s*shortDescription:\s*"[^"]+"/g, "")
+      .replace(/\s*shortDescription:\s*"[^"]+",?\s*/g, "")
       .trim();
   }
   const removed = changedLines
@@ -45,6 +49,61 @@ function onlyAddsPathTitle(path) {
     .map(normalize)
     .filter(Boolean);
   return changedLines.length > 0 && JSON.stringify(removed) === JSON.stringify(added);
+}
+
+function onlyAddsHintPolicyValidation(path) {
+  const result = spawnSync("git", ["diff", "--unified=0", "HEAD", "--", path], { cwd: root, encoding: "utf8" });
+  const changedLines = (result.stdout || "").split(/\r?\n/)
+    .filter(function (line) { return /^[+-]/.test(line) && !line.startsWith("+++") && !line.startsWith("---"); });
+  const allowedAdditions = [
+    /^var VALID_HINT_POLICIES = \["none", "single", "progressive"\];$/,
+    /^function validateHintPolicyOverride\(task\) \{$/,
+    /^var errors = \[\];$/,
+    /^if \(!task \|\| !task\.hintPolicyOverride\) return \{ ok: true, valid: true, errors: errors \};$/,
+    /^if \(VALID_HINT_POLICIES\.indexOf\(task\.hintPolicyOverride\) < 0\) \{$/,
+    /^errors\.push\("task " \+ \(task\.id \|\| task\.taskId \|\| "unknown"\) \+ " has invalid hintPolicyOverride"\);$/,
+    /^if \(task\.hintPolicyOverride === "none" && \(task\.hintText \|\| task\.hints \|\| task\.hintLevels\)\) \{$/,
+    /^errors\.push\("task " \+ \(task\.id \|\| task\.taskId \|\| "unknown"\) \+ " cannot define hint content when hintPolicyOverride is none"\);$/,
+    /^return \{ ok: errors\.length === 0, valid: errors\.length === 0, errors: errors \};$/,
+    /^\}$/,
+    /^var hintPolicyValidation = validateHintPolicyOverride\(task\);$/,
+    /^if \(!hintPolicyValidation\.ok\) errors\.push\.apply\(errors, hintPolicyValidation\.errors\);$/,
+    /^validateHintPolicyOverride: validateHintPolicyOverride,$/,
+    /^function validateLessonShortTitle\(lesson\) \{$/,
+    /^if \(!lesson \|\| lesson\.shortTitle == null\) return \{ ok: true, valid: true, errors: errors \};$/,
+    /^if \(typeof lesson\.shortTitle !== "string"\) \{$/,
+    /^errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle must be a string"\);$/,
+    /^var trimmed = lesson\.shortTitle\.trim\(\);$/,
+    /^if \(!trimmed\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle cannot be blank"\);$/,
+    /^if \(trimmed\.length > 8\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle should be 8 characters or fewer"\);$/,
+    /^return \{ ok: false, valid: false, errors: errors \};$/,
+    /^if \(\/\[:：\]\/\.test\(trimmed\)\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle cannot contain a colon prefix"\);$/,
+    /^if \(\/第\\s\*\\d\+\\s\*课\|咖啡店\\s\*\\d\+\/i\.test\(trimmed\)\) errors\.push\("lesson " \+ \(lesson\.id \|\| lesson\.lessonId \|\| "unknown"\) \+ " shortTitle cannot contain management sequence text"\);$/,
+    /^var shortTitleValidation = validateLessonShortTitle\(lesson\);$/,
+    /^if \(!shortTitleValidation\.ok\) errors\.push\.apply\(errors, shortTitleValidation\.errors\);$/,
+    /^validateLessonShortTitle: validateLessonShortTitle,$/,
+    /^function validateLessonShortDescription\(lesson\) \{$/,
+    /^if \(!lesson \|\| lesson\.shortDescription == null\) return \{ ok: true, valid: true, errors: errors \};$/,
+    /^var lessonId = lesson\.id \|\| lesson\.lessonId \|\| "unknown";$/,
+    /^if \(typeof lesson\.shortDescription !== "string"\) \{$/,
+    /^errors\.push\("lesson " \+ lessonId \+ " shortDescription must be a string"\);$/,
+    /^var trimmed = lesson\.shortDescription\.trim\(\);$/,
+    /^if \(!trimmed\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot be blank"\);$/,
+    /^if \(\/\[\\r\\n\]\/\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot contain line breaks"\);$/,
+    /^if \(Array\.from\(trimmed\)\.length > 8\) errors\.push\("lesson " \+ lessonId \+ " shortDescription should be 8 visible characters or fewer"\);$/,
+    /^if \(\/\[。。，，,:：；;！!？\?\]\/\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot contain punctuation"\);$/,
+    /^if \(\/第\\s\*\\d\+\\s\*课\|咖啡店\\s\*\\d\+\/i\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription cannot contain management sequence text"\);$/,
+    /^if \(\/建立稳定节奏\|提升核心能力\|掌握核心能力\/\.test\(trimmed\)\) errors\.push\("lesson " \+ lessonId \+ " shortDescription must be a concrete learning outcome"\);$/,
+    /^var shortDescriptionValidation = validateLessonShortDescription\(lesson\);$/,
+    /^if \(!shortDescriptionValidation\.ok\) errors\.push\.apply\(errors, shortDescriptionValidation\.errors\);$/,
+    /^validateLessonShortDescription: validateLessonShortDescription,$/
+  ];
+  return changedLines.length > 0 && changedLines.every(function (line) {
+    if (line.startsWith("-")) return false;
+    const text = line.slice(1).trim();
+    if (!text) return true;
+    return allowedAdditions.some(function (pattern) { return pattern.test(text); });
+  });
 }
 
 import { createRequire } from "node:module";
@@ -413,7 +472,7 @@ check(55, read("js/domain/practice/candidate-materializer.js").includes("materia
 check(56, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract support");
 check(57, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidates");
 check(58, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
-check(59, unchanged("js/domain/course-content/course-content-domain.js") && (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")), "CourseContentDomain unchanged; Pre-A1 only adds pathTitle labels");
+check(59, (unchanged("js/domain/course-content/course-content-domain.js") || onlyAddsHintPolicyValidation("js/domain/course-content/course-content-domain.js")) && (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")), "CourseContentDomain unchanged except hint/title validation; Pre-A1 only adds pathTitle/shortTitle/shortDescription labels");
 check(60, !existsSync(`${root}/flutter_app`), "Flutter unchanged");
 check(61, read("index.html").includes(">首页<") && read("index.html").includes(">练习<") && read("index.html").includes(">阅读<") && read("index.html").includes(">我的<"), "4 Tab unchanged");
 check(62, !/fetch\(|XMLHttpRequest|WebSocket/.test(read("js/domain/practice/reinforcement-reassessment-state-machine.js")), "state machine has no network dependency");

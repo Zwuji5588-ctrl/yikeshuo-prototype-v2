@@ -320,7 +320,7 @@ check(154, evidenceResult.status === 0 && evidenceResult.stdout.includes("Passed
 const poolResult = spawnSync(process.execPath, ["scripts/verify-practice-resource-pool-binding.mjs"], { cwd: root, encoding: "utf8" });
 check(155, poolResult.status === 0 && poolResult.stdout.includes("Passed: 61"), "Practice Resource Pool Binding does not regress");
 const courseResult = spawnSync(process.execPath, ["scripts/verify-course-content-domain.mjs"], { cwd: root, encoding: "utf8" });
-check(156, courseResult.status === 0 && courseResult.stdout.includes("72/72"), "Course Content Domain does not regress");
+check(156, courseResult.status === 0 && courseResult.stdout.includes("92/92"), "Course Content Domain does not regress");
 const indexSrc = read("index.html");
 check(157, ["home", "practice", "reading", "profile"].every((target) => indexSrc.includes(`data-target="${target}"`)) && !indexSrc.includes('data-target="learning"'), "4 Tab unchanged");
 check(158, read("js/domain/course-content/pre-a1-content.js").includes("pre-a1-005"), "Pre-A1 five lessons unchanged");

@@ -282,6 +282,20 @@
     return null;
   }
 
+  function getAudioCoordinator() {
+    if (typeof window !== "undefined" && window.LessonAudioCoordinator) {
+      return window.LessonAudioCoordinator;
+    }
+    if (typeof require !== "undefined") {
+      try {
+        return require("./lesson-audio-coordinator.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
@@ -449,6 +463,11 @@
     return { totalSteps: totalSteps, progressPercent: progressPercent };
   }
 
+  function getLessonDisplayTitle(lesson) {
+    if (!lesson) return "";
+    return String(lesson.shortTitle || lesson.title || "").trim();
+  }
+
   function getLessonSessionStepViewModel(options) {
     var opts = isPlainObject(options) ? options : {};
     var runner = getRunnerModule();
@@ -478,7 +497,7 @@
     var progress = getLessonSessionProgress({ lesson: lesson, runnerState: runnerState });
     return {
       lessonId: lesson && lesson.lessonId ? lesson.lessonId : null,
-      lessonTitle: lesson && lesson.title ? lesson.title : "",
+      lessonTitle: getLessonDisplayTitle(lesson),
       currentStepIndex: snapshot.currentStepIndex,
       totalSteps: snapshot.totalSteps,
       stepType: snapshot.currentStepType,
@@ -508,6 +527,7 @@
   var currentContainer = null;
   var currentShellState = null;
   var currentOptions = null;
+  var currentRenderedMicroTaskId = null;
 
   function clearContainer(container) {
     if (!container) return;
@@ -533,6 +553,206 @@
       svg.appendChild(path);
     }
     return svg;
+  }
+
+  var HINT_FACTOR_BY_LEVEL = Object.freeze({
+    0: 1,
+    1: 0.85,
+    2: 0.65,
+    3: 0.4
+  });
+
+  var VALID_HINT_POLICIES = Object.freeze(["none", "single", "progressive"]);
+
+  var DEFAULT_HINT_POLICY_BY_TASK_TYPE = Object.freeze({
+    intro: "none",
+    scene: "none",
+    listen: "none",
+    listening_input: "none",
+    completion_summary: "none",
+    feedback_review: "none",
+    tap_to_understand: "single",
+    listen_choice: "progressive",
+    repeat_chunk: "progressive",
+    repeat_sentence: "progressive",
+    recall_prompt: "progressive",
+    imitation: "progressive",
+    speaking: "progressive",
+    speaking_output: "progressive",
+    substitution: "progressive",
+    scenario_output: "progressive",
+    politeness_choice: "progressive"
+  });
+
+  function resolveHintPolicy(task, cefrStage) {
+    if (!task || !task.type) return "none";
+    if (task.hintPolicyOverride && VALID_HINT_POLICIES.indexOf(task.hintPolicyOverride) >= 0) {
+      return task.hintPolicyOverride;
+    }
+    return DEFAULT_HINT_POLICY_BY_TASK_TYPE[task.type] || "none";
+  }
+
+  function validateHintPolicyOverride(task) {
+    if (!task || !task.hintPolicyOverride) return { ok: true, errors: [] };
+    var policy = task.hintPolicyOverride;
+    var errors = [];
+    if (VALID_HINT_POLICIES.indexOf(policy) < 0) {
+      errors.push("hintPolicyOverride must be none, single, or progressive");
+    }
+    if (policy === "none" && (task.hintText || task.hints || task.hintLevels)) {
+      errors.push("none hintPolicyOverride cannot carry executable hint content");
+    }
+    return { ok: errors.length === 0, errors: errors };
+  }
+
+  function getTaskAudioInput(task) {
+    if (!task) return null;
+    var text = "";
+    if (typeof task.audioScript === "string") text = task.audioScript;
+    else if (typeof task.targetText === "string") text = task.targetText;
+    else if (Array.isArray(task.dialogue) && task.dialogue.length) text = task.dialogue.join(" ");
+    else if (typeof task.prompt === "string") text = task.prompt;
+    return {
+      taskId: task.id || task.taskId || null,
+      text: text,
+      audioUrl: task.audioUrl || task.audioSrc || null,
+      source: "lesson_task_audio"
+    };
+  }
+
+  function getTaskAnalysisText(task) {
+    if (!task) return "";
+    var explicit = String(task.explanation || task.analysisText || task.explanationText || "").trim();
+    if (explicit) return explicit;
+    if (task.type === "intro" || task.type === "scene" || task.type === "listen" || task.type === "completion_summary") return "";
+    var expression = task.targetText || task.correctAnswer || "";
+    if (!expression && Array.isArray(task.options)) {
+      for (var i = 0; i < task.options.length; i++) {
+        if (task.options[i] && task.options[i].targetText) {
+          expression = task.options[i].targetText;
+          break;
+        }
+      }
+    }
+    if (!expression && task.targetTemplate) expression = task.targetTemplate;
+    if (!expression && Array.isArray(task.tapTargets)) expression = task.tapTargets.map(function (item) { return item.text; }).filter(Boolean).join(" ... ");
+    if (!expression) return "";
+    if (task.type === "tap_to_understand") return expression + " 用于理解核心表达。记住表达含义后，再由你自己点击完成。";
+    if (task.type === "listen_choice") return "正确表达是 " + expression + "。听辨时抓住关键词和语气线索，再选择对应选项。";
+    if (task.type === "politeness_choice") return expression + " 更适合当前场景，因为它表达清楚，也保留礼貌语气。";
+    if (task.type === "repeat_chunk" || task.type === "repeat_sentence" || task.type === "recall_prompt") return "正确表达是 " + expression + "。先保持语块完整，再注意自然语气。";
+    if (task.type === "substitution") return "核心结构是 " + expression + "。替换其中的关键词，就能表达不同需求。";
+    if (task.type === "scenario_output") return "当前场景可以使用 " + expression + "。重点是说出自己的需求，并保持礼貌。";
+    return expression + " 是本题需要记住的核心表达。";
+  }
+
+  function getHintAttempt(state, task, lessonId) {
+    if (!state || !task) return null;
+    if (!state.hintAttemptsByTask) state.hintAttemptsByTask = {};
+    if (!state.hintAttemptCounters) state.hintAttemptCounters = {};
+    var taskId = task.id || task.taskId;
+    var completed = Array.isArray(state.completedTaskIds) && state.completedTaskIds.indexOf(taskId) >= 0;
+    var attemptKind = completed ? "revisit" : "initial";
+    var existing = state.hintAttemptsByTask[taskId];
+    if (existing && existing.attemptKind === attemptKind) return existing;
+    var countKey = taskId + ":" + attemptKind;
+    var nextCount = (Number(state.hintAttemptCounters[countKey]) || 0) + 1;
+    state.hintAttemptCounters[countKey] = nextCount;
+    var policy = resolveHintPolicy(task);
+    var attempt = {
+      taskId: taskId,
+      attemptId: [lessonId || "lesson", taskId, attemptKind, nextCount].join(":"),
+      attemptKind: attemptKind,
+      hintPolicy: policy,
+      highestHintLevel: 0,
+      hintFactor: HINT_FACTOR_BY_LEVEL[0],
+      usedHint: false,
+      recordedHintLevels: []
+    };
+    state.hintAttemptsByTask[taskId] = attempt;
+    return attempt;
+  }
+
+  function getCurrentHintAttemptPayload(task) {
+    if (!currentShellState || !currentShellState.microTaskState || !task) return {};
+    var attempt = getHintAttempt(currentShellState.microTaskState, task, currentShellState.lessonId);
+    if (!attempt) return {};
+    return {
+      attemptId: attempt.attemptId,
+      attemptKind: attempt.attemptKind,
+      hintUsed: !!attempt.usedHint,
+      hintPolicy: attempt.hintPolicy,
+      highestHintLevel: Number(attempt.highestHintLevel) || 0,
+      hintFactor: Number(attempt.hintFactor) || 1
+    };
+  }
+
+  function buildHintMessage(task, level) {
+    if (!task) return "";
+    if (task.type === "tap_to_understand") return "提示：选择这句核心表达";
+    if (task.type === "listen_choice") {
+      if (level === 1) return "提示：再听一遍关键句，先抓大意";
+      if (level === 2) return "提示：注意核心表达和礼貌结尾";
+      return "提示：选择最接近当前表达的一项";
+    }
+    if (task.type === "substitution") {
+      if (level === 1) return "提示：先看要替换的关键词";
+      if (level === 2) return "提示：保留句子开头和礼貌结尾";
+      return "提示：用同一个句型替换中间内容";
+    }
+    if (task.type === "scenario_output") {
+      if (level === 1) return "提示：先回应对方的问题";
+      if (level === 2) return "提示：可以用 I'd like 开头";
+      return task.hintText || "提示：使用完整礼貌表达回答";
+    }
+    if (task.type === "politeness_choice") {
+      if (level === 1) return "提示：找更礼貌自然的一句";
+      if (level === 2) return "提示：注意 please 或委婉表达";
+      return "提示：选择更适合真实对话的一项";
+    }
+    if (task.requiresSpeechMock) {
+      if (level === 1) return "提示：先分清停顿位置";
+      if (level === 2) return "提示：重读核心词";
+      return "提示：分段说出这个表达";
+    }
+    return task.hintText || "提示：先看核心线索，再自己完成";
+  }
+
+  function recordHintUse(task, attempt, level) {
+    if (!task || !attempt || level <= 0) return;
+    if (attempt.recordedHintLevels.indexOf(level) >= 0) return;
+    attempt.recordedHintLevels.push(level);
+    recordEvidenceEvent("task_hint_used", {
+      taskId: task.id,
+      taskType: task.type,
+      attemptId: attempt.attemptId,
+      attemptKind: attempt.attemptKind,
+      hintPolicy: attempt.hintPolicy,
+      hintLevel: level,
+      hintFactor: HINT_FACTOR_BY_LEVEL[level],
+      source: "lesson_session_shell"
+    });
+  }
+
+  function applyHintForCurrentTask(task) {
+    if (!currentShellState || !currentShellState.microTaskState || !task) return;
+    var state = currentShellState.microTaskState;
+    var attempt = getHintAttempt(state, task, currentShellState.lessonId);
+    if (!attempt || attempt.hintPolicy === "none") return;
+    var nextLevel = attempt.hintPolicy === "single" ? 3 : Math.min(3, (Number(attempt.highestHintLevel) || 0) + 1);
+    if (nextLevel > attempt.highestHintLevel) {
+      attempt.highestHintLevel = nextLevel;
+      attempt.hintFactor = HINT_FACTOR_BY_LEVEL[nextLevel];
+      attempt.usedHint = true;
+      recordHintUse(task, attempt, nextLevel);
+    } else if (attempt.hintPolicy === "single") {
+      attempt.highestHintLevel = 3;
+      attempt.hintFactor = HINT_FACTOR_BY_LEVEL[3];
+      attempt.usedHint = true;
+    }
+    state.feedback = buildHintMessage(task, attempt.highestHintLevel);
+    saveMicroTaskLessonDraft(currentShellState.lesson, state);
+    rerender();
   }
 
   function renderPracticeShellIllustration(container) {
@@ -576,11 +796,6 @@
     button.setAttribute("aria-pressed", "false");
     button.appendChild(svgIcon(paths));
     button.appendChild(el("span", "", label));
-    button.addEventListener("click", function () {
-      var active = !button.classList.contains("active");
-      button.classList.toggle("active", active);
-      button.setAttribute("aria-pressed", active ? "true" : "false");
-    });
     return button;
   }
 
@@ -752,6 +967,9 @@
       taskProgress: {},
       speechCompletedTaskIds: [],
       selectedOptionByTask: {},
+      hintAttemptsByTask: {},
+      hintAttemptCounters: {},
+      analysisByTask: {},
       feedback: ""
     };
   }
@@ -793,7 +1011,9 @@
         startedTaskIds: state.startedTaskIds || [],
         taskProgress: taskProgress,
         speechCompletedTaskIds: state.speechCompletedTaskIds || [],
-        selectedOptionByTask: state.selectedOptionByTask || {}
+        selectedOptionByTask: state.selectedOptionByTask || {},
+        hintAttemptsByTask: state.hintAttemptsByTask || {},
+        hintAttemptCounters: state.hintAttemptCounters || {}
       });
     } catch (e) {}
   }
@@ -867,7 +1087,7 @@
     var task = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks[currentIndex] : null;
     return task ? {
       lessonId: lesson.lessonId,
-      lessonTitle: lesson.title,
+      lessonTitle: getLessonDisplayTitle(lesson),
       task: task,
       currentTaskIndex: currentIndex,
       effectiveTaskIndex: currentIndex,
@@ -941,7 +1161,8 @@
         taskType: task.type,
         internalLearningPhase: task.internalLearningPhase,
         learningObjective: task.learningObjective,
-        targetText: task.targetText
+        targetText: task.targetText,
+        ...getCurrentHintAttemptPayload(task)
       });
       if (task.type === "substitution") {
         recordEvidenceEvent("substitution_completed", {
@@ -950,6 +1171,7 @@
           internalLearningPhase: task.internalLearningPhase,
           learningObjective: task.learningObjective,
           targetText: task.targetText,
+          ...getCurrentHintAttemptPayload(task),
           result: { selectedOption: state.selectedOptionByTask[task.id], displayedSentence: state.taskProgress[task.id] && state.taskProgress[task.id].displayedSentence }
         });
       } else if (task.type === "scenario_output") {
@@ -959,6 +1181,7 @@
           internalLearningPhase: task.internalLearningPhase,
           learningObjective: task.learningObjective,
           targetText: task.targetText,
+          ...getCurrentHintAttemptPayload(task),
           result: { selectedOption: state.selectedOptionByTask[task.id], displayedSentence: state.taskProgress[task.id] && state.taskProgress[task.id].displayedSentence }
         });
       } else if (task.type === "politeness_choice") {
@@ -968,6 +1191,7 @@
           internalLearningPhase: task.internalLearningPhase,
           learningObjective: task.learningObjective,
           targetText: task.targetText,
+          ...getCurrentHintAttemptPayload(task),
           result: { selected: state.selectedOptionByTask[task.id], correct: task.correctAnswer }
         });
       }
@@ -981,6 +1205,7 @@
         internalLearningPhase: task.internalLearningPhase,
         learningObjective: task.learningObjective,
         targetText: task.targetText,
+        ...getCurrentHintAttemptPayload(task),
         attemptKind: "revisit",
         affectsCourseProgress: false,
         affectsCourseReward: false,
@@ -992,6 +1217,8 @@
       });
     }
     state.feedback = "";
+    var audio = getAudioCoordinator();
+    if (audio && typeof audio.stop === "function") audio.stop("advance_task");
     if (state.currentTaskIndex >= lesson.microTasks.length - 1) {
       /* 只有首次完成最后一道任务才允许触发一次 lesson_completed 和课程结算 */
       if (isFirstCompletion) {
@@ -1022,6 +1249,8 @@
     if (!currentShellState || !currentShellState.microTaskState) return;
     var state = currentShellState.microTaskState;
     if (state.currentTaskIndex <= 0) return;
+    var audio = getAudioCoordinator();
+    if (audio && typeof audio.stop === "function") audio.stop("navigate_previous");
     var lesson = currentShellState.lesson;
     var targetIndex = state.currentTaskIndex - 1;
     var targetTask = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks[targetIndex] : null;
@@ -1033,6 +1262,9 @@
     }
     if (targetTask && state.selectedOptionByTask && state.selectedOptionByTask[targetTask.id] != null) {
       delete state.selectedOptionByTask[targetTask.id];
+    }
+    if (targetTask && state.hintAttemptsByTask) {
+      delete state.hintAttemptsByTask[targetTask.id];
     }
     state.feedback = "";
     state.currentTaskIndex = targetIndex;
@@ -1046,6 +1278,8 @@
   function renderMicroTaskOptions(card, task, state, onReady) {
     var options = Array.isArray(task.options) ? task.options : [];
     if (!options.length) return;
+    var attempt = getHintAttempt(state, task, currentShellState && currentShellState.lessonId);
+    var hintLevel = attempt ? Number(attempt.highestHintLevel) || 0 : 0;
     var wrap = el("div", "lesson-session__micro-options");
     options.forEach(function (option) {
       var value = typeof option === "string" ? option : option.targetText;
@@ -1053,6 +1287,8 @@
       var button = el("button", "lesson-session__micro-option", label);
       button.type = "button";
       if (state.selectedOptionByTask[task.id] === value) button.classList.add("active");
+      if (hintLevel >= 3 && value === task.correctAnswer) button.classList.add("lesson-session__hint-target");
+      else if (hintLevel >= 2 && task.correctAnswer && value !== task.correctAnswer) button.classList.add("lesson-session__hint-muted");
       button.addEventListener("click", function () {
         state.selectedOptionByTask[task.id] = value;
         if (task.type === "politeness_choice") {
@@ -1074,6 +1310,8 @@
   function renderListeningChoice(card, task, state, onReady) {
     var progress = state.taskProgress[task.id] || { roundIndex: 0, correctRounds: 0, ready: false };
     state.taskProgress[task.id] = progress;
+    var attempt = getHintAttempt(state, task, currentShellState && currentShellState.lessonId);
+    var hintLevel = attempt ? Number(attempt.highestHintLevel) || 0 : 0;
     var round = task.rounds[progress.roundIndex] || task.rounds[task.rounds.length - 1];
     card.appendChild(el("div", "lesson-session__round-label", "听辨 " + (progress.roundIndex + 1) + "/" + task.rounds.length));
     var wrap = el("div", "lesson-session__micro-options");
@@ -1081,6 +1319,8 @@
       var button = el("button", "lesson-session__micro-option", String.fromCharCode(65 + index) + ". " + option);
       button.type = "button";
       if (progress.selectedCorrect === option) button.classList.add("correct");
+      if (hintLevel >= 3 && option === round.correctAnswer) button.classList.add("lesson-session__hint-target");
+      else if (hintLevel >= 2 && option !== round.correctAnswer) button.classList.add("lesson-session__hint-muted");
       if (progress.advancing) button.disabled = true;
       button.addEventListener("click", function () {
         if (progress.advancing) return;
@@ -1091,6 +1331,7 @@
             internalLearningPhase: task.internalLearningPhase,
             learningObjective: task.learningObjective,
             targetText: task.targetText,
+            ...getCurrentHintAttemptPayload(task),
             result: { selected: option, correct: round.correctAnswer }
           });
           state.feedback = "再听一遍";
@@ -1104,6 +1345,7 @@
           internalLearningPhase: task.internalLearningPhase,
           learningObjective: task.learningObjective,
           targetText: task.targetText,
+          ...getCurrentHintAttemptPayload(task),
           result: { selected: option, correct: round.correctAnswer, round: progress.roundIndex + 1 }
         });
         progress.selectedCorrect = option;
@@ -1136,6 +1378,8 @@
   function renderTapUnderstanding(card, task, state, onReady) {
     var progress = state.taskProgress[task.id] || { tapped: [] };
     state.taskProgress[task.id] = progress;
+    var attempt = getHintAttempt(state, task, currentShellState && currentShellState.lessonId);
+    var hintLevel = attempt ? Number(attempt.highestHintLevel) || 0 : 0;
     var targetCount = task.tapTargets.length;
     var remainingTargets = task.tapTargets.filter(function (target) { return progress.tapped.indexOf(target.text) < 0; });
     var sentence = el("div", "lesson-session__sentence lesson-session__tap-sentence");
@@ -1150,6 +1394,11 @@
       bubble.hidden = true;
       token.appendChild(bubble);
       if (progress.tapped.indexOf(target.text) >= 0) token.classList.add("done");
+      if (hintLevel >= 3 && remainingTargets[0] && remainingTargets[0].text === target.text) {
+        token.classList.add("lesson-session__hint-target");
+      } else if (hintLevel >= 3 && progress.tapped.indexOf(target.text) < 0) {
+        token.classList.add("lesson-session__hint-muted");
+      }
       token.addEventListener("click", function () {
         if (progress.tapped.indexOf(target.text) < 0) progress.tapped.push(target.text);
         saveMicroTaskLessonDraft(currentShellState.lesson, state);
@@ -1163,6 +1412,7 @@
             internalLearningPhase: task.internalLearningPhase,
             learningObjective: task.learningObjective,
             targetText: task.targetText,
+            ...getCurrentHintAttemptPayload(task),
             result: { tappedTargets: progress.tapped }
           });
           onReady(); rerender();
@@ -1176,6 +1426,7 @@
     if (progress.tapped.length < targetCount) {
       var nextTarget = remainingTargets[0] && remainingTargets[0].text;
       var guidance = nextTarget ? "还差一步：点一下 “" + nextTarget + "”" : "点完高亮词后继续";
+      guidance = hintLevel >= 3 ? "提示：选择这句核心表达" : "还差一步：点一下核心表达";
       card.appendChild(el("div", "lesson-session__tap-guidance", guidance));
     } else {
       card.appendChild(el("div", "lesson-session__tap-guidance lesson-session__tap-guidance--ready", "都点到了，可以继续"));
@@ -1186,6 +1437,13 @@
     var task = viewModel.task;
     var isCompletionSummary = task.type === "completion_summary";
     var state = currentShellState.microTaskState;
+    var audio = getAudioCoordinator();
+    if (task && task.id !== currentRenderedMicroTaskId) {
+      if (audio && typeof audio.resetForTask === "function") audio.resetForTask(task.id);
+      state.analysisByTask = {};
+      currentRenderedMicroTaskId = task.id;
+    }
+    var hintAttempt = task ? getHintAttempt(state, task, currentShellState && currentShellState.lessonId) : null;
     var root = el("div", "lesson-session lesson-session--practice-shell lesson-shell lesson-session--microtasks");
     if (isCompletionSummary) root.classList.add("lesson-session--summary");
     root.setAttribute("data-lesson-id", viewModel.lessonId);
@@ -1244,6 +1502,8 @@
       card.appendChild(el("div", "lesson-session__micro-evidence", "开口次数：" + evidence.speechTaskCount + " 次 · 听辨：" + evidence.listeningRounds + " 轮 · 替换：" + evidence.substitutions + " 次 · 场景回答：" + evidence.scenarioOutputs + " 次"));
       card.appendChild(el("div", "lesson-session__micro-hint", task.migrationHint));
     }
+    var activeAnalysis = state.analysisByTask && task && state.analysisByTask[task.id];
+    if (activeAnalysis) card.appendChild(el("div", "lesson-session__analysis", activeAnalysis));
     if (state.feedback) card.appendChild(el("div", "lesson-session__micro-feedback", state.feedback));
     body.appendChild(card);
     if (!isCompletionSummary) renderPracticeShellIllustration(body);
@@ -1269,11 +1529,44 @@
       /* 任务首次完成后提示按钮文案切换为"解析" */
       var hintLabel = taskAlreadyCompleted ? "解析" : "提示";
       var hint = createLessonHelperButton("ls-follow", hintLabel, ["M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z", "M9 22h6"]);
-      if (task.hintText) hint.addEventListener("click", function () {
+      if (false && task.hintText) hint.addEventListener("click", function () {
         state.feedback = task.hintText;
         rerender();
         setTimeout(function () { if (currentShellState && currentShellState.microTaskState) { currentShellState.microTaskState.feedback = ""; rerender(); } }, 1800);
       });
+      var audioInput = getTaskAudioInput(task);
+      var canSlow = !!(audio && typeof audio.canUseSlow === "function" && audio.canUseSlow(audioInput));
+      slow.disabled = !canSlow;
+      var slowSnapshot = audio && typeof audio.getSnapshot === "function" ? audio.getSnapshot() : null;
+      if (slowSnapshot && slowSnapshot.status === "playing" && slowSnapshot.source === "lesson_slow_replay" && slowSnapshot.taskId === task.id) {
+        slow.classList.add("active");
+        slow.setAttribute("aria-pressed", "true");
+      }
+      slow.addEventListener("click", function () {
+        if (slow.disabled || !audio || typeof audio.toggleSlow !== "function") return;
+        audio.toggleSlow(Object.assign({}, audioInput, {
+          taskId: task.id,
+          onStateChange: function (snapshot) {
+            var playing = snapshot && snapshot.status === "playing" && snapshot.source === "lesson_slow_replay" && snapshot.taskId === task.id;
+            slow.classList.toggle("active", !!playing);
+            slow.setAttribute("aria-pressed", playing ? "true" : "false");
+            if (!playing && audio && typeof audio.canUseSlow === "function") slow.disabled = !audio.canUseSlow(audioInput);
+          }
+        }));
+      });
+      if (taskAlreadyCompleted) {
+        var analysis = getTaskAnalysisText(task);
+        hint.disabled = !analysis;
+        if (analysis) hint.addEventListener("click", function () {
+          if (!state.analysisByTask) state.analysisByTask = {};
+          state.analysisByTask[task.id] = analysis;
+          rerender();
+        });
+      } else {
+        var hintPolicy = hintAttempt ? hintAttempt.hintPolicy : resolveHintPolicy(task);
+        hint.disabled = hintPolicy === "none";
+        if (!hint.disabled) hint.addEventListener("click", function () { applyHintForCurrentTask(task); });
+      }
       helpers.appendChild(prevBtn); helpers.appendChild(slow); helpers.appendChild(hint); bottom.appendChild(helpers);
     }
     var actions = el("div", "lesson-session__actions");
@@ -1286,12 +1579,36 @@
     if (task.requiresSpeechMock && task.options.length && !ready) primary.disabled = true;
     actions.appendChild(primary); bottom.appendChild(actions); root.appendChild(bottom); container.appendChild(root);
 
-    closeBtn.addEventListener("click", function () { if (options && typeof options.onExit === "function") options.onExit(); });
+    closeBtn.addEventListener("click", function () {
+      var closeAudio = getAudioCoordinator();
+      if (closeAudio && typeof closeAudio.stop === "function") closeAudio.stop("lesson_exit");
+      if (options && typeof options.onExit === "function") options.onExit();
+    });
     if (task.requiresSpeechMock) {
       var holdStartedAt = 0;
+      var finishRecordingState = function () {
+        var recAudio = getAudioCoordinator();
+        if (recAudio && typeof recAudio.endRecording === "function") recAudio.endRecording();
+        if (slow && recAudio && typeof recAudio.canUseSlow === "function") slow.disabled = !recAudio.canUseSlow(getTaskAudioInput(task));
+      };
+      primary.addEventListener("pointerdown", function () {
+        var recAudio = getAudioCoordinator();
+        if (recAudio && typeof recAudio.beginRecording === "function") recAudio.beginRecording();
+        if (slow) {
+          slow.classList.remove("active");
+          slow.setAttribute("aria-pressed", "false");
+          slow.disabled = true;
+        }
+      });
+      primary.addEventListener("pointercancel", function (event) {
+        event.preventDefault();
+        finishRecordingState();
+        primary.textContent = task.buttonLabel;
+      });
       primary.addEventListener("pointerdown", function (event) { event.preventDefault(); holdStartedAt = Date.now(); primary.textContent = "正在听你说…"; primary.setPointerCapture && primary.setPointerCapture(event.pointerId); });
       primary.addEventListener("pointerup", function (event) {
         event.preventDefault();
+        finishRecordingState();
         var duration = Date.now() - holdStartedAt;
         if (duration < (task.minimumSpeechDurationMs || 1000)) {
           state.feedback = "差一点，再试一次";
@@ -1306,6 +1623,7 @@
           internalLearningPhase: task.internalLearningPhase,
           learningObjective: task.learningObjective,
           targetText: task.targetText,
+          ...getCurrentHintAttemptPayload(task),
           result: { durationMs: duration }
         });
         state.feedback = "很好";
@@ -1565,6 +1883,7 @@
     if (Array.isArray(lesson.microTasks) && lesson.microTasks.length) {
       currentContainer = container;
       currentOptions = opts;
+      currentRenderedMicroTaskId = null;
       currentShellState = {
         lessonId: lesson.lessonId,
         lesson: lesson,
@@ -1602,12 +1921,15 @@
   }
 
   function destroyLessonSessionShell() {
+    var audio = getAudioCoordinator();
+    if (audio && typeof audio.stop === "function") audio.stop("destroy");
     if (currentContainer) {
       clearContainer(currentContainer);
     }
     currentContainer = null;
     currentShellState = null;
     currentOptions = null;
+    currentRenderedMicroTaskId = null;
   }
 
   var api = {
@@ -1617,12 +1939,19 @@
     createLessonSessionShellState: createLessonSessionShellState,
     getLessonSessionStepViewModel: getLessonSessionStepViewModel,
     getLessonSessionProgress: getLessonSessionProgress,
+    getLessonDisplayTitle: getLessonDisplayTitle,
     renderLessonSessionShell: renderLessonSessionShell,
     destroyLessonSessionShell: destroyLessonSessionShell,
     mapStepTypeToShellContent: mapStepTypeToShellContent,
     createMicroTaskLessonState: createMicroTaskLessonState,
     getMicroTaskViewModel: getMicroTaskViewModel,
     getMicroTaskEvidence: getMicroTaskEvidence,
+    HINT_FACTOR_BY_LEVEL: HINT_FACTOR_BY_LEVEL,
+    DEFAULT_HINT_POLICY_BY_TASK_TYPE: DEFAULT_HINT_POLICY_BY_TASK_TYPE,
+    resolveHintPolicy: resolveHintPolicy,
+    validateHintPolicyOverride: validateHintPolicyOverride,
+    __getCurrentShellStateForTests: function () { return currentShellState; },
+    __rerenderForTests: rerender,
   };
 
   if (typeof module !== "undefined" && module.exports) {

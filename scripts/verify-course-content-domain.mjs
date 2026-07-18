@@ -122,6 +122,29 @@ check(69, runnerSrc.includes("expectedScripts.length === 48"), "runner guard exp
 check(70, !/git checkout --(ours|theirs)|\|\| true|process\.exit\(0\);\s*$/m.test(read("scripts/verify-course-content-domain.mjs")), "domain verification has no broad bypass");
 check(71, !/var\s+lessons\s*=\s*\[|const\s+lessons\s*=\s*\[|let\s+lessons\s*=\s*\[/.test(legacyDomainSrc), "legacy js/content domain no longer owns independent lesson seed");
 check(72, !!domain.resolveEvidenceContext({ lessonId: "pre-a1-001", taskId: "listen_choice" }), "old evidence can resolve from taskId");
+check(73, lesson001 && lesson001.title === "咖啡店 1：点一杯咖啡", "pre-a1-001 keeps the full management title");
+check(74, lesson001 && lesson001.shortTitle === "点杯咖啡", "pre-a1-001 has shortTitle 点杯咖啡");
+check(75, typeof domain.validateLessonShortTitle === "function", "CourseContentDomain exposes shortTitle validation");
+const validateShortTitle = typeof domain.validateLessonShortTitle === "function" ? domain.validateLessonShortTitle : () => ({ ok: false });
+check(76, validateShortTitle({ lessonId: "ok", shortTitle: "点杯咖啡" }).ok === true, "normal shortTitle validates");
+check(77, validateShortTitle({ lessonId: "bad", shortTitle: 123 }).ok === false, "non-string shortTitle fails validation");
+check(78, validateShortTitle({ lessonId: "bad", shortTitle: "   " }).ok === false, "blank shortTitle fails validation");
+check(79, validateShortTitle({ lessonId: "legacy", title: "Legacy Title" }).ok === true, "missing shortTitle remains optional");
+check(80, !/split\([\"']：[\"']\)|replace\([\"']咖啡店\s*1：/.test(shellSrc), "lesson title display does not use colon splitting or hard-coded prefix replacement");
+
+check(81, lesson001 && lesson001.shortDescription === "学会一句点单表达", "pre-a1-001 has shortDescription 学会一句点单表达");
+check(82, typeof domain.validateLessonShortDescription === "function", "CourseContentDomain exposes shortDescription validation");
+const validateShortDescription = typeof domain.validateLessonShortDescription === "function" ? domain.validateLessonShortDescription : () => ({ ok: false });
+check(83, validateShortDescription({ lessonId: "ok", shortDescription: "学会一句点单表达" }).ok === true, "normal shortDescription validates");
+check(84, validateShortDescription({ lessonId: "bad", shortDescription: 123 }).ok === false, "non-string shortDescription fails validation");
+check(85, validateShortDescription({ lessonId: "bad", shortDescription: "   " }).ok === false, "blank shortDescription fails validation");
+check(86, validateShortDescription({ lessonId: "legacy", title: "Legacy Title" }).ok === true, "missing shortDescription remains optional");
+check(87, validateShortDescription({ lessonId: "bad", shortDescription: "学会一句自然点单表达" }).ok === false, "overlong shortDescription fails validation");
+check(88, validateShortDescription({ lessonId: "bad", shortDescription: "第1课点单" }).ok === false, "management sequence shortDescription fails validation");
+check(89, validateShortDescription({ lessonId: "bad", shortDescription: "学会点单。" }).ok === false, "punctuated shortDescription fails validation");
+check(90, validateShortDescription({ lessonId: "bad", shortDescription: "学会\n点单" }).ok === false, "multiline shortDescription fails validation");
+check(91, domainSrc.includes("Array.from(trimmed).length"), "shortDescription validation counts visible characters");
+check(92, !/shortDescription[\s\S]{0,120}\.(slice|substring|substr)\(/.test(domainSrc + contentSrc), "shortDescription is not runtime-truncated in content domain");
 
 for (const line of passed) console.log(line);
 for (const line of failed) console.error(line);

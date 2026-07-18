@@ -67,7 +67,42 @@ const indexSource = read("index.html");
 const css = read("styles.css");
 let shellApi = null;
 try {
-  const sandbox = { window: {}, module: { exports: {} }, exports: {}, console, setTimeout, clearTimeout };
+  const sandbox = {
+    window: {
+      SevenStepLessonRunner: {
+        createLessonRunState(lesson) {
+          return {
+            lessonId: lesson?.lessonId || null,
+            currentStepIndex: 0,
+            currentStepType: "scene_intro",
+            completedStepTypes: [],
+            status: "in_progress",
+          };
+        },
+        getRunnerSnapshot(lesson, runnerState) {
+          return {
+            lessonId: lesson?.lessonId || null,
+            currentStepIndex: runnerState?.currentStepIndex || 0,
+            currentStepType: runnerState?.currentStepType || "scene_intro",
+            totalSteps: Array.isArray(lesson?.steps) ? lesson.steps.length : 0,
+            completedCount: Array.isArray(runnerState?.completedStepTypes) ? runnerState.completedStepTypes.length : 0,
+            isFirstStep: true,
+            isLastStep: false,
+            isComplete: false,
+            status: "in_progress",
+          };
+        },
+        getCurrentStep(lesson, runnerState) {
+          return Array.isArray(lesson?.steps) ? lesson.steps[runnerState?.currentStepIndex || 0] : null;
+        },
+      },
+    },
+    module: { exports: {} },
+    exports: {},
+    console,
+    setTimeout,
+    clearTimeout
+  };
   vm.runInNewContext(shellSource, sandbox, { filename: SHELL });
   shellApi = sandbox.module.exports && Object.keys(sandbox.module.exports).length
     ? sandbox.module.exports
@@ -177,6 +212,42 @@ const sentenceCss = css.match(/\.lesson-session--practice-shell \.lesson-session
 check(85, !/display:\s*(?:grid|flex)|gap:\s*\d+/i.test(sentenceCss), "English sentence CSS does not spread words with grid, flex, or gap");
 check(86, Object.values(map).every((item) => !item.taskLabel && !item.microHint), "all seven steps hide internal labels and repeated hints");
 check(87, ["开始听", "听完了，继续", "开始模仿", "按住跟读", "换我试试", "按住说话", "完成本课"].every((label) => visibleCopy.includes(label)), "all seven primary button labels remain correct");
+
+check(88, typeof shellApi?.getLessonDisplayTitle === "function", "lesson shell exposes getLessonDisplayTitle");
+check(89, shellApi?.getLessonDisplayTitle?.({ title: "咖啡店 1：点一杯咖啡", shortTitle: "点杯咖啡" }) === "点杯咖啡", "lesson display title prefers shortTitle");
+check(90, shellApi?.getLessonDisplayTitle?.({ title: "Legacy Full Title" }) === "Legacy Full Title", "lesson display title falls back to title");
+const stepVm = shellApi?.getLessonSessionStepViewModel?.({
+  lesson: {
+    lessonId: "title-test",
+    title: "咖啡店 1：点一杯咖啡",
+    shortTitle: "点杯咖啡",
+    steps: [
+      { stepType: "scene_intro" },
+      { stepType: "listening_input" },
+      { stepType: "key_breakdown" },
+      { stepType: "imitation" },
+      { stepType: "substitution" },
+      { stepType: "speaking_output" },
+      { stepType: "feedback_review" }
+    ]
+  }
+});
+const microVm = shellApi?.getMicroTaskViewModel?.({
+  lessonId: "title-test",
+  title: "咖啡店 1：点一杯咖啡",
+  shortTitle: "点杯咖啡",
+  microTasks: [{ id: "t1", type: "intro", buttonLabel: "继续" }]
+}, {
+  currentTaskIndex: 0,
+  highestReachedTaskIndex: 0,
+  completedTaskIds: [],
+  taskProgress: {},
+  speechCompletedTaskIds: [],
+  selectedOptionByTask: {}
+});
+check(91, stepVm?.lessonTitle === "点杯咖啡", "legacy step view model uses shortTitle");
+check(92, microVm?.lessonTitle === "点杯咖啡", "microTask view model uses shortTitle");
+check(93, !/lessonTitle:\s*lesson\s*&&\s*lesson\.title|lessonTitle:\s*lesson\.title/.test(shellSource), "view models do not directly expose lesson.title as display title");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

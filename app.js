@@ -1854,6 +1854,8 @@ function resolveHomeHeroCourseIdentity(input) {
     return {
       lessonId,
       unitId: formalLesson?.unitId || formalUnit?.unitId || "",
+      lesson: formalLesson,
+      scene: formalLesson?.scene || null,
       title: formalLesson?.scene?.title || formalLesson?.title || "",
       subtitle: formalLesson?.goal || formalLesson?.title || "",
       source
@@ -2018,6 +2020,29 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
     }),
     currentNodeIndex: safeCurrentIndex
   };
+}
+
+function getHomeContinueLearningPathTitle(learningPathPreview) {
+  if (!learningPathPreview || !Array.isArray(learningPathPreview.nodes)) return "";
+  const rawIndex = Number.isInteger(learningPathPreview.currentNodeIndex)
+    ? learningPathPreview.currentNodeIndex
+    : learningPathPreview.nodes.findIndex((node) => node?.status === "current" || node?.isCurrent);
+  const currentIndex = rawIndex >= 0 ? rawIndex : 0;
+  const activeNode = learningPathPreview.nodes[currentIndex] || null;
+  if (!activeNode || activeNode.type !== "lesson") return "";
+  return String(activeNode.title || activeNode.label || "").trim();
+}
+
+function getHomeContinueLearningDescription(lesson, scene, fallback) {
+  const lessonDescription = typeof lesson?.shortDescription === "string"
+    ? lesson.shortDescription.trim()
+    : "";
+  if (lessonDescription) return lessonDescription;
+  const sceneDescription = typeof scene?.shortDescription === "string"
+    ? scene.shortDescription.trim()
+    : "";
+  if (sceneDescription) return sceneDescription;
+  return typeof fallback === "string" ? fallback.trim() : "";
 }
 
 function renderLearningPathPreview(learningPathPreview) {
@@ -2270,6 +2295,12 @@ function buildHomeViewModel() {
   }
 
   const learningPathPreview = buildLearningPathPreview(heroCourseId, stageStatus);
+  const activePathTitle = getHomeContinueLearningPathTitle(learningPathPreview);
+  const activePathDescription = getHomeContinueLearningDescription(
+    heroCourseIdentity.lesson,
+    heroCourseIdentity.scene,
+    heroSubtitle
+  );
 
   const unitLifeMap = null;
 
@@ -2287,10 +2318,10 @@ function buildHomeViewModel() {
     continueLearningCard: {
       ...runtimeCourse,
       title: isLessonLearningState
-        ? (heroCourseIdentity.title || dailyRecommendationPlan?.primaryTask?.title || heroTitle)
+        ? (activePathTitle || heroTitle)
         : heroTitle,
       subtitle: isLessonLearningState
-        ? (dailyRecommendationPlan?.primaryTask?.description || heroSubtitle)
+        ? (activePathDescription || heroSubtitle)
         : heroSubtitle,
       courseId: heroCourseId,
       actionTarget: isLessonLearningState
