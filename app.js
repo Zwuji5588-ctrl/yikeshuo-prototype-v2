@@ -12494,6 +12494,119 @@ function removeFavorite(term) {
 /* ══════════════════════════════════════════
    收藏页：筛选标签
    ══════════════════════════════════════════ */
+function wordStore() {
+  return STORE.getJSON(STORE.KEYS.WORDS, {});
+}
+
+function wordSave(store) {
+  STORE.setJSON(STORE.KEYS.WORDS, store);
+}
+
+function getCurrentReadingArticleContext() {
+  const fromReader = (
+    typeof readerChapters !== "undefined" &&
+    typeof currentChapter !== "undefined" &&
+    readerChapters[currentChapter]?.id
+  ) ? readerChapters[currentChapter] : null;
+  if (fromReader) {
+    return {
+      articleId: fromReader.id,
+      title: fromReader.title || "",
+      chapterIndex: currentChapter,
+      source: "reader_state"
+    };
+  }
+  const currentTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
+  const fallback = window.ReadingContentRegistry?.getAllReadingArticles?.().find((item) => item.title === currentTitle);
+  return {
+    articleId: fallback?.id || "",
+    title: currentTitle,
+    chapterIndex: -1,
+    source: fallback?.id ? "dom_fallback" : "none"
+  };
+}
+
+function getCurrentReadingArticleId() {
+  return getCurrentReadingArticleContext().articleId;
+}
+
+function recordReadingNewWord({ word, translation = "" } = {}) {
+  const normalizedWord = typeof word === "string" ? word.trim() : "";
+  if (!normalizedWord) return { added: false, duplicate: false, reason: "missing_word", articleId: "", wordId: "" };
+
+  const ctx = getCurrentReadingArticleContext();
+  const articleId = ctx.articleId;
+  if (!articleId) return { added: false, duplicate: false, reason: "missing_article_id", articleId: "", wordId: "" };
+
+  const wordId = normalizedWord.toLowerCase();
+  const store = wordStore();
+  if (store[wordId]) return { added: false, duplicate: true, reason: "already_exists", articleId, wordId };
+
+  wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading" });
+  updateReadingStats();
+  return { added: true, duplicate: false, reason: "", articleId, wordId };
+}
+
+window.recordReadingNewWord = recordReadingNewWord;
+
+function wordTrack(text, trans, type, struggled, metadata = {}) {
+  const key = String(text || "").toLowerCase().trim();
+  if (!key) return;
+  const store = wordStore();
+  const existed = !!store[key];
+  const articleId = metadata.articleId || (type === "reading" ? getCurrentReadingArticleId() : null);
+  recordVocabularyEvidence({
+    type: type === "reading" ? "reading_word_added" : (existed ? "vocabulary_word_seen" : "vocabulary_word_added"),
+    word: text,
+    source: metadata.source || (type === "reading" ? "reader_runtime_v1" : "word_training_runtime_v1"),
+    articleId,
+    quality: "tracked"
+  });
+  upsertLegacyVocabularyMetadata({
+    text,
+    trans,
+    type,
+    source: metadata.source || (type === "reading" ? "reading" : type),
+    articleId,
+    lessonId: metadata.lessonId || null,
+    courseId: metadata.courseId || null
+  });
+  if (type === "reading" && articleId) {
+    const stateApi = window.ReadingUserState;
+    if (stateApi) {
+      const nextState = stateApi.recordNewWord({
+        state: stateApi.loadReadingUserState(),
+        articleId,
+        wordId: key,
+        timestamp: new Date().toISOString()
+      });
+      stateApi.saveReadingUserState(nextState);
+    }
+    window.LearningContextLinker?.recordActivity?.("reading_word_added", { articleId, targetId: key, source: "reader_runtime_v1" });
+  }
+  const projection = buildVocabularyMemoryConsumerProjection();
+  GrowthRecord.recordVocabularySnapshot({
+    total: projection?.counts?.total || 0,
+    mastered: projection?.counts?.mastered || 0,
+    capabilityScore: projection?.capability?.score || 0
+  });
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const sk = STORE.getJSON(STORE.KEYS.STREAK, { days: 0, lastDate: "" });
+    if (sk.lastDate !== today) {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      sk.days = sk.lastDate === yesterday ? sk.days + 1 : 1;
+      sk.lastDate = today;
+      STORE.setJSON(STORE.KEYS.STREAK, sk);
+    }
+  } catch {}
+}
+
+function wordGetReviewCandidates() {
+  const store = wordStore();
+  return getVocabularyTrainingState(Object.values(store)).review.slice();
+}
+
 document.querySelectorAll(".fav-tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".fav-tabs button").forEach((b) => b.classList.remove("active"));
@@ -13034,105 +13147,6 @@ function showToast(msg, duration) {
 /* ══════════════════════════════════════════
      隐藏系统 1：词库追踪（localStorage）
      ══════════════════════════════════════════ */
-  const WORD_STORE_KEY = "yks_words";
-
-  function wordStore() {
-    return STORE.getJSON(STORE.KEYS.WORDS, {});
-  }
-
-  function wordSave(store) {
-    STORE.setJSON(STORE.KEYS.WORDS, store);
-  }
-
-  function getCurrentReadingArticleContext() {
-    /* 优先级：readerChapters[currentChapter].id → DOM 标题 fallback */
-    const fromReader = (typeof readerChapters !== "undefined" && typeof currentChapter !== "undefined" && readerChapters[currentChapter]?.id) ? readerChapters[currentChapter].id : null;
-    if (fromReader) return { articleId: fromReader, title: readerChapters[currentChapter]?.title || "", chapterIndex: currentChapter, source: "reader_state" };
-    /* DOM 标题仅作为兼容 fallback */
-    const currentTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
-    const fallbackId = window.ReadingContentRegistry?.getAllReadingArticles?.().find((item) => item.title === currentTitle)?.id || "";
-    return { articleId: fallbackId, title: currentTitle, chapterIndex: -1, source: fallbackId ? "dom_fallback" : "none" };
-  }
-
-  function getCurrentReadingArticleId() {
-    return getCurrentReadingArticleContext().articleId;
-  }
-
-  function recordReadingNewWord({ word, translation = "" } = {}) {
-    const normalizedWord = typeof word === "string" ? word.trim() : "";
-    if (!normalizedWord) return { added: false, duplicate: false, reason: "missing_word", articleId: "", wordId: "" };
-
-    const ctx = getCurrentReadingArticleContext();
-    const articleId = ctx.articleId;
-    if (!articleId) return { added: false, duplicate: false, reason: "missing_article_id", articleId: "", wordId: "" };
-
-    const wordId = normalizedWord.toLowerCase();
-    const store = wordStore();
-    const existed = !!store[wordId];
-    if (existed) return { added: false, duplicate: true, reason: "already_exists", articleId, wordId };
-
-    wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading" });
-    updateReadingStats();
-    return { added: true, duplicate: false, reason: "", articleId, wordId };
-  }
-
-  window.recordReadingNewWord = recordReadingNewWord;
-
-  function wordTrack(text, trans, type, struggled, metadata = {}) {
-    const store = wordStore();
-    const key = text.toLowerCase().trim();
-    const existed = !!store[key];
-    const articleId = metadata.articleId || (type === "reading" ? getCurrentReadingArticleId() : null);
-    recordVocabularyEvidence({
-      type: type === "reading" ? "reading_word_added" : (existed ? "vocabulary_word_seen" : "vocabulary_word_added"),
-      word: text,
-      source: metadata.source || (type === "reading" ? "reader_runtime_v1" : "word_training_runtime_v1"),
-      articleId,
-      quality: "tracked"
-    });
-    const metadataResult = upsertLegacyVocabularyMetadata({
-      text,
-      trans,
-      type,
-      source: metadata.source || (type === "reading" ? "reading" : type),
-      articleId,
-      lessonId: metadata.lessonId || null,
-      courseId: metadata.courseId || null
-    });
-    if (type === "reading") {
-      if (articleId) {
-        const stateApi = window.ReadingUserState;
-        if (stateApi) {
-          const nextState = stateApi.recordNewWord({ state: stateApi.loadReadingUserState(), articleId, wordId: key, timestamp: new Date().toISOString() });
-          stateApi.saveReadingUserState(nextState);
-        }
-        window.LearningContextLinker?.recordActivity?.("reading_word_added", { articleId, targetId: key, source: "reader_runtime_v1" });
-      }
-    }
-    const projection = buildVocabularyMemoryConsumerProjection();
-    GrowthRecord.recordVocabularySnapshot({
-      total: projection?.counts?.total || 0,
-      mastered: projection?.counts?.mastered || 0,
-      capabilityScore: projection?.capability?.score || 0
-    });
-    /* 同步更新连续天数 */
-    try {
-      const today = new Date().toISOString().slice(0, 10);
-      const sk = STORE.getJSON(STORE.KEYS.STREAK, { days: 0, lastDate: "" });
-      if (sk.lastDate !== today) {
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        sk.days = sk.lastDate === yesterday ? sk.days + 1 : 1;
-        sk.lastDate = today;
-        STORE.setJSON(STORE.KEYS.STREAK, sk);
-      }
-    } catch {}
-  }
-
-  function wordGetReviewCandidates() {
-    const store = wordStore();
-    return getVocabularyTrainingState(Object.values(store)).review.slice();
-  }
-
   let themeIndex   = 0;
   let stageIndex   = 0;
   let recording    = false;
