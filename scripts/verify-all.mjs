@@ -30,6 +30,7 @@ const SCRIPTS = [
   "scripts/verify-vocabulary-runtime-wiring.mjs",
   "scripts/verify-reading-runtime-wiring.mjs",
   "scripts/verify-reading-vocabulary-practice-pipeline.mjs",
+  "scripts/verify-reading-filter-runtime-v1.mjs",
   "scripts/verify-practice-runtime-wiring.mjs",
   "scripts/verify-home-runtime-wiring.mjs",
   "scripts/verify-page-runtime-data-binding.mjs",

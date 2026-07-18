@@ -1511,8 +1511,7 @@ const pageHooks = {
       }
     },
     onLeave() {
-      document.querySelectorAll(".reading-filter-chips .chip").forEach((chip) => chip.classList.remove("active"));
-      document.querySelectorAll(".reading-filter-chips .chip")[0]?.classList.add("active");
+      closeReadingFilterDrawer({ discardDraft: true });
     },
   },
   lesson: {
@@ -6634,45 +6633,184 @@ document.querySelector(".listen-toggle")?.addEventListener("click", () => {
 const readingFilterBtn = document.querySelector("[data-reading-filter]");
 const readingFilterOverlay = document.querySelector(".reading-filter-overlay");
 
-const showReadingFilter = () => {
+const readingFilterBody = document.querySelector("[data-reading-filter-body]");
+const readingFilterApplyBtn = document.querySelector("[data-reading-filter-apply]");
+const readingFilterBadge = document.querySelector("[data-reading-filter-badge]");
+const readingFilterRelax = document.querySelector("[data-reading-filter-relax]");
+const readingFilterMigration = document.querySelector("[data-reading-filter-migration]");
+let readingFilterAppliedState = null;
+let readingFilterDraftState = null;
+let readingFilterSuggestionsVisible = false;
+let lastReadingViewModel = null;
+
+function getReadingFilterRuntime() {
+  return window.ReadingFilterRuntime || null;
+}
+
+function getReadingFilterStorageOptions() {
+  return { userId: "guest" };
+}
+
+function getReadingFilterAppliedState() {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime) return null;
+  if (!readingFilterAppliedState) {
+    const loaded = runtime.loadReadingFilterState(getReadingFilterStorageOptions());
+    readingFilterAppliedState = loaded.state;
+    if (readingFilterMigration) readingFilterMigration.toggleAttribute("hidden", !loaded.migrated);
+  }
+  return readingFilterAppliedState;
+}
+
+function saveReadingFilterAppliedState(state) {
+  const runtime = getReadingFilterRuntime();
+  readingFilterAppliedState = runtime?.saveReadingFilterState?.(state, getReadingFilterStorageOptions()) || state;
+  updateReadingFilterBadge();
+}
+
+function resolveReadingFilterUserLevelContext() {
+  return getReadingFilterRuntime()?.resolveReadingUserLevelContext?.({}) || { known: false, level: null, source: "unverified_default" };
+}
+
+function getReadingFilterCapabilities() {
+  return {
+    speechSynthesisAvailable: typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined",
+    vocabularyHelpAvailable: true,
+    comprehensionAvailable: false,
+    speakingTaskAvailable: false
+  };
+}
+
+function getCurrentReadingBaseItems(viewModel) {
+  return getReadingSelectionItems(viewModel || lastReadingViewModel || buildReadingViewModel(), currentReadingTab, currentReadingSub);
+}
+
+function buildCurrentReadingFilterViewModel(state, viewModel) {
+  const runtime = getReadingFilterRuntime();
+  const baseItems = getCurrentReadingBaseItems(viewModel);
+  if (!runtime) return { resultArticles: baseItems, resultCount: baseItems.length, activeFilterCount: 0, options: {}, appliedState: state };
+  return runtime.buildReadingFilterViewModel({
+    articles: baseItems,
+    userState: window.ReadingUserState?.loadReadingUserState?.() || {},
+    state: state || getReadingFilterAppliedState(),
+    userLevelContext: resolveReadingFilterUserLevelContext(),
+    capabilities: getReadingFilterCapabilities(),
+  });
+}
+
+function updateReadingFilterBadge() {
+  const runtime = getReadingFilterRuntime();
+  const count = runtime?.countActiveReadingFilters?.(getReadingFilterAppliedState()) || 0;
+  if (!readingFilterBadge) return;
+  readingFilterBadge.textContent = String(count);
+  readingFilterBadge.toggleAttribute("hidden", count === 0);
+}
+
+function renderReadingFilterDrawer() {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime || !readingFilterBody || !readingFilterDraftState) return;
+  const vm = buildCurrentReadingFilterViewModel(readingFilterDraftState, lastReadingViewModel);
+  const filters = vm.appliedState.filters;
+  readingFilterDraftState = vm.appliedState;
+  const section = (key, title, options, multi) => `
+    <div class="reading-filter-section" data-filter-group="${key}">
+      <span class="reading-filter-label">${title}</span>
+      <div class="reading-filter-options reading-filter-options--${key}">
+        ${(options || []).map((option) => {
+          const active = multi ? filters.supports.includes(option.value) : filters[key] === option.value;
+          return `<button type="button" class="${active ? "active" : ""}" data-reading-filter-option="${key}" data-value="${option.value}" ${option.disabled ? "disabled aria-disabled=\"true\"" : ""}>${option.label}</button>`;
+        }).join("")}
+      </div>
+    </div>`;
+  readingFilterBody.innerHTML = [
+    section("sort", "排序方式", vm.options.sort, false),
+    section("fit", "难度等级", vm.options.fit, false),
+    section("duration", "阅读时长", (vm.options.duration || []).filter((option) => option.value !== "all"), false),
+    section("progress", "阅读进度", (vm.options.progress || []).filter((option) => option.value !== "all"), false),
+    section("supports", "学习支持", vm.options.supports, true)
+  ].join("");
+  if (readingFilterApplyBtn) readingFilterApplyBtn.textContent = vm.resultCount > 0 ? "查看结果" : "查看建议";
+  if (readingFilterRelax) {
+    const showRelax = readingFilterSuggestionsVisible && vm.resultCount === 0;
+    readingFilterRelax.toggleAttribute("hidden", !showRelax);
+    readingFilterRelax.innerHTML = showRelax
+      ? `<strong>没有找到匹配内容</strong>${vm.relaxationSuggestions.length ? vm.relaxationSuggestions.map((item, index) => `<button type="button" data-reading-relax-index="${index}">${item.label}可查看 ${item.resultCount} 篇</button>`).join("") : ""}<button type="button" data-reading-relax-reset>重置全部筛选</button>`
+      : "";
+  }
+}
+
+function openReadingFilterDrawer() {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime) return;
+  readingFilterDraftState = runtime.cloneReadingFilterDraftState(getReadingFilterAppliedState());
+  readingFilterSuggestionsVisible = false;
+  renderReadingFilterDrawer();
   readingFilterOverlay?.removeAttribute("hidden");
-};
+  readingFilterBtn?.setAttribute("aria-expanded", "true");
+  readingFilterOverlay?.querySelector(".reading-filter-close")?.focus?.({ preventScroll: true });
+}
 
-const hideReadingFilter = () => {
+function closeReadingFilterDrawer() {
+  readingFilterDraftState = null;
+  readingFilterSuggestionsVisible = false;
   readingFilterOverlay?.setAttribute("hidden", "");
-};
+  readingFilterBtn?.setAttribute("aria-expanded", "false");
+  readingFilterBtn?.focus?.({ preventScroll: true });
+}
 
-readingFilterBtn?.addEventListener("click", () => {
-  showReadingFilter();
+readingFilterBtn?.addEventListener("click", openReadingFilterDrawer);
+
+readingFilterOverlay?.addEventListener("click", (e) => {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime) return;
+  if (e.target === readingFilterOverlay || e.target.closest(".reading-filter-close")) {
+    closeReadingFilterDrawer();
+    return;
+  }
+  if (e.target.closest("[data-reading-filter-reset]")) {
+    readingFilterDraftState = runtime.resetReadingFilterDraftState(getReadingFilterAppliedState());
+    readingFilterSuggestionsVisible = false;
+    renderReadingFilterDrawer();
+    return;
+  }
+  if (e.target.closest("[data-reading-relax-reset]")) {
+    readingFilterDraftState = runtime.createDefaultReadingFilterState();
+    readingFilterSuggestionsVisible = false;
+    renderReadingFilterDrawer();
+    return;
+  }
+  const relaxBtn = e.target.closest("[data-reading-relax-index]");
+  if (relaxBtn) {
+    const vm = buildCurrentReadingFilterViewModel(readingFilterDraftState, lastReadingViewModel);
+    readingFilterDraftState = runtime.applyReadingRelaxationSuggestionToDraft(readingFilterDraftState, vm.relaxationSuggestions[Number(relaxBtn.dataset.readingRelaxIndex)]);
+    readingFilterSuggestionsVisible = false;
+    renderReadingFilterDrawer();
+    return;
+  }
+  if (e.target.closest("[data-reading-filter-apply]")) {
+    const vm = buildCurrentReadingFilterViewModel(readingFilterDraftState, lastReadingViewModel);
+    if (vm.resultCount === 0 && !readingFilterSuggestionsVisible) {
+      readingFilterSuggestionsVisible = true;
+      renderReadingFilterDrawer();
+      return;
+    }
+    saveReadingFilterAppliedState(readingFilterDraftState);
+    renderReadingSelection(lastReadingViewModel || buildReadingViewModel());
+    closeReadingFilterDrawer();
+    return;
+  }
+  const option = e.target.closest("[data-reading-filter-option]");
+  if (!option || option.disabled || !readingFilterDraftState) return;
+  const group = option.dataset.readingFilterOption;
+  const value = option.dataset.value;
+  readingFilterDraftState = runtime.applyReadingFilterDraftOption(readingFilterDraftState, group, value);
+  readingFilterSuggestionsVisible = false;
+  renderReadingFilterDrawer();
 });
 
-/* filter option clicks — sort and filter toggles */
-readingFilterOverlay?.addEventListener("click", (e) => {
-  /* close on overlay background tap */
-  if (e.target === readingFilterOverlay) {
-    hideReadingFilter();
-    return;
-  }
-
-  const btn = e.target.closest("button");
-  if (!btn) return;
-
-  /* close button */
-  if (btn.classList.contains("reading-filter-close")) {
-    hideReadingFilter();
-    return;
-  }
-
-  /* sort & filter option toggles */
-  const group = btn.closest(".reading-filter-options");
-  if (!group) return;
-  group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-  btn.classList.add("active");
-
-  /* data-sort feedback */
-  if (btn.hasAttribute("data-sort")) {
-    btn.style.transform = "scale(0.94)";
-    setTimeout(() => { btn.style.transform = ""; }, 150);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && readingFilterOverlay && !readingFilterOverlay.hasAttribute("hidden")) {
+    closeReadingFilterDrawer();
   }
 });
 
@@ -6706,11 +6844,17 @@ function getReadingSelectionItems(viewModel, channel, subcategory) {
 function renderReadingSelection(viewModel) {
   if (!readingSelectionReady) return;
   const currentViewModel = viewModel || buildReadingViewModel();
+  lastReadingViewModel = currentViewModel;
   const container = getArticleList();
   if (!container) return;
-  const items = getReadingSelectionItems(currentViewModel, currentReadingTab, currentReadingSub);
+  const filterViewModel = buildCurrentReadingFilterViewModel(getReadingFilterAppliedState(), currentViewModel);
+  if (filterViewModel?.appliedState && JSON.stringify(filterViewModel.appliedState) !== JSON.stringify(getReadingFilterAppliedState())) {
+    saveReadingFilterAppliedState(filterViewModel.appliedState);
+  }
+  const items = filterViewModel?.resultArticles || getReadingSelectionItems(currentViewModel, currentReadingTab, currentReadingSub);
   const isEmpty = items.length === 0;
   renderArticleCards(container, items);
+  updateReadingFilterBadge();
   container.toggleAttribute("hidden", isEmpty);
   const emptyState = document.querySelector(".reading-empty");
   emptyState?.toggleAttribute("hidden", !isEmpty);
@@ -11733,27 +11877,6 @@ updateStreakColors(3);
 /* ══════════════════════════════════════════
    4. 阅读页排序/筛选 — v3.5 §10
    ══════════════════════════════════════════ */
-document.querySelector(".reading-filter-overlay")?.addEventListener("click", (e) => {
-  const sortBtn = e.target.closest("[data-sort]");
-  const filterBtn = e.target.closest("[data-filter]");
-  if (!sortBtn && !filterBtn) return;
-
-  /* update active */
-  if (sortBtn) {
-    sortBtn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-    sortBtn.classList.add("active");
-  }
-  if (filterBtn) {
-    filterBtn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-    filterBtn.classList.add("active");
-  }
-
-  /* visual pulse */
-  const btn = sortBtn || filterBtn;
-  btn.style.transform = "scale(0.94)";
-  setTimeout(() => { btn.style.transform = ""; }, 150);
-});
-
 /* ══════════════════════════════════════════
    5. 成就徽章系统 — v3.6
    ══════════════════════════════════════════ */

@@ -238,12 +238,13 @@
               <div>
                 <h1>阅读</h1>
               </div>
-              <button class="icon-button" type="button" aria-label="筛选文章" data-reading-filter>
+              <button class="icon-button reading-filter-trigger" type="button" aria-label="筛选文章" aria-expanded="false" aria-controls="readingFilterDialog" data-reading-filter>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 5h16" />
                   <path d="M7 12h10" />
                   <path d="M10 19h4" />
                 </svg>
+                <span class="reading-filter-badge" data-reading-filter-badge hidden>0</span>
               </button>
             </header>
 
@@ -3468,11 +3469,11 @@
         </div>
 
         <!-- 阅读筛选浮层 -->
-        <div class="reading-filter-overlay" hidden>
-          <div class="reading-filter-sheet">
+        <div class="reading-filter-overlay" hidden data-reading-filter-overlay>
+          <div class="reading-filter-sheet" id="readingFilterDialog" role="dialog" aria-modal="true" aria-labelledby="readingFilterTitle">
             <div class="reading-filter-handle"></div>
             <div class="reading-filter-head">
-              <span>筛选</span>
+              <h2 id="readingFilterTitle">筛选</h2>
               <button class="reading-filter-close" type="button" aria-label="关闭筛选面板">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M18 6 6 18" />
@@ -3480,32 +3481,12 @@
                 </svg>
               </button>
             </div>
-            <div class="reading-filter-section">
-              <span class="reading-filter-label">排序方式</span>
-              <div class="reading-filter-options">
-                <button type="button" class="active" data-sort="default">推荐</button>
-                <button type="button" data-sort="newest">最新</button>
-                <button type="button" data-sort="shortest">最短时长</button>
-              </div>
-            </div>
-            <div class="reading-filter-section">
-              <span class="reading-filter-label">筛选</span>
-              <div class="reading-filter-options">
-                <button type="button" class="active" data-filter="all">全部</button>
-                <button type="button" data-filter="unread">未读</button>
-                <button type="button" data-filter="read">已读</button>
-              </div>
-            </div>
-            <div class="reading-filter-section">
-              <span class="reading-filter-label">难度等级</span>
-              <div class="reading-filter-options">
-                <button type="button" class="active" data-level="all">全部</button>
-                <button type="button" data-level="a1">A1</button>
-                <button type="button" data-level="a2">A2</button>
-                <button type="button" data-level="b1">B1</button>
-                <button type="button" data-level="b2">B2</button>
-                <button type="button" data-level="c1">C1+</button>
-              </div>
+            <div class="reading-filter-migration" data-reading-filter-migration hidden>适合度推荐已更新，请重新选择</div>
+            <div class="reading-filter-body" data-reading-filter-body></div>
+            <div class="reading-filter-relax" data-reading-filter-relax hidden></div>
+            <div class="reading-filter-actions">
+              <button type="button" class="reading-filter-reset" data-reading-filter-reset>重置</button>
+              <button type="button" class="reading-filter-apply" data-reading-filter-apply>显示全部</button>
             </div>
           </div>
         </div>
@@ -3608,6 +3589,7 @@
     <script src="./js/reading/reading-module-framework.js?v=1"></script>
     <script src="./js/reading/reading-content-registry.js?v=1"></script>
     <script src="./js/reading/reading-user-state.js?v=1"></script>
+    <script src="./js/reading/reading-filter-runtime.js?v=1"></script>
     <!-- Profile Growth Summary v1 -->
     <script src="./js/profile/profile-growth-summary.js?v=1"></script>
     <!-- Vocabulary & Review Framework v1 -->
