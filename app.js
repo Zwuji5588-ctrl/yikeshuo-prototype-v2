@@ -7646,10 +7646,21 @@ if (readerContent) {
       const word = pressTarget?.textContent?.trim();
       if (word && typeof recordReadingNewWord === "function") {
         const entry = mockDictionary[word.toLowerCase()] || {};
-        recordReadingNewWord({
+        const result = recordReadingNewWord({
           word,
           translation: (entry.phonetic || "") + " . " + (entry.meaning || "")
         });
+        var feedbackMsg = "";
+        if (result && result.added) {
+          feedbackMsg = "已加入生词本";
+        } else if (result && result.duplicate) {
+          feedbackMsg = "已在生词本";
+        } else if (result && result.reason === "missing_article_id") {
+          feedbackMsg = "暂时无法识别当前文章，请重新打开后再试";
+        } else {
+          feedbackMsg = "加入失败，请重试";
+        }
+        if (feedbackMsg) showToast(feedbackMsg, 2000);
       }
       hideMenu();
     }
@@ -10760,6 +10771,14 @@ pageHooks.vocab = {
   },
 };
 
+/* enter hook — refresh reading stats on page show */
+pageHooks.reading = {
+  onEnter() {
+    buildReadingViewModel();
+    updateReadingStats();
+  },
+};
+
 /* ════════════════════════════════════════════
    口语陪练页 (coach)
    ════════════════════════════════════════════ */
@@ -13025,19 +13044,36 @@ function showToast(msg, duration) {
     STORE.setJSON(STORE.KEYS.WORDS, store);
   }
 
-  function getCurrentReadingArticleId() {
+  function getCurrentReadingArticleContext() {
+    /* 优先级：readerChapters[currentChapter].id → DOM 标题 fallback */
+    const fromReader = (typeof readerChapters !== "undefined" && typeof currentChapter !== "undefined" && readerChapters[currentChapter]?.id) ? readerChapters[currentChapter].id : null;
+    if (fromReader) return { articleId: fromReader, title: readerChapters[currentChapter]?.title || "", chapterIndex: currentChapter, source: "reader_state" };
+    /* DOM 标题仅作为兼容 fallback */
     const currentTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
-    return window.ReadingContentRegistry?.getAllReadingArticles?.().find((item) => item.title === currentTitle)?.id || "";
+    const fallbackId = window.ReadingContentRegistry?.getAllReadingArticles?.().find((item) => item.title === currentTitle)?.id || "";
+    return { articleId: fallbackId, title: currentTitle, chapterIndex: -1, source: fallbackId ? "dom_fallback" : "none" };
+  }
+
+  function getCurrentReadingArticleId() {
+    return getCurrentReadingArticleContext().articleId;
   }
 
   function recordReadingNewWord({ word, translation = "" } = {}) {
     const normalizedWord = typeof word === "string" ? word.trim() : "";
-    const articleId = getCurrentReadingArticleId();
-    if (!normalizedWord || !articleId) return false;
+    if (!normalizedWord) return { added: false, duplicate: false, reason: "missing_word", articleId: "", wordId: "" };
+
+    const ctx = getCurrentReadingArticleContext();
+    const articleId = ctx.articleId;
+    if (!articleId) return { added: false, duplicate: false, reason: "missing_article_id", articleId: "", wordId: "" };
+
+    const wordId = normalizedWord.toLowerCase();
+    const store = wordStore();
+    const existed = !!store[wordId];
+    if (existed) return { added: false, duplicate: true, reason: "already_exists", articleId, wordId };
 
     wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading" });
     updateReadingStats();
-    return true;
+    return { added: true, duplicate: false, reason: "", articleId, wordId };
   }
 
   window.recordReadingNewWord = recordReadingNewWord;

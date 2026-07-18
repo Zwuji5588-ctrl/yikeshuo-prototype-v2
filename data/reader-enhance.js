@@ -147,7 +147,20 @@
       }
       if (act === "vocab") {
         if (typeof window.recordReadingNewWord === "function") {
-          window.recordReadingNewWord({ word: text, translation: "" });
+          var result = window.recordReadingNewWord({ word: text, translation: "" });
+          var feedbackMsg = "";
+          if (result && result.added) {
+            feedbackMsg = "已加入生词本";
+          } else if (result && result.duplicate) {
+            feedbackMsg = "已在生词本";
+          } else if (result && result.reason === "missing_article_id") {
+            feedbackMsg = "暂时无法识别当前文章，请重新打开后再试";
+          } else {
+            feedbackMsg = "加入失败，请重试";
+          }
+          if (typeof window.showToast === "function" && feedbackMsg) {
+            window.showToast(feedbackMsg, 2000);
+          }
         }
       }
       sel?.removeAllRanges();
