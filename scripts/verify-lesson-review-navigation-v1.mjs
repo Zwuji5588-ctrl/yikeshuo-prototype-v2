@@ -278,6 +278,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 const mockLS = createMockLearningState();
 global.window = {
   LearningState: mockLS,
+  RuntimeProgressSummary: { getAbilityGrowth: () => ({ score: 286, maxScore: 1000 }) },
   CustomEvent: function (type, opts) { this.type = type; this.detail = (opts && opts.detail) || null; },
   dispatchEvent: () => true,
 };
@@ -376,13 +377,13 @@ check(4, atT3AfterAdvance && currentIdxAfterBack === 1,
 check(5, highestBeforeBack === 2 && highestAfterBack === 2,
   `上一步不改变 highestReachedTaskIndex (前后均为 2, 实际: before=${highestBeforeBack}, after=${highestAfterBack})`);
 
-/* 6. 进度条依据 highestReachedTaskIndex */
+/* 6. highestReachedTaskIndex 仍作为独立课程进度事实，顶部横条改读阶段能力 */
 const progressFillAfterBack = getProgressFill(scene3.container);
 const progressWidthAfterBack = progressFillAfterBack ? progressFillAfterBack.style.width : "";
-// highestReachedTaskIndex=2, total=3 → 67%
-const progressMatchesHighest = progressWidthAfterBack === "67%";
-check(6, progressMatchesHighest,
-  `进度条依据 highestReachedTaskIndex (期望 67%, 实际: ${progressWidthAfterBack})`);
+const reviewViewModel = shell.getMicroTaskViewModel(mockLesson, scene3.state.microTaskState);
+const progressSourcesStaySeparate = reviewViewModel.courseProgressPercent === 67 && progressWidthAfterBack === "29%";
+check(6, progressSourcesStaySeparate,
+  `课程最高进度保持 67%，顶部阶段能力条为 29% (实际: course=${reviewViewModel.courseProgressPercent}%, top=${progressWidthAfterBack})`);
 
 /* 9. 返回后的任务不会因旧 ready 状态自动完成（主按钮应禁用） */
 const primaryAtT2Revisit = getPrimaryBtn(scene3.container);

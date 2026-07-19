@@ -5453,6 +5453,20 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
+.ls-task-position {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  color: var(--moss-800);
+  font-size: 15px;
+  font-weight: 760;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+}
+
 .lesson-copy {
   margin-top: 40px;
 }
@@ -12703,14 +12717,17 @@ svg {
 
 @media (max-width: 520px) {
   .stage {
+    height: 100dvh;
+    min-height: 0;
     padding: 0;
+    overflow: hidden;
     background: var(--cream-50);
   }
 
   .phone {
-    width: 100vw;
-    height: 100vh;
-    min-height: 780px;
+    width: 100dvw;
+    height: 100dvh;
+    min-height: 0;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -18936,6 +18953,7 @@ svg {
   position: absolute;
   inset: 0;
   z-index: 50;
+  overflow: hidden;
   background: var(--bg, #F7FAFB);
   display: flex;
   flex-direction: column;
@@ -19408,8 +19426,10 @@ svg {
 
 .lesson-session--practice-shell {
   box-sizing: border-box;
-  min-height: 100%;
-  padding: max(44px, calc(env(safe-area-inset-top, 0px) + 12px)) 26px 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: max(44px, calc(env(safe-area-inset-top, 0px) + 12px)) 26px max(14px, env(safe-area-inset-bottom, 0px));
   color: var(--ink);
 }
 
@@ -19483,6 +19503,10 @@ svg {
   font-weight: 900;
   line-height: 1.14;
   letter-spacing: 0;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .lesson-session--practice-shell .lesson-session__body {
@@ -19544,6 +19568,7 @@ svg {
 
 .lesson-session--practice-shell .lesson-session__sentence {
   width: 100%;
+  max-width: 100%;
   color: var(--ink);
   font-size: 24px;
   font-weight: 600;
@@ -19551,6 +19576,7 @@ svg {
   letter-spacing: 0;
   text-align: center;
   white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .lesson-session--practice-shell .lesson-session__sentence-token {
@@ -19720,6 +19746,169 @@ svg {
 .lesson-session--practice-shell .ls-replay.active > svg {
   color: var(--paper);
   background: var(--moss-600);
+}
+
+@media (max-width: 520px) {
+  .lesson-session--practice-shell {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  .lesson-session--practice-shell .lesson-session__topbar > * {
+    min-width: 0;
+  }
+
+  .lesson-session--practice-shell .lesson-session__progress {
+    min-width: 32px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__translation-bubble {
+    max-width: calc(100dvw - 48px);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+  }
+
+  .lesson-session--practice-shell .ls-option {
+    overflow-wrap: anywhere;
+  }
+
+  .screen[data-font-size="large"]:has(.lesson-session-overlay) {
+    zoom: 1;
+  }
+
+  .screen[data-font-size="large"]:has(.lesson-session-overlay) .lesson-session__course-title {
+    font-size: 28px;
+  }
+
+  .screen[data-font-size="large"]:has(.lesson-session-overlay) .lesson-session__sentence {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 520px) and (max-height: 740px) {
+  .lesson-session--practice-shell {
+    padding-top: max(36px, calc(env(safe-area-inset-top, 0px) + 6px));
+    padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .lesson-session--practice-shell .lesson-session__topbar {
+    margin-top: 8px;
+    gap: 10px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__course-copy {
+    margin-top: 16px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__course-title {
+    font-size: 22px;
+    line-height: 1.18;
+  }
+
+  .lesson-session--practice-shell .lesson-session__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 14px;
+    overflow: hidden;
+  }
+
+  .lesson-session--practice-shell .lesson-session__card.lesson-session__focus {
+    min-height: 96px;
+    padding: 14px 16px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__illustration {
+    top: auto;
+    bottom: 0;
+    height: 132px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__bottom {
+    flex-shrink: 0;
+  }
+
+  .lesson-session--practice-shell .lesson-session__helpers {
+    height: 52px;
+    margin: 6px 0 8px;
+    transform: none;
+  }
+
+  .lesson-session--practice-shell .lesson-session__primary-button {
+    min-height: 44px;
+    height: 44px;
+    margin: 4px 0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .stage {
+    width: 100dvw;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .phone {
+    width: 100dvw;
+    height: 100dvh;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+  }
+
+  .phone::before,
+  .phone:has(.lesson-session-overlay) > .status-bar {
+    display: none;
+  }
+
+  .lesson-session--practice-shell {
+    padding: max(8px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(6px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+
+  .lesson-session--practice-shell .lesson-session__topbar {
+    margin-top: 0;
+  }
+
+  .lesson-session--practice-shell .lesson-session__course-copy {
+    margin-top: 4px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__course-title {
+    font-size: 18px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 4px;
+    padding-bottom: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .lesson-session--practice-shell .lesson-session__card.lesson-session__focus {
+    min-height: 0;
+    padding: 8px 14px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__illustration {
+    display: none;
+  }
+
+  .lesson-session--practice-shell .lesson-session__helpers {
+    height: 48px;
+    margin: 0 0 4px;
+  }
+
+  .lesson-session--practice-shell .lesson-session__primary-button {
+    min-height: 44px;
+    height: 44px;
+    margin: 2px 0;
+  }
 }
 
 [data-theme="dark"] .lesson-session-overlay {

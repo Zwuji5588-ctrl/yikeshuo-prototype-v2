@@ -497,6 +497,7 @@
       };
     }
     var progress = getLessonSessionProgress({ lesson: lesson, runnerState: runnerState });
+    var stageAbilityGrowth = getCurrentAbilityGrowthSnapshot();
     return {
       lessonId: lesson && lesson.lessonId ? lesson.lessonId : null,
       lessonTitle: getLessonDisplayTitle(lesson),
@@ -517,6 +518,11 @@
       canGoBack: !snapshot.isFirstStep,
       isLastStep: snapshot.isLastStep,
       progressPercent: progress.progressPercent,
+      courseProgressPercent: progress.progressPercent,
+      stageAbilityGrowth: stageAbilityGrowth,
+      stageAbilityProgressPercent: stageAbilityGrowth.progressPercent,
+      currentExecutableTask: snapshot.currentStepIndex + 1,
+      totalExecutableTasks: snapshot.totalSteps,
       visualType: mapped.visualType,
       chips: mapped.chips,
       placeholderAction: mapped.placeholderAction,
@@ -1603,6 +1609,15 @@
     return badge;
   }
 
+  function renderTaskPositionBadge(position) {
+    var data = position || {};
+    var total = Math.max(0, Math.round(Number(data.total) || 0));
+    var current = total > 0 ? Math.min(total, Math.max(1, Math.round(Number(data.current) || 1))) : 0;
+    var badge = el("div", "lesson-session__task-position ls-task-position", current + "/" + total);
+    badge.setAttribute("aria-label", "当前任务 " + current + "/" + total);
+    return badge;
+  }
+
   function buildGlobalAbilityGrowthResult(beforeSnapshot, afterSnapshot) {
     var before = beforeSnapshot || { score: 0, maxScore: 1000, available: false };
     var after = afterSnapshot || { score: 0, maxScore: before.maxScore || 1000, available: false };
@@ -2033,10 +2048,18 @@
   }
 
   function getMicroTaskViewModel(lesson, state) {
-    var total = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks.length : 0;
+    var microTasks = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks : [];
+    var total = microTasks.length;
     var currentIndex = state.currentTaskIndex;
     var highest = Number.isInteger(state.highestReachedTaskIndex) ? state.highestReachedTaskIndex : currentIndex;
-    var task = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks[currentIndex] : null;
+    var task = microTasks[currentIndex];
+    var executableTasks = microTasks.filter(function (item) { return item && item.type !== "completion_summary"; });
+    var currentExecutableTask = 0;
+    for (var index = 0; index <= currentIndex && index < microTasks.length; index += 1) {
+      if (microTasks[index] && microTasks[index].type !== "completion_summary") currentExecutableTask += 1;
+    }
+    if (task && task.type === "completion_summary") currentExecutableTask = executableTasks.length;
+    var stageAbilityGrowth = getCurrentAbilityGrowthSnapshot();
     return task ? {
       lessonId: lesson.lessonId,
       lessonTitle: getLessonDisplayTitle(lesson),
@@ -2046,6 +2069,11 @@
       highestReachedTaskIndex: highest,
       totalTasks: total,
       progressPercent: total ? Math.round((highest / total) * 100) : 0,
+      courseProgressPercent: total ? Math.round((highest / total) * 100) : 0,
+      currentExecutableTask: currentExecutableTask,
+      totalExecutableTasks: executableTasks.length,
+      stageAbilityGrowth: stageAbilityGrowth,
+      stageAbilityProgressPercent: stageAbilityGrowth.progressPercent,
       lessonGrowthValue: getLessonGrowthValue(state),
       canGoBack: currentIndex > 0,
       feedback: state.feedback || "",
@@ -2496,11 +2524,11 @@
     var progress = el("div", "lesson-session__progress ls-progress");
     progress.appendChild(el("div", "lesson-session__progress-track ls-progress-track"));
     var fill = el("div", "lesson-session__progress-fill ls-progress-fill");
-    fill.style.width = viewModel.progressPercent + "%";
-    progress.setAttribute("aria-label", "课程进度 " + (viewModel.currentTaskIndex + 1) + "/" + viewModel.totalTasks);
+    fill.style.width = viewModel.stageAbilityProgressPercent + "%";
+    progress.setAttribute("aria-label", "阶段能力成长 " + viewModel.stageAbilityGrowth.score + "/" + viewModel.stageAbilityGrowth.maxScore);
     progress.appendChild(fill);
-    var abilityGrowthBadge = renderAbilityGrowthBadge({ lessonGrowthValue: viewModel.lessonGrowthValue });
-    topbar.appendChild(closeBtn); topbar.appendChild(progress); topbar.appendChild(abilityGrowthBadge); root.appendChild(topbar);
+    var taskPosition = renderTaskPositionBadge({ current: viewModel.currentExecutableTask, total: viewModel.totalExecutableTasks });
+    topbar.appendChild(closeBtn); topbar.appendChild(progress); topbar.appendChild(taskPosition); root.appendChild(topbar);
 
     var courseCopy = el("section", "lesson-session__course-copy lesson-copy");
     courseCopy.appendChild(el("h1", "lesson-session__course-title", viewModel.lessonTitle));
@@ -2709,13 +2737,13 @@
     var progress = el("div", "lesson-session__progress ls-progress");
     progress.appendChild(el("div", "lesson-session__progress-track ls-progress-track"));
     var progressFill = el("div", "lesson-session__progress-fill ls-progress-fill");
-    progressFill.style.width = viewModel.progressPercent + "%";
-    progress.setAttribute("aria-label", "课程进度 " + (viewModel.currentStepIndex + 1) + "/" + viewModel.totalSteps);
+    progressFill.style.width = viewModel.stageAbilityProgressPercent + "%";
+    progress.setAttribute("aria-label", "阶段能力成长 " + viewModel.stageAbilityGrowth.score + "/" + viewModel.stageAbilityGrowth.maxScore);
     progress.appendChild(progressFill);
-    var abilityGrowthBadge = renderAbilityGrowthBadge({ lessonGrowthValue: 0 });
+    var taskPosition = renderTaskPositionBadge({ current: viewModel.currentExecutableTask, total: viewModel.totalExecutableTasks });
     topbar.appendChild(backBtn);
     topbar.appendChild(progress);
-    topbar.appendChild(abilityGrowthBadge);
+    topbar.appendChild(taskPosition);
     root.appendChild(topbar);
 
     var courseCopy = el("section", "lesson-session__course-copy lesson-copy");
@@ -3040,6 +3068,7 @@
     getLessonDisplayTitle: getLessonDisplayTitle,
     getCurrentAbilityGrowthSnapshot: getCurrentAbilityGrowthSnapshot,
     renderAbilityGrowthBadge: renderAbilityGrowthBadge,
+    renderTaskPositionBadge: renderTaskPositionBadge,
     normalizeLessonGrowthState: normalizeLessonGrowthState,
     getLessonGrowthValue: getLessonGrowthValue,
     getLessonGrowthBaseValue: getLessonGrowthBaseValue,

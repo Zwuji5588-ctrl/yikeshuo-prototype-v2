@@ -410,7 +410,17 @@ check(45, !nextMountContainer?.querySelector?.(".lesson-session--completed"), "n
 check(46, !nextContainerText.includes("继续下一课"), "next lesson task page does not retain completion CTA text");
 check(47, !nextMountContainer?.querySelector?.(".lesson-session__completion-record"), "next lesson task page does not retain completion success strip");
 check(48, !!(nextMountContainer?.querySelector?.(".lesson-session__progress") || nextMountContainer?.querySelector?.(".lesson-session__progress-track")), "next lesson keeps standard course progress");
-check(49, !!nextMountContainer?.querySelector?.(".lesson-session__ability-growth"), "next lesson keeps XP lesson growth badge");
+const nextTaskPosition = nextMountContainer?.querySelector?.(".lesson-session__task-position");
+const nextExecutableTaskTotal = (domain.getLesson("pre-a1-002")?.microTasks || [])
+  .filter((task) => task?.type !== "completion_summary").length;
+check(
+  49,
+  !!nextTaskPosition
+    && collectText(nextTaskPosition) === `1/${nextExecutableTaskTotal}`
+    && !nextMountContainer?.querySelector?.(".lesson-session__ability-growth")
+    && nextMountedState?.microTaskState?.lessonGrowthValue === 0,
+  "next lesson resets session growth and renders fresh task position"
+);
 check(50, !/lesson-session--completed|data-finalization-v1/.test(nextTaskRoot?.className || ""), "next lesson root is task mode, not completion mode");
 check(51, nextMountedState?.pageMode === "task", "next lesson session state is pageMode task");
 check(52, nextMountedState?.completionResult == null && nextMountedState?.completionFinalization == null, "next lesson session clears completion view model fields");

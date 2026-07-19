@@ -35,8 +35,9 @@ for (const field of ["totalCapabilities", "productionBlockerCount", "criticalCou
 for (const category of ["speech_mock", "ai_mock", "backend_mock", "payment_mock"]) check(boundary.getMockCapabilitiesByCategory(category).every((item) => item.blocksProduction), category + " blocks production");
 const contentSeed = boundary.getMockCapabilitiesByCategory("content_seed_mock")[0];
 check(["seed", "placeholder"].includes(contentSeed.status), "content seed has seed or placeholder status");
-check(contentSeed.metadata?.metadataOnlyLessonsAreComplete === false, "metadata-only lessons are not marked complete");
-check(["pre-a1-002", "pre-a1-003", "pre-a1-004"].every((id) => contentSeed.metadata?.metadataOnlyLessons?.includes(id)), "incomplete metadata-only lessons are identified");
+check(contentSeed.metadata?.formalLessonsExecutable === true, "formal seed lessons are marked executable");
+check(["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"].every((id) => contentSeed.metadata?.completeLessons?.includes(id)), "all five formal seed lessons are identified as executable");
+check(Array.isArray(contentSeed.metadata?.metadataOnlyLessons) && contentSeed.metadata.metadataOnlyLessons.length === 0, "no formal lesson remains metadata-only");
 const engineFiles = readdirSync(path.join(root, "js/engines")).filter((name) => name.endsWith(".js"));
 check(!engineFiles.some((name) => /auth|payment|backend|ai-engine|asr/i.test(name)), "no Auth/Payment/Backend/AI/ASR engine added");
 check(!/fetch\s*\(\s*["']https?:\/\//.test(source), "no real backend integration");
