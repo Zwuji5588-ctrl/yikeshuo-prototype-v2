@@ -24,7 +24,10 @@ const practiceWiringSource = read("js/practice/practice-runtime-wiring.js");
 check(existsSync(path.join(root, "scripts/verify-minimal-learning-runtime-binding-fixes.mjs")), "runtime binding verifier exists");
 
 for (const eventType of ["lesson_started", "task_started", "task_completed", "speech_completed", "listen_choice_correct", "listen_choice_wrong", "substitution_completed", "scenario_completed", "lesson_completed"]) {
-  check(shellSource.includes(`recordEvidenceEvent("${eventType}"`), eventType + " is connected to runtime evidence");
+  const connected = eventType === "lesson_completed"
+    ? shellSource.includes(`recordEvidenceEvent("${eventType}"`) || (shellSource.includes("lesson_completed") && shellSource.includes("lesson_completion_finalization_v1"))
+    : shellSource.includes(`recordEvidenceEvent("${eventType}"`);
+  check(connected, eventType + " is connected to runtime evidence");
 }
 check(shellSource.includes("startedTaskIds") && shellSource.includes("recordCurrentTaskStarted"), "task_started is deduplicated per microtask");
 

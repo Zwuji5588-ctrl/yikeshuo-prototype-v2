@@ -12684,7 +12684,7 @@ function getCurrentReadingArticleId() {
   return getCurrentReadingArticleContext().articleId;
 }
 
-function recordReadingNewWord({ word, translation = "" } = {}) {
+function recordReadingNewWord({ word, translation = "", timestamp = "" } = {}) {
   const normalizedWord = typeof word === "string" ? word.trim() : "";
   if (!normalizedWord) return { added: false, duplicate: false, reason: "missing_word", articleId: "", wordId: "" };
 
@@ -12696,7 +12696,10 @@ function recordReadingNewWord({ word, translation = "" } = {}) {
   const store = wordStore();
   if (store[wordId]) return { added: false, duplicate: true, reason: "already_exists", articleId, wordId };
 
-  wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading" });
+  const recordedAt = typeof timestamp === "string" && Number.isFinite(Date.parse(timestamp))
+    ? new Date(timestamp).toISOString()
+    : new Date().toISOString();
+  wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading", timestamp: recordedAt });
   updateReadingStats();
   return { added: true, duplicate: false, reason: "", articleId, wordId };
 }
@@ -12709,12 +12712,16 @@ function wordTrack(text, trans, type, struggled, metadata = {}) {
   const store = wordStore();
   const existed = !!store[key];
   const articleId = metadata.articleId || (type === "reading" ? getCurrentReadingArticleId() : null);
+  const recordedAt = typeof metadata.timestamp === "string" && Number.isFinite(Date.parse(metadata.timestamp))
+    ? new Date(metadata.timestamp).toISOString()
+    : new Date().toISOString();
   recordVocabularyEvidence({
     type: type === "reading" ? "reading_word_added" : (existed ? "vocabulary_word_seen" : "vocabulary_word_added"),
     word: text,
     source: metadata.source || (type === "reading" ? "reader_runtime_v1" : "word_training_runtime_v1"),
     articleId,
-    quality: "tracked"
+    quality: "tracked",
+    timestamp: recordedAt
   });
   upsertLegacyVocabularyMetadata({
     text,
@@ -12732,7 +12739,7 @@ function wordTrack(text, trans, type, struggled, metadata = {}) {
         state: stateApi.loadReadingUserState(),
         articleId,
         wordId: key,
-        timestamp: new Date().toISOString()
+        timestamp: recordedAt
       });
       stateApi.saveReadingUserState(nextState);
     }
@@ -15862,6 +15869,7 @@ function showLessonSessionShell(lessonId) {
 /* ── 课程完成页统一增强 ── */
 function augmentLessonCompletionView(completedEl, lessonId) {
   try {
+    if (completedEl && completedEl.getAttribute("data-finalization-v1") === "1") return true;
     var ls = window.LearningState?.getLearningState?.() || {};
 
     /* 完成页不承接强化入口，只轻提示已记录待巩固内容 */
@@ -15974,13 +15982,15 @@ function isListeningRecommendation(rec) {
 /* ── 查找下一课 ID ── */
 function findNextLessonId(currentLessonId) {
   try {
+    var shellNext = window.LessonSessionShell?.resolveNextLesson?.(currentLessonId);
+    if (shellNext && shellNext.lessonId && shellNext.lessonId !== currentLessonId) return shellNext.lessonId;
     var ls = window.LearningState?.getLearningState?.() || {};
     var lessonResults = ls.lessonResults || {};
     var result = lessonResults[currentLessonId];
-    if (result && result.nextLessonId) return result.nextLessonId;
+    if (result && result.nextLessonId && result.nextLessonId !== currentLessonId) return result.nextLessonId;
     /* 回退：从 MvpLearningData 查找 */
     var lesson = window.MvpLearningData?.getLesson?.(currentLessonId);
-    if (lesson && lesson.nextLessonId) return lesson.nextLessonId;
+    if (lesson && lesson.nextLessonId && lesson.nextLessonId !== currentLessonId) return lesson.nextLessonId;
     return null;
   } catch (e) {
     return null;

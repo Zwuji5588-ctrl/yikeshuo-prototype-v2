@@ -445,6 +445,26 @@
       var learningState = window.LearningState?.getLearningState?.() || {};
       var lessonResults = isPlainObject(learningState.lessonResults) ? learningState.lessonResults : {};
       var completedLessons = safeArray(learningState.completedLessons);
+      var contributionSum = 0;
+      var contributionCount = 0;
+      Object.keys(lessonResults).forEach(function (lessonId) {
+        var result = lessonResults[lessonId];
+        if (!result || (result.status !== "passed" && result.status !== "mastered")) return;
+        var contribution = safeNumber(result.abilityGrowthContribution, -1);
+        if (contribution < 0) return;
+        contributionSum += Math.max(0, Math.round(contribution));
+        contributionCount += 1;
+      });
+      if (contributionCount > 0) {
+        var contributionScore = Math.max(0, Math.min(500, Math.round(contributionSum)));
+        return {
+          score: contributionScore,
+          maxScore: 500,
+          confidence: Math.min(1, contributionCount / 5),
+          evidenceCount: contributionCount,
+          source: "provisional_course_growth_v1"
+        };
+      }
 
       var totalRequired = 5;
       try {

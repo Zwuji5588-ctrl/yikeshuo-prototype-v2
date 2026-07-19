@@ -194,7 +194,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");
   check(37, !/\.mp3|\.wav|\.aac|\.m4a/.test(shellSrc), "no real audio files added");
   check(38, !/\.png|\.jpg|\.jpeg|\.gif|\.webp/.test(shellSrc), "no real image files added");
-  check(39, !/microphone|MediaRecorder|AudioContext|getUserMedia/i.test(shellSrc), "no microphone / MediaRecorder / AudioContext access");
+  check(39, /MediaRecorder/.test(shellSrc) && /browser_recording_mock/.test(shellSrc) && !/accuracyScore|fluencyScore|pronunciationScore/.test(shellSrc), "recording runtime keeps MediaRecorder/mock boundary without fake scoring");
   check(40, !/localStorage|sessionStorage|indexedDB/.test(shellSrc), "no localStorage / IndexedDB writes");
   check(41, !/fetch\(|XMLHttpRequest|WebSocket|new WebSocket/.test(shellSrc), "no network requests");
   check(42, !/api[_-]?key\s*[:=]|apiKey\s*[:=]|secret\s*[:=]|(?:access|auth|bearer)[_-]?token\s*[:=]/i.test(shellSrc), "no API key / token");

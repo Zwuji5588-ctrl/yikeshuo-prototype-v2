@@ -121,7 +121,10 @@ const allowedEngines = ["assessment-engine.js", "course-engine.js", "learning-st
 check(engineFiles.every((name) => allowedEngines.includes(name)), "no new engine files");
 check(!/window\.(RecallEngine|NetworkEngine|CurriculumEngine|MemoryEngine|SchedulerEngine|ReviewEngine)\s*=/.test(engineSource + domainSource), "no new recall/network/curriculum/memory engine");
 check(!/window\.(EvidenceEngine|EventEngine|AnalyticsEngine)\s*=/.test(engineSource + domainSource), "no new evidence/event/analytics engine");
-check(CourseContentDomain.getLesson("pre-a1-002")?.taskIds.length === 0 && CourseContentDomain.getLesson("pre-a1-003")?.taskIds.length === 0 && CourseContentDomain.getLesson("pre-a1-004")?.taskIds.length === 0, "metadata-only lessons remain task-free");
+check(["pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"].every((lessonId) => {
+  const lesson = CourseContentDomain.getLesson(lessonId);
+  return Array.isArray(lesson?.taskIds) && lesson.taskIds.length > 0 && Array.isArray(lesson?.microTasks) && lesson.microTasks.length > 0;
+}), "all formal recall target lessons have executable tasks");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 check(((((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")) && ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "UI and 4 Tab files unchanged");

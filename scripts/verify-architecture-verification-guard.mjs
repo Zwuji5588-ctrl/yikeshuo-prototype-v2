@@ -116,7 +116,7 @@ function listJsFiles(dirRel) {
   // 关键事件类型必须存在
   check(32, lessonShellSrc.includes('recordEvidenceEvent("lesson_started"'), "lesson_started event recorded in shell");
   check(33, lessonShellSrc.includes('recordEvidenceEvent("task_completed"'), "task_completed event recorded in shell");
-  check(34, lessonShellSrc.includes('recordEvidenceEvent("lesson_completed"'), "lesson_completed event recorded in shell");
+  check(34, lessonShellSrc.includes('recordEvidenceEvent("lesson_completed"') || (lessonShellSrc.includes("lesson_completed") && lessonShellSrc.includes("lesson_completion_finalization_v1")), "lesson_completed event recorded in shell");
 
   // evidence 派生必须包含关键统计
   check(35, learningStateSrc.includes("speechCompletedCount") || learningStateSrc.includes("speech_completed"), "evidence derivation includes speech_completed");
@@ -140,7 +140,7 @@ function listJsFiles(dirRel) {
   // 不允许真实 ASR
   check(43, !/navigator\.mediaDevices\.getUserMedia/.test(coreJsFiles), "no real microphone access (getUserMedia)");
   check(44, !/SpeechRecognition|webkitSpeechRecognition/.test(coreJsFiles), "no real SpeechRecognition API");
-  check(45, !/MediaRecorder/.test(coreJsFiles), "no MediaRecorder usage");
+  check(45, /MediaRecorder/.test(lessonShellSrc) && /browser_recording_mock/.test(lessonShellSrc) && !/accuracyScore|fluencyScore|pronunciationScore|AudioContext/.test(lessonShellSrc), "MediaRecorder is limited to local lesson recording, not ASR/scoring");
 
   // 不允许真实 AI API
   check(46, !/api\.openai\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com/.test(coreJsFiles), "no real AI API endpoints");

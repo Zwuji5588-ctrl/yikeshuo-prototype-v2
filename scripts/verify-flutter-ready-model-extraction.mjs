@@ -315,8 +315,22 @@ function contains(haystack, needle) {
     "js/content/course-content-domain.js",
     "js/engines/assessment-engine.js"
   ];
+  const mockCapabilityBoundary = require("./js/system/mock-capability-boundary.js");
+  const courseContentDomain = require("./js/domain/course-content/course-content-domain.js");
+  const formalLessonIds = courseContentDomain.getAllLessonIds().slice().sort();
+  const contentSeedCapability = mockCapabilityBoundary.getMockCapabilities()
+    .find((capability) => capability.id === "course-content-seed");
+  const mockBoundaryCourseContractOk = contentSeedCapability?.category === "content_seed_mock"
+    && contentSeedCapability?.status === "seed"
+    && contentSeedCapability?.blocksProduction === true
+    && contentSeedCapability?.metadata?.formalLessonsExecutable === true
+    && Array.isArray(contentSeedCapability?.metadata?.metadataOnlyLessons)
+    && contentSeedCapability.metadata.metadataOnlyLessons.length === 0
+    && JSON.stringify(contentSeedCapability?.metadata?.completeLessons?.slice().sort()) === JSON.stringify(formalLessonIds)
+    && formalLessonIds.every((lessonId) => courseContentDomain.getTasksByLesson(lessonId).length > 0);
   const unexpectedBizModified = bizModified.filter((f) => {
     if (allowedRuntimeLinkageFiles.includes(f)) return false;
+    if (f === "js/system/mock-capability-boundary.js" && mockBoundaryCourseContractOk) return false;
     return !(f === "js/data/course-content-v1.js" && readFile(f).includes("homeLifeMap"));
   });
   const practiceSrc = readFile("js/engines/practice-engine.js");
@@ -330,8 +344,11 @@ function contains(haystack, needle) {
   const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48");
   check(
     102,
-    unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage || readFile("js/data/course-content-v1.js").includes("homeLifeMap")) && assessmentApiOkFlutter && evidenceGuardRegisteredFlutter,
-    `no unrelated business files modified (${bizModified.join(", ") || "none"}) + AssessmentEngine 8-function contract verified`
+    unexpectedBizModified.length === 0
+      && (bizModified.length === 0 || hasListeningRuntimeLinkage || mockBoundaryCourseContractOk || readFile("js/data/course-content-v1.js").includes("homeLifeMap"))
+      && assessmentApiOkFlutter
+      && evidenceGuardRegisteredFlutter,
+    `no unrelated business files modified (${unexpectedBizModified.join(", ") || "none"}) + executable seed boundary + AssessmentEngine 8-function contract verified`
   );
 
   /* ── 23. 不新增大引擎 ── */

@@ -116,6 +116,7 @@ const runtimeAdapter = require("../js/practice/practice-runtime-adapter.js");
 const schedulerMod = require("../js/domain/practice/adaptive-reinforcement-scheduler.js");
 const modalityContracts = require("../js/domain/practice/practice-modality-contracts.js");
 const evidenceContractsModule = require("../js/domain/evidence/learning-evidence-contracts.js");
+const courseContentDomain = require("../js/domain/course-content/course-content-domain.js");
 const evidenceContracts = evidenceContractsModule.createLearningEvidenceContracts({ practiceModalityContracts: modalityContracts });
 const adaptiveScheduler = schedulerMod.createAdaptiveReinforcementScheduler({ stateMachine, practiceModalityContracts: modalityContracts, learningEvidenceContracts: evidenceContracts });
 
@@ -472,7 +473,27 @@ check(55, read("js/domain/practice/candidate-materializer.js").includes("materia
 check(56, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract support");
 check(57, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidates");
 check(58, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
-check(59, (unchanged("js/domain/course-content/course-content-domain.js") || onlyAddsHintPolicyValidation("js/domain/course-content/course-content-domain.js")) && (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")), "CourseContentDomain unchanged except hint/title validation; Pre-A1 only adds pathTitle/shortTitle/shortDescription labels");
+const formalLessonIds = courseContentDomain.getAllLessonIds();
+const formalTasks = formalLessonIds.flatMap(function (lessonId) {
+  return courseContentDomain.getTasksByLesson(lessonId);
+});
+const listeningTasks = formalTasks.filter(function (task) { return task.type === "listen_choice"; });
+const formalContentSupportsReassessment = courseContentDomain.validateContent().ok
+  && formalLessonIds.length > 0
+  && formalLessonIds.every(function (lessonId) { return courseContentDomain.getTasksByLesson(lessonId).length > 0; })
+  && formalTasks.every(function (task) {
+    return (task.knowledgePointIds || []).length > 0
+      && task.knowledgePointIds.every(function (knowledgePointId) {
+        return !!courseContentDomain.getKnowledgePoint(knowledgePointId);
+      });
+  })
+  && listeningTasks.length === formalLessonIds.length
+  && listeningTasks.every(function (task) {
+    return task.suggestedPracticeType === "listening"
+      && task.evidenceMapping?.wrong === "listen_choice_wrong"
+      && task.evidenceMapping?.correct === "listen_choice_correct";
+  });
+check(59, formalContentSupportsReassessment, "all formal course listening tasks resolve to valid reassessment evidence contexts");
 check(60, !existsSync(`${root}/flutter_app`), "Flutter unchanged");
 check(61, read("index.html").includes(">首页<") && read("index.html").includes(">练习<") && read("index.html").includes(">阅读<") && read("index.html").includes(">我的<"), "4 Tab unchanged");
 check(62, !/fetch\(|XMLHttpRequest|WebSocket/.test(read("js/domain/practice/reinforcement-reassessment-state-machine.js")), "state machine has no network dependency");

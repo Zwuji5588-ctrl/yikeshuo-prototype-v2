@@ -10,11 +10,18 @@ const ROOT = process.cwd();
 
 const SCRIPTS = [
   "scripts/verify-verify-all-runner.mjs",
+  "scripts/verify-pre-flutter-readiness-v1.mjs",
   "scripts/verify-legacy-naming-audit-guard.mjs",
   "scripts/verify-runtime-usage-boundary-audit.mjs",
   "scripts/verify-home-page-information-integration.mjs",
   "scripts/verify-practice-page-information-integration.mjs",
   "scripts/verify-lesson-page-single-action-layout.mjs",
+  "scripts/verify-lesson-ability-growth-badge-v1.mjs",
+  "scripts/verify-coffee-lesson-executable-runtime-v1.mjs",
+  "scripts/verify-formal-course-executable-contract-v1.mjs",
+  "scripts/verify-top-progress-stage-ability-contract-v1.mjs",
+  "scripts/verify-mobile-layout-safety-v1.mjs",
+  "scripts/verify-lesson-completion-finalization-v1.mjs",
   "scripts/verify-continue-practice-interaction-cleanup.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",

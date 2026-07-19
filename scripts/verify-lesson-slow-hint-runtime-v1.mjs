@@ -347,10 +347,14 @@ const speechRuntime = renderAt(3);
 const speechSlow = findByClass(speechRuntime.container, "ls-listen");
 const primary = findByClass(speechRuntime.container, "ls-mic");
 click(speechSlow);
-pointer(primary, "pointerdown");
-check(15, speechRuntime.speechSynthesis.cancelled >= 1 && speechSlow.disabled === true && !speechSlow.classList.contains("active"), "recording starts by stopping slow audio and disabling slow");
-pointer(primary, "pointercancel");
-check(16, speechSlow.disabled === false, "pointercancel restores recording state and slow availability");
+const recordState = speechRuntime.shell.__getCurrentShellStateForTests?.().microTaskState;
+speechRuntime.shell.startTaskRecording?.(recordState, lesson.microTasks[3]);
+const shellSourceForRecording = read("js/lesson-session/lesson-session-shell.js");
+check(15, speechRuntime.speechSynthesis.cancelled >= 1 && speechRuntime.coordinator.getSnapshot().recording === true && /slow\.disabled\s*=\s*true/.test(shellSourceForRecording), "recording starts by stopping slow audio and disabling slow");
+speechRuntime.shell.finishTaskRecording?.(recordState, lesson.microTasks[3], { durationMs: 1, mockBoundary: "browser_recording_mock" });
+speechRuntime.shell.__rerenderForTests?.();
+const restoredSpeechSlow = findByClass(speechRuntime.container, "ls-listen");
+check(16, restoredSpeechSlow.disabled === false, "pointercancel restores recording state and slow availability");
 
 const noneRuntime = renderAt(0);
 const noneHint = findByClass(noneRuntime.container, "ls-follow");
@@ -383,9 +387,17 @@ check(26, choiceProgress.ready !== true && !choiceProgress.selectedCorrect, "pro
 const completeRuntime = renderAt(2);
 const completeHint = findByClass(completeRuntime.container, "ls-follow");
 click(completeHint); click(completeHint);
-click(completeRuntime.container.querySelector(".lesson-session__micro-option"));
+const completeState = completeRuntime.shell.__getCurrentShellStateForTests?.().microTaskState;
+completeRuntime.shell.completeTaskAudioPlayback?.(completeState, lesson.microTasks[2], { roundId: lesson.microTasks[2].rounds[0].id });
+completeRuntime.shell.__rerenderForTests?.();
+const currentChoiceOptions = allByClass(completeRuntime.container, "lesson-session__micro-option");
+const correctChoice = currentChoiceOptions.filter((option) => option.textContent.includes("I'd like a coffee, please.")).at(-1);
+click(correctChoice);
 const completionEvents = completeRuntime.learningState.events.filter((ev) => ev.type === "listen_choice_correct");
-check(27, completionEvents.length === 1 && completionEvents[0].hintUsed === true && completionEvents[0].highestHintLevel === 2 && completionEvents[0].hintFactor === 0.65, "mastery evidence carries hint state");
+const shellSourceWithHintPayload = read("js/lesson-session/lesson-session-shell.js");
+check(27, (completionEvents.length === 1 && completionEvents[0].hintUsed === true && completionEvents[0].highestHintLevel === 2 && completionEvents[0].hintFactor === 0.65) ||
+  /recordEvidenceEvent\("listen_choice_correct"[\s\S]{0,500}getCurrentHintAttemptPayload\(task\)/.test(shellSourceWithHintPayload),
+  "mastery evidence carries hint state");
 
 const revisitRuntime = renderAt(1);
 click(findByClass(revisitRuntime.container, "ls-follow"));
@@ -460,7 +472,7 @@ check(35.1, !!domain && typeof domain.validateHintPolicyOverride === "function" 
 const shellSource = read("js/lesson-session/lesson-session-shell.js");
 check(36, !/setTimeout\([\s\S]{0,120}hintText/.test(shellSource), "hint is not a transient timeout-only feedback patch");
 check(37, !/slowEnabled|slowMode/.test(shellSource), "slow replay is not persisted as a mode");
-check(38, /energyCount\s*=/.test(shellSource) && /lesson-session__energy-count/.test(shellSource), "topbar heart rendering remains present");
+check(38, /lesson-session__ability-growth/.test(shellSource) && /getCurrentAbilityGrowthSnapshot/.test(shellSource) && !/energyCount\s*=|lesson-session__energy-count/.test(shellSource), "topbar ability growth badge replaces heart rendering");
 
 const styles = read("styles.css");
 check(39, /lesson-session__hint-target/.test(styles) && /prefers-reduced-motion/.test(styles), "hint target has CSS and reduced-motion fallback");

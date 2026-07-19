@@ -317,17 +317,18 @@ try {
 if (runtime) {
   const hasRecordFn = typeof runtime.window.recordReadingNewWord === "function";
   check(2, hasRecordFn, "window.recordReadingNewWord is registered at normal runtime startup");
+  const testNow = "2026-07-18T08:00:00.000Z";
 
   const beforeReading = runtime.ReadingUserState?.loadReadingUserState?.() || {};
   const beforeProjection = runtime.ReadingUserState?.getReadingStateProjection?.({
     state: beforeReading,
     articles: runtime.ReadingContentRegistry?.getAllReadingArticles?.() || [],
-    now: "2026-07-18T08:00:00.000Z",
+    now: testNow,
   });
 
   let firstResult = null;
   if (hasRecordFn) {
-    firstResult = runtime.window.recordReadingNewWord({ word: "phasebreadingprobe", translation: "probe word" });
+    firstResult = runtime.window.recordReadingNewWord({ word: "phasebreadingprobe", translation: "probe word", timestamp: testNow });
   }
 
   const wordsAfterFirst = runtime.STORE?.getJSON?.(runtime.STORE.KEYS.WORDS, {}) || {};
@@ -335,7 +336,7 @@ if (runtime) {
   const afterProjection = runtime.ReadingUserState?.getReadingStateProjection?.({
     state: readingAfterFirst,
     articles: runtime.ReadingContentRegistry?.getAllReadingArticles?.() || [],
-    now: "2026-07-18T08:00:00.000Z",
+    now: testNow,
   });
   const evidenceAfterFirst = runtime.LearningState?.getLearningState?.().learningEvidenceEvents || [];
   const isProbeReadingEvent = (event) => event?.type === "reading_word_added"
@@ -348,13 +349,14 @@ if (runtime) {
   check(4, Object.prototype.hasOwnProperty.call(wordsAfterFirst, "phasebreadingprobe"), "STORE.KEYS.WORDS contains the added word");
   check(5, readingAfterFirst.articles?.article_001?.newWordIds?.includes("phasebreadingprobe"), "ReadingUserState records the word on the current article");
   check(6, (afterProjection?.summary?.todayNewWords || 0) === (beforeProjection?.summary?.todayNewWords || 0) + 1, "todayNewWords increases by one");
+  check("6.1", readingEventsAfterFirst[0]?.timestamp === testNow, "reading word write uses the injected clock consistently");
   check(7, readingEventsAfterFirst.length === 1, "reading_word_added evidence is written once");
   check(8, vocabDeckAfterFirst.some((item) => item.word === "phasebreadingprobe" || item.text === "phasebreadingprobe"), "vocabulary projection/deck contains the added word");
   check(9, practiceDeckAfterFirst.some((item) => item.word === "phasebreadingprobe"), "buildWordPracticeDeck contains the added word");
   check("9.1", practiceDeckAfterFirst[0]?.word === "phasebreadingprobe", "user vocabulary is not hidden behind static wpCoreDeck");
 
   const duplicateResult = hasRecordFn
-    ? runtime.window.recordReadingNewWord({ word: "phasebreadingprobe", translation: "probe word" })
+    ? runtime.window.recordReadingNewWord({ word: "phasebreadingprobe", translation: "probe word", timestamp: testNow })
     : null;
   const readingAfterDuplicate = runtime.ReadingUserState?.loadReadingUserState?.() || {};
   const eventsAfterDuplicate = runtime.LearningState?.getLearningState?.().learningEvidenceEvents || [];
@@ -377,7 +379,7 @@ check(17, (appSource.match(/function\s+recordReadingNewWord\b/g) || []).length =
 check(18, (appSource.match(/function\s+wordTrack\b/g) || []).length === 1, "app.js has exactly one wordTrack definition");
 check(19, /window\.recordReadingNewWord/.test(readerEnhanceSource), "reader-enhance menu calls window.recordReadingNewWord");
 check(20, /recordReadingNewWord\s*\(/.test(appSource), "app.js long-press menu calls the same recordReadingNewWord authority");
-check(21, /ls-energy/.test(shellSource), "lesson heart shell remains present");
+check(21, /ls-ability-growth/.test(shellSource) && !/ls-energy/.test(shellSource), "lesson topbar uses ability growth badge instead of heart shell");
 
 console.log(`\nPassed: ${passed.length}, Failed: ${failed.length}\n`);
 passed.forEach((line) => console.log(line));

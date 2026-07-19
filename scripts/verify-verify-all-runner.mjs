@@ -25,11 +25,18 @@ function unchanged(rel) {
 
 const expectedScripts = [
   "scripts/verify-verify-all-runner.mjs",
+  "scripts/verify-pre-flutter-readiness-v1.mjs",
   "scripts/verify-legacy-naming-audit-guard.mjs",
   "scripts/verify-runtime-usage-boundary-audit.mjs",
   "scripts/verify-home-page-information-integration.mjs",
   "scripts/verify-practice-page-information-integration.mjs",
   "scripts/verify-lesson-page-single-action-layout.mjs",
+  "scripts/verify-lesson-ability-growth-badge-v1.mjs",
+  "scripts/verify-coffee-lesson-executable-runtime-v1.mjs",
+  "scripts/verify-formal-course-executable-contract-v1.mjs",
+  "scripts/verify-top-progress-stage-ability-contract-v1.mjs",
+  "scripts/verify-mobile-layout-safety-v1.mjs",
+  "scripts/verify-lesson-completion-finalization-v1.mjs",
   "scripts/verify-continue-practice-interaction-cleanup.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",
@@ -106,8 +113,8 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 62, "expected script count is 62");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 62 scripts");
+check(9, expectedScripts.length === 69, "expected script count is 69");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 69 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
