@@ -3169,6 +3169,7 @@ const EDIT_KEY = 'yks_user_profile';
 let currentEditField = '';
 let currentVerifyCode = ''; // 存储验证码（邮箱/手机号共用）
 let verifyCodeExpireTime = 0; // 验证码过期时间
+let isSubmittingProfile = false; // 防止连续 Enter 或连续点击重复提交
 
 const editFieldConfig = {
   nickname: { label: '修改昵称', placeholder: '请输入昵称', type: 'text' },
@@ -3366,6 +3367,96 @@ function saveEditField(value) {
   }
 }
 
+/* 统一提交入口：点击确认按钮和按 Enter 必须共用同一校验+保存链 */
+function submitProfileChange() {
+  if (isSubmittingProfile) return;
+  if (!currentEditField) return;
+
+  const input = document.getElementById('editModalInput');
+  const value = input?.value.trim() || '';
+
+  /* 场景 5：必填字段为空时不能修改 */
+  if (!validateField(currentEditField, value)) {
+    return;
+  }
+
+  /* 场景 1 & 2：修改密码需要验证原密码 */
+  if (currentEditField === 'password') {
+    const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
+    const oldPasswordError = document.getElementById('editModalOldPasswordError');
+    const oldPassword = oldPasswordInput?.value.trim() || '';
+    const currentPassword = getFieldValue('password');
+
+    if (!oldPassword) {
+      if (oldPasswordError) {
+        oldPasswordError.textContent = '请输入原密码';
+        oldPasswordError.hidden = false;
+      }
+      if (oldPasswordInput) oldPasswordInput.classList.add('error');
+      return;
+    }
+
+    if (oldPassword !== currentPassword) {
+      if (oldPasswordError) {
+        oldPasswordError.textContent = '原密码错误';
+        oldPasswordError.hidden = false;
+      }
+      if (oldPasswordInput) oldPasswordInput.classList.add('error');
+      return;
+    }
+
+    if (oldPasswordError) oldPasswordError.hidden = true;
+    if (oldPasswordInput) oldPasswordInput.classList.remove('error');
+  }
+
+  /* 场景 3 & 4：邮箱和手机号都需要验证验证码 */
+  if (currentEditField === 'email' || currentEditField === 'phone') {
+    const verifyInputEl = document.getElementById('editModalVerifyInput');
+    const verifyError = document.getElementById('editModalVerifyError');
+    const code = verifyInputEl?.value.trim() || '';
+
+    if (!code) {
+      if (verifyError) {
+        verifyError.textContent = '请输入验证码';
+        verifyError.hidden = false;
+      }
+      if (verifyInputEl) verifyInputEl.classList.add('error');
+      return;
+    }
+
+    if (code !== currentVerifyCode) {
+      if (verifyError) {
+        verifyError.textContent = '验证码错误';
+        verifyError.hidden = false;
+      }
+      if (verifyInputEl) verifyInputEl.classList.add('error');
+      return;
+    }
+
+    if (Date.now() > verifyCodeExpireTime) {
+      if (verifyError) {
+        verifyError.textContent = '验证码已过期，请重新发送';
+        verifyError.hidden = false;
+      }
+      if (verifyInputEl) verifyInputEl.classList.add('error');
+      return;
+    }
+
+    if (verifyError) verifyError.hidden = true;
+    if (verifyInputEl) verifyInputEl.classList.remove('error');
+  }
+
+  /* 场景 6 & 7：校验全部通过后才执行一次资料修改 */
+  isSubmittingProfile = true;
+  try {
+    saveEditField(value);
+    closeEditModal();
+  } finally {
+    /* 场景 9：提交结束后正确恢复提交状态 */
+    isSubmittingProfile = false;
+  }
+}
+
 function initEditModal() {
   const overlay = document.getElementById('editModalOverlay');
   const cancel = document.getElementById('editModalCancel');
@@ -3373,6 +3464,7 @@ function initEditModal() {
   const input = document.getElementById('editModalInput');
   const verifyInput = document.getElementById('editModalVerifyInput');
   const verifyBtn = document.getElementById('editModalVerifyBtn');
+  const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
 
   /* 点击遮罩关闭 */
   if (overlay) {
@@ -3383,7 +3475,6 @@ function initEditModal() {
 
   /* 点击弹窗内部自动聚焦输入框 */
   const modal = document.querySelector('.edit-modal');
-  const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
   if (modal && input) {
     modal.addEventListener('click', (e) => {
       /* 排除验证码输入框、发送按钮、原密码输入框及其内部元素 */
@@ -3482,82 +3573,10 @@ function initEditModal() {
     });
   }
 
-  /* 确认按钮 */
+  /* 确认按钮：调用统一提交函数，保持与 Enter 路径一致的校验链 */
   if (confirm) {
     confirm.addEventListener('click', () => {
-      const value = input?.value.trim() || '';
-      if (!validateField(currentEditField, value)) {
-        return;
-      }
-      
-      /* 修改密码需要验证原密码 */
-      if (currentEditField === 'password') {
-        const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
-        const oldPasswordError = document.getElementById('editModalOldPasswordError');
-        const oldPassword = oldPasswordInput?.value.trim() || '';
-        const currentPassword = getFieldValue('password');
-        
-        if (!oldPassword) {
-          if (oldPasswordError) {
-            oldPasswordError.textContent = '请输入原密码';
-            oldPasswordError.hidden = false;
-          }
-          if (oldPasswordInput) oldPasswordInput.classList.add('error');
-          return;
-        }
-        
-        if (oldPassword !== currentPassword) {
-          if (oldPasswordError) {
-            oldPasswordError.textContent = '原密码错误';
-            oldPasswordError.hidden = false;
-          }
-          if (oldPasswordInput) oldPasswordInput.classList.add('error');
-          return;
-        }
-        
-        if (oldPasswordError) oldPasswordError.hidden = true;
-        if (oldPasswordInput) oldPasswordInput.classList.remove('error');
-      }
-      
-      /* 邮箱和手机号都需要验证验证码 */
-      if (currentEditField === 'email' || currentEditField === 'phone') {
-        const verifyInput = document.getElementById('editModalVerifyInput');
-        const verifyError = document.getElementById('editModalVerifyError');
-        const code = verifyInput?.value.trim() || '';
-        
-        if (!code) {
-          if (verifyError) {
-            verifyError.textContent = '请输入验证码';
-            verifyError.hidden = false;
-          }
-          if (verifyInput) verifyInput.classList.add('error');
-          return;
-        }
-        
-        if (code !== currentVerifyCode) {
-          if (verifyError) {
-            verifyError.textContent = '验证码错误';
-            verifyError.hidden = false;
-          }
-          if (verifyInput) verifyInput.classList.add('error');
-          return;
-        }
-        
-        if (Date.now() > verifyCodeExpireTime) {
-          if (verifyError) {
-            verifyError.textContent = '验证码已过期，请重新发送';
-            verifyError.hidden = false;
-          }
-          if (verifyInput) verifyInput.classList.add('error');
-          return;
-        }
-        
-        if (verifyError) verifyError.hidden = true;
-        if (verifyInput) verifyInput.classList.remove('error');
-      }
-      
-      saveEditField(value);
-      closeEditModal();
+      submitProfileChange();
     });
   }
 
@@ -3596,21 +3615,22 @@ function initEditModal() {
     });
   }
 
-  /* 回车确认 */
-  if (input) {
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        const value = input.value.trim();
-        if (validateField(currentEditField, value)) {
-          saveEditField(value);
-          closeEditModal();
-        }
-      }
-      if (e.key === 'Escape') {
-        closeEditModal();
-      }
-    });
+  /* 回车/Escape 统一处理：三个输入框共用同一键盘处理函数 */
+  function handleEditModalKeydown(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitProfileChange();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeEditModal();
+    }
   }
+
+  [input, oldPasswordInput, verifyInput].forEach((element) => {
+    element?.addEventListener('keydown', handleEditModalKeydown);
+  });
 }
 
 document.addEventListener('DOMContentLoaded', initEditModal);
