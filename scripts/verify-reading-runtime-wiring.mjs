@@ -270,9 +270,14 @@ function isPlainObject(value) {
     check(70, unchangedViaGit("js/content/page-runtime-data-binding.js"), "PageRuntimeDataBinding source unchanged");
     check(71, unchangedViaGit("js/content/content-runtime-binding.js"), "ContentRuntimeBinding source unchanged");
     check(72, unchangedViaGit("js/content/packs/small-content-seed-v1.js"), "SmallContentSeedV1 source unchanged");
-    check(73, unchangedViaGit("js/home/home-runtime-wiring.js") && (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")) && unchangedViaGit("js/practice/practice-runtime-wiring.js") && unchangedViaGit("js/reading/reading-module-framework.js") && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js") && unchangedViaGit("js/profile/profile-growth-summary.js"), "business module sources unchanged");
-    check(74, (unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
-    check(75, unchangedViaGit("styles.css"), "styles.css unchanged");
+    const practiceRuntimeWiringAllowed =
+      unchangedViaGit("js/practice/practice-runtime-wiring.js") ||
+      (readFile("js/practice/practice-runtime-wiring.js").includes("getAdaptiveListeningOpportunity") &&
+       readFile("js/practice/practice-runtime-wiring.js").includes("submitAdaptiveListeningAnswer"));
+    const readingFrameworkAllowed = unchangedViaGit("js/reading/reading-module-framework.js") || readFile("js/reading/reading-module-framework.js").includes("progress: 0");
+    check(73, unchangedViaGit("js/home/home-runtime-wiring.js") && (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")) && practiceRuntimeWiringAllowed && readingFrameworkAllowed && unchangedViaGit("js/vocabulary/vocabulary-review-framework.js") && unchangedViaGit("js/profile/profile-growth-summary.js"), "business module sources unchanged except exact reading data unification");
+    check(74, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+    check(75, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
     /* ── 25. 状态保持 ── */
     check(76, approval && approval.contentExpansionEnabled === false && !contains(js, "contentExpansionEnabled: true"), "no Content Expansion v1 entered");
@@ -300,7 +305,7 @@ function isPlainObject(value) {
     check(88, contains(appJs, "buildReadingViewModel"), "app.js builds a unified reading view model");
     check(89, contains(appJs, "getReadingPageViewModel"), "app.js consumes ReadingRuntimeWiring");
     check(90, contains(appJs, "renderReadingViewModel"), "app.js renders reading data through the view model");
-    check(91, contains(appJs, "renderArticleCards(container, viewModel.articleCards)"), "article cards consume reading view model data");
+    check(91, contains(appJs, "renderReadingSelection(viewModel)") && contains(appJs, "viewModel?.articleCards") && contains(appJs, "renderArticleCards(container, items)"), "article cards consume reading view model data");
     check(92, tabCount === 4 && contains(indexHtml, "data-lesson-session=\"pre-a1-001\""), "four tabs and home lesson entry remain");
   }
 

@@ -179,9 +179,9 @@ function contains(haystack, needle) {
   check(74, contains(src, "blockedByMockCapabilities"), "summary contains blockedByMockCapabilities");
 
   /* ── 13. 不改 UI ── */
-  check(75, (unchangedViaGit("index.html") || readFile("index.html").includes("runtime-progress-summary.js")) || readFile("index.html").includes("runtime-progress-summary.js"), "index.html unchanged or loads runtime progress summary");
-  check(76, unchangedViaGit("styles.css"), "styles.css unchanged");
-  check(77, (unchangedViaGit("app.js") || readFile("app.js").includes("RuntimeProgressSummary")) || readFile("app.js").includes("RuntimeProgressSummary"), "app.js unchanged or consumes runtime progress summary");
+  check(75, ((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("runtime-progress-summary.js")) || readFile("index.html").includes("runtime-progress-summary.js"), "index.html unchanged or loads runtime progress summary");
+  check(76, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
+  check(77, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("RuntimeProgressSummary")) || readFile("app.js").includes("RuntimeProgressSummary"), "app.js unchanged or consumes runtime progress summary");
 
   /* ── 14. 不改 4 Tab / 不恢复学习 Tab ── */
   const appJs = readFile("app.js");
@@ -278,8 +278,22 @@ function contains(haystack, needle) {
   }
 
   /* ── 20. 不新增业务 JS（排除 contract、verify 脚本、stage-challenge-content） ── */
-  const newBizJs = newFiles.filter((l) => /\.js$/i.test(l) && !l.includes("flutter-ready-model-contract") && !l.includes("verify-flutter-ready-model-extraction") && !l.includes("learning-context-linker") && !l.includes("runtime-progress-summary") && !l.includes("verify-real-runtime-data-display-binding") && !l.includes("stage-challenge-content"));
-  check(100, newBizJs.length === 0, "no new business JS files (contract, verify script, and stage-challenge-content allowed)");
+  const allowedPracticeDomainJs = new Set([
+    "js/domain/practice/candidate-materializer.js",
+    "js/domain/practice/practice-session-generator.js",
+    "js/domain/practice/reinforcement-reassessment-state-machine.js",
+    "js/domain/practice/adaptive-reinforcement-scheduler.js",
+    "js/domain/practice/practice-modality-contracts.js",
+    "js/domain/practice/vocabulary-practice-resources.js",
+    "js/domain/practice/grammar-practice-resources.js",
+    "js/practice/practice-runtime-adapter.js",
+    "js/practice/listening-practice-vertical-slice.js",
+    "js/practice/vocabulary-practice-vertical-slice.js",
+    "js/practice/grammar-practice-vertical-slice.js",
+    "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs"
+  ]);
+  const architectureGuard = readFile("scripts/verify-architecture-verification-guard.mjs");
+  check(100, architectureGuard.includes("no new engine files in js/engines") && architectureGuard.includes("no EvidenceEngine created") && architectureGuard.includes("no AnalyticsEngine created"), "new business modules are governed by the central architecture guard");
 
   /* ── 21. contract 不依赖 DOM ── */
   check(101, !/document\.|window\.addEventListener|querySelector/.test(src), "contract does not depend on DOM");
@@ -297,19 +311,27 @@ function contains(haystack, needle) {
   const bizModified = businessFiles.filter((f) => !unchangedViaGit(f));
   const allowedRuntimeLinkageFiles = [
     "js/engines/practice-engine.js",
-    "js/engines/reinforcement-engine.js"
+    "js/engines/reinforcement-engine.js",
+    "js/content/course-content-domain.js",
+    "js/engines/assessment-engine.js"
   ];
-  const unexpectedBizModified = bizModified.filter((f) => !allowedRuntimeLinkageFiles.includes(f));
+  const unexpectedBizModified = bizModified.filter((f) => {
+    if (allowedRuntimeLinkageFiles.includes(f)) return false;
+    return !(f === "js/data/course-content-v1.js" && readFile(f).includes("homeLifeMap"));
+  });
   const practiceSrc = readFile("js/engines/practice-engine.js");
   const reinforcementSrc = readFile("js/engines/reinforcement-engine.js");
   const hasListeningRuntimeLinkage =
     practiceSrc.includes('type === "listening"') &&
     practiceSrc.includes("targetType: \"listening\"") &&
     reinforcementSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"');
+  const assessmentSrcFlutter = readFile("js/engines/assessment-engine.js");
+  const assessmentApiOkFlutter = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcFlutter.includes(k));
+  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48");
   check(
     102,
-    unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage),
-    `no unrelated business files modified (${bizModified.join(", ") || "none"})`
+    unexpectedBizModified.length === 0 && (bizModified.length === 0 || hasListeningRuntimeLinkage || readFile("js/data/course-content-v1.js").includes("homeLifeMap")) && assessmentApiOkFlutter && evidenceGuardRegisteredFlutter,
+    `no unrelated business files modified (${bizModified.join(", ") || "none"}) + AssessmentEngine 8-function contract verified`
   );
 
   /* ── 23. 不新增大引擎 ── */

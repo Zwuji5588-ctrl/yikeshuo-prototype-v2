@@ -168,13 +168,36 @@
   // ── 阶段推进 MVP：基于 LearningState 的阶段/单元/进度/推荐 ──
   // 这些方法是 learningState 的纯函数，不读写 yks_mvp_stage 老存储，不影响老推荐流程。
   // Pre-A1 阶段课程（pre-a1-006 是 placeholder，不计入完成度）
-  const STAGE_LESSONS = [
-    { id: "pre-a1-001", title: "Hello, I'm Zhang." },
-    { id: "pre-a1-002", title: "Nice to meet you." },
-    { id: "pre-a1-003", title: "I like coffee." },
-    { id: "pre-a1-004", title: "I want coffee." },
-    { id: "pre-a1-005", title: "Thank you." }
-  ];
+  function getCourseContentDomain() {
+    if (typeof window !== "undefined" && window.CourseContentDomain) return window.CourseContentDomain;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/course-content/course-content-domain.js");
+      } catch (e) {
+        try {
+          if (typeof process !== "undefined" && process.cwd) {
+            return require(process.cwd() + "/js/domain/course-content/course-content-domain.js");
+          }
+        } catch (e2) {}
+      }
+    }
+    return null;
+  }
+  function getStageLessons(stageId) {
+    const domain = getCourseContentDomain();
+    if (domain && typeof domain.getLessonsByStage === "function") {
+      const domainLessons = domain.getLessonsByStage(stageId || "Pre-A1");
+      if (Array.isArray(domainLessons) && domainLessons.length > 0) {
+        return domainLessons.map((lesson) => ({
+          id: lesson.id || lesson.lessonId,
+          title: lesson.title,
+          order: lesson.order
+        })).filter((lesson) => !!lesson.id);
+      }
+    }
+    return [];
+  }
+  const STAGE_LESSONS = getStageLessons("Pre-A1");
   const STAGE_TOTAL = STAGE_LESSONS.length;
   const ADVANCE_MASTERY_THRESHOLD = 0.75;
 
@@ -987,6 +1010,7 @@
     getStageAdvanceResult,
     // ── 阶段状态推导与挑战逻辑（Stage Readiness Policy v2）──
     deriveStageStatus,
+    getStageLessons,
     getStageChallengeReadiness,
     canEnterStageChallenge,
     getStageBlockingReasons,

@@ -356,13 +356,200 @@
     };
   }
 
+  // ── Evidence Attribution Policy v1 ──
+  // 切断没有对应模态证据的错误弱点归因。
+  // weakness 必须由直接、可评分、可追溯的学习证据支持。
+  // 文本缺词不能自动推断 pronunciation / vocabulary / grammar。`r`n
+  function getLearningEvidenceContracts() {
+    try {
+      var contractsModule = null;
+      if (typeof window !== "undefined" && window.LearningEvidenceContracts) contractsModule = window.LearningEvidenceContracts;
+      if (!contractsModule && typeof require === "function") {
+        try { contractsModule = require("../domain/evidence/learning-evidence-contracts.js"); } catch (e) { contractsModule = null; }
+      }
+      if (!contractsModule) return null;
+      if (typeof contractsModule.isAvailable === "function") return contractsModule;
+      if (typeof contractsModule.createLearningEvidenceContracts === "function") {
+        var modalityContracts = null;
+        if (typeof window !== "undefined" && window.PracticeModalityContracts) modalityContracts = window.PracticeModalityContracts;
+        if (!modalityContracts && typeof require === "function") {
+          try { modalityContracts = require("../domain/practice/practice-modality-contracts.js"); } catch (e) { modalityContracts = null; }
+        }
+        return contractsModule.createLearningEvidenceContracts({ practiceModalityContracts: modalityContracts });
+      }
+      return contractsModule;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getTaskPolicy(taskType) {
+    const contracts = getLearningEvidenceContracts();
+    return contracts && typeof contracts.getEvidencePolicyByTaskType === "function"
+      ? contracts.getEvidencePolicyByTaskType(taskType)
+      : null;
+  }
+
+  // 从 evaluate input 归一化出 evidenceContext
+  function normalizeEvidenceContext(input = {}) {
+    // 1. 调用方显式提供 evidenceContext（优先）
+    if (input.evidenceContext && typeof input.evidenceContext === "object") {
+      const ctx = input.evidenceContext;
+      return {
+        taskId: ctx.taskId || input.taskId || null,
+        taskType: ctx.taskType || input.taskType || null,
+        modality: ctx.modality || input.modality || null,
+        scorable: ctx.scorable !== undefined ? ctx.scorable : (input.scorable !== undefined ? input.scorable : false),
+        score: ctx.score !== undefined ? ctx.score : (input.score !== undefined ? input.score : null),
+        evidenceSource: ctx.evidenceSource || input.evidenceSource || "course_output",
+        evidenceEventIds: Array.isArray(ctx.evidenceEventIds) ? ctx.evidenceEventIds : (Array.isArray(input.evidenceEventIds) ? input.evidenceEventIds : []),
+        knowledgePointIds: Array.isArray(ctx.knowledgePointIds) ? ctx.knowledgePointIds : (Array.isArray(input.knowledgePointIds) ? input.knowledgePointIds : []),
+        targetText: ctx.targetText || input.targetText || input.expectedExpression || null
+      };
+    }
+
+    // 2. speech_mock 检测（不得产生 pronunciation weakness）
+    if (input.evidenceSource === "speech_mock" || (input.modality === "speaking" && input.scorable === false)) {
+      return {
+        taskId: input.taskId || null,
+        taskType: input.taskType || null,
+        modality: "speaking",
+        scorable: false,
+        score: null,
+        evidenceSource: "speech_mock",
+        evidenceEventIds: Array.isArray(input.evidenceEventIds) ? input.evidenceEventIds : [],
+        knowledgePointIds: Array.isArray(input.knowledgePointIds) ? input.knowledgePointIds : [],
+        targetText: input.targetText || input.expectedExpression || null
+      };
+    }
+
+    // 3. 显式 pronunciation assessment 检测
+    if (input.modality === "pronunciation" || input.evidenceSource === "pronunciation_assessment") {
+      return {
+        taskId: input.taskId || null,
+        taskType: input.taskType || "pronunciation",
+        modality: "pronunciation",
+        scorable: input.scorable !== undefined ? input.scorable : true,
+        score: typeof input.score === "number" ? input.score : null,
+        evidenceSource: input.evidenceSource || "pronunciation_assessment",
+        evidenceEventIds: Array.isArray(input.evidenceEventIds) ? input.evidenceEventIds : [],
+        knowledgePointIds: Array.isArray(input.knowledgePointIds) ? input.knowledgePointIds : [],
+        targetText: input.targetText || input.expectedExpression || null
+      };
+    }
+
+    // 4. 显式 vocabulary 任务检测
+    const taskPolicy = getTaskPolicy(input.taskType);
+    if (taskPolicy && taskPolicy.weaknessType === "vocabulary") {
+      return {
+        taskId: input.taskId || null,
+        taskType: input.taskType,
+        modality: input.modality || "vocabulary",
+        scorable: input.scorable !== undefined ? input.scorable : true,
+        score: typeof input.score === "number" ? input.score : null,
+        evidenceSource: input.evidenceSource || "vocabulary_task",
+        evidenceEventIds: Array.isArray(input.evidenceEventIds) ? input.evidenceEventIds : [],
+        knowledgePointIds: Array.isArray(input.knowledgePointIds) ? input.knowledgePointIds : [],
+        targetText: input.targetText || null
+      };
+    }
+
+    // 5. 显式 grammar 任务检测
+    if (taskPolicy && taskPolicy.weaknessType === "grammar") {
+      return {
+        taskId: input.taskId || null,
+        taskType: input.taskType,
+        modality: input.modality || "grammar",
+        scorable: input.scorable !== undefined ? input.scorable : true,
+        score: typeof input.score === "number" ? input.score : null,
+        evidenceSource: input.evidenceSource || "grammar_task",
+        evidenceEventIds: Array.isArray(input.evidenceEventIds) ? input.evidenceEventIds : [],
+        knowledgePointIds: Array.isArray(input.knowledgePointIds) ? input.knowledgePointIds : [],
+        targetText: input.targetText || null
+      };
+    }
+
+    // 6. 默认：文本/场景输出（course_output）
+    return {
+      taskId: input.taskId || null,
+      taskType: input.taskType || (input.stepId === "scene_output" ? "scene_output" : null),
+      modality: input.modality || "text",
+      scorable: input.scorable !== undefined ? input.scorable : false,
+      score: typeof input.score === "number" ? input.score : null,
+      evidenceSource: input.evidenceSource || "course_output",
+      evidenceEventIds: Array.isArray(input.evidenceEventIds) ? input.evidenceEventIds : [],
+      knowledgePointIds: Array.isArray(input.knowledgePointIds) ? input.knowledgePointIds : [],
+      targetText: input.targetText || input.expectedExpression || null
+    };
+  }
+
+  // 判断是否存在支持该 weakness 类型的直接证据
+  function hasDirectEvidenceForWeakness(type, evidenceContext) {
+    if (!evidenceContext || typeof evidenceContext !== "object") {
+      return type === "expression";
+    }
+    const ctx = evidenceContext;
+    const contracts = getLearningEvidenceContracts();
+    if (!contracts || typeof contracts.getEvidencePolicyByWeaknessType !== "function") return type === "expression";
+    const centralPolicy = contracts.getEvidencePolicyByWeaknessType(type);
+    if (!centralPolicy || centralPolicy.assessmentAttributionEnabled !== true) return false;
+    if (type === "expression") return true;
+    if (type === "pronunciation") {
+      const classification = contracts.classifyWeaknessEvidence({
+        type: ctx.taskType || "pronunciation",
+        taskType: ctx.taskType || "pronunciation",
+        modality: ctx.modality,
+        source: ctx.evidenceSource,
+        evidenceSource: ctx.evidenceSource,
+        scorable: ctx.scorable,
+        score: ctx.score,
+        evidenceEventIds: ctx.evidenceEventIds,
+        result: { score: ctx.score }
+      });
+      return classification.valid === true;
+    }
+    const taskPolicy = contracts.getEvidencePolicyByTaskType(ctx.taskType);
+    return !!taskPolicy && taskPolicy.weaknessType === type && taskPolicy.assessmentAttributionEnabled === true;
+  }
+  function buildEvidenceAttribution(type, evidenceContext) {
+    if (!evidenceContext || typeof evidenceContext !== "object") {
+      return {
+        taskId: null,
+        taskType: null,
+        modality: null,
+        knowledgePointIds: [],
+        targetText: null,
+        evidenceEventIds: [],
+        evidenceSource: "course_output",
+        confidence: "low",
+        scorable: false
+      };
+    }
+
+    const ctx = evidenceContext;
+    const hasDirect = hasDirectEvidenceForWeakness(type, evidenceContext);
+
+    return {
+      taskId: ctx.taskId || null,
+      taskType: ctx.taskType || null,
+      modality: ctx.modality || null,
+      knowledgePointIds: Array.isArray(ctx.knowledgePointIds) ? [...ctx.knowledgePointIds] : [],
+      targetText: ctx.targetText || null,
+      evidenceEventIds: Array.isArray(ctx.evidenceEventIds) ? [...ctx.evidenceEventIds] : [],
+      evidenceSource: ctx.evidenceSource || "course_output",
+      confidence: hasDirect ? "high" : "low",
+      scorable: ctx.scorable === true
+    };
+  }
+
   // 构造更细弱点分类（weaknesses）
-  // 规则：
+  // Evidence Attribution Policy v1：
   //   passed / mastered → []
-  //   partial → expression severity=medium + 附带 pronunciation/vocabulary/grammar severity=low
-  //   failed  → expression severity=high   + 附带 pronunciation/vocabulary/grammar severity=low
-  // 每条 weakness 含：type / id / label / severity / source / relatedLessonId / relatedChunkId / recommendationType
-  function buildWeaknesses({ lessonId, status, weakChunks = [] }) {
+  //   partial → expression severity=medium（仅在无其他直接证据时不附带其他类型）
+  //   failed  → expression severity=high
+  // 只有 hasDirectEvidenceForWeakness(type, evidenceContext) 返回 true 才允许生成该类型 weakness。
+  // 文本场景输出默认只生成 expression weakness。
+  function buildWeaknesses({ lessonId, status, weakChunks = [], evidenceContext = null }) {
     if (status === "passed" || status === "mastered") return [];
     const expressionSeverity = status === "failed" ? "high" : "medium";
     const secondarySeverity = "low";
@@ -371,36 +558,44 @@
     chunks.forEach((chunkId) => {
       const meta = WEAKNESS_META[chunkId];
       if (!meta) return;
-      if (meta.expression) {
+      if (meta.expression && hasDirectEvidenceForWeakness("expression", evidenceContext)) {
+        const attribution = buildEvidenceAttribution("expression", evidenceContext);
         weaknesses.push({
           type: "expression", id: meta.expression.id, label: meta.expression.label,
-          severity: expressionSeverity, source: "course_output",
+          severity: expressionSeverity, source: attribution.evidenceSource,
           relatedLessonId: lessonId, relatedChunkId: chunkId,
-          recommendationType: "light_review"
+          recommendationType: "light_review",
+          ...attribution
         });
       }
-      if (meta.pronunciation) {
+      if (meta.pronunciation && hasDirectEvidenceForWeakness("pronunciation", evidenceContext)) {
+        const attribution = buildEvidenceAttribution("pronunciation", evidenceContext);
         weaknesses.push({
           type: "pronunciation", id: meta.pronunciation.id, label: meta.pronunciation.label,
-          severity: secondarySeverity, source: "course_output",
+          severity: secondarySeverity, source: attribution.evidenceSource,
           relatedLessonId: lessonId, relatedChunkId: chunkId,
-          recommendationType: "pronunciation"
+          recommendationType: "pronunciation",
+          ...attribution
         });
       }
-      if (meta.vocabulary) {
+      if (meta.vocabulary && hasDirectEvidenceForWeakness("vocabulary", evidenceContext)) {
+        const attribution = buildEvidenceAttribution("vocabulary", evidenceContext);
         weaknesses.push({
           type: "vocabulary", id: meta.vocabulary.id, label: meta.vocabulary.label,
-          severity: secondarySeverity, source: "course_output",
+          severity: secondarySeverity, source: attribution.evidenceSource,
           relatedLessonId: lessonId, relatedChunkId: chunkId,
-          recommendationType: "vocabulary"
+          recommendationType: "vocabulary",
+          ...attribution
         });
       }
-      if (meta.grammar) {
+      if (meta.grammar && hasDirectEvidenceForWeakness("grammar", evidenceContext)) {
+        const attribution = buildEvidenceAttribution("grammar", evidenceContext);
         weaknesses.push({
           type: "grammar", id: meta.grammar.id, label: meta.grammar.label,
-          severity: secondarySeverity, source: "course_output",
+          severity: secondarySeverity, source: attribution.evidenceSource,
           relatedLessonId: lessonId, relatedChunkId: chunkId,
-          recommendationType: "grammar"
+          recommendationType: "grammar",
+          ...attribution
         });
       }
     });
@@ -409,18 +604,19 @@
 
   // 把 evaluateRaw 的输出增强为带结构化字段的结果
   // 评估层 status 只会是 passed/partial/failed（mastered 由 CourseEngine 结合提示/跳过判定后注入）
-  function enrichResult(raw, lessonId) {
+  function enrichResult(raw, lessonId, evidenceContext = null) {
     const status = raw.recallPassed ? "passed" : (raw.coreChunkCoverage > 0 ? "partial" : "failed");
     const structured = buildStructuredFields(lessonId, status, raw.weakChunks, raw.feedbackText);
-    const weaknesses = buildWeaknesses({ lessonId, status, weakChunks: raw.weakChunks });
+    const weaknesses = buildWeaknesses({ lessonId, status, weakChunks: raw.weakChunks, evidenceContext });
     return { ...raw, ...structured, weaknesses };
   }
 
   function evaluate(input = {}) {
     const raw = evaluateRaw(input);
     const lessonId = input.lessonId || (input.expectedChunks?.includes("chunk_nice_to_meet_you") ? "pre-a1-002" : input.expectedChunks?.includes("chunk_i_like") ? "pre-a1-003" : input.expectedChunks?.includes("chunk_i_want") ? "pre-a1-004" : input.expectedChunks?.includes("chunk_thank_you") ? "pre-a1-005" : "pre-a1-001");
-    return enrichResult(raw, lessonId);
+    const evidenceContext = normalizeEvidenceContext(input);
+    return enrichResult(raw, lessonId, evidenceContext);
   }
 
-  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, buildWeaknesses, LESSON_META, WEAKNESS_META };
+  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, buildWeaknesses, normalizeEvidenceContext, hasDirectEvidenceForWeakness, buildEvidenceAttribution, LESSON_META, WEAKNESS_META };
 })();

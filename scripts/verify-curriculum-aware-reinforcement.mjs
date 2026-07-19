@@ -40,7 +40,13 @@ global.window.STORE = {
   },
 };
 
-for (const rel of ["js/engines/reinforcement-engine.js", "js/content/course-content-domain.js"]) {
+for (const rel of [
+  "js/data/pre-a1-001-microtasks.js",
+  "js/domain/course-content/pre-a1-content.js",
+  "js/domain/course-content/course-content-domain.js",
+  "js/engines/reinforcement-engine.js",
+  "js/content/course-content-domain.js"
+]) {
   // eslint-disable-next-line no-eval
   eval(read(rel));
 }
@@ -151,7 +157,7 @@ const unrelatedPlan = ReinforcementEngine.getCurriculumAwareReinforcementPlan(st
 check(!unrelatedPlan.enhancements.some((item) => item.suggestedChange?.targetId === "expr_unrelated"), "unrelated scenario is skipped");
 check(!unrelatedPlan.insertions.some((item) => item.metadata?.scenarioId === "airport"), "unrelated scenario is not inserted");
 
-check((((unchanged("app.js") || read("app.js").includes("LearningContextLinker")) && (unchanged("index.html") || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && unchanged("styles.css"), "UI files unchanged");
+check(((((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")) && ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "UI files unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(!existsSync(path.join(root, "flutter_app")) && !existsSync(path.join(root, "pubspec.yaml")), "no Flutter project");

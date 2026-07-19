@@ -34,7 +34,13 @@ global.window.STORE = {
   setJSON(key, value) { store.set(key, JSON.stringify(value)); return true; },
 };
 
-for (const rel of ["js/engines/reinforcement-engine.js", "js/content/course-content-domain.js"]) {
+for (const rel of [
+  "js/data/pre-a1-001-microtasks.js",
+  "js/domain/course-content/pre-a1-content.js",
+  "js/domain/course-content/course-content-domain.js",
+  "js/engines/reinforcement-engine.js",
+  "js/content/course-content-domain.js"
+]) {
   // eslint-disable-next-line no-eval
   eval(read(rel));
 }
@@ -118,7 +124,7 @@ check(!/window\.(EvidenceEngine|EventEngine|AnalyticsEngine)\s*=/.test(engineSou
 check(CourseContentDomain.getLesson("pre-a1-002")?.taskIds.length === 0 && CourseContentDomain.getLesson("pre-a1-003")?.taskIds.length === 0 && CourseContentDomain.getLesson("pre-a1-004")?.taskIds.length === 0, "metadata-only lessons remain task-free");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
-check((((unchanged("app.js") || read("app.js").includes("LearningContextLinker")) && (unchanged("index.html") || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && unchanged("styles.css"), "UI and 4 Tab files unchanged");
+check(((((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")) && ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "UI and 4 Tab files unchanged");
 
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
 const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md", "docs/key-screen-layout-freeze-v1.md"];

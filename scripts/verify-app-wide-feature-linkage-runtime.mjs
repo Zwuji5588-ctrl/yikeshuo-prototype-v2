@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import vm from "node:vm";
 import path from "node:path";
 const root=process.cwd(); let passed=0,failed=0;
 const check=(v,l)=>{if(v)passed++;else{failed++;console.error("FAIL: "+l)}}; const read=r=>readFileSync(path.join(root,r),"utf8");
@@ -34,4 +35,20 @@ const app=read("app.js"),html=read("index.html"),source=read("js/system/learning
 check(progressSummary.includes("todayReadingProgressPercent")&&progressSummary.includes("todayNewWords")&&app.includes("readingRuntime.todayReadingProgressPercent")&&app.includes("readingRuntime.todayNewWords")&&app.includes("viewModel.summary.readingMinutes")&&!app.includes("viewModel.summary.estimatedMinutes + \"m\"")&&html.includes("阅读时长"),"reading footer uses recorded progress words and minutes instead of seed estimates");
 check(app.includes("function isReadingDiagnosticsEnabled()")&&app.includes('params.get("readingDebug") === "1"')&&app.includes("isReadingDiagnosticsEnabled() && framework")&&app.includes('readingPage?.querySelector(".reading-framework-container")?.remove()'),"reading diagnostics hidden by default and gated by explicit debug params");
 const nav=(html.match(/<nav class="tab-bar"[\s\S]*?<\/nav>/)||[""])[0]; check((nav.match(/data-target=/g)||[]).length===4&&!/data-target="learning"/.test(nav),"4 Tab preserved"); check(!existsSync(path.join(root,"flutter_app"))&&!existsSync(path.join(root,"pubspec.yaml")),"no Flutter"); check(!/SpeechRecognition|MediaRecorder|getUserMedia/.test(source),"no real ASR"); check(!/api\.openai\.com|api\.anthropic\.com/.test(source),"no real AI"); check(!/fetch\s*\(\s*["']https?:\/\//.test(source),"no backend"); check(!/WeixinJSBridge|AlipayJSBridge|StoreKit/.test(source),"no payment"); check(unchanged("js/data/pre-a1-001-microtasks.js"),"microtasks content unchanged");{const shellSrc=read("js/lesson-session/lesson-session-shell.js");const oc=(shellSrc.match(/options\.onComplete\(\)/g)||[]).length;check(oc===1,"lesson-session-shell: options.onComplete() called exactly once (completion view button only)");const fm=shellSrc.match(/function\s+finishMicroTaskLesson[\s\S]*?\n  \}/);check(fm&&fm[0].includes("rerender()")&&!fm[0].includes("options.onComplete()"),"finishMicroTaskLesson calls rerender() not options.onComplete()");const il=shellSrc.match(/if\s*\(isLast\)\s*\{[\s\S]*?return;/);check(il&&il[0].includes("rerender()")&&!il[0].includes("options.onComplete()"),"step-based completion calls rerender() not options.onComplete()");check(shellSrc.includes("lesson-session--completed"),"completion view has lesson-session--completed class");} check(execFileSync("git",["diff","--name-only","HEAD","--","docs"],{cwd:root,encoding:"utf8"}).trim()==="","no docs"); check(!readdirSync(path.join(root,"js/engines")).some(n=>/link|context|recommendation/i.test(n)),"no new engine");
+const knownPageMatch=app.match(/function isKnownPageTarget\([^)]*\)\s*\{[\s\S]*?\n\}/);
+const routeResolverMatch=app.match(/function resolvePageTarget\([^)]*\)\s*\{[\s\S]*?\n\}/);
+let routeProbe=null;
+if(knownPageMatch&&routeResolverMatch){
+  const sandbox={result:null};
+  try{
+    vm.runInNewContext(`${knownPageMatch[0]};${routeResolverMatch[0]}; const list=[{dataset:{page:"home"}},{dataset:{page:"profile"}}]; result={valid:resolvePageTarget("profile",list),unknown:resolvePageTarget("missing-page",list),hostile:resolvePageTarget('bad"hash',list),known:isKnownPageTarget("profile",list),action:isKnownPageTarget("stage_challenge",list)};`,sandbox);
+    routeProbe=sandbox.result;
+  }catch{}
+}
+check(routeProbe?.valid==="profile"&&routeProbe?.unknown==="home"&&routeProbe?.hostile==="home"&&routeProbe?.known===true&&routeProbe?.action===false,"route resolver keeps valid pages, distinguishes action targets, and safely falls back unknown hashes to home");
+const bootstrapRoute=(app.match(/function bootstrapCurrentRoute\(\)[\s\S]*?\n\}/)||[""])[0];
+const hashRoute=(app.match(/window\.addEventListener\("hashchange"[\s\S]*?\n\}\);/)||[""])[0];
+check(bootstrapRoute.includes("resolvePageTarget")&&hashRoute.includes("resolvePageTarget"),"initial load and later hashchange share the same validated route resolver");
+const genericTargetHandler=(app.match(/document\.querySelectorAll\("\[data-target\]"\)[\s\S]*?\n\}\);/)||[""])[0];
+check(genericTargetHandler.includes('if (!isKnownPageTarget(target, pages)) return;'),"generic page navigation leaves non-page action targets to their dedicated handlers");
 console.log("\nPassed: "+passed);console.log("Failed: "+failed);if(failed)process.exit(1);console.log("All app-wide feature linkage runtime v1 checks passed");

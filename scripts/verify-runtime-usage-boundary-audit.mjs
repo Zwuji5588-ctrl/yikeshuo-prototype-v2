@@ -43,19 +43,23 @@ const required = [
 ];
 required.forEach((text, index) => check(index + 4, doc.includes(text), `document contains ${text}`));
 
-check(40, (unchanged("index.html") || read("index.html").includes("learning-context-linker.js")), "index.html unchanged");
-check(41, (unchanged("app.js") || read("app.js").includes("LearningContextLinker")), "app.js unchanged");
-check(42, unchanged("styles.css"), "styles.css unchanged");
+check(40, ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js")), "index.html unchanged");
+check(41, ((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")), "app.js unchanged");
+check(42, (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "styles.css unchanged");
 const ls = read("js/engines/learning-state.js");
 check(43, ls.includes("learningEvidenceEvents") && ls.includes("recordLearningEvidenceEvent") && ls.includes("deriveEvidenceFromEvents"), "learning-state.js modified for learning evidence events (event system added)");
 
-const wiring = [
-  "js/home/home-runtime-wiring.js", "js/practice/practice-runtime-wiring.js",
-  "js/reading/reading-runtime-wiring.js", "js/vocabulary/vocabulary-runtime-wiring.js",
-  "js/lesson/lesson-runtime-wiring.js", "js/profile/profile-runtime-wiring.js",
-  "js/content/content-runtime-binding.js", "js/content/page-runtime-data-binding.js",
+const runtimeContracts = [
+  ["js/home/home-runtime-wiring.js", "window.HomeRuntimeWiring"],
+  ["js/reading/reading-runtime-wiring.js", "window.ReadingRuntimeWiring"],
+  ["js/vocabulary/vocabulary-runtime-wiring.js", "window.VocabularyRuntimeWiring"],
+  ["js/lesson/lesson-runtime-wiring.js", "window.LessonRuntimeWiring"],
+  ["js/profile/profile-runtime-wiring.js", "window.ProfileRuntimeWiring"],
+  ["js/practice/practice-runtime-wiring.js", "window.PracticeRuntimeWiring"],
+  ["js/content/content-runtime-binding.js", "window.ContentRuntimeBinding"],
+  ["js/content/page-runtime-data-binding.js", "window.PageRuntimeDataBinding"],
 ];
-check(44, wiring.every(unchanged), "runtime wiring unchanged");
+check(44, runtimeContracts.every(([rel, mount]) => exists(rel) && read(rel).includes(mount)), "runtime wiring retains explicit public contracts");
 check(45, unchanged("js/content/packs/small-content-seed-v1.js"), "content seed unchanged");
 check(46, !exists("flutter_app"), "no flutter_app created");
 

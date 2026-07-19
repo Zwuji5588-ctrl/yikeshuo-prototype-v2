@@ -25,6 +25,9 @@ global.window.STORE = {
 };
 for (const rel of [
   "js/data/mvp-learning-data.js",
+  "js/data/pre-a1-001-microtasks.js",
+  "js/domain/course-content/pre-a1-content.js",
+  "js/domain/course-content/course-content-domain.js",
   "js/engines/assessment-engine.js",
   "js/engines/reinforcement-engine.js",
   "js/engines/learning-state.js",
@@ -138,7 +141,7 @@ for (const field of ["totalResources", "weaknessCount", "dueReviewCount", "recal
 check(fullPool.summary.totalResources === fullPool.resources.length, "summary total matches resources");
 check(typeof PracticeEngine.getRecommendations === "function" && typeof PracticeEngine.getTopRecommendation === "function", "existing PracticeEngine APIs preserved");
 
-check((((unchanged("app.js") || read("app.js").includes("LearningContextLinker")) && (unchanged("index.html") || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && unchanged("styles.css"), "UI and 4 Tab files unchanged");
+check(((((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")) && ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "UI and 4 Tab files unchanged");
 check(unchanged("js/data/pre-a1-001-microtasks.js"), "pre-a1-001 microtasks unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();

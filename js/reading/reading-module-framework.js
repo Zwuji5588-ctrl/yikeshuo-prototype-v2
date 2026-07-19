@@ -67,8 +67,8 @@
         newWords: ["barista", "croissant", "pronounce", "nervous"],
         linkedSystems: ["vocabulary", "speech", "review"],
         isCompleted: false,
-        progress: 42,
-        lastReadAt: "2024-01-15T10:30:00Z",
+        progress: 0,
+        lastReadAt: "",
         source: SOURCE,
       },
       {
@@ -237,11 +237,11 @@
 
   function getDefaultReadingStats() {
     return {
-      totalDays: 7,
-      totalMinutes: 45,
-      totalWords: 1200,
-      totalArticles: 3,
-      streak: 3,
+      totalDays: 0,
+      totalMinutes: 0,
+      totalWords: 0,
+      totalArticles: 0,
+      streak: 0,
       todayProgress: 0,
       todayNewWords: 0,
       todayMinutes: 0,
@@ -253,7 +253,12 @@
   }
 
   function getDefaultReadingFavorites() {
-    return [];
+    try {
+      var favorites = window.STORE?.getJSON?.(window.STORE.KEYS.FAVORITES, []) || [];
+      return favorites.filter(function (item) { return item && item.category === "article"; }).map(function (item) { return item.articleId || item.term; }).filter(Boolean);
+    } catch (e) {
+      return [];
+    }
   }
 
   function getDefaultReadingHistory() {
@@ -527,12 +532,20 @@
     var state = options.state;
     var itemId = safeString(options.itemId, "");
     if (!isPlainObject(state) || !itemId) return state;
-    if (!Array.isArray(state.favorites)) state.favorites = [];
-    var idx = state.favorites.indexOf(itemId);
-    if (idx >= 0) {
-      state.favorites.splice(idx, 1);
-    } else {
-      state.favorites.push(itemId);
+    var item = getReadingItemById(state.registry || {}, itemId);
+    try {
+      var store = window.STORE;
+      var favorites = store.getJSON(store.KEYS.FAVORITES, []);
+      var idx = favorites.findIndex(function (favorite) { return favorite && favorite.category === "article" && (favorite.articleId === itemId || favorite.term === itemId); });
+      if (idx >= 0) favorites.splice(idx, 1);
+      else favorites.push({ term: item ? item.title : itemId, category: "article", source: "reading", articleId: itemId, addedAt: Date.now() });
+      store.setJSON(store.KEYS.FAVORITES, favorites);
+      state.favorites = getDefaultReadingFavorites();
+    } catch (e) {
+      if (!Array.isArray(state.favorites)) state.favorites = [];
+      var localIndex = state.favorites.indexOf(itemId);
+      if (localIndex >= 0) state.favorites.splice(localIndex, 1);
+      else state.favorites.push(itemId);
     }
     state.lastUpdatedAt = nowISO();
     return state;

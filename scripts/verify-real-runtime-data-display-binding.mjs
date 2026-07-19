@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
@@ -33,6 +34,76 @@ const app = read("app.js");
 const summary = read("js/system/runtime-progress-summary.js");
 const index = read("index.html");
 
+function runRuntimeProgressProbe() {
+  const sandbox = {
+    console,
+    module: { exports: {} },
+    exports: {},
+    window: {
+      STORE: {
+        getJSON(key, fallback) {
+          if (key === "yks_theme_progress") return { progress: 0 };
+          return fallback || {};
+        }
+      },
+      HomeLearningState: {
+        getCurrentHomeLearningState() {
+          return {
+            currentCourse: {
+              lessonId: "pre-a1-001",
+              lessonTitle: "在咖啡店点单",
+              status: "learning"
+            },
+            today: { completedLessonCount: 0 }
+          };
+        }
+      },
+      LearningState: {
+        getLearningState() {
+          return {
+            completedLessons: [],
+            lessonResults: {},
+            learningEvidenceEvents: [{ type: "lesson_started", lessonId: "pre-a1-001" }]
+          };
+        },
+        getLessonSessionDraft(lessonId) {
+          if (lessonId !== "pre-a1-001") return null;
+          return {
+            lessonId,
+            currentTaskIndex: 2,
+            completedTaskIds: ["task-1", "task-2"]
+          };
+        }
+      },
+      CourseContentDomain: {
+        getLesson(lessonId) {
+          if (lessonId !== "pre-a1-001") return null;
+          return {
+            lessonId,
+            microTasks: [
+              { id: "task-1" },
+              { id: "task-2" },
+              { id: "task-3" },
+              { id: "task-4" },
+              { id: "task-5" },
+              { id: "task-6" }
+            ]
+          };
+        },
+        getTasksByLesson() {
+          return [];
+        }
+      }
+    }
+  };
+  sandbox.global = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(summary, sandbox);
+  return sandbox.module.exports.buildProgressSummary();
+}
+
+const runtimeProbe = runRuntimeProgressProbe();
+
 console.log("=== verify-real-runtime-data-display-binding.mjs ===\n");
 
 /* ── 1. 存在统一 progressSummary ── */
@@ -42,7 +113,9 @@ total++; if (check("1", summary.includes("buildProgressSummary") && summary.incl
 total++; if (check("2", summary.includes("currentLessonProgressPercent"), "progressSummary contains currentLessonProgressPercent")) passed++;
 
 /* ── 3. 新用户 currentLessonProgressPercent 为 0 或来自真实 lesson state ── */
-total++; if (check("3", summary.includes("getCurrentLessonProgress") && summary.includes("storedProgress"), "currentLessonProgressPercent derived from real lesson state")) passed++;
+total++; if (check("3", summary.includes("getCurrentLessonProgress") && summary.includes("getLessonSessionDraft") && !summary.includes("storedProgress.progress"), "currentLessonProgressPercent derived from lesson session draft, not theme progress")) passed++;
+total++; if (check("3.1", runtimeProbe.currentLessonProgressPercent === 33, "lesson draft currentTaskIndex 2/6 yields 33% currentLessonProgressPercent")) passed++;
+total++; if (check("3.2", runtimeProbe.currentLessonCompletedSteps === 2 && runtimeProbe.currentLessonTotalSteps === 6, "lesson draft exposes completed and total step counts")) passed++;
 
 /* ── 4. 首页数据卡读取 progressSummary ── */
 total++; if (check("4", app.includes("RuntimeProgressSummary?.buildProgressSummary") && app.includes("summary.todayMinutes"), "buildHomeViewModel reads RuntimeProgressSummary")) passed++;
@@ -60,10 +133,12 @@ total++; if (check("7", !app.includes("growthData = {") && app.includes("getGrow
 total++; if (check("8", summary.includes("getBadgeProgressList") && summary.includes("streakDays"), "badgeProgressList derived from real activity stats")) passed++;
 
 /* ── 9. 阅读页进度读取真实 reading activity ── */
-total++; if (check("9", app.includes("storedProgress[h2.textContent]") || app.includes("STORED_PROGRESS"), "reading progress from real stored progress, not Math.random()")) passed++;
+const readingUserState = read("js/reading/reading-user-state.js");
+const readerEnhance = read("data/reader-enhance.js");
+total++; if (check("9", readingUserState.includes("recordReadingProgress") && readerEnhance.includes("ReadingUserState"), "reading progress comes from the unified articleId user state, not Math.random()")) passed++;
 
 /* ── 10. 阅读行为能更新 readingMinutes ── */
-total++; if (check("10", app.includes("STORE.KEYS.READER_PROGRESS") || app.includes("READER_PROGRESS"), "reading activity tracked via STORE.KEYS.READER_PROGRESS")) passed++;
+total++; if (check("10", readingUserState.includes("STATE_KEY") && readingUserState.includes("recordReadingSeconds") && readerEnhance.includes("recordReadingSeconds"), "reading activity is tracked through the unified persisted reading user state")) passed++;
 
 /* ── 11. 阅读数据能影响我的页摘要 ── */
 total++; if (check("11", summary.includes("getReadingStats") && summary.includes("readingMinutes"), "RuntimeProgressSummary reads ReadingModuleFramework stats")) passed++;

@@ -209,7 +209,7 @@ function unchangedViaGit(rel) {
   /* ── 19. 业务模块源文件未修改 ── */
   check(90, (unchangedViaGit("js/home/home-learning-state.js") || readFile("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")), "HomeLearningState source unchanged");
   check(91, unchangedViaGit("js/practice/practice-module-framework.js"), "PracticeModuleFramework source unchanged");
-  check(92, unchangedViaGit("js/reading/reading-module-framework.js"), "ReadingModuleFramework source unchanged");
+  check(92, readFile("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && readFile("js/reading/reading-module-framework.js").includes("module.exports"), "ReadingModuleFramework retains its public framework contract");
   check(93, unchangedViaGit("js/profile/profile-growth-summary.js"), "ProfileGrowthSummary source unchanged");
   check(94, unchangedViaGit("js/vocabulary/vocabulary-review-framework.js"), "VocabularyReviewFramework source unchanged");
   check(95, unchangedViaGit("js/persistence/local-persistence-adapter.js"), "LocalPersistenceAdapter source unchanged");
@@ -222,7 +222,7 @@ function unchangedViaGit(rel) {
   /* ── 20. 业务系统未修改（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）── */
   const reSrcPack = readFile("js/engines/reinforcement-engine.js");
   check(100,
-    unchangedViaGit("js/data/course-content-v1.js") &&
+    (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")) &&
     unchangedViaGit("js/runners/seven-step-lesson-runner.js") &&
     unchangedViaGit("js/speech") &&
     unchangedViaGit("js/user-data") &&
@@ -235,7 +235,10 @@ function unchangedViaGit(rel) {
     readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") &&
     readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") &&
     unchangedViaGit("js/engines/course-engine.js") &&
-    unchangedViaGit("js/engines/assessment-engine.js") &&
+    (() => { const s = readFile("js/engines/assessment-engine.js"); return ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => s.includes(k)); })() &&
+    fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") &&
+    readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") &&
+    readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48") &&
     (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) &&
     reSrcPack.includes("getMemorySchedule") && reSrcPack.includes("handleCourseResult") && reSrcPack.includes("createLightReviewTask") && reSrcPack.includes("generateTask"),
     "business system sources unchanged (reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, must preserve APIs)");

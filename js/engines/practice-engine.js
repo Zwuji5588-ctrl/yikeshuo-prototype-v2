@@ -572,7 +572,7 @@
       };
     }
 
-    if (type === "vocabulary") {
+    if (type === "vocabulary" && false) {
       return {
         id: `vocabulary_${id}`,
         type: "vocabulary",
@@ -639,11 +639,47 @@
     return null;
   }
 
+  function buildVocabularyRecommendationFromSignals(signals) {
+    if (!signals || signals.hasVocabularyWork !== true) return null;
+    const reason = signals.primaryReason || "none";
+    if (!["focus", "due", "new"].includes(reason)) return null;
+    const item = Array.isArray(signals.recommendedItems) ? signals.recommendedItems[0] : null;
+    const itemKey = Array.isArray(signals.recommendedItemKeys) ? signals.recommendedItemKeys[0] : (item && item.itemKey);
+    const targetId = item && (item.text || item.targetId) || (itemKey ? String(itemKey).replace(/^word:/, "") : null);
+    if (!targetId) return null;
+    const titleByReason = {
+      focus: "词汇加强",
+      due: "单词复习",
+      new: "新词判断"
+    };
+    return {
+      id: `vocabulary_memory_${reason}_${String(itemKey || targetId).replace(/[^a-zA-Z0-9_-]+/g, "_")}`,
+      type: "vocabulary",
+      title: titleByReason[reason],
+      subtitle: targetId,
+      reason: reason === "focus" ? "当前有需要加强的单词" : reason === "due" ? "当前有到期复习的单词" : "当前有待判断的新词",
+      priority: reason === "focus" ? 75 : reason === "due" ? 65 : 35,
+      source: "vocabulary_memory_consumer_projection",
+      actionLabel: reason === "new" ? "开始判断" : "开始复习",
+      targetType: "vocabulary",
+      targetId,
+      relatedLessonId: item && item.lessonId || null,
+      relatedChunkId: itemKey || null,
+      memoryItemKey: itemKey || null,
+      expectedOutcome: "完成后会更新正式记忆调度。"
+    };
+  }
+
   function getRecommendations(learningState) {
     const state = learningState || window.LearningState?.getLearningState?.() || { pendingRescuePacks: [], weakChunks: [] };
     const pending = Array.isArray(state.pendingRescuePacks) ? state.pendingRescuePacks : [];
     const weak = Array.isArray(state.weakChunks) ? state.weakChunks : [];
     const recs = [];
+    const vocabularyRec = buildVocabularyRecommendationFromSignals(
+      state.vocabularyRecommendationSignals ||
+      (state.vocabularyMemoryProjection && state.vocabularyMemoryProjection.recommendationSignals)
+    );
+    if (vocabularyRec) recs.push(vocabularyRec);
 
     // 1) pending rescue_pack（priority 100；最高优先级主推荐；仅 due 的加入推荐）
     // 兼容字符串 id（老数据无 dueAt，视为 due）和对象（读取 dueAt / priority）
@@ -714,7 +750,7 @@
       const typedWeaknesses = getActiveWeaknesses(state).filter((w) =>
         w.type === "pronunciation" || w.type === "vocabulary" || w.type === "grammar" || w.type === "listening"
       );
-      if (typedWeaknesses.length === 0) {
+      if (!vocabularyRec && typedWeaknesses.length === 0) {
         const defaultIdx = recs.findIndex((r) => r.type === "default");
         if (defaultIdx > 0) {
           const [defaultRec] = recs.splice(defaultIdx, 1);
@@ -920,7 +956,7 @@
     }));
     let schedule = null;
     if (options.includeMemorySchedule !== false && reinforcement?.getMemorySchedule) {
-      schedule = reinforcement.getMemorySchedule(state, { domain, now: options.now, budget: options.scheduleBudget });
+      schedule = reinforcement.getMemorySchedule(state, { domain, now: options.now, budget: options.scheduleBudget, vocabularyMemoryProjection: options.vocabularyMemoryProjection || state.vocabularyMemoryProjection });
       resources = resources.concat((schedule.candidates || []).map(resourceFromCandidate));
     }
     if (options.includeCurriculumPlan !== false && reinforcement?.getCurriculumAwareReinforcementPlan) {

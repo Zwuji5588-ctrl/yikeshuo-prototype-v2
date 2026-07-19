@@ -20,7 +20,10 @@
     lightReviews: [],
     reviewHistory: [],
     weaknesses: [],
+    weaknessResolutionHistory: [],
     learningEvidenceEvents: [],
+    memoryItems: {},
+    memoryProjection: { version: 2, processedEvidenceIds: {}, legacyWordFingerprints: {}, legacyWordSnapshots: {}, legacyCutover: { version: 1, itemKeys: {} } },
     lessonSessionDrafts: {},
     lastRecommendedLessonId: null,
     // ── 阶段挑战持久化字段（只持久化不可推导的事实）──
@@ -90,28 +93,179 @@
     return writeStorageValue(STORAGE_KEY, state);
   }
 
+  function deepClone(value) {
+    return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
+
+  function getCourseContentDomain() {
+    if (typeof window !== "undefined" && window.CourseContentDomain) return window.CourseContentDomain;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/course-content/course-content-domain.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function getLearningEvidenceContracts() {
+    try {
+      var contractsModule = null;
+      if (typeof window !== "undefined" && window.LearningEvidenceContracts) contractsModule = window.LearningEvidenceContracts;
+      if (typeof window !== "undefined" &&
+          Object.prototype.hasOwnProperty.call(window, "LearningEvidenceContracts") &&
+          !window.LearningEvidenceContracts) {
+        return null;
+      }
+      if (!contractsModule && typeof require === "function") {
+        try { contractsModule = require("../domain/evidence/learning-evidence-contracts.js"); } catch (e) { contractsModule = null; }
+      }
+      if (!contractsModule) return null;
+      if (typeof contractsModule.createLearningEvidenceContracts === "function") {
+        var practiceContracts = null;
+        if (typeof window !== "undefined" && window.PracticeModalityContracts) practiceContracts = window.PracticeModalityContracts;
+        if (!practiceContracts && typeof require === "function") {
+          try { practiceContracts = require("../domain/practice/practice-modality-contracts.js"); } catch (e) { practiceContracts = null; }
+        }
+        return contractsModule.createLearningEvidenceContracts({ practiceModalityContracts: practiceContracts });
+      }
+      return contractsModule;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function getMemoryDomainModule(globalName, requirePath) {
+    try {
+      if (typeof window !== "undefined" && window[globalName]) return window[globalName];
+      if (typeof require === "function") return require(requirePath);
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  function normalizeMemoryProjection(value) {
+    var source = value && typeof value === "object" ? value : {};
+    return {
+      version: 2,
+      processedEvidenceIds: source.processedEvidenceIds && typeof source.processedEvidenceIds === "object" ? deepClone(source.processedEvidenceIds) : {},
+      legacyWordFingerprints: source.legacyWordFingerprints && typeof source.legacyWordFingerprints === "object" ? deepClone(source.legacyWordFingerprints) : {},
+      legacyWordSnapshots: source.legacyWordSnapshots && typeof source.legacyWordSnapshots === "object" ? deepClone(source.legacyWordSnapshots) : {},
+      legacyCutover: source.legacyCutover && typeof source.legacyCutover === "object"
+        ? { version: 1, itemKeys: source.legacyCutover.itemKeys && typeof source.legacyCutover.itemKeys === "object" ? deepClone(source.legacyCutover.itemKeys) : {} }
+        : { version: 1, itemKeys: {} }
+    };
+  }
+
+  function stableStringify(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(stableStringify).join(",") + "]";
+    return "{" + Object.keys(value).sort().map(function (key) {
+      return JSON.stringify(key) + ":" + stableStringify(value[key]);
+    }).join(",") + "}";
+  }
+
+  function hashStableValue(value) {
+    var text = stableStringify(value);
+    var hash = 2166136261;
+    for (var index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16).padStart(8, "0");
+  }
+
+  function generateEvidenceEventId() {
+    try {
+      var cryptoApi = typeof globalThis !== "undefined" && globalThis.crypto;
+      if (cryptoApi && typeof cryptoApi.randomUUID === "function") return "evt:" + cryptoApi.randomUUID();
+    } catch (e) {}
+    var random = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0");
+    var time = Date.now().toString(16).padStart(12, "0");
+    return "evt:" + time.slice(0, 8) + "-" + time.slice(8) + "-4" + random.slice(0, 3) + "-a" + random.slice(3, 6) + "-" + random + random.slice(0, 4);
+  }
+
+  function normalizeEvidenceEventIds(state) {
+    var events = Array.isArray(state && state.learningEvidenceEvents) ? state.learningEvidenceEvents : [];
+    var occurrenceByHash = {};
+    var changed = false;
+    events.forEach(function (event) {
+      if (!event || typeof event !== "object") return;
+      if (typeof event.eventId === "string" && event.eventId) {
+        if (!event.id) {
+          event.id = event.eventId;
+          changed = true;
+        }
+        return;
+      }
+      var fingerprintSource = deepClone(event);
+      delete fingerprintSource.eventId;
+      delete fingerprintSource.id;
+      var fingerprint = hashStableValue(fingerprintSource);
+      var occurrenceIndex = occurrenceByHash[fingerprint] || 0;
+      occurrenceByHash[fingerprint] = occurrenceIndex + 1;
+      event.eventId = "legacy-evidence:" + fingerprint + ":" + occurrenceIndex;
+      if (!event.id) event.id = event.eventId;
+      changed = true;
+    });
+    return changed;
+  }
+
+  function projectMemoryState(state, now) {
+    var projector = getMemoryDomainModule("MemoryStateProjector", "../domain/memory/memory-state-projector.js");
+    if (!projector || typeof projector.projectMemoryState !== "function") return false;
+    try {
+      var projected = projector.projectMemoryState({
+        state: { memoryItems: state.memoryItems, memoryProjection: state.memoryProjection },
+        evidenceEvents: state.learningEvidenceEvents,
+        now: now || new Date().toISOString()
+      });
+      if (!projected || !projected.memoryItems || !projected.memoryProjection) return false;
+      var before = stableStringify({ memoryItems: state.memoryItems || {}, memoryProjection: state.memoryProjection || {} });
+      state.memoryItems = projected.memoryItems;
+      state.memoryProjection = projected.memoryProjection;
+      return before !== stableStringify({ memoryItems: state.memoryItems, memoryProjection: state.memoryProjection });
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function resolveEvidenceContext(event) {
+    const domain = getCourseContentDomain();
+    if (!domain || typeof domain.resolveEvidenceContext !== "function") return null;
+    return domain.resolveEvidenceContext({
+      lessonId: event && event.lessonId,
+      taskId: event && event.taskId
+    });
+  }
+
   // 合并缺失字段，避免旧数据结构不完整
   function mergeDefaults(state) {
     const src = state && typeof state === "object" ? state : {};
     return {
       version: 1,
       completedLessons: Array.isArray(src.completedLessons) ? [...src.completedLessons] : [],
-      lessonResults: src.lessonResults && typeof src.lessonResults === "object" ? { ...src.lessonResults } : {},
+      lessonResults: src.lessonResults && typeof src.lessonResults === "object" ? deepClone(src.lessonResults) : {},
       weakChunks: Array.isArray(src.weakChunks) ? [...src.weakChunks] : [],
       weakLessons: Array.isArray(src.weakLessons) ? [...src.weakLessons] : [],
-      pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? [...src.pendingRescuePacks] : [],
-      completedRescuePacks: Array.isArray(src.completedRescuePacks) ? [...src.completedRescuePacks] : [],
-      lightReviews: Array.isArray(src.lightReviews) ? [...src.lightReviews] : [],
-      reviewHistory: Array.isArray(src.reviewHistory) ? src.reviewHistory.map((item) => ({ ...item })) : [],
-      weaknesses: Array.isArray(src.weaknesses) ? src.weaknesses.map((w) => ({ ...w })) : [],
-      learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? src.learningEvidenceEvents.map((e) => ({ ...e })) : [],
-      lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? JSON.parse(JSON.stringify(src.lessonSessionDrafts)) : {},
+      pendingRescuePacks: Array.isArray(src.pendingRescuePacks) ? deepClone(src.pendingRescuePacks) : [],
+      completedRescuePacks: Array.isArray(src.completedRescuePacks) ? deepClone(src.completedRescuePacks) : [],
+      lightReviews: Array.isArray(src.lightReviews) ? deepClone(src.lightReviews) : [],
+      reviewHistory: Array.isArray(src.reviewHistory) ? deepClone(src.reviewHistory) : [],
+      weaknesses: Array.isArray(src.weaknesses) ? deepClone(src.weaknesses) : [],
+      weaknessResolutionHistory: Array.isArray(src.weaknessResolutionHistory) ? deepClone(src.weaknessResolutionHistory) : [],
+      learningEvidenceEvents: Array.isArray(src.learningEvidenceEvents) ? deepClone(src.learningEvidenceEvents) : [],
+      memoryItems: src.memoryItems && typeof src.memoryItems === "object" ? deepClone(src.memoryItems) : {},
+      memoryProjection: normalizeMemoryProjection(src.memoryProjection),
+      lessonSessionDrafts: src.lessonSessionDrafts && typeof src.lessonSessionDrafts === "object" ? deepClone(src.lessonSessionDrafts) : {},
       lastRecommendedLessonId: src.lastRecommendedLessonId ?? null,
-      challengeAttempts: Array.isArray(src.challengeAttempts) ? src.challengeAttempts.map((a) => ({ ...a })) : [],
+      challengeAttempts: Array.isArray(src.challengeAttempts) ? deepClone(src.challengeAttempts) : [],
       challengePassedAt: src.challengePassedAt ?? null,
       stageAdvancedAt: src.stageAdvancedAt ?? null,
       challengeWeakDimensions: Array.isArray(src.challengeWeakDimensions) ? [...src.challengeWeakDimensions] : [],
-      challengeInProgress: src.challengeInProgress && typeof src.challengeInProgress === "object" ? JSON.parse(JSON.stringify(src.challengeInProgress)) : null,
+      challengeInProgress: src.challengeInProgress && typeof src.challengeInProgress === "object" ? deepClone(src.challengeInProgress) : null,
       currentCefrStage: (function() {
         if (typeof src.currentCefrStage === "string" && src.currentCefrStage) return src.currentCefrStage;
         try {
@@ -130,14 +284,18 @@
       // storage 是真相来源；清空内存兜底
       memoryState = null;
       const merged = mergeDefaults(stored);
-      if (localStorageAvailable() && !stored.currentCefrStage) {
+      var changed = normalizeEvidenceEventIds(merged);
+      changed = projectMemoryState(merged) || changed;
+      if (localStorageAvailable() && (!stored.currentCefrStage || changed)) {
         writeStorage(merged);
       }
       return merged;
     }
     if (!memoryState) memoryState = mergeDefaults({});
+    normalizeEvidenceEventIds(memoryState);
+    projectMemoryState(memoryState);
     // 返回副本，避免外部直接 mutate
-    return JSON.parse(JSON.stringify(memoryState));
+    return deepClone(memoryState);
   }
 
   function saveLearningState(nextState) {
@@ -147,7 +305,7 @@
       writeStorage(merged);
       memoryState = null;
     } else {
-      memoryState = JSON.parse(JSON.stringify(merged));
+      memoryState = deepClone(merged);
     }
     return merged;
   }
@@ -281,7 +439,13 @@
         existing.relatedChunkId = w.relatedChunkId || existing.relatedChunkId;
         existing.recommendationType = w.recommendationType || existing.recommendationType;
         existing.taskId = w.taskId || existing.taskId || null;
+        existing.targetId = w.targetId || existing.targetId || null;
         existing.knowledgePointId = w.knowledgePointId || existing.knowledgePointId || null;
+        existing.knowledgePointIds = Array.isArray(w.knowledgePointIds)
+          ? w.knowledgePointIds.slice()
+          : (Array.isArray(existing.knowledgePointIds) ? existing.knowledgePointIds : (existing.knowledgePointId ? [existing.knowledgePointId] : []));
+        existing.modality = w.modality || existing.modality || null;
+        existing.practiceType = w.practiceType || existing.practiceType || null;
         existing.targetText = w.targetText || existing.targetText || null;
         existing.errorType = w.errorType || existing.errorType || null;
         existing.firstAttemptCorrect = w.firstAttemptCorrect === false ? false : existing.firstAttemptCorrect;
@@ -302,7 +466,11 @@
           relatedChunkId: w.relatedChunkId || null,
           recommendationType: w.recommendationType || null,
           taskId: w.taskId || null,
+          targetId: w.targetId || null,
           knowledgePointId: w.knowledgePointId || null,
+          knowledgePointIds: Array.isArray(w.knowledgePointIds) ? w.knowledgePointIds.slice() : (w.knowledgePointId ? [w.knowledgePointId] : []),
+          modality: w.modality || null,
+          practiceType: w.practiceType || null,
           targetText: w.targetText || null,
           errorType: w.errorType || null,
           firstAttemptCorrect: w.firstAttemptCorrect === false ? false : true,
@@ -662,15 +830,26 @@
     if (!event || typeof event.type !== "string") return null;
     const state = getLearningState();
     const now = new Date().toISOString();
+    const evidenceContext = resolveEvidenceContext(event) || {};
+    const eventId = typeof event.eventId === "string" && event.eventId
+      ? event.eventId
+      : typeof event.id === "string" && event.id
+        ? event.id
+        : generateEvidenceEventId();
+    const existingEvent = (state.learningEvidenceEvents || []).find(function (item) { return item && item.eventId === eventId; });
+    if (existingEvent) return deepClone(existingEvent);
     const newEvent = {
-      id: event.id || `evt-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      id: event.id || eventId,
+      eventId: eventId,
       type: event.type,
       timestamp: event.timestamp || now,
       source: event.source || "learning_state",
-      lessonId: event.lessonId || null,
-      taskId: event.taskId || null,
-      taskType: event.taskType || null,
-      targetText: event.targetText || null,
+      lessonId: event.lessonId || evidenceContext.lessonId || null,
+      taskId: event.taskId || evidenceContext.taskId || null,
+      taskType: event.taskType || evidenceContext.taskType || null,
+      targetText: event.targetText || evidenceContext.targetText || null,
+      knowledgePointIds: Array.isArray(event.knowledgePointIds) ? event.knowledgePointIds.slice() : (Array.isArray(evidenceContext.knowledgePointIds) ? evidenceContext.knowledgePointIds.slice() : []),
+      suggestedPracticeType: event.suggestedPracticeType || evidenceContext.suggestedPracticeType || null,
       learningObjective: event.learningObjective || null,
       internalLearningPhase: event.internalLearningPhase || null,
       result: event.result || null,
@@ -678,58 +857,139 @@
       createdAt: now
     };
     state.learningEvidenceEvents.push(newEvent);
-    if (newEvent.type === "listen_choice_wrong" && newEvent.lessonId) {
-      const lessonId = newEvent.lessonId;
-      const taskId = newEvent.taskId || "unknown";
-      const chunkId = `listening:${lessonId}:${taskId}`;
-      const lessonResult = state.lessonResults[lessonId] || {
-        lessonId,
-        status: "in_progress",
-        scoreLevel: "in_progress",
-        weakChunks: [],
-        completedAt: null
-      };
-      const attempts = Array.isArray(lessonResult.listeningWrongAttempts)
-        ? lessonResult.listeningWrongAttempts.slice()
-        : [];
-      attempts.push({
-        eventId: newEvent.id,
-        taskId: newEvent.taskId,
-        selected: newEvent.result && newEvent.result.selected,
-        correct: newEvent.result && newEvent.result.correct,
-        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
-        timestamp: newEvent.timestamp
-      });
-      lessonResult.listeningWrongAttempts = attempts;
-      lessonResult.listeningWrongCount = attempts.length;
-      lessonResult.firstListeningWrongAt = lessonResult.firstListeningWrongAt || newEvent.timestamp;
-      lessonResult.hasListeningWeakness = true;
-      lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks) ? lessonResult.weakChunks : [];
-      uniqPushString(lessonResult.weakChunks, chunkId);
-      state.lessonResults[lessonId] = lessonResult;
-      uniqPushString(state.weakChunks, chunkId);
-      applyWeaknesses(state, [{
-        type: "listening",
-        id: chunkId,
-        label: "听辨容易混淆",
-        severity: attempts.length >= 3 ? "medium" : "low",
-        source: "lesson_listen_choice_wrong",
-        relatedLessonId: lessonId,
-        relatedChunkId: chunkId,
-        recommendationType: "listening_practice",
-        taskId,
-        knowledgePointId: chunkId,
-        targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
-        errorType: "listen_choice_first_wrong",
-        firstAttemptCorrect: false,
-        attemptCount: attempts.filter((item) => item.taskId === taskId).length,
-        evidenceCount: attempts.filter((item) => item.taskId === taskId).length,
-        confidence: Math.min(0.95, 0.45 + attempts.filter((item) => item.taskId === taskId).length * 0.15),
-        nextReviewAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-      }], lessonId, "partial");
+    try {
+      const contracts = getLearningEvidenceContracts();
+      const classification = contracts && typeof contracts.classifyWeaknessEvidence === "function"
+        ? contracts.classifyWeaknessEvidence(newEvent)
+        : null;
+      if (classification &&
+          classification.valid === true &&
+          classification.canCreateAdaptiveWeakness === true &&
+          contracts &&
+          typeof contracts.buildWeaknessIdentity === "function" &&
+          typeof contracts.calibrateWeaknessEvidence === "function") {
+        const identity = contracts.buildWeaknessIdentity(newEvent);
+        if (identity && identity.valid === true && identity.weaknessKey) {
+          const calibration = contracts.calibrateWeaknessEvidence({
+            weaknessIdentity: identity,
+            evidenceEvents: state.learningEvidenceEvents || [],
+            resolutionHistory: state.weaknessResolutionHistory || []
+          });
+          const lessonId = identity.lessonId;
+          const taskId = identity.sourceTaskId;
+          const chunkId = identity.weaknessKey;
+          const kps = identity.knowledgePointIds || classification.knowledgePointIds || [];
+          uniqPushString(state.weakChunks, chunkId);
+          if (identity.modality === "listening") {
+            const lessonResult = state.lessonResults[lessonId] || {
+              lessonId,
+              status: "in_progress",
+              scoreLevel: "in_progress",
+              weakChunks: [],
+              completedAt: null
+            };
+            const attempts = Array.isArray(lessonResult.listeningWrongAttempts)
+              ? lessonResult.listeningWrongAttempts.slice()
+              : [];
+            attempts.push({
+              eventId: newEvent.id,
+              taskId: newEvent.taskId,
+              selected: newEvent.result && newEvent.result.selected,
+              correct: newEvent.result && newEvent.result.correct,
+              targetText: (newEvent.result && newEvent.result.targetText) || newEvent.targetText,
+              timestamp: newEvent.timestamp
+            });
+            lessonResult.listeningWrongAttempts = attempts;
+            lessonResult.listeningWrongCount = attempts.length;
+            lessonResult.firstListeningWrongAt = lessonResult.firstListeningWrongAt || newEvent.timestamp;
+            lessonResult.hasListeningWeakness = true;
+            lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks) ? lessonResult.weakChunks : [];
+            uniqPushString(lessonResult.weakChunks, chunkId);
+            state.lessonResults[lessonId] = lessonResult;
+          }
+          const labelByModality = {
+            listening: "听辨容易混淆",
+            vocabulary: "单词词义需要巩固",
+            grammar: "语法点需要巩固"
+          };
+          const recommendationByModality = {
+            listening: "listening_practice",
+            vocabulary: "vocabulary",
+            grammar: "grammar"
+          };
+          const errorTypeByModality = {
+            listening: "listen_choice_first_wrong",
+            vocabulary: "vocabulary_choice_wrong",
+            grammar: "grammar_choice_wrong"
+          };
+          applyWeaknesses(state, [{
+            type: identity.weaknessType,
+            id: chunkId,
+            label: labelByModality[identity.modality] || "练习项目需要巩固",
+            severity: calibration.severity || "low",
+            source: identity.modality === "listening" ? "lesson_listen_choice_wrong" : identity.practiceType + "_wrong",
+            relatedLessonId: lessonId,
+            relatedChunkId: chunkId,
+            recommendationType: recommendationByModality[identity.modality] || identity.modality,
+            taskId,
+            targetId: identity.targetId || null,
+            targetText: newEvent.targetText || (newEvent.result && newEvent.result.targetText) || null,
+            knowledgePointId: kps[0] || null,
+            knowledgePointIds: kps,
+            modality: identity.modality,
+            practiceType: identity.practiceType,
+            errorType: errorTypeByModality[identity.modality] || identity.practiceType + "_wrong",
+            firstAttemptCorrect: false,
+            attemptCount: calibration.evidenceCount || 1,
+            evidenceCount: calibration.evidenceCount || 1,
+            confidence: calibration.confidence || 0.45,
+            status: "active"
+          }], lessonId, "partial");
+        }
+      }
+    } catch (e) {
+      // Evidence contracts fail closed for weakness mutation; the event itself remains recorded.
     }
+    projectMemoryState(state, newEvent.timestamp);
     saveLearningState(state);
     return newEvent;
+  }
+
+  function recordVocabularyMemoryEvidence(input) {
+    var vocabularyEvents = getMemoryDomainModule("MemoryVocabularyEvents", "../domain/memory/memory-vocabulary-events.js");
+    if (!vocabularyEvents || typeof vocabularyEvents.createVocabularyMemoryEvidence !== "function") return null;
+    var event = vocabularyEvents.createVocabularyMemoryEvidence(input);
+    if (!event) return null;
+    return recordLearningEvidenceEvent(event);
+  }
+
+  function syncLegacyWordMemory(words, options) {
+    var adapter = getMemoryDomainModule("MemoryLegacyWordMigration", "../domain/memory/memory-legacy-word-migration.js");
+    if (!adapter || typeof adapter.createLegacyWordEvidence !== "function") return { evidenceEvents: [], synced: false, reason: "memory_legacy_adapter_unavailable" };
+    var state = getLearningState();
+    try {
+      var sync = adapter.createLegacyWordEvidence({
+        words: words && typeof words === "object" ? words : {},
+        syncState: state.memoryProjection,
+        timestamp: options && options.timestamp || new Date().toISOString()
+      });
+      var emitted = Array.isArray(sync && sync.evidenceEvents) ? sync.evidenceEvents : [];
+      var known = new Set((state.learningEvidenceEvents || []).map(function (event) { return event && event.eventId; }));
+      emitted.forEach(function (event) {
+        if (!event || !event.eventId || known.has(event.eventId)) return;
+        state.learningEvidenceEvents.push(event);
+        known.add(event.eventId);
+      });
+      state.memoryProjection = normalizeMemoryProjection(state.memoryProjection);
+      state.memoryProjection.legacyWordFingerprints = sync && sync.syncState && sync.syncState.legacyWordFingerprints || {};
+      state.memoryProjection.legacyWordSnapshots = sync && sync.syncState && sync.syncState.legacyWordSnapshots || {};
+      state.memoryProjection.legacyCutover = sync && sync.syncState && sync.syncState.legacyCutover || state.memoryProjection.legacyCutover || { version: 1, itemKeys: {} };
+      projectMemoryState(state, options && options.timestamp);
+      saveLearningState(state);
+      return { evidenceEvents: emitted, synced: true, memoryItems: deepClone(state.memoryItems || {}) };
+    } catch (e) {
+      return { evidenceEvents: [], synced: false, reason: "memory_legacy_sync_failed" };
+    }
   }
 
   function getLearningEvidenceEvents() {
@@ -744,6 +1004,296 @@
   function getLearningEvidenceEventsForLesson(lessonId) {
     const events = getLearningEvidenceEvents();
     return events.filter((e) => e.lessonId === lessonId);
+  }
+
+  function getWeaknessResolutionHistory() {
+    return getLearningState().weaknessResolutionHistory || [];
+  }
+
+  function getReassessmentStateMachine() {
+    if (typeof window !== "undefined" && window.ReinforcementReassessmentStateMachine) {
+      return window.ReinforcementReassessmentStateMachine;
+    }
+    if (typeof require === "function") {
+      try {
+        return require("../domain/practice/reinforcement-reassessment-state-machine.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function getPracticeResourceRegistry() {
+    if (typeof window !== "undefined" && window.PracticeResourceRegistry) return window.PracticeResourceRegistry;
+    if (typeof require === "function") {
+      try {
+        return require("../domain/practice/practice-resource-registry.js");
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function isValidIsoString(value) {
+    return typeof value === "string" &&
+      value.trim() !== "" &&
+      !Number.isNaN(Date.parse(value)) &&
+      new Date(value).toISOString() === value;
+  }
+
+  function normalizeProofKnowledgePointIds(proof) {
+    if (Array.isArray(proof?.knowledgePointIds)) return proof.knowledgePointIds.filter(Boolean);
+    if (proof?.knowledgePointId) return [proof.knowledgePointId];
+    return [];
+  }
+
+  function weaknessMatchesResolutionProof(weakness, proof) {
+    if (!weakness || !proof) return false;
+    const proofKps = new Set(normalizeProofKnowledgePointIds(proof));
+    const weaknessKps = Array.isArray(weakness.knowledgePointIds)
+      ? weakness.knowledgePointIds
+      : (weakness.knowledgePointId ? [weakness.knowledgePointId] : []);
+    const hasKpIntersection = weaknessKps.some((kp) => proofKps.has(kp));
+    return weakness.type === "listening" &&
+      weakness.source === "lesson_listen_choice_wrong" &&
+      weakness.relatedLessonId === proof.lessonId &&
+      weakness.relatedChunkId === proof.weaknessKey &&
+      weakness.taskId === proof.taskId &&
+      hasKpIntersection;
+  }
+
+  function weaknessMatchesGenericResolutionProof(weakness, proof) {
+    if (!weakness || !proof) return false;
+    const modality = proof.modality || weakness.modality || weakness.type;
+    const proofKps = new Set(normalizeProofKnowledgePointIds(proof));
+    const weaknessKps = Array.isArray(weakness.knowledgePointIds)
+      ? weakness.knowledgePointIds
+      : (weakness.knowledgePointId ? [weakness.knowledgePointId] : []);
+    const hasKpIntersection = weaknessKps.some((kp) => proofKps.has(kp));
+    if (modality === "vocabulary" || modality === "grammar") {
+      return weakness.type === modality &&
+        weakness.source === (modality === "vocabulary" ? "vocabulary_choice_wrong" : "grammar_choice_wrong") &&
+        weakness.relatedLessonId === proof.lessonId &&
+        weakness.relatedChunkId === proof.weaknessKey &&
+        weakness.taskId === proof.taskId &&
+        weakness.targetId === proof.targetId &&
+        hasKpIntersection;
+    }
+    return weaknessMatchesResolutionProof(weakness, proof);
+  }
+
+  function makeResolutionId(proof) {
+    const encode = (value) => encodeURIComponent(value == null ? "" : String(value));
+    return [
+      "resolution:v1",
+      `weakness=${encode(proof.weaknessKey)}`,
+      `reassessmentEvidence=${encode(proof.reassessmentEvidenceEventId)}`
+    ].join(":");
+  }
+
+  function resolveListeningWeaknessAfterReassessment(proof) {
+    if (!proof || typeof proof !== "object") {
+      return { resolved: false, reason: "invalid_resolution_proof" };
+    }
+    const stateMachine = getReassessmentStateMachine();
+    if (!stateMachine || typeof stateMachine.verifyListeningResolutionProof !== "function") {
+      return { resolved: false, reason: "state_machine_unavailable" };
+    }
+    if (typeof stateMachine.projectListeningWeaknessState !== "function") {
+      return { resolved: false, reason: "state_machine_unavailable" };
+    }
+    const registry = getPracticeResourceRegistry();
+    if (!registry || typeof registry.getResourceById !== "function") {
+      return { resolved: false, reason: "practice_resource_registry_unavailable" };
+    }
+    const state = getLearningState();
+    const weaknessKey = proof.weaknessKey;
+    const resolutionId = makeResolutionId(proof);
+    state.weaknessResolutionHistory = Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [];
+    const existingByResolution = state.weaknessResolutionHistory.find((item) =>
+      item.resolutionId === resolutionId ||
+      item.reassessmentEvidenceEventId === proof.reassessmentEvidenceEventId
+    );
+    if (existingByResolution) {
+      return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existingByResolution) };
+    }
+    const activeWeakness = (state.weaknesses || []).find((weakness) => weaknessMatchesResolutionProof(weakness, proof));
+    if (!activeWeakness) {
+      const existing = (state.weaknessResolutionHistory || []).find((item) =>
+        item.reassessmentEvidenceEventId === proof.reassessmentEvidenceEventId &&
+        item.weaknessKey === weaknessKey
+      );
+      if (existing) return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existing) };
+      return { resolved: false, reason: "active_weakness_not_found" };
+    }
+
+    const projected = stateMachine.projectListeningWeaknessState({
+      weakness: activeWeakness,
+      evidenceEvents: state.learningEvidenceEvents || [],
+      resolutionHistory: state.weaknessResolutionHistory || []
+    });
+    if (!projected || projected.status !== "resolved" || projected.resolutionEligible !== true) {
+      return { resolved: false, reason: "projection_not_resolved", projected };
+    }
+    if (projected.reinforcementEvidenceEventId !== proof.reinforcementEvidenceEventId ||
+        projected.reassessmentEvidenceEventId !== proof.reassessmentEvidenceEventId) {
+      return { resolved: false, reason: "resolution_proof_projection_mismatch", projected };
+    }
+
+    const reinforcementEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reinforcementEvidenceEventId);
+    const reassessmentEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reassessmentEvidenceEventId);
+    if (!isValidIsoString(proof.resolvedAt) ||
+        !reassessmentEvent ||
+        !isValidIsoString(reassessmentEvent.timestamp) ||
+        proof.resolvedAt !== reassessmentEvent.timestamp) {
+      return { resolved: false, reason: "invalid_resolution_timestamp" };
+    }
+    const reinforcementResource = reinforcementEvent && reinforcementEvent.metadata
+      ? registry.getResourceById(reinforcementEvent.metadata.resourceId)
+      : null;
+    const reassessmentResource = reassessmentEvent && reassessmentEvent.metadata
+      ? registry.getResourceById(reassessmentEvent.metadata.resourceId)
+      : null;
+    const verification = stateMachine.verifyListeningResolutionProof({
+      weakness: activeWeakness,
+      weaknessKey,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEvent: reinforcementEvent,
+      reassessmentEvidenceEvent: reassessmentEvent,
+      reinforcementResource,
+      reassessmentResource,
+      projectedState: projected
+    });
+    if (!verification || verification.verified !== true) {
+      return { resolved: false, reason: verification?.reason || "resolution_proof_failed", verification };
+    }
+
+    const existingHistory = state.weaknessResolutionHistory.find((item) => item.resolutionId === resolutionId);
+    if (existingHistory) {
+      return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existingHistory) };
+    }
+
+    state.weakChunks = (state.weakChunks || []).filter((chunkId) => chunkId !== weaknessKey);
+    state.weaknesses = (state.weaknesses || []).filter((weakness) => !weaknessMatchesResolutionProof(weakness, proof));
+    const lessonResult = state.lessonResults && state.lessonResults[proof.lessonId];
+    if (lessonResult) {
+      lessonResult.weakChunks = Array.isArray(lessonResult.weakChunks)
+        ? lessonResult.weakChunks.filter((chunkId) => chunkId !== weaknessKey)
+        : [];
+      lessonResult.hasListeningWeakness = lessonResult.weakChunks.some((chunkId) => String(chunkId).startsWith("listening:"));
+      state.lessonResults[proof.lessonId] = lessonResult;
+    }
+
+    const history = {
+      resolutionId,
+      weaknessKey,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEventId: proof.reinforcementEvidenceEventId,
+      reassessmentEvidenceEventId: proof.reassessmentEvidenceEventId,
+      source: "reinforcement_reassessment_state_machine_v1",
+      status: "resolved",
+      resolvedAt: reassessmentEvent.timestamp
+    };
+    state.weaknessResolutionHistory.push(history);
+    saveLearningState(state);
+    return { resolved: true, alreadyResolved: false, reason: "resolved", history: deepClone(history) };
+  }
+
+  function resolveWeaknessAfterReassessment(proof) {
+    if (!proof || typeof proof !== "object") return { resolved: false, reason: "invalid_resolution_proof" };
+    const modality = proof.modality || (String(proof.weaknessKey || "").startsWith("vocabulary:") ? "vocabulary" : (String(proof.weaknessKey || "").startsWith("grammar:") ? "grammar" : "listening"));
+    if (modality === "listening") return resolveListeningWeaknessAfterReassessment(proof);
+    if (modality !== "vocabulary" && modality !== "grammar") return { resolved: false, reason: "unsupported_modality" };
+    const stateMachine = getReassessmentStateMachine();
+    if (!stateMachine || typeof stateMachine.verifyWeaknessResolutionProof !== "function" || typeof stateMachine.projectWeaknessState !== "function") {
+      return { resolved: false, reason: "state_machine_unavailable" };
+    }
+    const registry = getPracticeResourceRegistry();
+    if (!registry || typeof registry.getResourceById !== "function") return { resolved: false, reason: "practice_resource_registry_unavailable" };
+    const state = getLearningState();
+    const weaknessKey = proof.weaknessKey;
+    const resolutionId = makeResolutionId(proof);
+    state.weaknessResolutionHistory = Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [];
+    const existingByResolution = state.weaknessResolutionHistory.find((item) =>
+      item.resolutionId === resolutionId ||
+      item.reassessmentEvidenceEventId === proof.reassessmentEvidenceEventId
+    );
+    if (existingByResolution) return { resolved: true, alreadyResolved: true, reason: "already_resolved", history: deepClone(existingByResolution) };
+    const activeWeakness = (state.weaknesses || []).find((weakness) => weaknessMatchesGenericResolutionProof(weakness, proof));
+    if (!activeWeakness) return { resolved: false, reason: "active_weakness_not_found" };
+    const projected = stateMachine.projectWeaknessState({
+      weakness: activeWeakness,
+      modality,
+      evidenceEvents: state.learningEvidenceEvents || [],
+      resolutionHistory: state.weaknessResolutionHistory || []
+    });
+    if (!projected || projected.status !== "resolved" || projected.resolutionEligible !== true) {
+      return { resolved: false, reason: "projection_not_resolved", projected };
+    }
+    if (projected.reinforcementEvidenceEventId !== proof.reinforcementEvidenceEventId ||
+        projected.reassessmentEvidenceEventId !== proof.reassessmentEvidenceEventId) {
+      return { resolved: false, reason: "resolution_proof_projection_mismatch", projected };
+    }
+    const reinforcementEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reinforcementEvidenceEventId);
+    const reassessmentEvent = (state.learningEvidenceEvents || []).find((event) => event.id === proof.reassessmentEvidenceEventId);
+    if (!isValidIsoString(proof.resolvedAt) ||
+        !reassessmentEvent ||
+        !isValidIsoString(reassessmentEvent.timestamp) ||
+        proof.resolvedAt !== reassessmentEvent.timestamp) {
+      return { resolved: false, reason: "invalid_resolution_timestamp" };
+    }
+    const reinforcementResource = reinforcementEvent && reinforcementEvent.metadata ? registry.getResourceById(reinforcementEvent.metadata.resourceId) : null;
+    const reassessmentResource = reassessmentEvent && reassessmentEvent.metadata ? registry.getResourceById(reassessmentEvent.metadata.resourceId) : null;
+    const verification = stateMachine.verifyWeaknessResolutionProof({
+      modality,
+      weakness: activeWeakness,
+      weaknessKey,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      targetId: proof.targetId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEvent: reinforcementEvent,
+      reassessmentEvidenceEvent: reassessmentEvent,
+      reinforcementResource,
+      reassessmentResource,
+      projectedState: projected
+    });
+    if (!verification || verification.verified !== true) {
+      return { resolved: false, reason: verification?.reason || "resolution_proof_failed", verification };
+    }
+    state.weakChunks = (state.weakChunks || []).filter((chunkId) => chunkId !== weaknessKey);
+    state.weaknesses = (state.weaknesses || []).filter((weakness) => !weaknessMatchesGenericResolutionProof(weakness, proof));
+    const history = {
+      resolutionId,
+      weaknessKey,
+      modality,
+      lessonId: proof.lessonId,
+      taskId: proof.taskId,
+      targetId: proof.targetId,
+      knowledgePointIds: normalizeProofKnowledgePointIds(proof),
+      reinforcementEvidenceEventId: proof.reinforcementEvidenceEventId,
+      reassessmentEvidenceEventId: proof.reassessmentEvidenceEventId,
+      source: "reinforcement_reassessment_state_machine_v1",
+      status: "resolved",
+      resolvedAt: reassessmentEvent.timestamp
+    };
+    state.weaknessResolutionHistory.push(history);
+    saveLearningState(state);
+    return { resolved: true, alreadyResolved: false, reason: "resolved", history: deepClone(history) };
+  }
+
+  function resolveVocabularyWeaknessAfterReassessment(proof) {
+    return resolveWeaknessAfterReassessment(Object.assign({}, proof || {}, { modality: "vocabulary" }));
+  }
+
+  function resolveGrammarWeaknessAfterReassessment(proof) {
+    return resolveWeaknessAfterReassessment(Object.assign({}, proof || {}, { modality: "grammar" }));
   }
 
   function deriveEvidenceFromEvents(lessonId) {
@@ -986,9 +1536,16 @@
     saveLessonSessionDraft,
     clearLessonSessionDraft,
     recordLearningEvidenceEvent,
+    recordVocabularyMemoryEvidence,
+    syncLegacyWordMemory,
     getLearningEvidenceEvents,
     getLearningEvidenceEventsByType,
     getLearningEvidenceEventsForLesson,
+    resolveWeaknessAfterReassessment,
+    resolveListeningWeaknessAfterReassessment,
+    resolveVocabularyWeaknessAfterReassessment,
+    resolveGrammarWeaknessAfterReassessment,
+    getWeaknessResolutionHistory,
     deriveEvidenceFromEvents,
     getReviewIntervalMs,
     createReviewScheduleForType,
@@ -1002,4 +1559,5 @@
     getLastChallengeAttempt,
     getCurrentCefrStage
   };
+  if (typeof module !== "undefined" && module.exports) module.exports = window.LearningState;
 })();

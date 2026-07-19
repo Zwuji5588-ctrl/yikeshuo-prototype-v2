@@ -1,9 +1,10 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>亦可说 首页高保真原型</title>
+    <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./styles.css?v=316" />
   </head>
   <body>
@@ -47,56 +48,22 @@
               </div>
 
               <div class="hero-body">
-                <h2 class="hero-title" id="heroTitle">今日课程：自我介绍</h2>
+                <h2 class="hero-title" id="heroTitle">自我介绍</h2>
                 <p class="hero-desc" id="heroDesc">先听一句，再自然地说出自己的名字</p>
-                <div class="hero-progress" aria-label="今日进度 18%">
+                <div class="hero-progress" aria-label="本课进度 0%">
                   <div class="hero-progress-track">
-                    <span class="hero-progress-fill" id="heroProgressFill" style="width:18%"></span>
+                    <span class="hero-progress-fill" id="heroProgressFill" style="width:0%"></span>
                   </div>
-                  <span class="hero-progress-label" id="heroProgressText">今日进度 18%</span>
+                  <span class="hero-progress-label" id="heroProgressText">本课进度 0%</span>
                 </div>
                 <button class="hero-cta" type="button" data-target="lesson" data-lesson-session="pre-a1-001">继续学习</button>
               </div>
             </section>
 
-            <!-- 3. Four-Step Learning Flow: 从学习页移入 -->
-            <section class="step-flow" aria-label="学习流程">
-              <h3 class="sf-heading">今天只做这四步</h3>
-              <div class="sf-row">
-                <div class="sf-step sf-step-done" id="homeStep1">
-                  <span class="sf-step-icon">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="3"/><path d="M12 5V3m0 0L9 6m3-3l3 3M3 17l3-3m12 3l-3-3"/></svg>
-                  </span>
-                  <span class="sf-step-label">建立信心</span>
-                </div>
-                <span class="sf-arrow" aria-hidden="true">
-                  <svg viewBox="0 0 16 16"><path d="M4 8h8"/><path d="m8 4 4 4-4 4"/></svg>
-                </span>
-                <div class="sf-step sf-step-current" id="homeStep2">
-                  <span class="sf-step-icon">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="9" x2="15" y2="9"/></svg>
-                  </span>
-                  <span class="sf-step-label">形成表达</span>
-                </div>
-                <span class="sf-arrow" aria-hidden="true">
-                  <svg viewBox="0 0 16 16"><path d="M4 8h8"/><path d="m8 4 4 4-4 4"/></svg>
-                </span>
-                <div class="sf-step" id="homeStep3">
-                  <span class="sf-step-icon">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                  </span>
-                  <span class="sf-step-label">真实场景</span>
-                </div>
-                <span class="sf-arrow" aria-hidden="true">
-                  <svg viewBox="0 0 16 16"><path d="M4 8h8"/><path d="m8 4 4 4-4 4"/></svg>
-                </span>
-                <div class="sf-step" id="homeStep4">
-                  <span class="sf-step-icon">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.86L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                  </span>
-                  <span class="sf-step-label">情景确认</span>
-                </div>
-              </div>
+            <!-- 3. Learning Path Preview -->
+            <section class="learning-path-preview" id="homeLearningPathPreviewCard" aria-label="学习路径" hidden>
+              <h3 class="learning-path-preview__heading">学习路径</h3>
+              <div class="learning-path-preview__route" id="homeLearningPathPreviewRoute" aria-hidden="true"></div>
             </section>
 
             <!-- 4. Micro Progress Card: 345×96, radius 24 -->
@@ -150,7 +117,8 @@
               </div>
             </header>
 
-            <section class="speaking-card ai-buddy-card" aria-label="今日推荐强化">
+            <section class="practice-overview" aria-label="今日练习概览">
+              <section class="speaking-card ai-buddy-card" aria-label="今日推荐强化">
               <div class="speaking-ambient" aria-hidden="true">
                 <span class="mic-ring"></span>
                 <span class="sound-wave wave-a"></span>
@@ -170,14 +138,19 @@
                 <p id="aiBuddyHint">练一个重点元音</p>
               </div>
               <button class="light-action" type="button" id="aiBuddyBtn">开始练习</button>
+              </section>
             </section>
+
+            <section id="adaptiveListeningPracticeHost" class="adaptive-listening-host" hidden></section>
+            <section id="adaptiveVocabularyPracticeHost" class="adaptive-vocabulary-host" hidden></section>
+            <section id="adaptiveGrammarPracticeHost" class="adaptive-grammar-host" hidden></section>
 
             <section class="training-section" aria-label="核心训练">
               <div class="section-title">
                 <span>核心训练</span>
               </div>
-              <div class="training-concave-layout">
-                <button class="concave-tile concave-tl accent-moss" type="button" data-target="phonetics">
+              <div class="practice-core-grid">
+                <button class="practice-core-card accent-moss" type="button" data-target="phonetics">
                   <span class="training-icon">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M4 12h4l4-6v12l-4-6H4Z" />
@@ -186,9 +159,9 @@
                     </svg>
                   </span>
                   <strong>音标专项</strong>
-                  <small>针对性强化发音</small>
+                  <small>发音基础</small>
                 </button>
-                <button class="concave-tile concave-tr accent-wheat" type="button" data-target="vocab">
+                <button class="practice-core-card accent-wheat" type="button" data-target="vocab">
                   <span class="training-icon">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3V5Z" />
@@ -197,9 +170,9 @@
                     </svg>
                   </span>
                   <strong>单词训练</strong>
-                  <small>巩固核心词汇</small>
+                  <small>核心单词</small>
                 </button>
-                <button class="concave-tile concave-bl accent-sky" type="button" data-target="listening-daily">
+                <button class="practice-core-card accent-sky" type="button" data-target="listening-daily">
                   <span class="training-icon">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M4 12a8 8 0 0 1 16 0" />
@@ -208,9 +181,9 @@
                     </svg>
                   </span>
                   <strong>听力训练</strong>
-                  <small>提升听力理解</small>
+                  <small>听辨理解</small>
                 </button>
-                <button class="concave-tile concave-br accent-lavender" type="button" data-target="grammar-training">
+                <button class="practice-core-card accent-lavender" type="button" data-target="grammar-training">
                   <span class="training-icon">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M4 7h16" />
@@ -220,53 +193,44 @@
                     </svg>
                   </span>
                   <strong>语法训练</strong>
-                  <small>系统性强化语法</small>
-                </button>
-                <button class="concave-center accent-coral" type="button" data-target="errorbook">
-                  <span class="circle-icon">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 4h14v16H5z" />
-                      <path d="M8 8h8" />
-                      <path d="M8 12h5" />
-                      <path d="m15 15 2 2 3-4" />
-                    </svg>
-                  </span>
-                  <strong>错题本</strong>
+                  <small>强化语法</small>
                 </button>
               </div>
             </section>
 
-            <section class="fun-row" aria-label="趣味训练">
+            <section class="practice-management" aria-label="学习管理">
+              <div class="section-title">
+                <span>学习管理</span>
+              </div>
+              <div class="practice-management-grid">
+                <button class="practice-management-card" type="button" data-target="errorbook">
+                  <span class="practice-management-icon accent-coral" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z" /><path d="M8 8h8" /><path d="M8 12h5" /><path d="m15 15 2 2 3-4" /></svg>
+                  </span>
+                  <span><strong>错题本</strong><small>复习薄弱项</small></span>
+                </button>
+                <button class="practice-management-card" type="button" data-target="favorites">
+                  <span class="practice-management-icon accent-wheat" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z" /></svg>
+                  </span>
+                  <span><strong>我的收藏</strong><small>查看收藏内容</small></span>
+                </button>
+              </div>
+            </section>
+
+            <section class="practice-fun" aria-label="趣味训练">
               <div class="section-title">
                 <span>趣味训练</span>
               </div>
-              <div class="fun-scroll">
-                <article class="fun-card" data-target="daily-challenge" role="button" tabindex="0">
-                  <strong>每日挑战</strong>
-                  <span>完成 1 句机场问路</span>
-                </article>
-                <article class="fun-card" data-target="word-match" role="button" tabindex="0">
-                  <strong>单词消消乐</strong>
-                  <span>用今天的核心词</span>
-                </article>
-                <article class="fun-card" data-target="expression-pass" role="button" tabindex="0">
-                  <strong>表达闯关</strong>
-                  <span>用英语表达各种情绪</span>
-                </article>
-                <article class="fun-card fun-card-root" data-target="root-learn" role="button" tabindex="0">
-                  <strong>词根速记</strong>
-                  <span>看一眼就忘不掉</span>
-                </article>
-                <article class="fun-card" data-target="situation-speak" role="button" tabindex="0">
-                  <strong>情境急说</strong>
-                  <span>突发场景 10秒开口</span>
-                </article>
-                <article class="fun-card" data-target="accent-challenge" role="button" tabindex="0">
-                  <strong>口音挑战</strong>
-                  <span>模仿英美澳三种口音</span>
-                </article>
+              <div class="practice-fun-list">
+                <button class="practice-fun-row" type="button" data-target="daily-challenge"><span class="practice-fun-icon accent-wheat" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3v4M17 3v4M4 9h16M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" /><path d="m9 14 2 2 4-4" /></svg></span><span><strong>每日挑战</strong><small>完成一项轻量练习</small></span><span class="practice-row-arrow" aria-hidden="true">›</span></button>
+                <button class="practice-fun-row" type="button" data-target="word-match"><span class="practice-fun-icon accent-moss" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z" /><path d="m8 9 2 2 4-4M8 15h8" /></svg></span><span><strong>单词消消乐</strong><small>用核心词快速配对</small></span><span class="practice-row-arrow" aria-hidden="true">›</span></button>
+                <button class="practice-fun-row" type="button" data-target="expression-pass"><span class="practice-fun-icon accent-coral" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v11H9l-4 3V5Z" /><path d="M8 10h8" /></svg></span><span><strong>表达闯关</strong><small>用英语说出想法</small></span><span class="practice-row-arrow" aria-hidden="true">›</span></button>
+                <button class="practice-fun-row" type="button" data-target="situation-speak"><span class="practice-fun-icon accent-sky" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0" /><path d="M7 12v4a2 2 0 0 1-2 2H4v-6h3ZM17 12h3v6h-1a2 2 0 0 1-2-2v-4Z" /></svg></span><span><strong>情境急说</strong><small>在真实场景开口</small></span><span class="practice-row-arrow" aria-hidden="true">›</span></button>
+                <button class="practice-fun-row" type="button" data-target="root-learn"><span class="practice-fun-icon accent-lavender" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z" /><path d="M8 9h7M8 13h5" /></svg></span><span><strong>词根速记</strong><small>用构词规律记单词</small></span><span class="practice-row-arrow" aria-hidden="true">›</span></button>
+                <button class="practice-fun-row" type="button" data-target="accent-challenge"><span class="practice-fun-icon accent-coral" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a5 5 0 0 1 5 5v2a5 5 0 0 1-10 0V8a5 5 0 0 1 5-5Z" /><path d="M8 21h8M12 17v4" /></svg></span><span><strong>口音挑战</strong><small>感受不同英语口音</small></span><span class="practice-row-arrow" aria-hidden="true">›</span></button>
               </div>
-          </section>
+            </section>
           </section>
 
           <section class="page page-reading" data-page="reading" aria-label="阅读页">
@@ -274,12 +238,13 @@
               <div>
                 <h1>阅读</h1>
               </div>
-              <button class="icon-button" type="button" aria-label="筛选文章" data-reading-filter>
+              <button class="icon-button reading-filter-trigger" type="button" aria-label="筛选文章" aria-expanded="false" aria-controls="readingFilterDialog" data-reading-filter>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M4 5h16" />
                   <path d="M7 12h10" />
                   <path d="M10 19h4" />
                 </svg>
+                <span class="reading-filter-badge" data-reading-filter-badge hidden>0</span>
               </button>
             </header>
 
@@ -290,7 +255,7 @@
               <div class="cr-body">
                 <h2>A cup of coffee, please</h2>
                 <div class="cr-meta">
-                  <span class="cr-progress">读到 42%</span>
+                <span class="cr-progress">开始阅读</span>
                   <span class="cr-label" data-target="reader" role="button" tabindex="0">继续阅读</span>
                 </div>
               </div>
@@ -326,23 +291,26 @@
               <button class="rn-sub active" type="button" data-sub="literature">文学</button><button class="rn-sub" type="button" data-sub="travelogue">游记</button><button class="rn-sub" type="button" data-sub="encyclopedia">百科</button><button class="rn-sub" type="button" data-sub="biography">传记</button><button class="rn-sub" type="button" data-sub="business">商业</button><button class="rn-sub" type="button" data-sub="tech">科技</button>
             </template>
 
-            <section class="article-list" id="articleListContainer" aria-label="文章列表">
-              <!-- 文章卡片由 JS 动态渲染 -->
-            </section>
+            <div class="reading-list-area">
+              <section class="article-list" id="articleListContainer" aria-label="文章列表">
+                <!-- 文章卡片由 JS 动态渲染 -->
+              </section>
 
-            <section class="reading-empty" aria-label="阅读列表为空" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" />
-                <path d="M8 7h8" />
-              </svg>
-              <p>还没有阅读内容</p>
-              <span>当前分类暂无内容，试试其他分类。</span>
-              <div class="reading-empty-cards" aria-hidden="true">
-                <article class="empty-card"><span></span><span></span></article>
-                <article class="empty-card"><span></span><span></span></article>
-                <article class="empty-card"><span></span><span></span></article>
-              </div>
-            </section>
+              <section class="reading-empty" aria-label="阅读列表为空" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21V5.5Z" />
+                  <path d="M8 7h8" />
+                </svg>
+                <p>还没有阅读内容</p>
+                <span>当前分类暂无内容，试试其他分类。</span>
+                <div class="reading-empty-cards" aria-hidden="true">
+                  <article class="empty-card"><span></span><span></span></article>
+                  <article class="empty-card"><span></span><span></span></article>
+                  <article class="empty-card"><span></span><span></span></article>
+                </div>
+              </section>
+              <div class="reading-list-spacer" aria-hidden="true"></div>
+            </div>
 
             <section class="reading-stats extended-section" aria-label="阅读数据">
               <article><strong id="readingStatProgress">0%</strong><span>今日进度</span></article>
@@ -354,8 +322,6 @@
               <div class="section-title">
                 <span>稍后阅读</span>
               </div>
-              <article><strong>At the airport</strong><span>A1 · 出行 · 5 分钟</span></article>
-              <article><strong>A small dinner</strong><span>A1 · 生活 · 4 分钟</span></article>
             </section>
           </section>
 
@@ -363,7 +329,7 @@
           <section class="page page-reader" data-page="reader" aria-label="阅读器">
             <!-- 底部进度条可拖拽 -->
             <div class="reader-progress" aria-hidden="true" id="readerProgressBar">
-              <span id="readerProgressFill" style="width:22%"><i id="readerProgressThumb"></i></span>
+              <span id="readerProgressFill" style="width:0%"><i id="readerProgressThumb"></i></span>
             </div>
 
             <header class="sub-nav reader-top-bar">
@@ -447,17 +413,19 @@
                 <p class="profile-username" id="profileUsername">可可</p>
                 <div class="profile-badges">
                   <span id="profileBadge">新手</span>
-                  <span>连续 3 天</span>
                 </div>
-                <button class="xp-line-btn" id="profileXpLine" aria-label="点击查看等级详情" type="button">
-                  <div class="xp-line-labels">
-                    <span class="level-current-label" id="xpLevelLeft">当前：新手</span>
+                <div class="profile-ability-growth" id="profileXpLine">
+                  <div class="profile-ability-row">
+                    <div class="profile-ability-label">
+                      <span>能力成长</span>
+                      <button class="profile-ability-info" id="profileAbilityInfoButton" type="button" aria-label="了解能力成长值"><span aria-hidden="true">ⓘ</span></button>
+                    </div>
+                    <strong id="profileAbilityValue">0 / 1000</strong>
                   </div>
                   <div class="xp-line">
-                    <span id="profileXpBar" style="width: 68%"></span>
+                    <span id="profileXpBar"></span>
                   </div>
-                  <p id="profileNextLevel">能力成长值 0/1000</p>
-                </button>
+                </div>
               </div>
               </div>
             </section>
@@ -480,7 +448,34 @@
               </div>
             </section>
 
+            <section class="profile-weekly-section" aria-labelledby="profileWeeklyTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <h2 id="profileWeeklyTitle">本周学习</h2>
+                </div>
+              </div>
+              <div class="profile-growth-container" id="profileGrowthSummaryPanel">
+                <section class="profile-weekly-card" aria-label="本周学习概览">
+                  <div class="profile-weekly-primary">
+                    <span>本周学习时长</span>
+                    <p><strong id="profileWeeklyMinutes">0</strong><em>分钟</em></p>
+                  </div>
+                  <div class="profile-weekly-stats">
+                    <article><strong id="profileWeeklyLessons">0</strong><span>课程</span></article>
+                    <article><strong id="profileWeeklyPractice">0</strong><span>练习</span></article>
+                    <article><strong id="profileWeeklyReading">0</strong><span>阅读</span></article>
+                  </div>
+                </section>
+              </div>
+            </section>
+
             <!-- ═══ 成长记录（折叠卡片）═══ -->
+            <section class="profile-growth-section" aria-labelledby="profileGrowthTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <h2 id="profileGrowthTitle">成长数据</h2>
+                </div>
+              </div>
             <section class="growth-record" aria-label="成长记录" role="button" tabindex="0" id="growthRecordCard">
               <div class="gr-header">
                 <span class="gr-title">成长记录</span>
@@ -503,54 +498,81 @@
                   <g id="grDots"></g>
                 </svg>
                 <div class="gr-chart-labels" id="grChartLabels"></div>
+                <p class="gr-chart-empty" id="grChartEmpty" hidden>完成一次学习后，这里会显示你的成长趋势</p>
               </div>
               <div class="gr-expand-hint">
                 <span>查看完整成长记录</span>
                 <svg viewBox="0 0 24 24" width="14" height="14"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
               </div>
             </section>
+            </section>
 
             <!-- ═══ 成就徽章 ═══ -->
-            <section class="badge-section extended-section" aria-label="成就徽章">
-              <div class="section-title">
-                <span>成就徽章</span>
+            <section class="profile-achievement-section" aria-labelledby="profileAchievementTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <h2 id="profileAchievementTitle">成就徽章</h2>
+                </div>
               </div>
-              <div class="badge-grid">
-                <article class="unlocked">
-                  <span class="badge-orb badge-orb-teal">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m8 14 2.5 2.5L16 11"/></svg>
-                    <span class="badge-orb-label">坚持一周</span>
-                  </span>
-                </article>
-                <article class="unlocked">
-                  <span class="badge-orb badge-orb-fire">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c4 0 7-2.8 7-6.8 0-3.3-2-5.8-4.2-7.7-.5 2-1.6 3.2-3.1 4.3.2-2.9-1-5.4-3.1-7.8C7.9 7.5 5 10 5 15.2 5 19.2 8 22 12 22Z"/></svg>
-                    <span class="badge-orb-label">连胜达人</span>
-                  </span>
-                </article>
-                <article class="unlocked">
-                  <span class="badge-orb badge-orb-gold">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v5a6 6 0 0 1-12 0V5Z"/><path d="M8 5V3h8v2M6 8H4a3 3 0 0 0 3 3M18 8h2a3 3 0 0 1-3 3M10 21h4M9 17.5h6"/></svg>
-                    <span class="badge-orb-label">阅读新星</span>
-                  </span>
-                </article>
-                <article data-action="open-badge" role="button" tabindex="0">
-                  <span class="badge-orb badge-orb-all">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>
-                    <span class="badge-orb-label">全部</span>
-                  </span>
-                </article>
-              </div>
+              <section class="badge-section extended-section" aria-label="成就徽章预览">
+                <div class="badge-grid">
+                  <article class="unlocked">
+                    <span class="badge-orb badge-orb-teal">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m8 14 2.5 2.5L16 11"/></svg>
+                      <span class="badge-orb-label">坚持一周</span>
+                    </span>
+                  </article>
+                  <article class="unlocked">
+                    <span class="badge-orb badge-orb-fire">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c4 0 7-2.8 7-6.8 0-3.3-2-5.8-4.2-7.7-.5 2-1.6 3.2-3.1 4.3.2-2.9-1-5.4-3.1-7.8C7.9 7.5 5 10 5 15.2 5 19.2 8 22 12 22Z"/></svg>
+                      <span class="badge-orb-label">连胜达人</span>
+                    </span>
+                  </article>
+                  <article class="unlocked">
+                    <span class="badge-orb badge-orb-gold">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12v5a6 6 0 0 1-12 0V5Z"/><path d="M8 5V3h8v2M6 8H4a3 3 0 0 0 3 3M18 8h2a3 3 0 0 1-3 3M10 21h4M9 17.5h6"/></svg>
+                      <span class="badge-orb-label">阅读新星</span>
+                    </span>
+                  </article>
+                  <button type="button" class="badge-grid-action" data-action="open-badge" aria-label="查看全部成就徽章">
+                    <span class="badge-orb badge-orb-all">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg>
+                      <span class="badge-orb-label">全部</span>
+                    </span>
+                  </button>
+                </div>
+              </section>
             </section>
 
-            <section class="makeup-card extended-section compact-profile-card" aria-label="补签机会">
-              <h2>本月还有 1 次免费补签</h2>
-              <button type="button">使用</button>
-            </section>
+            <section class="profile-services-section" aria-labelledby="profileServicesTitle">
+              <div class="profile-section-heading">
+                <div>
+                  <h2 id="profileServicesTitle">学习服务</h2>
+                </div>
+              </div>
+              <div class="profile-service-list">
+                <section class="makeup-card profile-service-row extended-section compact-profile-card" aria-label="补签机会">
+                  <div class="profile-service-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m8 14 2.5 2.5L16 11"/></svg>
+                  </div>
+                  <div class="profile-service-copy">
+                    <h2>本月还有 1 次免费补签</h2>
+                    <span>历史最长连续天数会一直保留</span>
+                  </div>
+                  <button class="profile-service-action" type="button">使用</button>
+                </section>
 
-            <section class="share-card extended-section compact-profile-card" aria-label="学习记录">
-              <h2>生成一张今天的学习记录</h2>
-              <button type="button" data-target="share">生成</button>
+                <section class="share-card profile-service-row extended-section compact-profile-card" aria-label="学习记录">
+                  <div class="profile-service-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+                  </div>
+                  <div class="profile-service-copy">
+                    <h2>生成一张今天的学习记录</h2>
+                    <span>回顾并分享今天的学习收获</span>
+                  </div>
+                  <button class="profile-service-action" type="button" data-target="share">生成</button>
+                </section>
+              </div>
             </section>
 
           </section>
@@ -633,7 +655,6 @@
                   <li>每天仅可完成 2 节课</li>
                   <li>仅开放前 4 个音标</li>
                   <li>无成长记录功能</li>
-                  <li>收藏上限 20 个</li>
                   <li>前 10 个词根</li>
                   <li>错题本最近 10 条</li>
                   <li>AI 对话每天 3 次</li>
@@ -645,7 +666,6 @@
                   <li>每天无限课程学习</li>
                   <li>全部 44 个音标解锁</li>
                   <li>专属成长记录</li>
-                  <li>单词无限收藏</li>
                   <li>全部词根解锁</li>
                   <li>错题本无限记录</li>
                   <li>AI 对话无限使用</li>
@@ -938,96 +958,8 @@
           </section>
 
           <section class="page page-lesson-detail" data-page="lesson" aria-label="课程页">
-            <div class="lesson-shell" aria-label="跟读练习">
-              <!-- ───────────────── TOP BAR ───────────────── -->
-              <header class="ls-topbar">
-                <button class="ls-close" type="button" data-target="home" data-confirm-exit aria-label="退出课程">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.7 5.7 18.3M5.7 5.7l12.6 12.6"/></svg>
-                </button>
-
-                <div class="ls-progress" aria-label="课程进度 34%">
-                  <div class="ls-progress-track"></div>
-                  <div class="ls-progress-fill" id="lessonProgressFill"></div>
-                </div>
-
-                <div class="ls-energy" aria-label="剩余爱心 3">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.5-9.7-9.2C.7 8.4 2.6 4.5 6.2 4.5c2 0 3.4 1 4.2 2.1.8-1.1 2.2-2.1 4.2-2.1 3.6 0 5.5 3.9 3.9 7.3C19.5 16.5 12 21 12 21Z"/></svg>
-                  <span id="lessonEnergy">3</span>
-                </div>
-              </header>
-
-              <section class="lesson-copy" aria-labelledby="lessonTitle">
-                <h1 id="lessonTitle">在咖啡店点单</h1>
-                <p>认识单词 · 1/17</p>
-              </section>
-
-              <section class="lesson-visual" aria-label="跟读区域">
-                <div class="ls-card">
-                  <div class="ls-card-sound" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M11 5 6.5 8.5H3v7h3.5L11 19V5Z"/><path d="M15.3 8.8a4.6 4.6 0 0 1 0 6.4"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg>
-                  </div>
-                  <div>
-                    <div class="ls-card-sentence">coffee</div>
-                    <div class="ls-card-divider"></div>
-                    <div class="ls-card-trans">咖啡</div>
-                  </div>
-                </div>
-
-                <div class="ls-bird" aria-hidden="true">
-                  <span>🙂</span>
-                  <div class="lesson-sun"></div>
-                  <div class="lesson-cloud lesson-cloud-a"></div>
-                  <div class="lesson-cloud lesson-cloud-b"></div>
-                  <div class="lesson-spark lesson-spark-a"></div>
-                  <div class="lesson-spark lesson-spark-b"></div>
-                  <div class="lesson-kid">
-                    <div class="kid-hair kid-hair-a"></div>
-                    <div class="kid-hair kid-hair-b"></div>
-                    <div class="kid-head">
-                      <i class="kid-ear kid-ear-left"></i>
-                      <i class="kid-ear kid-ear-right"></i>
-                      <i class="kid-eye kid-eye-left"></i>
-                      <i class="kid-eye kid-eye-right"></i>
-                      <i class="kid-mouth"></i>
-                    </div>
-                    <div class="kid-arm kid-arm-left"></div>
-                    <div class="kid-arm kid-arm-right"></div>
-                    <div class="kid-body"></div>
-                    <div class="kid-leg kid-leg-left"></div>
-                    <div class="kid-leg kid-leg-right"></div>
-                    <div class="kid-shoe kid-shoe-left"></div>
-                    <div class="kid-shoe kid-shoe-right"></div>
-                  </div>
-                  <div class="lesson-ground"></div>
-                  <div class="lesson-shrub lesson-shrub-left"></div>
-                  <div class="lesson-shrub lesson-shrub-right"></div>
-                </div>
-              </section>
-
-              <div class="ls-bottom">
-                <section class="ls-actions" aria-label="练习操作">
-                  <button class="ls-act-btn ls-listen" type="button" aria-label="慢速播放">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z"/><path d="M12 8v4l3 2"/><path d="M7 4 5 2M17 4l2-2"/></svg>
-                    <span>慢速</span>
-                  </button>
-                  <button class="ls-act-btn ls-follow" type="button" aria-label="发音提示">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z"/><path d="M9 22h6"/><path d="M10 18h4"/><path d="M9.5 10.5h5"/><path d="M12 8v5"/></svg>
-                    <span>提示</span>
-                  </button>
-                  <button class="ls-act-btn ls-replay" type="button" aria-label="收藏当前内容">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>
-                    <span>收藏</span>
-                  </button>
-                </section>
-
-                <button class="ls-mic" type="button" aria-label="按住说话">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4M8 22h8"/></svg>
-                  <span>按住说话</span>
-                </button>
-
-                <p class="ls-mic-hint">松开结束录音</p>
-              </div>
-            </div>
+            <!-- 课程页由 lesson-session-shell.js 动态渲染，无静态模板 -->
+            <div class="lesson-mount" aria-label="课程挂载点"></div>
           </section>
 
           <section class="page page-vocab" data-page="vocab" aria-label="单词训练页">
@@ -1046,22 +978,10 @@
               </button>
             </header>
 
-            <section class="vocab-stats" aria-label="单词训练统计">
-              <article><strong>18</strong><span>总词数</span></article>
-              <article><strong>7</strong><span>已掌握</span></article>
-              <article><strong>5</strong><span>待复习</span></article>
-            </section>
-
-            <section class="vocab-limit" aria-label="单词训练容量提示">
-              <span>还可收藏 20 个词</span>
-              <button type="button" data-target="member">升级会员 · 无限收藏</button>
-            </section>
-
             <section class="vocab-tabs" aria-label="单词训练筛选">
-              <button class="active" type="button">待复习</button>
-              <button type="button">需加强</button>
-              <button type="button">收藏</button>
-              <button type="button">已掌握</button>
+              <button class="active" type="button" data-vocab-filter="review"><span>待复习</span><em id="vocabReviewCount">0</em></button>
+              <button type="button" data-vocab-filter="focus"><span>需加强</span><em id="vocabFocusCount">0</em></button>
+              <button type="button" data-vocab-filter="mastered"><span>已掌握</span><em id="vocabMasteredCount">0</em></button>
             </section>
 
             <section class="word-detail-card" aria-label="单词详情">
@@ -1079,6 +999,13 @@
               </div>
             </section>
 
+            <section class="vocab-new-section" aria-label="新词" hidden>
+              <div>
+                <h2>新词 <span id="vocabNewCount">0</span></h2>
+                <p>先判断是否认识，再进入学习计划</p>
+              </div>
+            </section>
+
             <section class="flash-card" aria-label="单词翻卡复习">
               <div class="fc-head">
                 <h2></h2>
@@ -1089,11 +1016,6 @@
                 <button type="button" class="fc-btn fc-unknown">不认识</button>
                 <button type="button" class="fc-btn fc-known">认识</button>
               </div>
-            </section>
-
-            <section class="vocab-review-summary" aria-label="本组复习结果">
-              <strong>本组目标：20 张翻卡</strong>
-              <span>认识就升档，不认识会回到更合适的时间点。</span>
             </section>
 
             <section class="word-list" aria-label="词条列表">
@@ -1126,8 +1048,8 @@
             </section>
 
             <section class="vocab-no-results" aria-label="筛选无结果" hidden>
-              <p>当前筛选下没有单词</p>
-              <span>试试切换分类或来源。</span>
+              <p>暂无待复习单词</p>
+              <span></span>
             </section>
 
             <section class="vocab-review-done" aria-label="复习完成" hidden>
@@ -1244,9 +1166,9 @@
             </header>
 
             <section class="wp-stats" aria-label="单词练习统计">
-              <article><strong>6</strong><span>今日核心词</span></article>
-              <article><strong>4</strong><span>已练稳</span></article>
-              <article><strong>2</strong><span>需复习</span></article>
+              <article><strong id="wpCoreWordCount">0</strong><span>今日核心词</span></article>
+              <article><strong id="wpPracticedTodayCount">0</strong><span>已练</span></article>
+              <article><strong id="wpReviewDueCount">0</strong><span>待复习</span></article>
             </section>
 
             <section class="wp-mode-strip" aria-label="训练模式">
@@ -2932,7 +2854,7 @@
           <!-- ═══ 收藏页 sub-page ═══ -->
           <section class="page page-favorites" data-page="favorites" aria-label="收藏夹">
             <header class="sub-nav">
-              <button class="back-button" type="button" data-target="vocab" aria-label="返回单词训练页">
+              <button class="back-button" type="button" data-favorites-back aria-label="返回上一页">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M15 18 9 12l6-6" />
                 </svg>
@@ -2993,7 +2915,7 @@
               <article class="fav-item" data-fav-cat="article">
                 <div class="fav-item-left">
                   <span class="fav-term">A cup of coffee, please</span>
-                  <span class="fav-meta">A1 · 日常 · 读到 42%</span>
+                  <span class="fav-meta">A1 · 日常</span>
                 </div>
                 <span class="fav-cat-tag">文章</span>
               </article>
@@ -3379,6 +3301,7 @@
                   <g id="grDetailDots"></g>
                 </svg>
                 <div class="gr-chart-labels" id="grDetailLabels"></div>
+                <p class="gr-chart-empty" id="grDetailChartEmpty" hidden>完成一次学习后，这里会显示你的成长趋势</p>
               </div>
 
               <!-- 数据维度切换 -->
@@ -3546,11 +3469,11 @@
         </div>
 
         <!-- 阅读筛选浮层 -->
-        <div class="reading-filter-overlay" hidden>
-          <div class="reading-filter-sheet">
+        <div class="reading-filter-overlay" hidden data-reading-filter-overlay>
+          <div class="reading-filter-sheet" id="readingFilterDialog" role="dialog" aria-modal="true" aria-labelledby="readingFilterTitle">
             <div class="reading-filter-handle"></div>
             <div class="reading-filter-head">
-              <span>筛选</span>
+              <h2 id="readingFilterTitle">筛选</h2>
               <button class="reading-filter-close" type="button" aria-label="关闭筛选面板">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M18 6 6 18" />
@@ -3558,32 +3481,12 @@
                 </svg>
               </button>
             </div>
-            <div class="reading-filter-section">
-              <span class="reading-filter-label">排序方式</span>
-              <div class="reading-filter-options">
-                <button type="button" class="active" data-sort="default">推荐</button>
-                <button type="button" data-sort="newest">最新</button>
-                <button type="button" data-sort="shortest">最短时长</button>
-              </div>
-            </div>
-            <div class="reading-filter-section">
-              <span class="reading-filter-label">筛选</span>
-              <div class="reading-filter-options">
-                <button type="button" class="active" data-filter="all">全部</button>
-                <button type="button" data-filter="unread">未读</button>
-                <button type="button" data-filter="read">已读</button>
-              </div>
-            </div>
-            <div class="reading-filter-section">
-              <span class="reading-filter-label">难度等级</span>
-              <div class="reading-filter-options">
-                <button type="button" class="active" data-level="all">全部</button>
-                <button type="button" data-level="a1">A1</button>
-                <button type="button" data-level="a2">A2</button>
-                <button type="button" data-level="b1">B1</button>
-                <button type="button" data-level="b2">B2</button>
-                <button type="button" data-level="c1">C1+</button>
-              </div>
+            <div class="reading-filter-migration" data-reading-filter-migration hidden>适合度推荐已更新，请重新选择</div>
+            <div class="reading-filter-body" data-reading-filter-body></div>
+            <div class="reading-filter-relax" data-reading-filter-relax hidden></div>
+            <div class="reading-filter-actions">
+              <button type="button" class="reading-filter-reset" data-reading-filter-reset>重置</button>
+              <button type="button" class="reading-filter-apply" data-reading-filter-apply>显示全部</button>
             </div>
           </div>
         </div>
@@ -3630,22 +3533,50 @@
     <script src="./js/schema.js?v=3"></script>
     <script src="./js/weakpoint-store.js?v=4"></script>
     <script src="./js/learning-path-store.js?v=1"></script>
+    <script src="./js/recommendation/daily-recommendation-plan.js?v=1"></script>
     <script src="./js/reinforcement-queue-store.js?v=1"></script>
     <script src="./js/grammar-store.js?v=3"></script>
     <script src="./js/lesson-flow.js?v=3"></script>
     <script src="./js/delay.js?v=1"></script>
     <script src="./js/state.js?v=1"></script>
     <script src="./js/data/mvp-learning-data.js?v=1"></script>
+    <script src="./js/domain/practice/practice-modality-contracts.js?v=1"></script>
+    <script src="./js/domain/evidence/learning-evidence-contracts.js?v=1"></script>
+    <script src="./js/domain/memory/memory-item-identity.js?v=1"></script>
+    <script src="./js/domain/memory/memory-vocabulary-events.js?v=1"></script>
+    <script src="./js/domain/memory/memory-scheduler.js?v=1"></script>
+    <script src="./js/domain/memory/memory-state-projector.js?v=1"></script>
+    <script src="./js/domain/memory/memory-legacy-word-migration.js?v=1"></script>
+    <script src="./js/domain/memory/vocabulary-memory-read-model.js?v=1"></script>
+    <script src="./js/domain/memory/vocabulary-memory-consumer-projection.js?v=1"></script>
+    <script src="./js/domain/memory/vocabulary-legacy-metadata-adapter.js?v=1"></script>
     <script src="./js/engines/learning-state.js?v=2"></script>
     <script src="./js/engines/assessment-engine.js?v=1"></script>
     <script src="./js/engines/course-engine.js?v=1"></script>
     <script src="./js/engines/reinforcement-engine.js?v=1"></script>
     <script src="./js/engines/practice-engine.js?v=1"></script>
+    <script src="./js/data/course-content-v1.js?v=1"></script>
+    <script src="./js/data/pre-a1-001-microtasks.js?v=2"></script>
+    <script src="./js/content/course-content-domain.js?v=1"></script>
+    <script src="./js/domain/course-content/pre-a1-content.js?v=1"></script>
+    <script src="./js/domain/course-content/course-content-domain.js?v=1"></script>
+    <script src="./js/domain/practice/listening-practice-resources.js?v=1"></script>
+    <script src="./js/domain/practice/vocabulary-practice-resources.js?v=1"></script>
+    <script src="./js/domain/practice/grammar-practice-resources.js?v=1"></script>
+    <script src="./js/domain/practice/practice-resource-registry.js?v=1"></script>
+    <script src="./js/domain/practice/candidate-materializer.js?v=1"></script>
+    <script src="./js/domain/practice/practice-session-generator.js?v=1"></script>
+    <script src="./js/domain/practice/reinforcement-reassessment-state-machine.js?v=1"></script>
+    <script src="./js/domain/practice/adaptive-reinforcement-scheduler.js?v=1"></script>
+    <script src="./js/practice/practice-runtime-adapter.js?v=1"></script>
+    <script src="./js/practice/listening-practice-vertical-slice.js?v=1"></script>
+    <script src="./js/practice/vocabulary-practice-vertical-slice.js?v=1"></script>
+    <script src="./js/practice/grammar-practice-vertical-slice.js?v=1"></script>
     <script src="./js/engines/stage-engine.js?v=4"></script>
     <script src="./js/data/stage-challenge-content.js?v=1"></script>
-    <script src="./js/content/course-content-domain.js?v=1"></script>
     <script src="./js/system/learning-context-linker.js?v=1"></script>
     <script src="./js/system/runtime-progress-summary.js?v=3"></script>
+    <script src="./js/system/profile-data-view-model.js?v=1"></script>
     <!-- 引导保护 -->
     <script>
     (function(){try{var ok=STORE.get(STORE.KEYS.ONBOARDING_COMPLETE)==="true";var s=STORE.getJSON(STORE.KEYS.STREAK),w=STORE.getJSON(STORE.KEYS.WORDS);var h=(s&&s.days>0)||(w&&Object.keys(w).length>0);if(ok||h){if(h&&!ok)STORE.set(STORE.KEYS.ONBOARDING_COMPLETE,"true");document.querySelector(".onboarding-flow")?.classList.add("hidden");document.querySelector(".screen")?.classList.remove("onboarding-open")}}catch(e){}})();
@@ -3656,6 +3587,9 @@
     <script src="./js/practice/practice-module-framework.js?v=1"></script>
     <!-- Reading Module Framework v1 -->
     <script src="./js/reading/reading-module-framework.js?v=1"></script>
+    <script src="./js/reading/reading-content-registry.js?v=1"></script>
+    <script src="./js/reading/reading-user-state.js?v=1"></script>
+    <script src="./js/reading/reading-filter-runtime.js?v=1"></script>
     <!-- Profile Growth Summary v1 -->
     <script src="./js/profile/profile-growth-summary.js?v=1"></script>
     <!-- Vocabulary & Review Framework v1 -->
@@ -3694,9 +3628,8 @@
     <script src="./js/lesson-session/lesson-completion-pipeline.js?v=1"></script>
     <!-- Speech Mock in Lesson v1 -->
     <script src="./js/lesson-session/lesson-speech-mock.js?v=1"></script>
+    <script src="./js/lesson-session/lesson-audio-coordinator.js?v=1"></script>
     <!-- Course Content + Seven-Step Runner dependencies -->
-    <script src="./js/data/course-content-v1.js?v=1"></script>
-    <script src="./js/data/pre-a1-001-microtasks.js?v=2"></script>
     <script src="./js/runners/seven-step-lesson-runner.js?v=1"></script>
     <!-- Lesson Session Shell v1 -->
     <script src="./js/lesson-session/lesson-session-shell.js?v=11"></script>

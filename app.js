@@ -440,6 +440,7 @@ function goCurrentReinforcementTask() {
     return;
   }
   if (task.type === "word") {
+    setWordPracticeNormalEntryState("reinforcement_queue");
     switchPage("word-practice");
     return;
   }
@@ -460,8 +461,162 @@ function goCurrentReinforcementTask() {
  */
 let todayRecCurrent = null;
 let todayPracticeRecommendationViewModel = null;
+let currentDailyRecommendationPlan = null;
+const invalidAdaptiveRecommendationTaskIds = new Set();
+
+function buildVocabularyMemoryConsumerProjection(nowIso = new Date().toISOString()) {
+  try {
+    const api = window.VocabularyMemoryConsumerProjection;
+    if (!api || typeof api.buildVocabularyMemoryConsumerProjection !== "function") return null;
+    const state = window.LearningState?.getLearningState?.() || {};
+    const legacyWords = STORE.getJSON(STORE.KEYS.WORDS, {});
+    return api.buildVocabularyMemoryConsumerProjection({
+      memoryItems: state.memoryItems || {},
+      legacyWords,
+      now: nowIso
+    });
+  } catch {
+    return null;
+  }
+}
+
+function vocabularySignalsToAdaptiveWeaknesses(signals) {
+  if (!signals || signals.hasVocabularyWork !== true) return [];
+  const primaryReason = signals.primaryReason || "none";
+  if (primaryReason !== "focus" && primaryReason !== "due" && primaryReason !== "new") return [];
+  return (signals.recommendedItems || []).slice(0, 6).map((item) => {
+    const itemKey = item.itemKey || `word:${item.text || item.targetId || "unknown"}`;
+    return {
+      id: `vocabulary-memory-${itemKey}`,
+      type: "vocabulary",
+      modality: "vocabulary",
+      weaknessType: "vocabulary",
+      weaknessKey: `vocabulary-memory:${itemKey}`,
+      label: item.text || item.targetId || itemKey.replace(/^word:/, ""),
+      status: "active",
+      severity: primaryReason === "focus" ? "high" : "medium",
+      source: "vocabulary_memory_consumer_projection",
+      relatedLessonId: item.lessonId || null,
+      relatedChunkId: `vocabulary-memory:${itemKey}`,
+      taskId: `vocabulary-memory:${primaryReason}`,
+      sourceTaskId: `vocabulary-memory:${primaryReason}`,
+      targetId: item.text || item.targetId || itemKey.replace(/^word:/, ""),
+      targetText: item.text || item.targetId || "",
+      knowledgePointIds: [itemKey],
+      nextReviewAt: item.nextReviewAt || null,
+      memoryItemKey: itemKey,
+      memoryCategory: item.category || item.status || primaryReason
+    };
+  });
+}
+
+function buildAdaptiveScheduleForDailyRecommendationPlan(nowIso, timezoneOffsetMinutes) {
+  try {
+    if (!window.AdaptiveReinforcementScheduler ||
+        !window.ReinforcementReassessmentStateMachine ||
+        !window.LearningState) return null;
+    const state = window.LearningState.getLearningState?.() || {};
+    const vocabularyMemoryProjection = buildVocabularyMemoryConsumerProjection(nowIso);
+    const vocabularyWeaknesses = vocabularySignalsToAdaptiveWeaknesses(vocabularyMemoryProjection?.recommendationSignals);
+    const nonVocabularyWeaknesses = (Array.isArray(state.weaknesses) ? state.weaknesses : [])
+      .filter((weakness) => weakness && weakness.type !== "vocabulary" && weakness.weaknessType !== "vocabulary");
+    const scheduler = window.AdaptiveReinforcementScheduler.createAdaptiveReinforcementScheduler({
+      stateMachine: window.ReinforcementReassessmentStateMachine
+    });
+    const schedule = scheduler.createSchedule({
+      weaknesses: nonVocabularyWeaknesses.concat(vocabularyWeaknesses),
+      evidenceEvents: Array.isArray(state.learningEvidenceEvents) ? state.learningEvidenceEvents : [],
+      resolutionHistory: Array.isArray(state.weaknessResolutionHistory) ? state.weaknessResolutionHistory : [],
+      vocabularyRecommendationSignals: vocabularyMemoryProjection?.recommendationSignals || null,
+      vocabularyMemoryProjection,
+      now: nowIso,
+      timezoneOffsetMinutes
+    });
+    if (schedule?.nextItem?.scheduleItemId && invalidAdaptiveRecommendationTaskIds.has(schedule.nextItem.scheduleItemId)) {
+      return { ...schedule, nextItem: null };
+    }
+    return schedule;
+  } catch (error) {
+    return null;
+  }
+}
+
+function buildDailyRecommendationPlan(learningPath) {
+  try {
+    if (!window.DailyRecommendationPlan ||
+        typeof window.DailyRecommendationPlan.createDailyRecommendationPlan !== "function") return null;
+    const now = new Date().toISOString();
+    const timezoneOffsetMinutes = new Date().getTimezoneOffset();
+    return window.DailyRecommendationPlan.createDailyRecommendationPlan({
+      now,
+      timezoneOffsetMinutes,
+      learningPath: learningPath || (typeof LearningPathStore !== "undefined" ? LearningPathStore.current?.() : null),
+      adaptiveSchedule: buildAdaptiveScheduleForDailyRecommendationPlan(now, timezoneOffsetMinutes),
+      vocabularyRecommendationSignals: buildVocabularyMemoryConsumerProjection(now)?.recommendationSignals || null
+    });
+  } catch (error) {
+    return null;
+  }
+}
+
+function getAdaptiveRecommendationCopy(secondaryTask) {
+  if (!secondaryTask) {
+    return {
+      kicker: "今日强化推荐",
+      hint: "暂无需要强化的自适应练习",
+      button: "暂无任务",
+      disabled: true
+    };
+  }
+  if (secondaryTask.purpose === "reassessment") {
+    return {
+      kicker: "今日复测",
+      hint: "完成已经到位的弱点复测",
+      button: "开始复测",
+      disabled: false
+    };
+  }
+  const labels = {
+    listening: "今日听力强化",
+    vocabulary: "今日词汇强化",
+    grammar: "今日语法强化"
+  };
+  return {
+    kicker: labels[secondaryTask.modality] || "今日强化推荐",
+    hint: "根据当前最需要巩固的弱点安排",
+    button: "开始强化",
+    disabled: false
+  };
+}
 
 function buildPracticeRecommendationsViewModel() {
+  const dailyPlan = buildDailyRecommendationPlan();
+  if (dailyPlan) {
+    currentDailyRecommendationPlan = dailyPlan;
+    const secondaryTask = dailyPlan.secondaryTask || null;
+    const copy = getAdaptiveRecommendationCopy(secondaryTask);
+    return {
+      source: "daily_recommendation_plan_lite_v1",
+      fallbackUsed: false,
+      dailyRecommendationPlan: dailyPlan,
+      recommendations: secondaryTask ? [secondaryTask] : [],
+      topRecommendation: secondaryTask,
+      continueTask: secondaryTask ? {
+        taskId: secondaryTask.scheduleItemId,
+        type: "adaptive_practice",
+        actionLabel: copy.button,
+        canStart: true
+      } : null,
+      pendingRescuePacks: [],
+      weakChunks: [],
+      reviewHistory: [],
+      pendingTask: null,
+      cleanupPolicy: {
+        adaptive: "DailyRecommendationPlan reads AdaptiveReinforcementScheduler.nextItem only"
+      }
+    };
+  }
+
   const runtimeViewModel = window.PracticeRuntimeWiring?.getPracticeRecommendationViewModel?.();
   if (runtimeViewModel && !runtimeViewModel.fallbackUsed) return runtimeViewModel;
 
@@ -621,6 +776,15 @@ function renderTodayRecommendations() {
 
   const speakingCopy = hint.parentElement;
   speakingCopy?.querySelector(".practice-rec-meta")?.remove();
+  if (viewModel.dailyRecommendationPlan) {
+    const copy = getAdaptiveRecommendationCopy(viewModel.dailyRecommendationPlan.secondaryTask);
+    if (kicker) kicker.textContent = copy.kicker;
+    hint.textContent = copy.hint;
+    hint.hidden = false;
+    btn.textContent = copy.button;
+    btn.disabled = !!copy.disabled;
+    return;
+  }
   if (!rec) return;
 
   if (isListeningRecommendation(rec)) {
@@ -684,15 +848,32 @@ function integratePracticeInformation() {
     button.disabled = false;
   }
 
+  const dailyPlan = todayPracticeRecommendationViewModel?.dailyRecommendationPlan || currentDailyRecommendationPlan;
+  if (dailyPlan) {
+    const secondaryTask = dailyPlan.secondaryTask || null;
+    const copy = getAdaptiveRecommendationCopy(secondaryTask);
+    if (kicker) kicker.textContent = copy.kicker;
+    if (hint) {
+      hint.textContent = copy.hint;
+      hint.hidden = false;
+    }
+    if (focus) focus.textContent = secondaryTask ? "今日只安排一项最需要的巩固练习" : "暂无自适应强化任务";
+    if (button) {
+      button.textContent = copy.button;
+      button.disabled = !!copy.disabled;
+    }
+  }
+
   if (isListeningRec) {
     if (kicker) kicker.textContent = "\u542c\u8fa8\u5f3a\u5316";
     if (focus) focus.textContent = rec?.reason || "\u91cd\u70b9\u5f3a\u5316\uff1a\u542c\u529b";
     if (button) button.textContent = "\u53bb\u542c\u529b\u8bad\u7ec3";
   }
 
-  const sectionTitles = document.querySelectorAll(".page-practice .section-title span");
-  if (sectionTitles[0]) sectionTitles[0].textContent = "核心训练";
-  if (sectionTitles[1]) sectionTitles[1].textContent = "趣味训练";
+  const coreTrainingTitle = document.querySelector(".training-section .section-title span");
+  const funTrainingTitle = document.querySelector(".practice-fun .section-title span");
+  if (coreTrainingTitle) coreTrainingTitle.textContent = "核心训练";
+  if (funTrainingTitle) funTrainingTitle.textContent = "趣味训练";
 
   document.querySelector(".page-practice .practice-rec-meta")?.remove();
   document.querySelector(".page-practice .practice-framework-container")?.remove();
@@ -785,6 +966,39 @@ function paintStageAdvanceCard() {
 }
 
 function goTodayRecommendation() {
+  const dailyPlan = todayPracticeRecommendationViewModel?.dailyRecommendationPlan || currentDailyRecommendationPlan;
+  const secondaryTask = dailyPlan?.secondaryTask || null;
+  if (secondaryTask) {
+    const wiring = window.PracticeRuntimeWiring;
+    if (secondaryTask.modality === "listening") {
+      wiring?.startAdaptiveListeningPractice?.();
+      switchPage("listening-daily");
+      return;
+    }
+    if (secondaryTask.modality === "vocabulary") {
+      if (adaptiveVocabularyLaunchPending) return;
+      adaptiveVocabularyLaunchPending = true;
+      try {
+        const launchResult = prepareAdaptiveVocabularyLaunch(secondaryTask);
+        if (!launchResult.ok) {
+          invalidateAdaptiveRecommendationTask(secondaryTask, launchResult.reason);
+          return;
+        }
+        setWordPracticeAdaptiveLaunchContext(launchResult.context);
+        switchPage("word-practice");
+      } finally {
+        adaptiveVocabularyLaunchPending = false;
+      }
+      return;
+    }
+    if (secondaryTask.modality === "grammar") {
+      wiring?.startAdaptiveGrammarPractice?.();
+      switchPage("grammar-training");
+      return;
+    }
+    return;
+  }
+  if (dailyPlan && !secondaryTask) return;
   const rec = todayPracticeRecommendationViewModel?.topRecommendation || todayRecCurrent;
   const continueTask = todayPracticeRecommendationViewModel?.continueTask;
   const taskId = continueTask?.taskId || rec?.taskId || rec?.practiceId || "";
@@ -806,6 +1020,319 @@ function goTodayRecommendation() {
   }
   // default 或明确的展示 fallback 继续使用现有训练入口
   goCurrentReinforcementTask();
+}
+
+let wordPracticeAdaptiveLaunchContext = null;
+let wordPracticeEntryState = null;
+let wordPracticeAdaptiveController = null;
+let adaptiveVocabularyLaunchPending = false;
+
+function getAdaptiveVocabularyRuntimeViewModel() {
+  const wiring = window.PracticeRuntimeWiring;
+  if (!wiring || typeof wiring.getAdaptiveVocabularyViewModel !== "function") {
+    return { visible: false, status: "unavailable" };
+  }
+  try {
+    return wiring.getAdaptiveVocabularyViewModel() || { visible: false, status: "unavailable" };
+  } catch {
+    return { visible: false, status: "unavailable" };
+  }
+}
+
+function getAdaptiveVocabularyRuntimeState() {
+  const wiring = window.PracticeRuntimeWiring;
+  if (!wiring || typeof wiring.getAdaptiveVocabularyRuntimeState !== "function") {
+    return { status: "unavailable", session: null };
+  }
+  try {
+    return wiring.getAdaptiveVocabularyRuntimeState() || { status: "unavailable", session: null };
+  } catch {
+    return { status: "unavailable", session: null };
+  }
+}
+
+function createAdaptiveVocabularyLaunchContext(runtimeState, secondaryTask, options = {}) {
+  const session = runtimeState?.session;
+  const task = Array.isArray(session?.tasks) ? session.tasks[0] : null;
+  const targetText = typeof task?.targetText === "string" ? task.targetText.trim() : "";
+  const opportunity = runtimeState?.opportunity;
+  const expectedScheduleItemId = secondaryTask?.scheduleItemId || "";
+  if (!session?.sessionId || !task?.taskId || !targetText || !opportunity?.available) {
+    return null;
+  }
+  if (expectedScheduleItemId && opportunity.scheduleItemId !== expectedScheduleItemId) return null;
+  if (task.modality !== "vocabulary") return null;
+  return {
+    mode: runtimeState.currentPurpose === "reinforcement" ? "adaptive_reinforcement" : "adaptive_reassessment",
+    taskType: "vocabulary",
+    taskId: task.taskId,
+    sessionId: session.sessionId,
+    scheduleItemId: opportunity.scheduleItemId,
+    targetItemKeys: [task.targetId || secondaryTask?.targetId].filter(Boolean),
+    targetWords: [targetText],
+    reason: secondaryTask?.reason || "",
+    source: "daily_recommendation",
+    returnPage: "practice",
+    reused: options.reused === true
+  };
+}
+
+function prepareAdaptiveVocabularyLaunch(secondaryTask) {
+  const wiring = window.PracticeRuntimeWiring;
+  if (!wiring || !secondaryTask?.scheduleItemId) return { ok: false, reason: "missing_opportunity" };
+
+  const currentState = getAdaptiveVocabularyRuntimeState();
+  const reusableContext = createAdaptiveVocabularyLaunchContext(currentState, secondaryTask, { reused: true });
+  if (reusableContext && ["awaiting_answer", "awaiting_retry", "active"].includes(currentState.status)) {
+    return { ok: true, context: reusableContext, reused: true };
+  }
+  if (currentState?.session && ["awaiting_answer", "awaiting_retry", "active"].includes(currentState.status)) {
+    return { ok: false, reason: "invalid_session" };
+  }
+
+  const opportunity = wiring.getAdaptiveVocabularyOpportunity?.();
+  if (!opportunity?.available || opportunity.scheduleItemId !== secondaryTask.scheduleItemId) {
+    return { ok: false, reason: opportunity?.reason || "missing_opportunity" };
+  }
+
+  const startResult = wiring.startAdaptiveVocabularyPractice?.();
+  if (!startResult?.started) return { ok: false, reason: startResult?.reason || "missing_session" };
+  const startedState = startResult.state || getAdaptiveVocabularyRuntimeState();
+  const context = createAdaptiveVocabularyLaunchContext(startedState, secondaryTask);
+  if (!context) {
+    const task = Array.isArray(startedState?.session?.tasks) ? startedState.session.tasks[0] : null;
+    return { ok: false, reason: task && !String(task.targetText || "").trim() ? "empty_targets" : "invalid_session" };
+  }
+  return { ok: true, context, reused: false };
+}
+
+function adaptiveVocabularyUnavailableMessage(reason) {
+  return reason === "empty_targets" || reason === "missing_opportunity"
+    ? "暂时没有需要复测的单词"
+    : "当前复测任务已完成";
+}
+
+function invalidateAdaptiveRecommendationTask(secondaryTask, reason) {
+  if (secondaryTask?.scheduleItemId) invalidAdaptiveRecommendationTaskIds.add(secondaryTask.scheduleItemId);
+  clearWordPracticeAdaptiveLaunchContext();
+  renderTodayRecommendations();
+  integratePracticeInformation();
+  if (typeof showToast === "function") showToast(adaptiveVocabularyUnavailableMessage(reason));
+}
+
+function handleInvalidAdaptiveVocabularyLaunch(context, reason) {
+  const staleTask = context?.scheduleItemId ? { scheduleItemId: context.scheduleItemId } : null;
+  invalidateAdaptiveRecommendationTask(staleTask, reason || "invalid_session");
+  setTimeout(() => switchPage("practice"), 0);
+}
+
+function setWordPracticeAdaptiveLaunchContext(context) {
+  if (!context || context.taskType !== "vocabulary") {
+    clearWordPracticeAdaptiveLaunchContext();
+    return;
+  }
+  wordPracticeAdaptiveLaunchContext = { ...context };
+  wordPracticeEntryState = {
+    mode: context.mode === "adaptive_reinforcement" ? "adaptive_reinforcement" : "adaptive_reassessment",
+    source: context.source || "daily_recommendation",
+    sessionId: context.sessionId,
+    taskId: context.taskId,
+    scheduleItemId: context.scheduleItemId || null,
+    returnPage: context.returnPage || "practice",
+    createdAt: new Date().toISOString()
+  };
+}
+
+function setWordPracticeNormalEntryState(source = "core_training") {
+  wordPracticeAdaptiveLaunchContext = null;
+  wordPracticeEntryState = {
+    mode: "normal",
+    source,
+    sessionId: null,
+    taskId: null,
+    scheduleItemId: null,
+    returnPage: "vocab",
+    createdAt: new Date().toISOString()
+  };
+  const host = document.getElementById("adaptiveVocabularyWordPracticeHost");
+  if (host) {
+    host.hidden = true;
+    host.innerHTML = "";
+  }
+}
+
+function clearWordPracticeAdaptiveLaunchContext() {
+  wordPracticeAdaptiveLaunchContext = null;
+  wordPracticeEntryState = null;
+  const host = document.getElementById("adaptiveVocabularyWordPracticeHost");
+  if (host) {
+    host.hidden = true;
+    host.innerHTML = "";
+  }
+}
+
+function resolveWordPracticeEntryMode(entryState, runtimeState) {
+  if (!entryState || entryState.mode === "normal") {
+    return { mode: "normal", session: null, entryState: entryState || null, reason: null };
+  }
+  if (!String(entryState.mode || "").startsWith("adaptive_")) {
+    return { mode: "invalid_adaptive", session: null, entryState, reason: "invalid_mode" };
+  }
+  const session = runtimeState?.session || null;
+  const task = Array.isArray(session?.tasks) ? session.tasks[0] : null;
+  if (!session || !task) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "missing_session" };
+  }
+  if (session.sessionId !== entryState.sessionId || task.taskId !== entryState.taskId) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "session_mismatch" };
+  }
+  if (task.modality !== "vocabulary" || !String(task.targetText || "").trim()) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "invalid_target" };
+  }
+  if (!["awaiting_answer", "awaiting_retry", "active"].includes(runtimeState?.status)) {
+    return { mode: "invalid_adaptive", session, entryState, reason: "inactive_session" };
+  }
+  return { mode: entryState.mode, session, entryState, task, reason: null };
+}
+
+function restoreWordPracticeAdaptiveLaunchContext(resolution) {
+  const entryState = resolution?.entryState;
+  const task = resolution?.task;
+  if (!entryState || !task) return null;
+  wordPracticeAdaptiveLaunchContext = {
+    mode: entryState.mode,
+    taskType: "vocabulary",
+    taskId: entryState.taskId,
+    sessionId: entryState.sessionId,
+    scheduleItemId: entryState.scheduleItemId,
+    targetItemKeys: [task.targetId].filter(Boolean),
+    targetWords: [String(task.targetText || "").trim()].filter(Boolean),
+    reason: wordPracticeAdaptiveLaunchContext?.reason || "",
+    source: entryState.source,
+    returnPage: entryState.returnPage
+  };
+  return wordPracticeAdaptiveLaunchContext;
+}
+
+function getWordPracticePage() {
+  return document.querySelector(".page-word-practice");
+}
+
+function getWordPracticeBackButton() {
+  return getWordPracticePage()?.querySelector(".back-button");
+}
+
+function setWordPracticeBackTarget(target) {
+  const backButton = getWordPracticeBackButton();
+  if (!backButton) return;
+  backButton.dataset.target = target || "vocab";
+}
+
+function setWordPracticePageTitle(title) {
+  const heading = getWordPracticePage()?.querySelector(".sub-nav h1");
+  if (heading) heading.textContent = title;
+}
+
+function setWordPracticeStandardContentHidden(hidden) {
+  const page = getWordPracticePage();
+  if (!page) return;
+  page.querySelector(".wp-stats")?.toggleAttribute("hidden", hidden);
+  page.querySelector(".wp-mode-strip")?.toggleAttribute("hidden", hidden);
+  page.querySelectorAll("[data-wp-panel], [data-wp-actions]").forEach((el) => {
+    const isCurrentPanel = el.dataset.wpPanel === wpCurrentMode;
+    const isCurrentActions = el.dataset.wpActions === wpCurrentMode;
+    el.toggleAttribute("hidden", hidden || (!isCurrentPanel && !isCurrentActions));
+  });
+  if (hidden) {
+    wpBar?.setAttribute("hidden", "");
+    speakBar?.setAttribute("hidden", "");
+    document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
+    screen?.classList.remove("spell-open");
+  }
+}
+
+function ensureAdaptiveVocabularyWordPracticeHost() {
+  const page = getWordPracticePage();
+  if (!page) return null;
+  let host = document.getElementById("adaptiveVocabularyWordPracticeHost");
+  if (!host) {
+    host = document.createElement("section");
+    host.id = "adaptiveVocabularyWordPracticeHost";
+    host.className = "adaptive-vocabulary-host";
+    host.hidden = true;
+    const stats = page.querySelector(".wp-stats");
+    if (stats && stats.parentNode) stats.parentNode.insertBefore(host, stats);
+    else page.appendChild(host);
+  }
+  if (host.dataset.adaptiveWordPracticeReturnBound !== "1") {
+    host.dataset.adaptiveWordPracticeReturnBound = "1";
+    host.addEventListener("click", () => {
+      setTimeout(() => {
+        const viewModel = getAdaptiveVocabularyRuntimeViewModel();
+        if (viewModel && viewModel.completed) {
+          clearWordPracticeAdaptiveLaunchContext();
+          if (typeof renderTodayRecommendations === "function") renderTodayRecommendations();
+          switchPage("practice");
+        }
+      }, 0);
+    });
+  }
+  return host;
+}
+
+function renderAdaptiveWordPracticeSession() {
+  const context = wordPracticeAdaptiveLaunchContext;
+  const viewModel = getAdaptiveVocabularyRuntimeViewModel();
+  const hasTarget = !!(viewModel && typeof viewModel.targetText === "string" && viewModel.targetText.trim());
+  const sessionMismatch = !!(context && viewModel && (
+    viewModel.sessionId !== context.sessionId ||
+    viewModel.taskId !== context.taskId
+  ));
+  if (!context || context.taskType !== "vocabulary" || !viewModel.visible || !viewModel.sessionId || !viewModel.taskId || !hasTarget || sessionMismatch) {
+    console.warn("adaptive_vocabulary_session_has_no_target");
+    return false;
+  }
+  const host = ensureAdaptiveVocabularyWordPracticeHost();
+  if (!host || !window.VocabularyPracticeVerticalSlice || typeof window.VocabularyPracticeVerticalSlice.createVocabularyPracticeVerticalSlice !== "function") {
+    return false;
+  }
+  if (!wordPracticeAdaptiveController) {
+    wordPracticeAdaptiveController = window.VocabularyPracticeVerticalSlice.createVocabularyPracticeVerticalSlice({
+      root: window,
+      document,
+      host
+    });
+    wordPracticeAdaptiveController.mount?.();
+  }
+  const rendered = wordPracticeAdaptiveController.render?.();
+  return !!(rendered && rendered.visible !== false);
+}
+
+function enterAdaptiveWordPractice() {
+  if (!wordPracticeAdaptiveLaunchContext) return false;
+  const rendered = renderAdaptiveWordPracticeSession();
+  if (!rendered) return false;
+  setWordPracticePageTitle("单词复测");
+  setWordPracticeBackTarget(wordPracticeAdaptiveLaunchContext.returnPage || "practice");
+  setWordPracticeStandardContentHidden(true);
+  const host = ensureAdaptiveVocabularyWordPracticeHost();
+  if (host) host.hidden = false;
+  return true;
+}
+
+function enterNormalWordPractice() {
+  if (wordPracticeEntryState?.mode !== "normal") setWordPracticeNormalEntryState("direct_navigation");
+  setWordPracticePageTitle("单词练习");
+  setWordPracticeBackTarget("vocab");
+  setWordPracticeStandardContentHidden(false);
+  wpBar?.removeAttribute("hidden");
+  refreshVocabReviewDeck();
+  syncWordPractice();
+  renderWPPanel(wpCurrentMode);
+  if (wpCurrentMode === "spell") {
+    document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
+    screen?.classList.add("spell-open");
+  }
 }
 
 function updateTrainingBadges() {
@@ -849,9 +1376,10 @@ function updateTrainingBadges() {
       parts.push(`${phonemeDesc} 发音`);
     }
     
-    // 如果有薄弱单词，添加单词复习提示
-    if (weakWords.length > 0) {
-      parts.push(`${weakWords.length}个单词`);
+    const vocabularySignals = buildVocabularyMemoryConsumerProjection()?.recommendationSignals || {};
+    const vocabularyWorkCount = Number(vocabularySignals.focusCount || 0) + Number(vocabularySignals.dueCount || 0);
+    if (vocabularyWorkCount > 0) {
+      parts.push(`${vocabularyWorkCount}个单词`);
     }
     
     // 如果有薄弱语法点，添加语法复习提示
@@ -893,6 +1421,7 @@ function updateTrainingBadges() {
    页面注册：每页可选 onEnter / onLeave
    ══════════════════════════════════════════ */
 let currentPage = "home";
+let favoritesReturnPage = "practice";
 
 function isReadingDiagnosticsEnabled() {
   const params = new URLSearchParams(window.location.search || "");
@@ -977,14 +1506,12 @@ const pageHooks = {
           framework.renderReadingModuleFramework(container, viewModel.frameworkState || framework.getCurrentReadingModuleFrameworkState());
         }
         renderReadingViewModel(viewModel);
-        if (document.querySelector('.rn-dropdown-item.active')?.dataset?.rn === 'recommend') applyRecommendSort();
       } catch (e) {
         console.warn("Reading view model unavailable", e);
       }
     },
     onLeave() {
-      document.querySelectorAll(".reading-filter-chips .chip").forEach((chip) => chip.classList.remove("active"));
-      document.querySelectorAll(".reading-filter-chips .chip")[0]?.classList.add("active");
+      closeReadingFilterDrawer({ discardDraft: true });
     },
   },
   lesson: {
@@ -1007,6 +1534,17 @@ const pageHooks = {
     },
   },
 };
+
+function isKnownPageTarget(target, availablePages = pages) {
+  const normalizedTarget = String(target || "").replace(/^#/, "").trim() || "home";
+  const pageList = Array.from(availablePages || []);
+  return pageList.some((page) => page?.dataset?.page === normalizedTarget);
+}
+
+function resolvePageTarget(target, availablePages = pages) {
+  const normalizedTarget = String(target || "").replace(/^#/, "").trim() || "home";
+  return isKnownPageTarget(normalizedTarget, availablePages) ? normalizedTarget : "home";
+}
 
 function switchPage(target, options = {}) {
   /* warn when leaving mid-lesson (step 2-4) to a main tab */
@@ -1032,7 +1570,11 @@ function doSwitchPage(target, options = {}) {
     if (typeof window.StudyTimer !== "undefined") window.StudyTimer.stop();
 
     /* onLeave for the page we're leaving */
-    pageHooks[currentPage]?.onLeave?.();
+    pageHooks[currentPage]?.onLeave?.({ from: currentPage, target, options });
+
+    if (target === "favorites" && currentPage !== "favorites" && !options.silent) {
+      favoritesReturnPage = currentPage || "practice";
+    }
 
   tabs.forEach((item) => {
     item.classList.toggle("active", item.dataset.target === target);
@@ -1278,15 +1820,278 @@ function renderHomeLearningPath(levelConfig, state) {
   }
   if (heroCta) heroCta.dataset.target = plan.targetPage || "lesson";
 
-  plan.steps.forEach((step, index) => {
-    const el = document.getElementById("homeStep" + (index + 1));
-    if (!el) return;
-    const label = el.querySelector(".sf-step-label");
-    if (label) label.textContent = step.label;
-  });
-
   return plan;
 }
+
+function findCourseContentLessonContext(lessonId) {
+  if (typeof lessonId !== "string" || !lessonId.trim()) return null;
+  const domain = window.CourseContentDomain;
+  if (!domain || typeof domain.getLesson !== "function") return null;
+  const targetLessonId = lessonId.trim();
+  const currentLesson = domain.getLesson(targetLessonId);
+  if (!currentLesson) return null;
+  const unit = currentLesson.unitId ? domain.getUnit(currentLesson.unitId) : null;
+  if (!unit) return null;
+  return { currentLesson, unit };
+}
+
+function getFormalHomeLessonId(lessonId) {
+  if (typeof lessonId !== "string" || !lessonId.trim()) return "";
+  const normalizedLessonId = lessonId.trim();
+  return findCourseContentLessonContext(normalizedLessonId) ? normalizedLessonId : "";
+}
+
+function resolveHomeHeroCourseIdentity(input) {
+  const nextSuggestion = input?.nextSuggestion || null;
+  const summary = input?.summary || {};
+  const course = input?.course || {};
+
+  function buildFormalIdentity(lessonId, source) {
+    const context = findCourseContentLessonContext(lessonId);
+    const formalLesson = context?.currentLesson || null;
+    const formalUnit = context?.unit || null;
+    return {
+      lessonId,
+      unitId: formalLesson?.unitId || formalUnit?.unitId || "",
+      lesson: formalLesson,
+      scene: formalLesson?.scene || null,
+      title: formalLesson?.scene?.title || formalLesson?.title || "",
+      subtitle: formalLesson?.goal || formalLesson?.title || "",
+      source
+    };
+  }
+
+  if (nextSuggestion?.type === "next_lesson" && nextSuggestion?.title) {
+    const lessonId = getFormalHomeLessonId(nextSuggestion.lessonId);
+    if (lessonId) return buildFormalIdentity(lessonId, "stage_next_suggestion");
+  }
+  if (summary.currentLessonTitle) {
+    const lessonId = getFormalHomeLessonId(summary.currentLessonId);
+    if (lessonId) return buildFormalIdentity(lessonId, "runtime_progress_summary");
+  }
+  if (course.lessonTitle) {
+    const lessonId = getFormalHomeLessonId(course.lessonId);
+    if (lessonId) return buildFormalIdentity(lessonId, "home_learning_state");
+  }
+  return { lessonId: "", unitId: "", title: "", subtitle: "", source: "no_formal_hero_lesson_id" };
+}
+
+function getUnitLifeMapIconPath(iconKey) {
+  const icons = {
+    people: "M7 19c0-3 2-5 5-5s5 2 5 5M9 7a3 3 0 1 0 6 0 3 3 0 0 0-6 0M4 17c0-2 1.3-3.6 3.2-4.4M16.8 12.6C18.7 13.4 20 15 20 17M5 8c1.2-1.4 2.4-2.1 3.6-2.2M19 8c-1.2-1.4-2.4-2.1-3.6-2.2",
+    person: "M8 19c0-2.7 1.8-4.5 4-4.5s4 1.8 4 4.5M9 8a3 3 0 1 0 6 0 3 3 0 0 0-6 0M6 12.5c-1.2.8-2 2.1-2 3.7M18 12.5c1.2.8 2 2.1 2 3.7",
+    coffee: "M6 8h9v6a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V8ZM15 10h2a2 2 0 0 1 0 4h-2M8 5c0-.8.5-1.3 1-2M12 5c0-.8.5-1.3 1-2M6 20h10",
+    handshake: "M7.5 12.8l2.4-2.4a2.1 2.1 0 0 1 3 0l1.2 1.2M5.8 14.5l2 2a2 2 0 0 0 2.8 0l.7-.7M12.6 15.9l1 1a2 2 0 0 0 2.8 0l1.8-1.8M3.8 10.4l3.5-3.5 3.2 3.2M20.2 10.4l-3.5-3.5-2.6 2.6M7.4 12.7l4.7 4.7M4.8 9.4l-2 2 4.4 4.4M19.2 9.4l2 2-4.4 4.4",
+    heart: "M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z",
+    message: "M5 6.5h14a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2H10l-5 3v-3H5a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2ZM7.5 11h9M7.5 14h5.5",
+    shopping: "M7 8h10l-.8 11H7.8L7 8ZM9 8a3 3 0 0 1 6 0M10 12h4",
+    goodbye: "M8 18c1.2.8 2.5 1.2 4 1.2 4 0 7-3 7-7s-3-7-7-7c-1.5 0-2.9.4-4 1.2M10 9l-4 3 4 3M6 12h9",
+    help: "M8 11c0-2.2 1.8-4 4-4s4 1.6 4 3.7c0 2.8-4 3-4 5.3M12 20h.1M6 18a8 8 0 1 1 12 0",
+    thanks: "M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z",
+    challenge: "M12 1v22M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07",
+    check: "M6 12.5l3.4 3.4L18.5 7",
+  };
+  return icons[iconKey] || "M7 12h10M12 7v10";
+}
+
+function createUnitLifeMapIcon(iconKey, className = "unit-life-map__svg") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", className);
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", getUnitLifeMapIconPath(iconKey));
+  svg.appendChild(path);
+  return svg;
+}
+
+function renderHomeUnitLifeMap(unitLifeMap) {
+  const card = document.getElementById("homeUnitLifeMapCard");
+  const route = document.getElementById("homeUnitLifeMapRoute");
+  if (!card || !route) return;
+
+  const hasMap = !!(unitLifeMap && Array.isArray(unitLifeMap.nodes) && unitLifeMap.nodes.length === 4);
+  card.hidden = !hasMap;
+  route.textContent = "";
+  if (!hasMap) return;
+
+  unitLifeMap.nodes.forEach((node) => {
+    const item = document.createElement("div");
+    item.className = "unit-life-map__node";
+    if (node.id && node.id === unitLifeMap.activeSceneId) {
+      item.classList.add("unit-life-map__node--active");
+    }
+
+    const icon = document.createElement("span");
+    icon.className = "unit-life-map__icon";
+    icon.appendChild(createUnitLifeMapIcon(node.iconKey));
+
+    const label = document.createElement("span");
+    label.className = "unit-life-map__label";
+    label.textContent = node.label;
+
+    item.append(icon, label);
+    route.appendChild(item);
+  });
+}
+
+const HOME_LESSON_ICON_BY_ID = Object.freeze({
+  "pre-a1-001": "coffee",
+  "pre-a1-002": "handshake",
+  "pre-a1-003": "heart",
+  "pre-a1-004": "message",
+  "pre-a1-005": "heart"
+});
+
+const HOME_SCENARIO_ICON_BY_ID = Object.freeze({
+  "coffee-shop-order": "coffee",
+  "first-meeting": "handshake",
+  "preference": "heart",
+  "want": "message",
+  "thanks": "heart"
+});
+
+function getHomeLearningPathIconKey(node) {
+  if (!node) return "person";
+  if (node.type === "stage_challenge") return "challenge";
+  if (node.type !== "lesson") return "person";
+  return HOME_LESSON_ICON_BY_ID[node.lessonId] ||
+    HOME_SCENARIO_ICON_BY_ID[node.scenarioId] ||
+    "person";
+}
+
+function buildLearningPathPreview(currentLessonId, stageStatus) {
+  if (!window.CourseContentDomain || typeof window.CourseContentDomain.getLearningPathWindow !== "function") {
+    return null;
+  }
+  const rawPreview = window.CourseContentDomain.getLearningPathWindow(currentLessonId, stageStatus);
+  if (!rawPreview || !Array.isArray(rawPreview.nodes)) return null;
+
+  const resolvePathTitle = (node) => {
+    if (!node || node.type !== "lesson" || !node.lessonId) return node?.title || "";
+    const lesson = typeof window.CourseContentDomain.getLesson === "function"
+      ? window.CourseContentDomain.getLesson(node.lessonId)
+      : null;
+    return typeof lesson?.pathTitle === "string" ? lesson.pathTitle : "";
+  };
+
+  const status = stageStatus?.status || "learning";
+  if (["challenge_ready", "challenge_in_progress"].includes(status)) {
+    return {
+      ...rawPreview,
+      nodes: [
+        { title: "表达感谢", status: "completed", type: "lesson", lessonId: "pre-a1-005" },
+        { title: "Pre-A1 挑战", status: "current", type: "stage_challenge", stageId: "Pre-A1" },
+        { title: "A1 入门", status: "upcoming", type: "stage_placeholder", stageId: "A1", planned: true },
+        { title: "A1 课程", status: "future", type: "stage_placeholder", stageId: "A1", planned: true }
+      ],
+      currentNodeIndex: 1
+    };
+  }
+
+  const currentIndex = Number.isInteger(rawPreview.currentNodeIndex)
+    ? rawPreview.currentNodeIndex
+    : rawPreview.nodes.findIndex((node) => node?.isCurrent);
+  const safeCurrentIndex = currentIndex >= 0 ? currentIndex : 0;
+  return {
+    ...rawPreview,
+    nodes: rawPreview.nodes.slice(0, 4).map((node, index) => {
+      const formalLesson = node && node.type === "lesson" && node.lessonId && typeof window.CourseContentDomain.getLesson === "function"
+        ? window.CourseContentDomain.getLesson(node.lessonId)
+        : null;
+      const enrichedNode = {
+        ...node,
+        title: resolvePathTitle(node),
+        scenarioId: formalLesson?.scenarioId || node?.scenarioId || "",
+        status: index < safeCurrentIndex
+          ? "completed"
+          : index === safeCurrentIndex
+            ? "current"
+            : index === safeCurrentIndex + 1
+              ? "upcoming"
+              : "future"
+      };
+      return {
+        ...enrichedNode,
+        iconKey: getHomeLearningPathIconKey(enrichedNode)
+      };
+    }),
+    currentNodeIndex: safeCurrentIndex
+  };
+}
+
+function getHomeContinueLearningPathTitle(learningPathPreview) {
+  if (!learningPathPreview || !Array.isArray(learningPathPreview.nodes)) return "";
+  const rawIndex = Number.isInteger(learningPathPreview.currentNodeIndex)
+    ? learningPathPreview.currentNodeIndex
+    : learningPathPreview.nodes.findIndex((node) => node?.status === "current" || node?.isCurrent);
+  const currentIndex = rawIndex >= 0 ? rawIndex : 0;
+  const activeNode = learningPathPreview.nodes[currentIndex] || null;
+  if (!activeNode || activeNode.type !== "lesson") return "";
+  return String(activeNode.title || activeNode.label || "").trim();
+}
+
+function getHomeContinueLearningDescription(lesson, scene, fallback) {
+  const lessonDescription = typeof lesson?.shortDescription === "string"
+    ? lesson.shortDescription.trim()
+    : "";
+  if (lessonDescription) return lessonDescription;
+  const sceneDescription = typeof scene?.shortDescription === "string"
+    ? scene.shortDescription.trim()
+    : "";
+  if (sceneDescription) return sceneDescription;
+  return typeof fallback === "string" ? fallback.trim() : "";
+}
+
+function renderLearningPathPreview(learningPathPreview) {
+  const card = document.getElementById("homeLearningPathPreviewCard");
+  const route = document.getElementById("homeLearningPathPreviewRoute");
+  if (!card || !route) return;
+
+  const hasPath = !!(learningPathPreview && Array.isArray(learningPathPreview.nodes) && learningPathPreview.nodes.length > 0);
+  card.hidden = !hasPath;
+  route.textContent = "";
+  if (!hasPath) return;
+
+  const nodes = learningPathPreview.nodes.slice(0, 4);
+  const connectors = document.createElement("div");
+  connectors.className = "learning-path-preview__connectors";
+  for (let index = 0; index < Math.max(0, nodes.length - 1); index += 1) {
+    const connector = document.createElement("span");
+    const leftStatus = nodes[index]?.status || "";
+    const rightStatus = nodes[index + 1]?.status || "";
+    connector.className = "learning-path-preview__connector";
+    if (leftStatus === "completed" && rightStatus === "current") {
+      connector.classList.add("learning-path-preview__connector--completed");
+    } else {
+      connector.classList.add("learning-path-preview__connector--future");
+    }
+    connectors.appendChild(connector);
+  }
+  route.appendChild(connectors);
+
+  nodes.forEach((node) => {
+    const item = document.createElement("div");
+    item.className = "learning-path-preview__node";
+    const nodeStatus = ["completed", "current", "upcoming", "future"].includes(node.status)
+      ? node.status
+      : (node.isCurrent ? "current" : node.planned ? "future" : "upcoming");
+    item.classList.add(`learning-path-preview__node--${nodeStatus}`);
+
+    const icon = document.createElement("span");
+    icon.className = "learning-path-preview__icon";
+    icon.appendChild(createUnitLifeMapIcon(node.iconKey || getHomeLearningPathIconKey(node), "learning-path-preview__svg"));
+
+    const label = document.createElement("span");
+    label.className = "learning-path-preview__label";
+    label.textContent = node.title;
+
+    item.append(icon, label);
+    route.appendChild(item);
+  });
+}
+
 function syncHomeProgress() {
   /* ── 连续天数 ── */
   const streak = getStreak(true);
@@ -1296,8 +2101,8 @@ function syncHomeProgress() {
   /* ── 累计词汇 ── */
   let totalWords = 0;
   try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    totalWords = Object.keys(store).length;
+    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+    totalWords = Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0);
   } catch {}
   const mpWords = document.getElementById("mpWords");
   if (mpWords) mpWords.textContent = totalWords;
@@ -1305,68 +2110,65 @@ function syncHomeProgress() {
   /* ── 今日分钟（估算：每词约0.5分钟） ── */
   let todayMins = 0;
   try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    const today = Date.now() - 86400000;
-    Object.values(store).forEach(w => {
-      if (w.lastSeen > today) todayMins += 0.5;
-    });
-    todayMins = Math.max(0, Math.round(todayMins));
+    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+    todayMins = Math.max(0, Math.round(Number(summary.todayMinutes || 0)));
   } catch {}
   const mpMins = document.getElementById("mpMins");
   if (mpMins) mpMins.textContent = todayMins;
-
-  /* ── 当前阶段高亮 ── */
-  let phase = "";
-  try { phase = STORE.get(STORE.KEYS.PHASE) || ""; } catch {}
-
-  const phaseStepMap = {
-    word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
-    sentence: 1, guided: 1, swap: 1, prompted: 1, key_expression: 1, understand: 1, extract: 1, multi_view: 1,
-    dialogue: 2, semi_free: 2, exchange: 2, choose_view: 2, expand_view: 2, free: 2, structure: 2, rebuttal: 2, stance: 2, impromptu: 2,
-    full: 3, natural: 3, discuss: 3, meeting: 3, debate: 3, complete: 3, long_answer: 3, deep_followup: 3,
-  };
-
-  const currentStep = phaseStepMap[phase] !== undefined ? phaseStepMap[phase] : 0;
-
-  for (let i = 1; i <= 4; i++) {
-    const el = document.getElementById("homeStep" + i);
-    if (!el) continue;
-    el.classList.remove("sf-step-done", "sf-step-current");
-    if (i - 1 < currentStep) {
-      el.classList.add("sf-step-done");
-    } else if (i - 1 === currentStep) {
-      el.classList.add("sf-step-current");
-    }
-  }
-
-  /* ── 同步 Hero 卡片：显示当前课程主题和进度 ── */
-  try {
-    const t = STORE.getJSON(STORE.KEYS.CURRENT_THEME);
-    if (t && t.theme) {
-      const heroTitle = document.getElementById("heroTitle");
-      const heroDesc = document.getElementById("heroDesc");
-      /* 用课程主题名覆盖 levelContentMap 的静态文案 */
-      if (heroTitle) heroTitle.textContent = "今日课程：" + t.theme;
-      /* heroDesc 保持简洁引导 */
-    }
-    
-    /* 读取学习进度并更新显示 */
-    const progressData = STORE.getJSON(STORE.KEYS.THEME_PROGRESS);
-    if (progressData && typeof progressData.progress === "number") {
-      const heroBar = document.getElementById("heroProgressFill");
-      const heroPct = document.getElementById("heroProgressText");
-      if (heroBar) heroBar.style.width = progressData.progress + "%";
-      if (heroPct) {
-        heroPct.textContent = "今日进度 " + progressData.progress + "%";
-        heroPct.closest(".hero-progress")?.setAttribute("aria-label", "今日进度 " + progressData.progress + "%");
-      }
-    }
-  } catch {}
 
   renderHomeLearningPath(levelContentMap[getUserLevel()] || levelContentMap["Pre-A1"], UserState.build());
 
   // 阶段完成卡片：如果 canAdvance，在 hero-card 下方插入阶段完成结果
   renderStageAdvanceCard();
+}
+
+function getHomeLessonEvidenceEvents(lessonId, learningState) {
+  if (!lessonId) return [];
+  try {
+    if (window.LearningState && typeof window.LearningState.getLearningEvidenceEventsForLesson === "function") {
+      return window.LearningState.getLearningEvidenceEventsForLesson(lessonId) || [];
+    }
+  } catch (e) {}
+  const events = Array.isArray(learningState?.learningEvidenceEvents)
+    ? learningState.learningEvidenceEvents
+    : [];
+  return events.filter((event) => event && event.lessonId === lessonId);
+}
+
+function isHomeLessonCompleted(lessonId, learningState, events) {
+  if (!lessonId) return false;
+  const lessonResult = learningState?.lessonResults?.[lessonId] || null;
+  const status = lessonResult?.status || lessonResult?.completionStatus || "";
+  const completedLessons = Array.isArray(learningState?.completedLessons)
+    ? learningState.completedLessons
+    : [];
+  return events.some((event) => event?.type === "lesson_completed") ||
+    completedLessons.some((item) => (typeof item === "string" ? item : item?.lessonId) === lessonId) ||
+    ["passed", "mastered", "completed"].includes(status);
+}
+
+function deriveHomeLessonCtaState({ lessonId, learningState } = {}) {
+  const state = learningState || window.LearningState?.getLearningState?.() || {};
+  const events = getHomeLessonEvidenceEvents(lessonId, state);
+  const completed = isHomeLessonCompleted(lessonId, state, events);
+  const lessonResult = lessonId ? state?.lessonResults?.[lessonId] : null;
+  const hasStartedEvidence = events.some((event) => [
+    "lesson_started",
+    "task_started",
+    "task_completed",
+    "listen_choice_correct",
+    "listen_choice_wrong",
+    "tap_understanding_completed",
+    "politeness_choice_completed",
+    "speech_completed",
+    "substitution_completed",
+    "scenario_completed"
+  ].includes(event?.type));
+  const hasRecoverableProgress = !!lessonResult && !completed;
+  if (!completed && (hasStartedEvidence || hasRecoverableProgress)) {
+    return { state: "in_progress", label: "继续学习" };
+  }
+  return { state: "not_started", label: "开始学习" };
 }
 
 /* 进入首页时刷新数据 */
@@ -1387,21 +2189,14 @@ function buildHomeViewModel() {
   const plan = typeof LearningPathStore !== "undefined"
     ? LearningPathStore.build({ level: userState.level, levelConfig, state: userState })
     : null;
+  const dailyRecommendationPlan = buildDailyRecommendationPlan(plan);
+  if (dailyRecommendationPlan) currentDailyRecommendationPlan = dailyRecommendationPlan;
   const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
 
   // ── 阶段状态摘要（A1 Stage Progression v1）──
   const stageStatus = summary.stageStatusSummary || null;
   const stageStatusType = stageStatus?.status || "learning";
 
-  const phaseStepMap = {
-    word: 0, core: 0, phrase: 0, example: 0, topic: 0, input: 0, topic_input: 0,
-    sentence: 1, guided: 1, swap: 1, prompted: 1, key_expression: 1, understand: 1, extract: 1, multi_view: 1,
-    dialogue: 2, semi_free: 2, exchange: 2, choose_view: 2, expand_view: 2, free: 2, structure: 2, rebuttal: 2, stance: 2, impromptu: 2,
-    full: 3, natural: 3, discuss: 3, meeting: 3, debate: 3, complete: 3, long_answer: 3, deep_followup: 3,
-  };
-  const phase = STORE.get(STORE.KEYS.PHASE) || "";
-  const currentStepIndex = phaseStepMap[phase] ?? 0;
-  const stepLabels = ["建立信心", "形成表达", "真实场景", "情景确认"];
   const course = homeState.currentCourse || {};
   const runtimeCourse = base.continueLearningCard || {};
   const learningResults = Object.values(learningState.lessonResults || {})
@@ -1409,9 +2204,7 @@ function buildHomeViewModel() {
     .sort((a, b) => String(b.completedAt || "").localeCompare(String(a.completedAt || "")));
   const recent = learningResults[0]
     || (Array.isArray(homeState.recentCompletedLessons) ? homeState.recentCompletedLessons[0] : null);
-  const storedProgress = STORE.getJSON(STORE.KEYS.THEME_PROGRESS, {});
-  const isReady = course.status === "ready" && Number(homeState.today?.completedLessonCount || 0) === 0;
-  const progress = isReady ? 0 : Number(storedProgress.progress ?? plan?.progress ?? levelConfig.heroProgress ?? summary.currentLessonProgressPercent ?? 0);
+  const progress = Math.max(0, Math.min(100, Math.round(Number(summary.currentLessonProgressPercent || 0))));
   const todayMinutes = Number(homeState.today?.studyMinutes || summary.todayMinutes || 0);
 
   let nextSuggestion = null;
@@ -1425,19 +2218,21 @@ function buildHomeViewModel() {
   let heroTitle = "";
   let heroSubtitle = "";
   let heroActionTarget = "lesson";
-  let heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
-  let heroActionLabel = "继续学习";
+  const heroCourseIdentity = resolveHomeHeroCourseIdentity({ nextSuggestion, summary, course });
+  let heroCourseId = heroCourseIdentity.lessonId;
+  let heroActionLabel = "开始学习";
 
   if (stageStatus) {
     switch (stageStatusType) {
       case "learning":
-        heroTitle = nextSuggestion?.type === "next_lesson"
-          ? (nextSuggestion.title || course.lessonTitle)
-          : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
-        heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
+        heroTitle = heroCourseIdentity.title
+          || (nextSuggestion?.type === "next_lesson"
+            ? (nextSuggestion.title || course.lessonTitle)
+            : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle));
+        heroSubtitle = heroCourseIdentity.subtitle || plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle || stageStatus.statusMessage;
         heroActionTarget = "lesson";
-        heroCourseId = nextSuggestion?.lessonId || summary.currentLessonId || course.lessonId || "pre-a1-001";
-        heroActionLabel = stageStatus.primaryActionLabel || "继续下一课";
+        heroCourseId = heroCourseIdentity.lessonId;
+        heroActionLabel = "开始学习";
         break;
       case "challenge_ready":
         if (stageStatus.challengeRecommended) {
@@ -1483,13 +2278,30 @@ function buildHomeViewModel() {
     }
   } else {
     // 降级：无阶段状态时使用原有逻辑
-    heroTitle = nextSuggestion?.type === "next_lesson"
-      ? (nextSuggestion.title || course.lessonTitle)
-      : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle);
-    heroSubtitle = plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
+    heroTitle = heroCourseIdentity.title
+      || (nextSuggestion?.type === "next_lesson"
+        ? (nextSuggestion.title || course.lessonTitle)
+        : (summary.currentLessonTitle || course.lessonTitle || runtimeCourse.title || plan?.title || levelConfig.heroTitle));
+    heroSubtitle = heroCourseIdentity.subtitle || plan?.desc || levelConfig.heroDesc || runtimeCourse.subtitle;
     heroActionTarget = ["practice", "review_needed"].includes(nextSuggestion?.type) ? "practice" : "lesson";
-    heroActionLabel = "继续学习";
+    heroActionLabel = "开始学习";
   }
+
+  const isLessonLearningState = !stageStatus || stageStatus.status === "learning";
+  const heroLessonCtaState = deriveHomeLessonCtaState({ lessonId: heroCourseId, learningState });
+  if (isLessonLearningState && heroActionTarget === "lesson") {
+    heroActionLabel = heroLessonCtaState.label;
+  }
+
+  const learningPathPreview = buildLearningPathPreview(heroCourseId, stageStatus);
+  const activePathTitle = getHomeContinueLearningPathTitle(learningPathPreview);
+  const activePathDescription = getHomeContinueLearningDescription(
+    heroCourseIdentity.lesson,
+    heroCourseIdentity.scene,
+    heroSubtitle
+  );
+
+  const unitLifeMap = null;
 
   return {
     ...base,
@@ -1499,24 +2311,31 @@ function buildHomeViewModel() {
     today: {
       minutes: todayMinutes,
       streakDays: summary.streakDays || getStreak() || Number(base.progressSnapshot?.streakDays || 0),
-      vocabularyCount: summary.vocabularyLearnedCount || Object.keys(STORE.getJSON(STORE.KEYS.WORDS, {})).length,
+      vocabularyCount: Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0),
       xp: summary.xp || Number(homeState.today?.xp || userState.xp || 0),
     },
     continueLearningCard: {
       ...runtimeCourse,
-      title: heroTitle,
-      subtitle: heroSubtitle,
+      title: isLessonLearningState
+        ? (activePathTitle || heroTitle)
+        : heroTitle,
+      subtitle: isLessonLearningState
+        ? (activePathDescription || heroSubtitle)
+        : heroSubtitle,
       courseId: heroCourseId,
-      actionTarget: heroActionTarget,
+      actionTarget: isLessonLearningState
+        ? (dailyRecommendationPlan?.primaryTask?.targetPage || heroActionTarget)
+        : heroActionTarget,
       actionLabel: heroActionLabel,
       canStart: true,
       progress,
-      progressLabel: `今日进度 ${progress}%`,
+      progressLabel: `本课进度 ${progress}%`,
       levelLabel: levelConfig.heroLevel,
       dayLabel: summary.streakDays > 0 ? `第 ${summary.streakDays} 天` : levelConfig.heroDay,
     },
+    dailyRecommendationPlan,
+    learningPathPreview,
     stageStatus: stageStatus,
-    currentStep: { index: currentStepIndex, label: stepLabels[currentStepIndex], labels: stepLabels },
     recentLearning: recent ? { title: recent.lessonTitle || recent.lessonId, lessonId: recent.lessonId || "" } : null,
     nextSuggestion,
     learningStateSummary: {
@@ -1539,15 +2358,8 @@ function renderHomeViewModel(viewModel) {
   setText("homeLearningSubtitle", viewModel.subtitle);
   setText("heroLevel", viewModel.continueLearningCard.levelLabel);
   setText("heroDay", viewModel.continueLearningCard.dayLabel);
-  // 根据阶段状态调整 hero 标题前缀
-  const stageStatus = viewModel.stageStatus;
-  const heroTitlePrefix = stageStatus
-    ? (["learning", "challenge_ready", "challenge_in_progress", "challenge_failed", "challenge_passed", "advanced"].includes(stageStatus.status) && stageStatus.status !== "learning"
-      ? "" : "今日课程：")
-    : "今日课程：";
-  setText("heroTitle", heroTitlePrefix + viewModel.continueLearningCard.title);
+  setText("heroTitle", viewModel.continueLearningCard.title);
   setText("heroDesc", viewModel.continueLearningCard.subtitle);
-  setText("heroCurrentStep", "当前步骤：" + viewModel.currentStep.label);
   setText("heroProgressText", viewModel.continueLearningCard.progressLabel);
   setText("mpStreak", viewModel.today.streakDays);
   setText("mpWords", viewModel.today.vocabularyCount);
@@ -1578,14 +2390,7 @@ function renderHomeViewModel(viewModel) {
     }
   }
 
-  viewModel.currentStep.labels.forEach((label, index) => {
-    const step = document.getElementById("homeStep" + (index + 1));
-    if (!step) return;
-    const text = step.querySelector(".sf-step-label");
-    if (text) text.textContent = label;
-    step.classList.toggle("sf-step-done", index < viewModel.currentStep.index);
-    step.classList.toggle("sf-step-current", index === viewModel.currentStep.index);
-  });
+  renderLearningPathPreview(viewModel.learningPathPreview);
 
   document.getElementById("homeLearningStatePanel")?.remove();
 }
@@ -1606,10 +2411,147 @@ pageHooks.home = {
   },
 };
 
-/* ── 我的页数据同步 — 与首页 localStorage 联动 ── */
-function syncProfileStats() {
+function getCurrentProfileDataViewModel() {
+  const runtimeSummary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  const learningState = window.LearningState?.getLearningState?.() || {};
+  const nowIso = new Date().toISOString();
+  let vocabularyProjection = runtimeSummary.vocabularyMemoryProjection || null;
+  if (!vocabularyProjection && window.VocabularyMemoryConsumerProjection?.buildVocabularyMemoryConsumerProjection) {
+    vocabularyProjection = window.VocabularyMemoryConsumerProjection.buildVocabularyMemoryConsumerProjection({
+      memoryItems: learningState.memoryItems || {},
+      legacyWords: STORE.getJSON(STORE.KEYS.WORDS, {}) || {},
+      now: nowIso
+    });
+  }
+
+  let readingState = {
+    summary: {
+      completedCount: runtimeSummary.articlesRead || 0,
+      readingMinutes: runtimeSummary.readingMinutes || 0,
+      todayNewWords: runtimeSummary.todayNewWords || 0,
+      savedArticleCount: 0
+    }
+  };
+  try {
+    if (window.ReadingUserState?.getReadingStateProjection && window.ReadingContentRegistry?.getAllReadingArticles) {
+      const projection = window.ReadingUserState.getReadingStateProjection({
+        state: window.ReadingUserState.loadReadingUserState?.() || {},
+        articles: window.ReadingContentRegistry.getAllReadingArticles(),
+        now: nowIso
+      });
+      readingState = {
+        ...(projection || {}),
+        summary: {
+          ...(projection?.summary || {}),
+          savedArticleCount: Array.isArray(projection?.readLaterIds) ? projection.readLaterIds.length : 0
+        }
+      };
+    }
+  } catch (e) {}
+
+  let growthState = null;
+  try {
+    const growthSummary = window.ProfileGrowthSummary;
+    growthState = growthSummary?.createProfileGrowthSnapshot?.({
+      state: growthSummary.getCurrentProfileGrowthSummaryState?.(),
+      homeState: window.HomeLearningState?.getCurrentHomeLearningState?.() || null,
+      practiceSummary: window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null,
+      readingSummary: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
+      learningState
+    }) || null;
+    if (growthState && typeof runtimeSummary.streakDays === "number") {
+      growthState.streak.currentDays = runtimeSummary.streakDays;
+      growthState.streak.bestDays = Math.max(growthState.streak.bestDays, runtimeSummary.streakDays);
+    }
+    if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
+  } catch (e) {}
+
+  const savedProfile = STORE.getJSON("yks_user_profile", {}) || {};
+  let membershipState = { tier: "free", isMember: false, expiryAt: null, upgradeAvailable: true, shareRewardAvailable: false };
+  try {
+    if (typeof Membership !== "undefined" && Membership.isMember()) {
+      const status = Membership.getStatus?.() || {};
+      const source = Membership.getSource?.() || status.source || "";
+      const remainingDays = Number(Membership.getRemainingDays?.() || 0);
+      membershipState = {
+        tier: source === "trial" ? "trial" : remainingDays > 365 ? "lifetime" : "yearly",
+        isMember: true,
+        expiryAt: status.expireDate || null,
+        upgradeAvailable: true,
+        shareRewardAvailable: false,
+        remainingDays,
+        source
+      };
+    } else if (typeof InviteService !== "undefined") {
+      const records = InviteService.getRecords?.() || {};
+      membershipState.shareRewardAvailable = Number(records.invitedCount || 0) > 0;
+      membershipState.invitedCount = Number(records.invitedCount || 0);
+    }
+  } catch (e) {}
+
+  const streakState = STORE.getJSON(STORE.KEYS.STREAK, {}) || {};
+  const profileData = window.ProfileDataViewModel?.buildProfileDataViewModel?.({
+    learningState,
+    runtimeProgressSummary: {
+      ...runtimeSummary,
+      totalStudyMinutes: Number(runtimeSummary.totalStudyMinutes || runtimeSummary.weeklyMinutes || 0)
+    },
+    vocabularyProjection,
+    readingState,
+    growthState,
+    streakState: {
+      days: typeof runtimeSummary.streakDays === "number" ? runtimeSummary.streakDays : Number(streakState.days || 0),
+      longestDays: Math.max(Number(streakState.longestDays || 0), Number(streakState.days || 0), Number(runtimeSummary.streakDays || 0))
+    },
+    achievementState: { badges: runtimeSummary.badgeProgressList || [] },
+    membershipState,
+    userProfile: {
+      nickname: savedProfile.nickname || "",
+      avatar: localStorage.getItem(AVATAR_KEY) || "",
+      level: runtimeSummary.currentLevel || learningState.currentCefrStage || getUserLevel()
+    },
+    servicesState: {
+      makeUpCheckInRemaining: typeof makeupRemaining === "number" ? makeupRemaining : 0,
+      learningRecordShareAvailable: true,
+      settingsAvailable: true
+    },
+    now: nowIso
+  }) || null;
+
+  if (profileData) {
+    profileData.runtimeProgressSummary = runtimeSummary;
+    profileData.growthState = growthState;
+    profileData.membershipDisplay = buildMembershipDisplayFromProfileData(profileData);
+  }
+  return profileData;
+}
+
+function buildMembershipDisplayFromProfileData(profileData) {
+  const membership = profileData?.membership || {};
+  const invitedCount = Number(membership.invitedCount || 0);
+  if (membership.isMember) {
+    const remainingDays = Number(membership.remainingDays || 0);
+    if (membership.tier === "trial" || remainingDays <= 30) {
+      return { planClass: "trial", title: "👑 试用中", subtitle: `剩余 ${remainingDays} 天` };
+    }
+    if (membership.tier === "yearly") {
+      const date = membership.expiryAt ? new Date(membership.expiryAt) : null;
+      const formatted = date && !Number.isNaN(date.getTime()) ? `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}` : "";
+      return { planClass: "yearly", title: "👑 年度会员", subtitle: formatted ? `有效期至 ${formatted}` : `剩余 ${remainingDays} 天` };
+    }
+    return { planClass: "lifetime", title: "👑 终身会员", subtitle: "已解锁全部学习权益" };
+  }
+  return {
+    planClass: "free",
+    title: "👑 免费版",
+    subtitle: invitedCount > 0 ? `已邀请 ${invitedCount} 位好友` : "解锁全部课程与训练"
+  };
+}
+
+/* ── 我的页数据同步 – 与首页 localStorage 联动 ── */
+function syncProfileStats(profileData) {
   /* ── 累计天数（复用统一函数） ── */
-  const streak = getStreak();
+  const streak = Number(profileData?.learning?.streakDays ?? getStreak());
 
   /* ── 连续打卡里程碑 ── */
   const streakBodyStrong = document.querySelector(".streak-body strong");
@@ -1684,6 +2626,7 @@ const growthLabels = {
 function renderGrowthChart(metric, range, prefix) {
   const data = getGrowthChartData(metric, range);
   const labels = growthLabels[range] || [];
+  const hasTrend = data.filter(function(v) { return Number.isFinite(v) && v > 0; }).length >= 2;
   const W = 320, H = 100, padX = 16, padY = 14;
   const maxV = (data && data.length) ? Math.max(...data.filter(function(v) { return v > 0; }), 1) : 1;
   const minV = Math.min(...data, maxV);
@@ -1702,7 +2645,21 @@ function renderGrowthChart(metric, range, prefix) {
   const areaEl = document.getElementById(prefix + 'Area');
   const dotsEl = document.getElementById(prefix + 'Dots');
   const labelsEl = document.getElementById(prefix === 'gr' ? 'grChartLabels' : 'grDetailLabels');
-  
+  const chartEl = document.getElementById(prefix + 'Chart');
+  const emptyEl = document.getElementById(prefix === 'gr' ? 'grChartEmpty' : 'grDetailChartEmpty');
+
+  chartEl?.toggleAttribute('hidden', !hasTrend);
+  labelsEl?.toggleAttribute('hidden', !hasTrend);
+  emptyEl?.toggleAttribute('hidden', hasTrend);
+
+  if (!hasTrend) {
+    if (lineEl) lineEl.setAttribute('d', '');
+    if (areaEl) areaEl.setAttribute('d', '');
+    if (dotsEl) dotsEl.innerHTML = '';
+    if (labelsEl) labelsEl.innerHTML = '';
+    return;
+  }
+
   if (lineEl) lineEl.setAttribute('d', lineD);
   if (areaEl) areaEl.setAttribute('d', areaD);
   
@@ -1746,7 +2703,7 @@ function getGrowthStreak() {
   return getStreak();
 }
 
-function syncGrowthRecord() {
+function syncGrowthRecord(profileData) {
   const metric = getGrowthMetric();
   const range = getGrowthRange();
   /* 渲染折叠卡片图表 */
@@ -1754,7 +2711,7 @@ function syncGrowthRecord() {
   /* 渲染详情弹窗图表 */
   renderGrowthChart(metric, range, 'grDetail');
   
-  const streak = getGrowthStreak();
+  const streak = Number(profileData?.learning?.streakDays ?? getGrowthStreak());
   const text = '已坚持 ' + streak + ' 天';
   const badge = document.getElementById('grStreakBadge');
   const detailBadge = document.getElementById('grDetailStreak');
@@ -1786,6 +2743,28 @@ const GrowthRecord = {
     if (!data.scores[metric]) data.scores[metric] = [];
     data.scores[metric].push({ date: today, score });
     if (data.scores[metric].length > 36) data.scores[metric].shift();
+    STORE.setJSON(STORE.KEYS.GROWTH_RECORD, data);
+  },
+
+  recordVocabularySnapshot(snapshot = {}) {
+    const data = this.getData();
+    const today = new Date().toISOString().slice(0, 10);
+    const total = Number(snapshot.total || 0);
+    const mastered = Number(snapshot.mastered || 0);
+    const capabilityScore = Number(snapshot.capabilityScore || 0);
+    if (!data.firstSpeakDate) {
+      data.firstSpeakDate = today;
+      data.firstSpeakScore = total;
+    }
+    if (!data.scores.vocabulary) data.scores.vocabulary = [];
+    data.scores.vocabulary.push({
+      date: today,
+      score: total,
+      total,
+      mastered,
+      capabilityScore
+    });
+    if (data.scores.vocabulary.length > 36) data.scores.vocabulary.shift();
     STORE.setJSON(STORE.KEYS.GROWTH_RECORD, data);
   },
 
@@ -1934,8 +2913,8 @@ function closeGrowthDetail() {
 /* 进入我的页时刷新数据 */
 function buildProfileViewModel() {
   const runtime = window.ProfileRuntimeWiring;
-  const growthSummary = window.ProfileGrowthSummary;
-  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  const profileData = getCurrentProfileDataViewModel();
+  const summary = profileData?.runtimeProgressSummary || {};
   let base = {};
   try {
     base = runtime?.mapProfileRuntimeToViewModel?.() || runtime?.getProfileFallbackData?.() || {};
@@ -1943,30 +2922,11 @@ function buildProfileViewModel() {
     console.warn("ProfileRuntimeWiring unavailable", e);
   }
 
-  let growthState = null;
-  try {
-    growthState = growthSummary?.createProfileGrowthSnapshot?.({
-      state: growthSummary.getCurrentProfileGrowthSummaryState?.(),
-      homeState: window.HomeLearningState?.getCurrentHomeLearningState?.() || null,
-      practiceSummary: window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || null,
-      readingSummary: window.ReadingModuleFramework?.getCurrentReadingModuleFrameworkState?.() || null,
-      learningState: window.LearningState?.getLearningState?.() || null,
-    }) || null;
-    if (growthState) growthSummary.updateProfileGrowthSummaryState?.(growthState);
-  } catch (e) {
-    console.warn("ProfileGrowthSummary unavailable", e);
-  }
-
-  if (growthState && typeof summary.streakDays === "number") {
-    growthState.streak.currentDays = summary.streakDays;
-    growthState.streak.bestDays = Math.max(growthState.streak.bestDays, summary.streakDays);
-  }
-
-  const level = summary.currentLevel || getUserLevel();
+  const growthState = profileData?.growthState || null;
+  const level = profileData?.user?.cefrStage || summary.currentLevel || getUserLevel();
   const levelConfig = levelContentMap[level] || levelContentMap["Pre-A1"];
-  const savedProfile = STORE.getJSON("yks_user_profile", {}) || {};
-  const displayName = savedProfile.nickname || document.getElementById("profileUsername")?.textContent?.trim() || base.profileHeader?.displayName || "可可";
-  const streakDays = Math.max(summary.streakDays || getStreak(), Number(base.streakSummary?.streakDays || 0), Number(growthState?.streak?.currentDays || 0));
+  const displayName = profileData?.user?.nickname || base.profileHeader?.displayName || "可可";
+  const streakDays = Number(profileData?.learning?.streakDays || 0);
   const xp = UserState.getXpBarData(levelConfig);
   if (!xp.isAbilityGrowth) {
     const learningXp = summary.xp || Number(growthState?.growthStats?.totalMockXp || 0);
@@ -1977,24 +2937,7 @@ function buildProfileViewModel() {
     }
   }
 
-  let membershipDisplay = { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
-  if (typeof Membership !== "undefined" && Membership.isMember()) {
-    const remainingDays = Membership.getRemainingDays();
-    const source = Membership.getSource();
-    if (source === "trial" || remainingDays <= 30) {
-      membershipDisplay = { planClass: "trial", title: "👑 试用中", subtitle: `剩余 ${remainingDays} 天` };
-    } else if (remainingDays <= 365) {
-      const expireDate = Membership.getStatus().expireDate;
-      const date = expireDate ? new Date(expireDate) : null;
-      const formatted = date && !Number.isNaN(date.getTime()) ? `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}` : "";
-      membershipDisplay = { planClass: "yearly", title: "👑 年度会员", subtitle: formatted ? `有效期至 ${formatted}` : `剩余 ${remainingDays} 天` };
-    } else {
-      membershipDisplay = { planClass: "lifetime", title: "👑 终身会员", subtitle: "已解锁全部学习权益" };
-    }
-  } else if (typeof InviteService !== "undefined") {
-    const invitedCount = Number(InviteService.getRecords?.().invitedCount || 0);
-    if (invitedCount > 0) membershipDisplay.subtitle = `已邀请 ${invitedCount} 位好友`;
-  }
+  const membershipDisplay = profileData?.membershipDisplay || { planClass: "free", title: "👑 免费版", subtitle: "解锁全部课程与训练" };
 
   const linkageActivityStats = window.LearningContextLinker?.getActivityStats?.() || {};
 
@@ -2017,14 +2960,49 @@ function buildProfileViewModel() {
     ...base,
     profileHeader: { ...(base.profileHeader || {}), displayName, level },
     streakSummary: { ...(base.streakSummary || {}), streakDays },
+    profileData,
     growthState,
-    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + (summary.currentLevel || getUserLevel()), nextLevel: levelConfig.profileNextLevel, ...xp },
+    levelDisplay: { badge: levelConfig.profileBadge, label: "当前阶段：" + level, nextLevel: levelConfig.profileNextLevel, ...xp },
     membershipDisplay,
     linkageActivityStats,
     linkageBadgeProgress: summary.badgeProgressList || {},
     displayFallback: !base.runtimeAvailable,
     summary,
   };
+}
+
+function renderProfileAchievementPreview(achievements) {
+  const badges = Array.isArray(achievements?.recentBadges) ? achievements.recentBadges : [];
+  const previewItems = document.querySelectorAll('.page-profile .badge-grid article:not([data-action="open-badge"])');
+
+  previewItems.forEach((item, index) => {
+    const badge = badges[index];
+    item.toggleAttribute("hidden", !badge);
+    if (!badge) return;
+
+    const unlocked = badge.status === "unlocked";
+    item.classList.toggle("unlocked", unlocked);
+    item.classList.toggle("locked", !unlocked);
+    item.setAttribute("aria-label", `${badge.title}，${unlocked ? "已解锁" : "未解锁"}`);
+    const label = item.querySelector(".badge-orb-label");
+    if (label) label.textContent = badge.title;
+  });
+}
+
+function renderProfileWeeklySummary(profileData) {
+  const weekly = profileData?.growth?.weeklyActivity || {};
+  const learning = profileData?.learning || {};
+  const values = {
+    profileWeeklyMinutes: Number(learning.weeklyStudyMinutes || weekly.totalMinutes || 0),
+    profileWeeklyLessons: Number(weekly.completedLessonCount || 0),
+    profileWeeklyPractice: Number(weekly.practiceCount || 0),
+    profileWeeklyReading: Number(weekly.readingCount || 0),
+  };
+
+  Object.entries(values).forEach(([id, value]) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = String(Math.max(0, value));
+  });
 }
 
 function renderProfileViewModel(viewModel) {
@@ -2035,21 +3013,10 @@ function renderProfileViewModel(viewModel) {
   };
   setText("#profileUsername", viewModel.profileHeader.displayName);
   setText("#profileBadge", viewModel.levelDisplay.badge);
-  setText(".profile-badges span:last-child", `连续 ${viewModel.streakSummary.streakDays} 天`);
-  setText("#cefrCurrentLabel", viewModel.levelDisplay.label);
   const xpBar = document.getElementById("profileXpBar");
-  const xpLine = document.getElementById("profileXpLine");
-  const nextLevel = document.getElementById("profileNextLevel");
+  const abilityValue = document.getElementById("profileAbilityValue");
   if (xpBar) xpBar.style.width = viewModel.levelDisplay.xpPercent + "%";
-  if (xpLine) xpLine.setAttribute("aria-label", `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`);
-  if (nextLevel) {
-    if (viewModel.levelDisplay.isAbilityGrowth) {
-      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}（基于近期学习表现生成的参考）`;
-    } else {
-      /* legacy fallback：abilityGrowth 不可用时仍使用能力成长值文案，不展示旧"经验值"措辞 */
-      nextLevel.textContent = `能力成长值 ${viewModel.levelDisplay.xpCurrent}/${viewModel.levelDisplay.xpMax}`;
-    }
-  }
+  if (abilityValue) abilityValue.textContent = `${viewModel.levelDisplay.xpCurrent} / ${viewModel.levelDisplay.xpMax}`;
   const memberCard = document.querySelector(".member-center-card");
   if (memberCard) {
     memberCard.classList.remove("free", "trial", "yearly", "lifetime");
@@ -2057,34 +3024,17 @@ function renderProfileViewModel(viewModel) {
   }
   setText("#memberStatus", viewModel.membershipDisplay.title);
   setText("#memberSubtitle", viewModel.membershipDisplay.subtitle);
+  renderProfileWeeklySummary(viewModel.profileData);
+  renderProfileAchievementPreview(viewModel.profileData?.achievements);
 }
 
 pageHooks.profile = {
   onEnter() {
-    syncProfileStats();
-    syncGrowthRecord();
+    const viewModel = buildProfileViewModel();
+    syncProfileStats(viewModel.profileData);
+    syncGrowthRecord(viewModel.profileData);
     loadUserAvatar();
-    try {
-      const growthSummary = window.ProfileGrowthSummary;
-      if (growthSummary && typeof growthSummary.renderProfileGrowthSummary === "function") {
-        const profilePage = document.querySelector(".page-profile");
-        let container = document.getElementById("profileGrowthSummaryPanel");
-        if (!container && profilePage) {
-          container = document.createElement("div");
-          container.id = "profileGrowthSummaryPanel";
-          container.className = "profile-growth-container";
-          const memberCard = profilePage.querySelector(".member-center-card");
-          if (memberCard && memberCard.parentNode) memberCard.parentNode.insertBefore(container, memberCard.nextSibling);
-          else profilePage.insertBefore(container, profilePage.firstChild);
-        }
-
-        const viewModel = buildProfileViewModel();
-        renderProfileViewModel(viewModel);
-        if (container && viewModel.growthState) growthSummary.renderProfileGrowthSummary(container, viewModel.growthState);
-      }
-    } catch (e) {
-      console.warn("ProfileGrowthSummary unavailable", e);
-    }
+    renderProfileViewModel(viewModel);
     document.getElementById("vocabularyReviewPanel")?.remove();
   },
 };
@@ -2750,44 +3700,24 @@ document.addEventListener('click', (e) => {
    成长分享页数据同步
    ══════════════════════════════════════════ */
 function syncShareStats() {
+  const profileData = getCurrentProfileDataViewModel();
   /* ── 连续天数 ── */
-  let streak = 0;
-  try {
-    const data = JSON.parse(STORE.get(STORE.KEYS.STREAK)) || { days: 0, lastDate: "" };
-    const today = new Date().toISOString().slice(0, 10);
-    if (data.lastDate === today) {
-      streak = data.days;
-    } else {
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      streak = data.lastDate === yesterday ? data.days + 1 : 1;
-    }
-  } catch {}
+  const streak = Number(profileData?.learning?.streakDays || 0);
   const shareStreak = document.getElementById("shareStreak");
   if (shareStreak) shareStreak.textContent = streak;
 
   /* ── 掌握词汇 ── */
-  let totalWords = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    totalWords = Object.keys(store).length;
-  } catch {}
+  const totalWords = Number(profileData?.vocabulary?.total || 0);
   const shareWords = document.getElementById("shareWords");
   if (shareWords) shareWords.textContent = totalWords;
 
   /* ── 跟读次数 ── */
-  let speakCount = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      speakCount += (w.practiceCount || 0);
-    });
-    speakCount = Math.max(speakCount, totalWords * 2);
-  } catch {}
+  const speakCount = Number(profileData?.learning?.practiceCompletedCount || 0);
   const shareSpeakCount = document.getElementById("shareSpeakCount");
   if (shareSpeakCount) shareSpeakCount.textContent = speakCount;
 
   /* ── 用户等级 ── */
-  const userLevel = getUserLevel();
+  const userLevel = profileData?.learning?.currentStage || getUserLevel();
   const levelLabels = {
     "Pre-A1": "A1 破冰期",
     "A1": "A1 入门期",
@@ -2974,8 +3904,8 @@ pageHooks["ai-buddy"] = {
     try {
       const streakData = STORE.getJSON(STORE.KEYS.STREAK) || {};
       const streakDays = streakData.days || 0;
-      const wpProgress = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
-      const mastered = wpProgress.mastered || 0;
+      const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+      const mastered = Number(summary.vocabularyMasteredCount || 0);
       const level = (typeof window.LearningState !== "undefined" && window.LearningState?.getCurrentCefrStage?.()) || STORE.get(STORE.KEYS.USER_LEVEL) || "Pre-A1";
       const levelMap = { "Pre-A1":"新手","A1":"学徒","A2":"口语者","B1":"交流者","B2":"精通者" };
       document.getElementById("abStatusStreak").textContent = `连续 ${streakDays} 天`;
@@ -2989,9 +3919,9 @@ pageHooks["ai-buddy"] = {
     /* ── AI 主动开场（含诊断 + 快捷建议） ── */
     let masteredCount = 0, reviewCount = 0, errorCount = 0, streakDays = 0;
     try {
-      const wp = STORE.getJSON(STORE.KEYS.WP_PROGRESS) || {};
-      masteredCount = wp.mastered || 0;
-      reviewCount = wp.review || 0;
+      const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+      masteredCount = Number(summary.vocabularyMasteredCount || 0);
+      reviewCount = Number(summary.vocabularyDueCount || 0) + Number(summary.vocabularyFocusCount || 0);
       errorCount = (STORE.getJSON("eb_items") || []).length;
       streakDays = (STORE.getJSON(STORE.KEYS.STREAK) || {}).days || 0;
     } catch(e) {}
@@ -3545,7 +4475,7 @@ function initGrammarTraining() {
       
       /* 显示反馈 */
       setTimeout(() => {
-        showGrammarFeedback(answer === correctAnswer, currentQ);
+        showGrammarFeedback(answer === correctAnswer, currentQ, value);
       }, 300);
     });
   });
@@ -3584,7 +4514,7 @@ function initGrammarTraining() {
         });
         
         setTimeout(() => {
-          showGrammarFeedback(answer === correctAnswer, currentQ);
+          showGrammarFeedback(answer === correctAnswer, currentQ, input.value.trim());
         }, 300);
       }
     }
@@ -3710,7 +4640,7 @@ function initGrammarTraining() {
     const answer = gtKbActiveInput.value.trim().toLowerCase();
     const correctAnswer = currentQ.answer.toLowerCase();
     closeGtKeyboard();
-    showGrammarFeedback(answer === correctAnswer, currentQ);
+    showGrammarFeedback(answer === correctAnswer, currentQ, answer);
   }
 
   /* 暴露为全局，供 phone-keyboard 事件处理器调用 */
@@ -3993,7 +4923,7 @@ function loadGrammarQuestion() {
 }
 
 /* 显示反馈 */
-function showGrammarFeedback(isCorrect, question) {
+function showGrammarFeedback(isCorrect, question, selectedAnswer) {
   const feedbackCard = document.getElementById("gtFeedbackCard");
   const feedbackIcon = document.getElementById("gtFeedbackIcon");
   const feedbackTitle = document.getElementById("gtFeedbackTitle");
@@ -4030,15 +4960,16 @@ function showGrammarFeedback(isCorrect, question) {
   }
   
   /* 保存结果 */
-  saveGrammarResult(isCorrect, question.tag);
+  saveGrammarResult(isCorrect, question.tag, question, selectedAnswer);
   
   /* 更新统计 */
   syncGrammarTraining();
 }
 
 /* 语法训练答题记录：委托给 GrammarStore */
-function saveGrammarResult(isCorrect, category) {
+function saveGrammarResult(isCorrect, category, question, selectedAnswer) {
   GrammarStore.recordResult(isCorrect, category);
+  recordAdaptiveGrammarDiagnosticEvidence(isCorrect, question, selectedAnswer);
   if (isCorrect) {
     window.LearningContextLinker?.recordActivity?.("practice_completed", {
       targetFeature: "grammar_practice",
@@ -4046,6 +4977,44 @@ function saveGrammarResult(isCorrect, category) {
       sourceLessonId: window.currentLearningTarget?.sourceLessonId || null,
     });
   }
+}
+
+function recordAdaptiveGrammarDiagnosticEvidence(isCorrect, question, selectedAnswer) {
+  if (!question ||
+      question.question !== "She ___ (go) to school every day." ||
+      question.answer !== "goes" ||
+      !window.LearningState ||
+      typeof window.LearningState.recordLearningEvidenceEvent !== "function") {
+    return;
+  }
+  const selected = typeof selectedAnswer === "string" && selectedAnswer.trim()
+    ? selectedAnswer.trim()
+    : "";
+  if (!selected) return;
+  window.LearningState.recordLearningEvidenceEvent({
+    type: isCorrect ? "grammar_choice_correct" : "grammar_choice_wrong",
+    timestamp: new Date().toISOString(),
+    source: "grammar_training_runtime_v1",
+    lessonId: "practice-grammar-training",
+    taskId: "grammar-diagnostic-present-simple-third-person-singular",
+    taskType: "grammar_choice",
+    modality: "grammar",
+    targetText: question.question,
+    knowledgePointIds: ["grammar-present-simple-third-person-singular"],
+    suggestedPracticeType: "grammar",
+    result: {
+      selected: selected,
+      correct: "goes",
+      isCorrect: isCorrect === true,
+      score: isCorrect ? 1 : 0,
+      outcome: isCorrect ? "correct" : "wrong",
+      completed: isCorrect === true
+    },
+    metadata: {
+      purpose: "diagnostic",
+      targetId: "grammar-present-simple-third-person-singular"
+    }
+  });
 }
 
 /* ══════════════════════════════════════════
@@ -4101,43 +5070,20 @@ pageHooks["word-match"] = {
    单词练习页数据同步
    ══════════════════════════════════════════ */
 function syncWordPractice() {
-  /* 今日核心词数量：筛选 lastSeen 在24小时内的词条 */
   const now = Date.now();
-  const todayCutoff = now - 86400000;
-  let todayWords = 0;
+  let summary = { coreWordCount: 0, practicedTodayCount: 0, reviewCount: 0 };
   try {
     const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      if (w.lastSeen && w.lastSeen > todayCutoff) todayWords++;
-    });
+    summary = getWordPracticeSummary(Object.values(store), wpDeck, now);
   } catch {}
-  
-  /* 更新真实词汇总数 */
-  wpRealTotal = Math.max(todayWords, 0);
-  
-  /* 已练稳数量 */
-  let masteredCount = 0;
-  try {
-    const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-    Object.values(store).forEach(w => {
-      if (w.mastered) masteredCount++;
-    });
-  } catch {}
-  
-  /* 需复习数量 */
-  let reviewCount = 0;
-  try {
-    const errorBook = STORE.getJSON(STORE.KEYS.ERRORBOOK, { errors: [], correctedCount: 0 });
-    reviewCount = Array.isArray(errorBook.errors) ? errorBook.errors.length : 0;
-  } catch {}
-  
-  /* 更新统计显示 */
-  const stats = document.querySelectorAll(".wp-stats article strong");
-  if (stats.length >= 3) {
-    stats[0].textContent = wpRealTotal;
-    stats[1].textContent = masteredCount;
-    stats[2].textContent = reviewCount;
-  }
+
+  wpRealTotal = summary.coreWordCount;
+  const coreWordCount = document.querySelector("#wpCoreWordCount");
+  const practicedTodayCount = document.querySelector("#wpPracticedTodayCount");
+  const reviewDueCount = document.querySelector("#wpReviewDueCount");
+  if (coreWordCount) coreWordCount.textContent = summary.coreWordCount;
+  if (practicedTodayCount) practicedTodayCount.textContent = summary.practicedTodayCount;
+  if (reviewDueCount) reviewDueCount.textContent = summary.reviewCount;
   
   /* 恢复上次进度（确保在有效范围内） */
   try {
@@ -4161,17 +5107,25 @@ function syncWordPractice() {
 /* 进入单词练习页时刷新数据 */
 pageHooks["word-practice"] = {
   onEnter() {
-    wpBar?.removeAttribute("hidden");
-    syncWordPractice();
-    /* 渲染当前进度的单词内容 */
-    renderWPPanel(wpCurrentMode);
-    /* 恢复拼写模式的键盘 */
-    if (wpCurrentMode === "spell") {
-      document.querySelector(".phone-keyboard")?.removeAttribute("hidden");
-      screen?.classList.add("spell-open");
+    const resolution = resolveWordPracticeEntryMode(wordPracticeEntryState, getAdaptiveVocabularyRuntimeState());
+    if (String(resolution.mode).startsWith("adaptive_")) {
+      restoreWordPracticeAdaptiveLaunchContext(resolution);
+      if (enterAdaptiveWordPractice()) return;
+      handleInvalidAdaptiveVocabularyLaunch(resolution.entryState, "invalid_session");
+      return;
     }
+    if (resolution.mode === "invalid_adaptive") {
+      handleInvalidAdaptiveVocabularyLaunch(resolution.entryState, resolution.reason);
+      return;
+    }
+    enterNormalWordPractice();
   },
-  onLeave() {
+  onLeave(navigation = {}) {
+    if (navigation.target !== "word-practice") {
+      clearWordPracticeAdaptiveLaunchContext();
+      setWordPracticeBackTarget("vocab");
+      setWordPracticePageTitle("单词练习");
+    }
     wpBar?.setAttribute("hidden", "");
     speakBar?.setAttribute("hidden", "");
   },
@@ -4336,6 +5290,8 @@ tabs.forEach((tab) => {
 document.querySelectorAll("[data-target]").forEach((trigger) => {
   if (trigger.classList.contains("tab")) return;
   trigger.addEventListener("click", (e) => {
+    const target = trigger.dataset.target || "home";
+    if (!isKnownPageTarget(target, pages)) return;
     if (trigger.hasAttribute("data-confirm-exit")) {
       e.preventDefault();
       showConfirm("确认退出？进度已保存，下次继续。", "确认退出", () => {
@@ -4344,8 +5300,9 @@ document.querySelectorAll("[data-target]").forEach((trigger) => {
       return;
     }
 
-    if (trigger.dataset.target === "phonetics") recommendedPhonemes = [];
-    switchPage(trigger.dataset.target || "home");
+    if (target === "phonetics") recommendedPhonemes = [];
+    if (target === "word-practice") setWordPracticeNormalEntryState("explicit_navigation");
+    switchPage(target);
   });
 });
 
@@ -5379,12 +6336,15 @@ if (STORE.get(STORE.KEYS.ONBOARDING_COMPLETE) === "true") {
   applyUserLevel(getUserLevel());
 }
 
-const initialTarget = initialPage && document.querySelector(`[data-page="${initialPage}"]`) ? initialPage : "home";
-switchPage(initialTarget, { silent: true });
-
-/* Ensure hash is set so history.back() always lands on a known page */
-if (!window.location.hash) {
-  history.replaceState(null, "", "#home");
+let bootstrapCurrentRouteCalled = false;
+function bootstrapCurrentRoute() {
+  if (bootstrapCurrentRouteCalled) return;
+  bootstrapCurrentRouteCalled = true;
+  const validTarget = resolvePageTarget(window.location.hash, pages);
+  switchPage(validTarget, { silent: true });
+  if (!window.location.hash) {
+    history.replaceState(null, "", "#home");
+  }
 }
 
 /* ── 阅读器交互 ── */
@@ -5673,45 +6633,184 @@ document.querySelector(".listen-toggle")?.addEventListener("click", () => {
 const readingFilterBtn = document.querySelector("[data-reading-filter]");
 const readingFilterOverlay = document.querySelector(".reading-filter-overlay");
 
-const showReadingFilter = () => {
+const readingFilterBody = document.querySelector("[data-reading-filter-body]");
+const readingFilterApplyBtn = document.querySelector("[data-reading-filter-apply]");
+const readingFilterBadge = document.querySelector("[data-reading-filter-badge]");
+const readingFilterRelax = document.querySelector("[data-reading-filter-relax]");
+const readingFilterMigration = document.querySelector("[data-reading-filter-migration]");
+let readingFilterAppliedState = null;
+let readingFilterDraftState = null;
+let readingFilterSuggestionsVisible = false;
+let lastReadingViewModel = null;
+
+function getReadingFilterRuntime() {
+  return window.ReadingFilterRuntime || null;
+}
+
+function getReadingFilterStorageOptions() {
+  return { userId: "guest" };
+}
+
+function getReadingFilterAppliedState() {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime) return null;
+  if (!readingFilterAppliedState) {
+    const loaded = runtime.loadReadingFilterState(getReadingFilterStorageOptions());
+    readingFilterAppliedState = loaded.state;
+    if (readingFilterMigration) readingFilterMigration.toggleAttribute("hidden", !loaded.migrated);
+  }
+  return readingFilterAppliedState;
+}
+
+function saveReadingFilterAppliedState(state) {
+  const runtime = getReadingFilterRuntime();
+  readingFilterAppliedState = runtime?.saveReadingFilterState?.(state, getReadingFilterStorageOptions()) || state;
+  updateReadingFilterBadge();
+}
+
+function resolveReadingFilterUserLevelContext() {
+  return getReadingFilterRuntime()?.resolveReadingUserLevelContext?.({}) || { known: false, level: null, source: "unverified_default" };
+}
+
+function getReadingFilterCapabilities() {
+  return {
+    speechSynthesisAvailable: typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined",
+    vocabularyHelpAvailable: true,
+    comprehensionAvailable: false,
+    speakingTaskAvailable: false
+  };
+}
+
+function getCurrentReadingBaseItems(viewModel) {
+  return getReadingSelectionItems(viewModel || lastReadingViewModel || buildReadingViewModel(), currentReadingTab, currentReadingSub);
+}
+
+function buildCurrentReadingFilterViewModel(state, viewModel) {
+  const runtime = getReadingFilterRuntime();
+  const baseItems = getCurrentReadingBaseItems(viewModel);
+  if (!runtime) return { resultArticles: baseItems, resultCount: baseItems.length, activeFilterCount: 0, options: {}, appliedState: state };
+  return runtime.buildReadingFilterViewModel({
+    articles: baseItems,
+    userState: window.ReadingUserState?.loadReadingUserState?.() || {},
+    state: state || getReadingFilterAppliedState(),
+    userLevelContext: resolveReadingFilterUserLevelContext(),
+    capabilities: getReadingFilterCapabilities(),
+  });
+}
+
+function updateReadingFilterBadge() {
+  const runtime = getReadingFilterRuntime();
+  const count = runtime?.countActiveReadingFilters?.(getReadingFilterAppliedState()) || 0;
+  if (!readingFilterBadge) return;
+  readingFilterBadge.textContent = String(count);
+  readingFilterBadge.toggleAttribute("hidden", count === 0);
+}
+
+function renderReadingFilterDrawer() {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime || !readingFilterBody || !readingFilterDraftState) return;
+  const vm = buildCurrentReadingFilterViewModel(readingFilterDraftState, lastReadingViewModel);
+  const filters = vm.appliedState.filters;
+  readingFilterDraftState = vm.appliedState;
+  const section = (key, title, options, multi) => `
+    <div class="reading-filter-section" data-filter-group="${key}">
+      <span class="reading-filter-label">${title}</span>
+      <div class="reading-filter-options reading-filter-options--${key}">
+        ${(options || []).map((option) => {
+          const active = multi ? filters.supports.includes(option.value) : filters[key] === option.value;
+          return `<button type="button" class="${active ? "active" : ""}" data-reading-filter-option="${key}" data-value="${option.value}" ${option.disabled ? "disabled aria-disabled=\"true\"" : ""}>${option.label}</button>`;
+        }).join("")}
+      </div>
+    </div>`;
+  readingFilterBody.innerHTML = [
+    section("sort", "排序方式", vm.options.sort, false),
+    section("fit", "难度等级", vm.options.fit, false),
+    section("duration", "阅读时长", (vm.options.duration || []).filter((option) => option.value !== "all"), false),
+    section("progress", "阅读进度", (vm.options.progress || []).filter((option) => option.value !== "all"), false),
+    section("supports", "学习支持", vm.options.supports, true)
+  ].join("");
+  if (readingFilterApplyBtn) readingFilterApplyBtn.textContent = vm.resultCount > 0 ? "查看结果" : "查看建议";
+  if (readingFilterRelax) {
+    const showRelax = readingFilterSuggestionsVisible && vm.resultCount === 0;
+    readingFilterRelax.toggleAttribute("hidden", !showRelax);
+    readingFilterRelax.innerHTML = showRelax
+      ? `<strong>没有找到匹配内容</strong>${vm.relaxationSuggestions.length ? vm.relaxationSuggestions.map((item, index) => `<button type="button" data-reading-relax-index="${index}">${item.label}可查看 ${item.resultCount} 篇</button>`).join("") : ""}<button type="button" data-reading-relax-reset>重置全部筛选</button>`
+      : "";
+  }
+}
+
+function openReadingFilterDrawer() {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime) return;
+  readingFilterDraftState = runtime.cloneReadingFilterDraftState(getReadingFilterAppliedState());
+  readingFilterSuggestionsVisible = false;
+  renderReadingFilterDrawer();
   readingFilterOverlay?.removeAttribute("hidden");
-};
+  readingFilterBtn?.setAttribute("aria-expanded", "true");
+  readingFilterOverlay?.querySelector(".reading-filter-close")?.focus?.({ preventScroll: true });
+}
 
-const hideReadingFilter = () => {
+function closeReadingFilterDrawer() {
+  readingFilterDraftState = null;
+  readingFilterSuggestionsVisible = false;
   readingFilterOverlay?.setAttribute("hidden", "");
-};
+  readingFilterBtn?.setAttribute("aria-expanded", "false");
+  readingFilterBtn?.focus?.({ preventScroll: true });
+}
 
-readingFilterBtn?.addEventListener("click", () => {
-  showReadingFilter();
+readingFilterBtn?.addEventListener("click", openReadingFilterDrawer);
+
+readingFilterOverlay?.addEventListener("click", (e) => {
+  const runtime = getReadingFilterRuntime();
+  if (!runtime) return;
+  if (e.target === readingFilterOverlay || e.target.closest(".reading-filter-close")) {
+    closeReadingFilterDrawer();
+    return;
+  }
+  if (e.target.closest("[data-reading-filter-reset]")) {
+    readingFilterDraftState = runtime.resetReadingFilterDraftState(getReadingFilterAppliedState());
+    readingFilterSuggestionsVisible = false;
+    renderReadingFilterDrawer();
+    return;
+  }
+  if (e.target.closest("[data-reading-relax-reset]")) {
+    readingFilterDraftState = runtime.createDefaultReadingFilterState();
+    readingFilterSuggestionsVisible = false;
+    renderReadingFilterDrawer();
+    return;
+  }
+  const relaxBtn = e.target.closest("[data-reading-relax-index]");
+  if (relaxBtn) {
+    const vm = buildCurrentReadingFilterViewModel(readingFilterDraftState, lastReadingViewModel);
+    readingFilterDraftState = runtime.applyReadingRelaxationSuggestionToDraft(readingFilterDraftState, vm.relaxationSuggestions[Number(relaxBtn.dataset.readingRelaxIndex)]);
+    readingFilterSuggestionsVisible = false;
+    renderReadingFilterDrawer();
+    return;
+  }
+  if (e.target.closest("[data-reading-filter-apply]")) {
+    const vm = buildCurrentReadingFilterViewModel(readingFilterDraftState, lastReadingViewModel);
+    if (vm.resultCount === 0 && !readingFilterSuggestionsVisible) {
+      readingFilterSuggestionsVisible = true;
+      renderReadingFilterDrawer();
+      return;
+    }
+    saveReadingFilterAppliedState(readingFilterDraftState);
+    renderReadingSelection(lastReadingViewModel || buildReadingViewModel());
+    closeReadingFilterDrawer();
+    return;
+  }
+  const option = e.target.closest("[data-reading-filter-option]");
+  if (!option || option.disabled || !readingFilterDraftState) return;
+  const group = option.dataset.readingFilterOption;
+  const value = option.dataset.value;
+  readingFilterDraftState = runtime.applyReadingFilterDraftOption(readingFilterDraftState, group, value);
+  readingFilterSuggestionsVisible = false;
+  renderReadingFilterDrawer();
 });
 
-/* filter option clicks — sort and filter toggles */
-readingFilterOverlay?.addEventListener("click", (e) => {
-  /* close on overlay background tap */
-  if (e.target === readingFilterOverlay) {
-    hideReadingFilter();
-    return;
-  }
-
-  const btn = e.target.closest("button");
-  if (!btn) return;
-
-  /* close button */
-  if (btn.classList.contains("reading-filter-close")) {
-    hideReadingFilter();
-    return;
-  }
-
-  /* sort & filter option toggles */
-  const group = btn.closest(".reading-filter-options");
-  if (!group) return;
-  group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-  btn.classList.add("active");
-
-  /* data-sort feedback */
-  if (btn.hasAttribute("data-sort")) {
-    btn.style.transform = "scale(0.94)";
-    setTimeout(() => { btn.style.transform = ""; }, 150);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && readingFilterOverlay && !readingFilterOverlay.hasAttribute("hidden")) {
+    closeReadingFilterDrawer();
   }
 });
 
@@ -5724,48 +6823,42 @@ function getArticleList() {
   return document.getElementById("articleListContainer") || document.querySelector(".article-list");
 }
 
-function getRecommendArticles() {
-  const list = getArticleList();
-  const cards = list?.querySelectorAll(".article-card") || [];
-  if (cards.length === 0) return [];
-  let userWords = [];
-  try { const store = STORE.getJSON(STORE.KEYS.WORDS, {}); userWords = Object.keys(store).map(k => k.toLowerCase()); } catch {}
-  if (userWords.length === 0) return Array.from(cards).map((card, i) => ({ card, score: 0, idx: i }));
-  const scored = Array.from(cards).map((card, idx) => {
-    const h2 = card.querySelector("h2")?.textContent || "";
-    const p = card.querySelector("p")?.textContent || "";
-    const tags = Array.from(card.querySelectorAll(".article-tags span")).map(s => s.textContent).join(" ");
-    const text = (h2 + " " + p + " " + tags).toLowerCase();
-    let score = 0;
-    userWords.forEach(w => { if (w.length < 3) return; const re = new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i"); if (re.test(text)) score++; });
-    return { card, score, idx };
-  });
-  scored.sort((a, b) => { if (b.score !== a.score) return b.score - a.score; return a.idx - b.idx; });
-  return scored;
-}
-
-function applyRecommendSort() {
-  const result = getRecommendArticles();
-  const list = getArticleList();
-  if (!list) return;
-  result.forEach(({ card }) => { list.appendChild(card); card.removeAttribute("hidden"); });
-  const allZero = result.every(r => r.score === 0);
-  if (!allZero && result.length > 0) result.forEach(r => { if (r.score === 0) r.card.setAttribute("hidden", ""); });
-  const visible = list.querySelectorAll(".article-card:not([hidden])").length;
-  document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
-}
-
-function filterReadingArticles(sub) {
-  const list = getArticleList();
-  list?.querySelectorAll(".article-card").forEach((card) => {
-    if (!sub || sub === "all" || card.dataset.cat === sub) card.removeAttribute("hidden");
-    else card.setAttribute("hidden", "");
-  });
-  const visible = list?.querySelectorAll(".article-card:not([hidden])").length || 0;
-  document.querySelector(".reading-empty")?.toggleAttribute("hidden", visible > 0);
-}
-
 let currentReadingTab = "recommend";
+let currentReadingSub = "today";
+let readingSelectionReady = false;
+
+function getReadingSelectionItems(viewModel, channel, subcategory) {
+  const sourceItems = Array.isArray(viewModel?.articleCards) ? viewModel.articleCards.slice() : [];
+  if (channel === "recommend") {
+    if (subcategory !== "today") return [];
+    const context = window.LearningContextLinker?.buildCurrentLearningContext?.();
+    const recommended = window.LearningContextLinker?.getReadingRecommendations?.(sourceItems, context);
+    return Array.isArray(recommended) && recommended.length > 0
+      ? recommended.slice()
+      : sourceItems.filter((item) => item.level === "A1");
+  }
+  if (!subcategory || subcategory === "all") return sourceItems;
+  return sourceItems.filter((item) => item.category === subcategory);
+}
+
+function renderReadingSelection(viewModel) {
+  if (!readingSelectionReady) return;
+  const currentViewModel = viewModel || buildReadingViewModel();
+  lastReadingViewModel = currentViewModel;
+  const container = getArticleList();
+  if (!container) return;
+  const filterViewModel = buildCurrentReadingFilterViewModel(getReadingFilterAppliedState(), currentViewModel);
+  if (filterViewModel?.appliedState && JSON.stringify(filterViewModel.appliedState) !== JSON.stringify(getReadingFilterAppliedState())) {
+    saveReadingFilterAppliedState(filterViewModel.appliedState);
+  }
+  const items = filterViewModel?.resultArticles || getReadingSelectionItems(currentViewModel, currentReadingTab, currentReadingSub);
+  const isEmpty = items.length === 0;
+  renderArticleCards(container, items);
+  updateReadingFilterBadge();
+  container.toggleAttribute("hidden", isEmpty);
+  const emptyState = document.querySelector(".reading-empty");
+  emptyState?.toggleAttribute("hidden", !isEmpty);
+}
 
 function switchReadingTab(tab) {
   currentReadingTab = tab;
@@ -5789,9 +6882,14 @@ function switchReadingTab(tab) {
   if (tpl) {
     subRow.appendChild(tpl.content.cloneNode(true));
     const first = subRow.querySelector(".rn-sub:first-child");
-    if (first) { first.classList.add("active"); filterReadingArticles(first.dataset.sub); }
+    if (first) {
+      first.classList.add("active");
+      currentReadingSub = first.dataset.sub || "";
+      renderReadingSelection();
+    }
   } else {
-    applyRecommendSort();
+    currentReadingSub = "";
+    renderReadingSelection();
   }
 }
 
@@ -5821,7 +6919,8 @@ readingNavBar?.querySelector(".rn-sub-scroll")?.addEventListener("click", (e) =>
   const row = readingNavBar.querySelector(".rn-sub-scroll");
   row?.querySelectorAll(".rn-sub").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
-  filterReadingArticles(btn.dataset.sub);
+  currentReadingSub = btn.dataset.sub || "";
+  renderReadingSelection();
 });
 
 switchReadingTab("recommend");
@@ -5831,6 +6930,16 @@ const settingsSheet = document.getElementById("settingsSheet");
 const settingsSheetBody = document.getElementById("settingsSheetBody");
 
 const settingsSheetContent = {
+  abilityGrowth: {
+    title: "能力成长值",
+    get body() {
+      const viewModel = buildProfileViewModel();
+      const level = viewModel?.profileHeader?.level || "-";
+      const current = Number(viewModel?.levelDisplay?.xpCurrent || 0);
+      const maximum = Number(viewModel?.levelDisplay?.xpMax || 0);
+      return `<p>能力成长值根据你完成的课程、练习、阅读和口语表现综合计算，用来反映近期英语能力的稳定提升。</p><p>该数值仅作为成长参考，不直接决定课程解锁或阶段挑战资格。</p><p><strong>当前成长值：</strong>${current} / ${maximum}</p><p><strong>当前阶段：</strong>${level}</p>`;
+    },
+  },
   membership: {
     title: "会员状态",
     get body() { return getMemberDetailBody(); },
@@ -5873,6 +6982,10 @@ settingsSheet?.addEventListener("click", (e) => {
   if (e.target === settingsSheet || e.target.classList.contains("settings-sheet-close")) {
     hideSettingsSheet();
   }
+});
+
+document.getElementById("profileAbilityInfoButton")?.addEventListener("click", () => {
+  showSettingsSheet("abilityGrowth");
 });
 
 /* 点击 settings-link 条目（仅"查看/进入"按钮触发） */
@@ -6040,7 +7153,7 @@ const lastReadArticle = { title: "", progress: 0 };
 
 function buildReadingViewModel() {
   const runtime = window.ReadingRuntimeWiring;
-  let viewModel = runtime?.getReadingPageViewModel?.(READER_ARTICLES) || null;
+  let viewModel = runtime?.getReadingPageViewModel?.() || null;
   if (!viewModel) {
     viewModel = {
       pageName: "reading",
@@ -6068,13 +7181,12 @@ function buildReadingViewModel() {
 
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map((word) => word.toLowerCase()));
-  const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
   const storedFavorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
   const favoriteKeys = new Set(storedFavorites.filter((item) => item.category === "article").flatMap((item) => [item.term, item.source, item.articleId]).filter(Boolean));
 
   viewModel.articleCards = (viewModel.articleCards || []).map((item, index) => {
     const vocabulary = item.vocabulary || item.vocab || [];
-    const progress = Number(storedProgress[item.title] ?? item.progress ?? 0);
+    const progress = Number(item.progressPercent ?? item.progress ?? 0);
     return {
       ...item,
       description: item.description || item.desc || "",
@@ -6091,11 +7203,7 @@ function buildReadingViewModel() {
     };
   });
 
-  const inProgress = viewModel.articleCards.find((item) => item.progress > 0 && item.progress < 100);
-  viewModel.continueReading = inProgress || viewModel.continueReading || viewModel.articleCards[0] || null;
-  if (viewModel.continueReading && storedProgress[viewModel.continueReading.title] != null) {
-    viewModel.continueReading.progress = Number(storedProgress[viewModel.continueReading.title]);
-  }
+  viewModel.continueReading = viewModel.continueReading || null;
   const readingRuntime = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
   viewModel.summary = {
     progressPercent: Number(readingRuntime.todayReadingProgressPercent || 0),
@@ -6110,16 +7218,14 @@ function renderReadingViewModel(viewModel) {
   if (!viewModel) return;
   const container = getArticleList();
   if (container) {
-    renderArticleCards(container, viewModel.articleCards);
+    renderReadingSelection(viewModel);
     articleList = container;
-    const visibleCount = container.querySelectorAll(".article-card:not([hidden])").length;
-    document.querySelector(".reading-empty")?.toggleAttribute("hidden", visibleCount > 0);
   }
   const continueItem = viewModel.continueReading;
   const title = document.querySelector(".continue-reading .cr-body h2");
   const progress = document.querySelector(".continue-reading .cr-progress");
-  if (title && continueItem) title.textContent = continueItem.title;
-  if (progress && continueItem) progress.textContent = `读到 ${Number(continueItem.progress || 0)}%`;
+  if (title) title.textContent = continueItem ? continueItem.title : (viewModel.recommendedReading?.title || "推荐阅读");
+  if (progress) progress.textContent = continueItem ? `读到 ${Number(continueItem.progress || 0)}%` : "开始阅读";
 
   const progressStat = document.getElementById("readingStatProgress");
   const newWordsStat = document.getElementById("readingStatNewWords");
@@ -6127,6 +7233,19 @@ function renderReadingViewModel(viewModel) {
   if (progressStat) progressStat.textContent = viewModel.summary.progressPercent + "%";
   if (newWordsStat) newWordsStat.textContent = viewModel.summary.newWordCount;
   if (timeStat) timeStat.textContent = viewModel.summary.readingMinutes + "m";
+
+  const readLaterSection = document.querySelector(".quiet-list[aria-label='稍后阅读']");
+  const readLaterIds = window.ReadingUserState?.loadReadingUserState?.().readLaterIds || [];
+  const readLaterItems = readLaterIds.map((id) => (viewModel.articleCards || []).find((item) => item.id === id)).filter(Boolean);
+  if (readLaterSection) {
+    readLaterSection.toggleAttribute("hidden", readLaterItems.length === 0);
+    readLaterSection.querySelectorAll("article").forEach((item) => item.remove());
+    readLaterItems.forEach((item) => {
+      const row = document.createElement("article");
+      row.innerHTML = `<strong>${item.title}</strong><span>${item.level} · ${item.categoryLabel} · ${item.readMinutes || calcReadingTime(item.wordCount)} 分钟</span>`;
+      readLaterSection.appendChild(row);
+    });
+  }
 }
 
 
@@ -6163,8 +7282,8 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
   const h2 = card.querySelector("h2");
   if (h2) {
     lastReadArticle.title = h2.textContent;
-    const storedProgress = STORE.getJSON(STORE.KEYS.READER_PROGRESS, {});
-    lastReadArticle.progress = Number(storedProgress[h2.textContent] || 0);
+    const userState = window.ReadingUserState?.loadReadingUserState?.() || {};
+    lastReadArticle.progress = Number(userState.articles?.[articleId]?.progressPercent || 0);
     // 按 articleId 匹配，fallback 到 index
     const chIdx = readerChapters.findIndex(c => c.id === articleId);
     const idx = chIdx >= 0 ? chIdx : articleIdx;
@@ -6181,17 +7300,7 @@ document.querySelector(".page-reading")?.addEventListener("click", (e) => {
 
          目前 prototype 阶段：从 readerChapters[].html 取静态内容
       ── */
-      loadArticleContent(readerChapters[idx].id).then(html => {
-        if (readerContent) {
-          readerContent.innerHTML = html;
-          readerContent.scrollTop = 0;
-        }
-        updateChapterNav();
-        updateReaderHeaderTitle();
-        setTimeout(() => {
-          initReaderProgress();
-        }, 500);
-      });
+      openReadingArticle(readerChapters[idx].id);
     }
   }
 });
@@ -6340,34 +7449,19 @@ function handleSwipe() {
       content.classList.add("flip-right");
       setTimeout(() => {
         content.classList.remove("flip-right");
-        if (currentChapter < readerChapters.length - 1) {
-          currentChapter++;
-          updateChapterNav();
-          updateReaderHeaderTitle();
-        }
+        if (currentChapter < readerChapters.length - 1) openReadingArticle(readerChapters[currentChapter + 1].id);
       }, 600);
     } else {
       // 右滑，翻到上一页
       content.classList.add("flip-left");
       setTimeout(() => {
         content.classList.remove("flip-left");
-        if (currentChapter > 0) {
-          currentChapter--;
-          updateChapterNav();
-          updateReaderHeaderTitle();
-        }
+        if (currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
       }, 600);
     }
   } else if (effect === "slide") {
-    if (diff > 0 && currentChapter < readerChapters.length - 1) {
-      currentChapter++;
-      updateChapterNav();
-      updateReaderHeaderTitle();
-    } else if (diff < 0 && currentChapter > 0) {
-      currentChapter--;
-      updateChapterNav();
-      updateReaderHeaderTitle();
-    }
+    if (diff > 0 && currentChapter < readerChapters.length - 1) openReadingArticle(readerChapters[currentChapter + 1].id);
+    else if (diff < 0 && currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
   }
 }
 
@@ -6404,9 +7498,7 @@ function showReaderTOC() {
 
   tocList.querySelectorAll(".toc-item").forEach(item => {
     item.addEventListener("click", () => {
-      currentChapter = parseInt(item.dataset.chapter);
-      updateChapterNav();
-      updateReaderHeaderTitle();
+      openReadingArticle(readerChapters[parseInt(item.dataset.chapter)].id);
       hideReaderTOC();
     });
   });
@@ -6440,8 +7532,7 @@ const MOCK_ARTICLES = {
 
 /* ── 文章加载函数（接入真实 API 时替换函数体） ── */
 function loadArticleContent(articleId) {
-  /* TODO: return await fetch(`/api/articles/${articleId}`).then(r => r.json()) */
-  return Promise.resolve(MOCK_ARTICLES[articleId] || "<p>文章加载失败</p>");
+  return Promise.resolve(window.ReadingContentRegistry?.getReadingArticleById?.(articleId)?.body || "<p>文章加载失败</p>");
 }
 
 /* ── 文章数据源（方便 Flutter 生成代码时直接迁移） ── */
@@ -6464,8 +7555,11 @@ const READER_ARTICLES = [
   { id:"article_016", title:"Sapiens (preview)",        desc:"《人类简史》英文版预览，练习学术类英文阅读。",   level:"B2", cat:"tech",     cover:"home",    sub:"科技",  vocab:["sapiens","evolution","revolution","cognitive","agriculture","species","civilization","empire","religion","scientific","economics","prehistory","anthropology","global"], wordCount:260, read:false },
 ];
 
+window.ReadingContentRegistry?.registerPrototypeReadingArticles?.(READER_ARTICLES, MOCK_ARTICLES);
+const READING_ARTICLES = window.ReadingContentRegistry?.getAllReadingArticles?.() || READER_ARTICLES;
+
 /* 章节导航（与 READER_ARTICLES 保持一致） */
-const readerChapters = READER_ARTICLES.map(a => ({ id: a.id, title: a.title, level: a.level, tag: a.sub }));
+const readerChapters = READING_ARTICLES.map(a => ({ id: a.id, title: a.title, level: a.level, tag: a.categoryLabel }));
 let currentChapter = 0;
 
 /* ── 动态渲染文章卡片 ── */
@@ -6481,11 +7575,8 @@ function calcReadingTime(wordCount) {
   return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
 }
 
-function renderArticleCards(container, articles = READER_ARTICLES) {
+function renderArticleCards(container, articles = READING_ARTICLES) {
   if (!container) return;
-  const readingContext = window.LearningContextLinker?.buildCurrentLearningContext?.();
-  const recommendedArticles = window.LearningContextLinker?.getReadingRecommendations?.(articles, readingContext);
-  articles = recommendedArticles?.length ? recommendedArticles : articles.filter((article) => article.level === "A1");
   const wordStore = STORE.getJSON(STORE.KEYS.WORDS, {});
   const knownWords = new Set(Object.keys(wordStore).map(w => w.toLowerCase()));
 
@@ -6494,8 +7585,9 @@ function renderArticleCards(container, articles = READER_ARTICLES) {
     const newWordCount = a.newWordCount ?? vocabulary.filter(w => !knownWords.has(String(w).toLowerCase())).length;
     const readTime = a.readMinutes ?? calcReadingTime(a.wordCount);
     const isRead = a.isRead ?? a.read;
+    const categoryLabel = typeof a.categoryLabel === "string" ? a.categoryLabel.trim() : "";
     return `
-      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.category || a.cat}" data-article-id="${a.id}" data-article-index="${i}">
+      <article class="article-card${isRead ? ' read' : ''}" data-target="reader" data-cat="${a.category || a.cat || ""}" data-article-id="${a.id}" data-article-index="${i}">
         <div class="article-cover cover-${a.cover}" aria-hidden="true">
           <span class="cover-${a.cover === 'cafe' ? 'cup' : a.cover === 'home' ? 'lamp' : 'road'}"></span>
           <span class="cover-${a.cover === 'cafe' ? 'window' : a.cover === 'home' ? 'book' : 'sign'}"></span>
@@ -6503,7 +7595,7 @@ function renderArticleCards(container, articles = READER_ARTICLES) {
         <div class="article-copy">
           <div class="article-tags">
             <span>${a.level}</span>
-            <span>${a.categoryLabel || a.sub}</span>
+            ${categoryLabel ? `<span>${categoryLabel}</span>` : ""}
           </div>
           <h2>${a.title}</h2>
           <p>${a.description || a.desc}</p>
@@ -6517,14 +7609,12 @@ function renderArticleCards(container, articles = READER_ARTICLES) {
   }).join("");
 
   // 更新 articleList 引用到新生成的内容
-  const cards = container.querySelectorAll(".article-card");
-  document.querySelector(".reading-empty")?.toggleAttribute("hidden", cards.length > 0);
-  return cards;
+  return container.querySelectorAll(".article-card");
 }
 
 // 刷新单篇文章卡片（某篇文章读完/词汇变化后调用）
 function refreshArticleCard(articleId) {
-  const article = READER_ARTICLES.find(a => a.id === articleId);
+  const article = READING_ARTICLES.find(a => a.id === articleId);
   if (!article) return;
   const card = document.querySelector(`.article-card[data-article-id="${articleId}"]`);
   if (!card) return;
@@ -6556,11 +7646,36 @@ function updateReaderHeaderTitle() {
   const hs = document.querySelector(".page-reader .sub-nav strong");
   if (hs) hs.textContent = readerChapters[currentChapter]?.title || "";
 }
+function openReadingArticle(articleId) {
+  const index = readerChapters.findIndex((chapter) => chapter.id === articleId);
+  if (index < 0) return;
+  const previousId = readerChapters[currentChapter]?.id;
+  if (previousId && readerContent) {
+    const max = Math.max(1, readerContent.scrollHeight - readerContent.clientHeight);
+    const currentProgress = Math.round(Math.min(100, (readerContent.scrollTop / max) * 100));
+    const stateApi = window.ReadingUserState;
+    if (stateApi) stateApi.saveReadingUserState(stateApi.recordReadingProgress({ state: stateApi.loadReadingUserState(), articleId: previousId, progressPercent: currentProgress, timestamp: new Date().toISOString() }));
+  }
+  currentChapter = index;
+  const article = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
+  if (!article || !readerContent) return;
+  readerContent.innerHTML = article.body;
+  readerContent.scrollTop = 0;
+  updateChapterNav();
+  updateReaderHeaderTitle();
+  const state = window.ReadingUserState?.loadReadingUserState?.() || {};
+  const progress = Number(state.articles?.[articleId]?.progressPercent || 0);
+  setTimeout(() => {
+    const max = Math.max(0, readerContent.scrollHeight - readerContent.clientHeight);
+    readerContent.scrollTop = max * (progress / 100);
+    initReaderProgress();
+  }, 0);
+}
 document.getElementById("prevChapterBtn")?.addEventListener("click", () => {
-  if (currentChapter > 0) { currentChapter--; updateChapterNav(); updateReaderHeaderTitle(); }
+  if (currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
 });
 document.getElementById("nextChapterBtn")?.addEventListener("click", () => {
-  if (currentChapter < readerChapters.length - 1) { currentChapter++; updateChapterNav(); updateReaderHeaderTitle(); }
+  if (currentChapter < readerChapters.length - 1) openReadingArticle(readerChapters[currentChapter + 1].id);
 });
 updateChapterNav();
 
@@ -6704,13 +7819,31 @@ if (readerContent) {
     if (action === "听发音") { hideMenu(); }
     if (action === "加入生词本") {
       const word = pressTarget?.textContent?.trim();
-      if (word && typeof wordTrack === "function") {
+      if (word && typeof recordReadingNewWord === "function") {
         const entry = mockDictionary[word.toLowerCase()] || {};
-        wordTrack(word, (entry.phonetic || "") + " . " + (entry.meaning || ""), "reading", false);
+        const result = recordReadingNewWord({
+          word,
+          translation: (entry.phonetic || "") + " . " + (entry.meaning || "")
+        });
+        var feedbackMsg = "";
+        if (result && result.added) {
+          feedbackMsg = "已加入生词本";
+        } else if (result && result.duplicate) {
+          feedbackMsg = "已在生词本";
+        } else if (result && result.reason === "missing_article_id") {
+          feedbackMsg = "暂时无法识别当前文章，请重新打开后再试";
+        } else {
+          feedbackMsg = "加入失败，请重试";
+        }
+        if (feedbackMsg) showToast(feedbackMsg, 2000);
       }
       hideMenu();
     }
-    if (action === "收藏") { hideMenu(); }
+    if (action === "收藏") {
+      const articleId = readerChapters[currentChapter]?.id;
+      if (articleId) toggleReadingArticleFavorite(articleId);
+      hideMenu();
+    }
   });
 
   /* 点击其他地方关闭 popover */
@@ -6919,6 +8052,13 @@ const wpDeck = [
     wordLen: 5,
   },
 ];
+const wpCoreDeck = wpDeck.map((entry) => ({
+  ...entry,
+  phonics: Array.isArray(entry.phonics) ? entry.phonics.map((part) => ({ ...part })) : [],
+  syllables: Array.isArray(entry.syllables) ? entry.syllables.slice() : [],
+  listenOpts: Array.isArray(entry.listenOpts) ? entry.listenOpts.slice() : [],
+  useOpts: Array.isArray(entry.useOpts) ? entry.useOpts.slice() : [],
+}));
 
 let wpIndex = 0;
 const wpDone = new Set();
@@ -7169,6 +8309,7 @@ document.querySelector(".wp-fixed-bar")?.addEventListener("click", (e) => {
   } else if (action === "mastered") {
     /* 掌握：标记为已掌握，进入下一词 */
     if (!w) return;
+    recordWordPracticeResult(w, true, { evidenceType: "vocabulary_self_assessed_known", quality: "self_assessed" });
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -7268,6 +8409,7 @@ document.querySelector('[data-wp-actions="look"]')?.addEventListener("click", (e
       btn.classList.add("starred");
     }
   } else if (action === "mastered") {
+    recordWordPracticeResult(w, true, { evidenceType: "vocabulary_self_assessed_known", quality: "self_assessed" });
     btn.classList.add("mastered");
     wpDone.add(wpIndex);
     wpReview.delete(wpIndex);
@@ -7303,6 +8445,7 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
       /* 正确：绿色高亮，1秒后跳转到"拼" */
       btn.classList.add("selected");
       btn.classList.add("correct");
+      recordWordPracticeResult(w, true, { evidenceType: "vocabulary_practice_correct" });
       wpDone.add(wpIndex);
       /* 禁用所有选项 */
       opts.forEach(o => o.disabled = true);
@@ -7314,6 +8457,7 @@ document.querySelector('[data-wp-panel="listen"]')?.addEventListener("click", (e
       /* 错误：红色高亮显示1秒后恢复原样 */
       btn.classList.add("selected");
       btn.classList.add("wrong");
+      recordWordPracticeResult(w, false, { evidenceType: "vocabulary_practice_wrong" });
       wpReview.add(wpIndex);
       /* 1秒后恢复原样 */
       setTimeout(() => {
@@ -7445,12 +8589,7 @@ const finishWPDeck = () => {
   screen?.classList.remove("spell-open");
   document.querySelector(".phone-keyboard")?.setAttribute("hidden", "");
 
-  /* update stats */
-  const stats = document.querySelectorAll(".wp-stats article");
-  if (stats.length >= 3) {
-    stats[1].querySelector("strong").textContent = wpDone.size;
-    stats[2].querySelector("strong").textContent = wpReview.size;
-  }
+  syncWordPractice();
 
   /* reset */
   wpIndex = 0;
@@ -9059,76 +10198,35 @@ function syncVocab() {
   try { store = STORE.getJSON(STORE.KEYS.WORDS, {}); }
   catch { store = {}; }
 
-  /* seed demo data on first visit */
-  if (Object.keys(store).length === 0) {
-    const now = Date.now();
-    const seed = [
-      { text: "coffee", trans: "/ˈkɒfi/ · 咖啡", type: "reading", count: 4, struggles: 0, lastSeen: now - 3600000, reviews: 3 },
-      { text: "please", trans: "/pliːz/ · 请", type: "course", count: 2, struggles: 0, lastSeen: now - 86400000, reviews: 1 },
-      { text: "large", trans: "/lɑːrdʒ/ · 大号的", type: "course", count: 1, struggles: 1, lastSeen: now - 172800000, reviews: 1 },
-      { text: "nervous", trans: "/ˈnɜːrvəs/ · 紧张的", type: "course", count: 2, struggles: 2, lastSeen: now - 259200000, reviews: 0 },
-      { text: "station", trans: "/ˈsteɪʃən/ · 车站", type: "reading", count: 3, struggles: 0, lastSeen: now - 7200000, reviews: 2 },
-      { text: "sugar", trans: "/ˈʃʊɡər/ · 糖", type: "reading", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
-      { text: "morning", trans: "/ˈmɔːrnɪŋ/ · 早晨", type: "course", count: 5, struggles: 0, lastSeen: now - 1800000, reviews: 4 },
-      { text: "hello", trans: "/həˈloʊ/ · 你好", type: "course", count: 8, struggles: 0, lastSeen: now - 600000, reviews: 5 },
-      { text: "restaurant", trans: "/ˈrestərɑːnt/ · 餐厅", type: "reading", count: 2, struggles: 1, lastSeen: now - 43200000, reviews: 1 },
-      { text: "airport", trans: "/ˈerpɔːrt/ · 机场", type: "reading", count: 3, struggles: 0, lastSeen: now - 7200000, reviews: 2 },
-      { text: "menu", trans: "/ˈmenjuː/ · 菜单", type: "lookup", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
-      { text: "neighbor", trans: "/ˈneɪbər/ · 邻居", type: "reading", count: 1, struggles: 0, lastSeen: now - 86400000, reviews: 0 },
-      { text: "journey", trans: "/ˈdʒɜːrni/ · 旅程", type: "course", count: 2, struggles: 0, lastSeen: now - 72000000, reviews: 2 },
-      { text: "delicious", trans: "/dɪˈlɪʃəs/ · 美味的", type: "reading", count: 1, struggles: 1, lastSeen: now - 259200000, reviews: 0 },
-      { text: "important", trans: "/ɪmˈpɔːrtnt/ · 重要的", type: "course", count: 3, struggles: 0, lastSeen: now - 3600000, reviews: 3 },
-      { text: "weather", trans: "/ˈweðər/ · 天气", type: "course", count: 4, struggles: 0, lastSeen: now - 7200000, reviews: 4 },
-      { text: "ticket", trans: "/ˈtɪkɪt/ · 票", type: "lookup", count: 2, struggles: 0, lastSeen: now - 86400000, reviews: 1 },
-      { text: "breakfast", trans: "/ˈbrekfəst/ · 早餐", type: "reading", count: 2, struggles: 0, lastSeen: now - 3600000, reviews: 2 },
-    ];
-    seed.forEach(w => { store[w.text] = w; });
-    try { STORE.setJSON(STORE.KEYS.WORDS, store); } catch {}
-  }
-
-  const words = Object.values(store);
-
-  /* stats */
-  const allWords = Object.values(STORE.getJSON(STORE.KEYS.WORDS, {}));
-  const dueWords = srGetDueWords();
-
-  const total = allWords.length;
-  const mastered = allWords.filter(w => (w.box || 0) >= SR_MAX_BOX).length;
-  const toReview = dueWords.length;
-
-  const statEls = document.querySelectorAll(".vocab-stats article");
-  if (statEls.length >= 3) {
-    statEls[0].querySelector("strong").textContent = total;
-    statEls[1].querySelector("strong").textContent = mastered;
-    statEls[2].querySelector("strong").textContent = toReview;
-  }
-
-  /* capacity hint — 免费用户上限20个，会员无限 */
-  const cap = document.querySelector(".vocab-limit span");
-  const capBtn = document.querySelector(".vocab-limit button");
-  if (Membership.isMember()) {
-    if (cap) cap.textContent = "会员无限收藏";
-    if (capBtn) capBtn.textContent = "已开通 ✓";
-  } else {
-    const remaining = Math.max(0, 20 - total);
-    if (cap) cap.textContent = `还可收藏 ${remaining} 个词`;
-    if (capBtn) capBtn.textContent = "升级会员 · 无限收藏";
-  }
+  const vocabularyState = getVocabularyTrainingState(Object.values(store));
+  const words = vocabularyState.tracked;
+  const dueWords = vocabularyState.review;
+  const focusWords = vocabularyState.focus;
+  const masteredWords = vocabularyState.mastered;
+  const newWords = getNewVocabularyItems(vocabularyState);
+  const setVocabCount = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(value);
+  };
+  setVocabCount("vocabReviewCount", dueWords.length);
+  setVocabCount("vocabFocusCount", focusWords.length);
+  setVocabCount("vocabMasteredCount", masteredWords.length);
 
   /* render word list */
   const list = document.querySelector(".word-list");
   if (list) {
     const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
     list.innerHTML = words.length === 0 ? "" : words.map(w => {
-      const isDue = srNextDue(w) <= Date.now();
+      const rawStatus = vocabularyState.byText[w.text]?.status || "";
+      const status = rawStatus === "due" ? "review" : rawStatus;
       let tagClass = "";
       let tagText = "";
-      if (isDue) { tagClass = "review"; tagText = "待复习"; }
-      else if ((w.struggles || 0) > 0) { tagClass = "warn"; tagText = "需加强"; }
-      else if ((w.box || 0) >= SR_MAX_BOX) { tagClass = ""; tagText = "已掌握"; }
+      if (status === "review") { tagClass = "review"; tagText = "待复习"; }
+      else if (status === "focus") { tagClass = "warn"; tagText = "需加强"; }
+      else if (status === "mastered") { tagClass = ""; tagText = "已掌握"; }
       else { tagClass = ""; tagText = sourceLabels[w.type] || (w.type || ""); }
       return `
-        <article>
+        <article data-vocab-status="${status || "none"}">
           <div><strong>${w.text}</strong><span>${w.trans || ""} · ${w.type || ""}</span></div>
           <em class="${tagClass}">${tagText}</em>
         </article>`;
@@ -9138,8 +10236,10 @@ function syncVocab() {
     document.querySelector(".vocab-no-results")?.setAttribute("hidden", "");
   }
 
+  renderVocabNewSection(newWords.length);
+  vocabReviewDeck = buildVocabDeckFromItems(newWords).slice(0, 20);
   /* update review deck from real data */
-  const candidates = srGetDueWords().slice(0, 20); // 本组目标20张
+  const candidates = [];
   if (candidates.length > 0) {
     vocabReviewDeck.length = 0;
     candidates.forEach(w => {
@@ -9157,19 +10257,92 @@ function syncVocab() {
   vocabKnown = 0;
   vocabUnknown = 0;
   updateFlashCard();
+  updateVocabFlashCardMeta();
   document.querySelector(".vocab-review-done")?.setAttribute("hidden", "");
-  if (candidates.length > 0) {
+  if (vocabReviewDeck.length > 0) {
     document.querySelector(".flash-card")?.removeAttribute("hidden");
-    document.querySelector(".vocab-review-summary")?.removeAttribute("hidden");
   } else {
     document.querySelector(".flash-card")?.setAttribute("hidden", "");
-    document.querySelector(".vocab-review-summary")?.setAttribute("hidden", "");
   }
+
+  document.querySelector(".vocab-tabs button.active")?.click();
 }
 
 /* ═══ 间隔重复引擎（莱特纳盒子）═══ */
 const SR_INTERVALS = [0, 1, 2, 4, 7, 15, 30]; // 档位对应天数，档0=当天
 const SR_MAX_BOX = SR_INTERVALS.length - 1;
+
+function getVocabularyTrainingState(words, now = Date.now()) {
+  const readModel = window.VocabularyMemoryReadModel;
+  const learningState = window.LearningState?.getLearningState?.();
+  const projection = readModel?.buildVocabularyMemoryReadModel?.({
+    memoryItems: learningState?.memoryItems || {},
+    legacyWords: Array.isArray(words) ? words : [],
+    now
+  });
+  const empty = { tracked: [], review: [], focus: [], new: [], learning: [], mastered: [], suspended: [], byText: {} };
+  if (!projection) return empty;
+
+  const state = {
+    tracked: projection.items,
+    review: projection.dueItems,
+    focus: projection.focusItems,
+    new: projection.newItems,
+    learning: projection.learningItems,
+    mastered: projection.masteredItems,
+    suspended: projection.suspendedItems,
+    byText: {}
+  };
+  projection.allItems.forEach((word) => {
+    const textKey = String(word.text || "").trim().toLowerCase();
+    if (textKey) state.byText[textKey] = { word, status: word.category, nextReviewAt: word.nextReviewAt };
+  });
+  return state;
+}
+
+function getNewVocabularyItems(vocabularyState = {}) {
+  const seen = new Set();
+  return (Array.isArray(vocabularyState.new) ? vocabularyState.new : [])
+    .filter((item) => {
+      const key = item?.itemKey || `word:${String(item?.text || "").trim().toLowerCase()}`;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+function renderVocabNewSection(count) {
+  const section = document.querySelector(".vocab-new-section");
+  const countEl = document.getElementById("vocabNewCount");
+  const hasNew = Number(count) > 0;
+  if (countEl) countEl.textContent = String(Math.max(0, Number(count) || 0));
+  if (section) section.toggleAttribute("hidden", !hasNew);
+}
+
+function getWordPracticeSummary(words, trainingWords, now = Date.now()) {
+  const records = Array.isArray(words) ? words : [];
+  const trainingState = getVocabularyTrainingState(records, now);
+  const currentDate = new Date(now);
+  const practicedTodayCount = trainingState.tracked.filter((word) => {
+    const completedAt = typeof word.lastCompletedAt === "string"
+      ? Date.parse(word.lastCompletedAt)
+      : Number(word.lastCompletedAt);
+    if (!Number.isFinite(completedAt)) return false;
+    const completedDate = new Date(completedAt);
+    return completedDate.getFullYear() === currentDate.getFullYear()
+      && completedDate.getMonth() === currentDate.getMonth()
+      && completedDate.getDate() === currentDate.getDate();
+  }).length;
+  const coreWordCount = Array.isArray(trainingWords)
+    ? trainingWords.filter((word) => word && typeof word.word === "string" && word.word.trim()).length
+    : 0;
+
+  return {
+    coreWordCount,
+    practicedTodayCount,
+    reviewCount: trainingState.review.length
+  };
+}
 
 /* 计算某个词的下次到期时间 */
 function srNextDue(word) {
@@ -9179,32 +10352,86 @@ function srNextDue(word) {
 }
 
 /* 获取今天需要复习的单词列表 */
+function upsertLegacyVocabularyMetadata(input = {}) {
+  const adapter = window.VocabularyLegacyMetadataAdapter;
+  if (!adapter || typeof adapter.upsertVocabularyLegacyMetadata !== "function") return null;
+  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const result = adapter.upsertVocabularyLegacyMetadata(store, input);
+  if (result?.changed) {
+    STORE.setJSON(STORE.KEYS.WORDS, result.records);
+    window.LearningState?.syncLegacyWordMemory?.(result.records);
+  }
+  return result;
+}
+
 function srGetDueWords() {
   const store = STORE.getJSON(STORE.KEYS.WORDS, {});
   const now = Date.now();
-  return Object.values(store)
-    .filter(w => srNextDue(w) <= now)
-    .sort((a, b) => srNextDue(a) - srNextDue(b));
+  const vocabularyState = getVocabularyTrainingState(Object.values(store), now);
+  return [...vocabularyState.focus, ...vocabularyState.review];
 }
 
 /* 复习后更新单词状态：knew=true表示"认识" */
-function srReviewWord(text, knew) {
-  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
-  const w = store[text];
-  if (!w) return;
+function srReviewWord(text, knew, context = {}) {
+  const key = String(text || "").toLowerCase().trim();
+  if (!key) return;
+  recordVocabularyEvidence({
+    type: context.evidenceType || (knew ? "vocabulary_recall_correct" : "vocabulary_recall_wrong"),
+    word: text,
+    source: context.source || "word_training_runtime_v1",
+    lessonId: context.lessonId || null,
+    courseId: context.courseId || null,
+    hintUsed: context.hintUsed === true,
+    score: knew ? 1 : 0,
+    quality: context.quality || null
+  });
+  upsertLegacyVocabularyMetadata({
+    text: String(text || "").trim(),
+    trans: context.trans || "",
+    type: context.type || "word-practice",
+    source: context.source || "word_training_runtime_v1",
+    lessonId: context.lessonId || null,
+    courseId: context.courseId || null
+  });
+}
 
-  w.lastSeen = Date.now();
-  w.reviews = (w.reviews || 0) + 1;
-
-  if (knew) {
-    w.box = Math.min((w.box || 0) + 1, SR_MAX_BOX);
-  } else {
-    w.box = Math.max((w.box || 0) - 1, 0);
-    w.struggles = (w.struggles || 0) + 1;
+function recordVocabularyEvidence(input = {}) {
+  const word = String(input.word || "").trim();
+  const type = String(input.type || "").trim();
+  if (!word || !type) return null;
+  try {
+    return window.LearningState?.recordVocabularyMemoryEvidence?.({
+      type,
+      word,
+      lemma: input.lemma || null,
+      source: input.source || "word_training_runtime_v1",
+      articleId: input.articleId || null,
+      lessonId: input.lessonId || null,
+      courseId: input.courseId || null,
+      hintUsed: input.hintUsed === true,
+      attemptCount: Number.isFinite(input.attemptCount) ? input.attemptCount : null,
+      score: Number.isFinite(input.score) ? input.score : null,
+      quality: input.quality || null,
+      timestamp: input.timestamp || new Date().toISOString(),
+      eventId: input.eventId || null
+    }) || null;
+  } catch (error) {
+    console.warn("[memory] vocabulary evidence skipped", error);
+    return null;
   }
+}
 
-  store[text] = w;
-  STORE.setJSON(STORE.KEYS.WORDS, store);
+function recordWordPracticeResult(word, knew, options = {}) {
+  if (!word?.word) return;
+  srReviewWord(word.word, knew, {
+    trans: word.meaning || "",
+    type: "word-practice",
+    evidenceType: options.evidenceType || (knew ? "vocabulary_recall_correct" : "vocabulary_recall_wrong"),
+    hintUsed: options.hintUsed === true,
+    quality: options.quality || null,
+    source: options.source || "word_training_runtime_v1"
+  });
+  syncWordPractice();
 }
 
 /* 生成"下次复习"的展示文字 */
@@ -9216,15 +10443,44 @@ function srNextReviewLabel(word) {
 }
 
 /* ── 从实际数据动态生成复习卡片（替代硬编码） ── */
-function buildVocabReviewDeck() {
-  const dueWords = srGetDueWords().slice(0, 20);
+function buildVocabDeckFromItems(items = []) {
   const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
-  return dueWords.map(w => ({
+  const seen = new Set();
+  return items
+    .filter((item) => {
+      const key = item?.itemKey || `word:${String(item?.text || "").trim().toLowerCase()}`;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((w) => ({
+      itemKey: w.itemKey,
+      word: w.text,
+      phonetic: w.phonetic || "",
+      meaning: w.meaning || w.trans || "",
+      category: w.category,
+      isNew: w.category === "new",
+      source: sourceLabels[w.source] || sourceLabels[w.type] || w.source || w.type || "课程",
+      nextReview: w.category === "new" ? "新词" : srNextReviewLabel(w),
+    }));
+}
+
+function buildVocabReviewDeck() {
+  const store = STORE.getJSON(STORE.KEYS.WORDS, {});
+  const vocabularyState = getVocabularyTrainingState(Object.values(store), Date.now());
+  const candidates = [...vocabularyState.focus, ...vocabularyState.review, ...vocabularyState.new]
+    .filter((word, index, items) => items.findIndex((item) => item.itemKey === word.itemKey) === index)
+    .slice(0, 20);
+  const sourceLabels = { course: "课程", reading: "阅读", lookup: "查词" };
+  return candidates.map(w => ({
+    itemKey: w.itemKey,
     word: w.text,
-    phonetic: w.trans ? w.trans.split(" · ")[0] : "",
-    meaning: w.trans ? w.trans.split(" · ")[1] || "" : "",
-    source: sourceLabels[w.type] || "课程",
-    nextReview: srNextReviewLabel(w),
+    phonetic: w.phonetic || "",
+    meaning: w.meaning || "",
+    category: w.category,
+    isNew: w.category === "new",
+    source: sourceLabels[w.source] || sourceLabels[w.type] || "课程",
+    nextReview: w.category === "new" ? "新词" : srNextReviewLabel(w),
   }));
 }
 
@@ -9232,6 +10488,77 @@ let vocabReviewDeck = buildVocabReviewDeck();
 let vocabReviewIndex = 0;
 let vocabKnown = 0;
 let vocabUnknown = 0;
+
+function stripHtmlText(value) {
+  return String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function cloneWordPracticeEntry(entry) {
+  return {
+    ...entry,
+    phonics: Array.isArray(entry.phonics) ? entry.phonics.map((part) => ({ ...part })) : [],
+    syllables: Array.isArray(entry.syllables) ? entry.syllables.slice() : [],
+    listenOpts: Array.isArray(entry.listenOpts) ? entry.listenOpts.slice() : [],
+    useOpts: Array.isArray(entry.useOpts) ? entry.useOpts.slice() : [],
+  };
+}
+
+function buildWordPracticeEntryFromReview(item, index) {
+  const fallback = wpCoreDeck[index % Math.max(wpCoreDeck.length, 1)] || {};
+  const word = String(item?.word || "").trim();
+  const meaning = stripHtmlText(item?.meaning) || word;
+  const distractors = wpCoreDeck
+    .map((entry) => stripHtmlText(entry.meaning).split(/[;；,，]/)[0])
+    .filter((text) => text && text !== meaning)
+    .slice(0, 3);
+  const useOpts = [meaning, ...distractors].slice(0, 4);
+  while (useOpts.length < 4) useOpts.push(word);
+  return {
+    ...cloneWordPracticeEntry(fallback),
+    itemKey: item.itemKey || `word:${word.toLowerCase()}`,
+    word,
+    phonetic: String(item?.phonetic || ""),
+    meaning,
+    example: fallback.example || word,
+    exampleCn: fallback.exampleCn || meaning,
+    syllables: Array.isArray(fallback.syllables) && fallback.syllables.length ? fallback.syllables.slice() : [word],
+    listenOpts: [word, ...wpCoreDeck.map((entry) => entry.word).filter((text) => text && text !== word)].slice(0, 3),
+    useContext: fallback.useContext || word,
+    useOpts,
+    useCorrect: 0,
+    wordLen: Array.from(word).length,
+    source: item.source,
+    nextReview: item.nextReview,
+    isNew: item.isNew === true || item.category === "new",
+  };
+}
+
+function buildWordPracticeDeck(reviewItems = buildVocabReviewDeck()) {
+  const seen = new Set();
+  const dynamic = reviewItems
+    .filter((item) => item?.itemKey && !seen.has(item.itemKey) && seen.add(item.itemKey))
+    .map((item, index) => buildWordPracticeEntryFromReview(item, index));
+  const core = wpCoreDeck
+    .filter((entry) => {
+      const key = `word:${String(entry.word || "").trim().toLowerCase()}`;
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map(cloneWordPracticeEntry);
+  return [...dynamic, ...core];
+}
+
+function refreshVocabReviewDeck() {
+  vocabReviewDeck = buildVocabReviewDeck();
+  const nextDeck = buildWordPracticeDeck(vocabReviewDeck);
+  wpDeck.length = 0;
+  nextDeck.forEach((entry) => wpDeck.push(entry));
+  wpTotal = wpDeck.length;
+  wpRealTotal = wpDeck.length;
+  if (wpIndex >= wpTotal) wpIndex = 0;
+  return wpDeck;
+}
 
 function updateVocabDetailCard() {
   const detail = document.querySelector(".word-detail-card");
@@ -9271,6 +10598,17 @@ const updateFlashCard = () => {
 };
 
 /* flash card 不认识 / 认识 */
+function updateVocabFlashCardMeta() {
+  const card = document.querySelector(".flash-card");
+  const w = vocabReviewDeck[vocabReviewIndex];
+  const meta = card?.querySelector("small");
+  if (!card || !w || !meta || card.hasAttribute("hidden")) return;
+  const sourceLabel = w.source ? `来自${w.source}` : "来自课程";
+  meta.textContent = w.isNew
+    ? `${sourceLabel} · 新词`
+    : `${sourceLabel} · 下次复习：${w.nextReview}`;
+}
+
 document.querySelector(".flash-card")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
@@ -9290,9 +10628,15 @@ document.querySelector(".flash-card")?.addEventListener("click", (e) => {
     clearWeakWord(w.word);
   }
 
+  if (w.isNew) {
+    syncVocab();
+    return;
+  }
+
   if (knew) vocabKnown++; else vocabUnknown++;
   vocabReviewIndex++;
   updateFlashCard();
+  updateVocabFlashCardMeta();
 });
 
 /* word list item click → detail card */
@@ -9472,17 +10816,32 @@ document.addEventListener("click", function(e) {
 /* vocab back button uses the normal navigation handler; keep the training card persistent. */
 
 /* vocab tab filtering — toggle visibility of word list items based on tab */
+const vocabEmptyCopy = {
+  review: "暂无待复习单词",
+  focus: "暂无需要加强的单词",
+  mastered: "暂无已掌握单词",
+};
+
+function updateVocabNoResultsCopy(filter) {
+  const box = document.querySelector(".vocab-no-results");
+  const title = box?.querySelector("p");
+  const desc = box?.querySelector("span");
+  if (title) title.textContent = vocabEmptyCopy[filter] || vocabEmptyCopy.review;
+  if (desc) desc.textContent = "";
+}
+
+function isVocabNewSectionVisible() {
+  const section = document.querySelector(".vocab-new-section");
+  return !!section && !section.hasAttribute("hidden") && vocabReviewIndex < vocabReviewDeck.length;
+}
+
 document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
 
-  const filter = btn.textContent.trim();
-  
-  /* 收藏标签跳转到收藏页面 */
-  if (filter === "收藏") {
-    switchPage("favorites");
-    return;
-  }
+  const filter = btn.dataset.vocabFilter;
+  if (!filter) return;
+  updateVocabNoResultsCopy(filter);
 
   /* update active state */
   e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
@@ -9495,19 +10854,18 @@ document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
   const reviewSummary = document.querySelector(".vocab-review-summary");
   const reviewDone = document.querySelector(".vocab-review-done");
   const wordList = document.querySelector(".word-list");
+  const hasNewCard = isVocabNewSectionVisible();
 
   let visibleCount = 0;
 
   items.forEach((item) => {
-    const em = item.querySelector("em");
-    const tag = em?.textContent.trim() || "";
+    const status = item.dataset.vocabStatus || "";
     let show = false;
 
     switch (filter) {
-      case "全部": show = true; break;
-      case "待复习": show = tag === "待复习" || em?.classList.contains("review"); break;
-      case "已掌握": show = tag !== "待复习" && tag !== "需加强" && !em?.classList.contains("review") && !em?.classList.contains("warn"); break;
-      case "需加强": show = tag === "需加强" || em?.classList.contains("warn"); break;
+      case "review": show = status === "review"; break;
+      case "mastered": show = status === "mastered"; break;
+      case "focus": show = status === "focus"; break;
     }
 
     if (show) {
@@ -9522,19 +10880,19 @@ document.querySelector(".vocab-tabs")?.addEventListener("click", (e) => {
   if (visibleCount === 0) {
     wordList?.setAttribute("hidden", "");
     noResults?.removeAttribute("hidden");
-    if (flashCard) flashCard.setAttribute("hidden", "");
+    if (!hasNewCard && flashCard) flashCard.setAttribute("hidden", "");
     if (reviewSummary) reviewSummary.setAttribute("hidden", "");
   } else {
     wordList?.removeAttribute("hidden");
     noResults?.setAttribute("hidden", "");
   }
   /* hide review sections when filtering */
-  if (filter !== "全部") {
-    if (flashCard) flashCard.setAttribute("hidden", "");
+  if (filter !== "review") {
+    if (!hasNewCard && flashCard) flashCard.setAttribute("hidden", "");
     if (reviewSummary) reviewSummary.setAttribute("hidden", "");
     if (reviewDone) reviewDone.setAttribute("hidden", "");
   } else {
-    if (flashCard && vocabReviewIndex < vocabReviewDeck.length) flashCard.removeAttribute("hidden");
+    if (flashCard && (hasNewCard || vocabReviewIndex < vocabReviewDeck.length)) flashCard.removeAttribute("hidden");
     if (reviewSummary && vocabReviewIndex < vocabReviewDeck.length) reviewSummary.removeAttribute("hidden");
   }
 });
@@ -9545,11 +10903,6 @@ document.querySelector(".vocab-source-tabs")?.addEventListener("click", (e) => {
   if (!btn) return;
   e.currentTarget.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
   btn.classList.add("active");
-});
-
-/* vocab limit CTA */
-document.querySelector(".vocab-limit button")?.addEventListener("click", () => {
-  switchPage("profile");
 });
 
 /* review done → reset */
@@ -9568,6 +10921,7 @@ document.querySelector(".vocab-review-done")?.addEventListener("click", (e) => {
 
 /* initialize flash card */
 updateFlashCard();
+updateVocabFlashCardMeta();
 
 function resetVocabTrainingView() {
   const tabs = document.querySelectorAll(".vocab-tabs button");
@@ -9589,6 +10943,14 @@ pageHooks.vocab = {
   onEnter() {
     resetVocabTrainingView();
     syncVocab();
+  },
+};
+
+/* enter hook — refresh reading stats on page show */
+pageHooks.reading = {
+  onEnter() {
+    buildReadingViewModel();
+    updateReadingStats();
   },
 };
 
@@ -10504,9 +11866,6 @@ const updateStreakColors = (days) => {
   if (streakStrong) streakStrong.style.color = color;
 
   /* 我的页 — profile badge "连续 X 天" */
-  const profileBadge = document.querySelector(".profile-badges span:last-child");
-  if (profileBadge) profileBadge.style.color = color;
-
   /* 课程完成页 — ld-streak */
   const ldStreak = document.querySelector(".ld-streak strong");
   if (ldStreak) ldStreak.style.color = color;
@@ -10518,27 +11877,6 @@ updateStreakColors(3);
 /* ══════════════════════════════════════════
    4. 阅读页排序/筛选 — v3.5 §10
    ══════════════════════════════════════════ */
-document.querySelector(".reading-filter-overlay")?.addEventListener("click", (e) => {
-  const sortBtn = e.target.closest("[data-sort]");
-  const filterBtn = e.target.closest("[data-filter]");
-  if (!sortBtn && !filterBtn) return;
-
-  /* update active */
-  if (sortBtn) {
-    sortBtn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-    sortBtn.classList.add("active");
-  }
-  if (filterBtn) {
-    filterBtn.parentElement.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-    filterBtn.classList.add("active");
-  }
-
-  /* visual pulse */
-  const btn = sortBtn || filterBtn;
-  btn.style.transform = "scale(0.94)";
-  setTimeout(() => { btn.style.transform = ""; }, 150);
-});
-
 /* ══════════════════════════════════════════
    5. 成就徽章系统 — v3.6
    ══════════════════════════════════════════ */
@@ -11163,7 +12501,7 @@ screen?.addEventListener("pointercancel", () => {
 
 /* ── Browser back/forward: sync page to hash ── */
 window.addEventListener("hashchange", () => {
-  const target = window.location.hash.replace("#", "") || "home";
+  const target = resolvePageTarget(window.location.hash, pages);
   switchPage(target, { silent: true });
 });
 
@@ -11232,9 +12570,9 @@ function syncFavorites() {
 
   if (favorites.length === 0) {
     favList.innerHTML = `
-      <div class="fav-empty" style="text-align:center;padding:40px;color:var(--text-muted);">
+      <div class="fav-empty">
         <p>暂无收藏内容</p>
-        <p style="font-size:12px;margin-top:8px;">在学习过程中点击收藏按钮添加</p>
+        <p>在学习过程中点击收藏，即可在这里查看</p>
       </div>
     `;
     return;
@@ -11263,8 +12601,12 @@ pageHooks.favorites = {
   },
 };
 
+document.querySelector("[data-favorites-back]")?.addEventListener("click", () => {
+  switchPage(favoritesReturnPage || "practice");
+});
+
 /* 添加收藏的通用函数 */
-function addFavorite(term, category, source) {
+function addFavorite(term, category, source, metadata) {
   try {
     let favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
     /* 避免重复收藏 */
@@ -11272,19 +12614,26 @@ function addFavorite(term, category, source) {
     if (exists) {
       return;
     }
-    /* 免费用户收藏上限20个 */
-    if (!Membership.isMember() && favorites.length >= 20) {
-      showUpgradeModal("单词无限收藏");
-      return;
-    }
-    favorites.push({
+    const favorite = {
       term,
       category: category || "word",
       source: source || "",
       addedAt: Date.now()
-    });
+    };
+    if (metadata?.articleId) favorite.articleId = metadata.articleId;
+    favorites.push(favorite);
     STORE.setJSON(STORE.KEYS.FAVORITES, favorites);
   } catch {}
+}
+
+function toggleReadingArticleFavorite(articleId) {
+  const article = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
+  if (!article) return false;
+  const favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
+  const exists = favorites.some((item) => item.category === "article" && item.articleId === article.id);
+  if (exists) removeFavorite(article.title);
+  else addFavorite(article.title, "article", "reading", { articleId: article.id });
+  return !exists;
 }
 
 /* 移除收藏的通用函数 */
@@ -11299,6 +12648,119 @@ function removeFavorite(term) {
 /* ══════════════════════════════════════════
    收藏页：筛选标签
    ══════════════════════════════════════════ */
+function wordStore() {
+  return STORE.getJSON(STORE.KEYS.WORDS, {});
+}
+
+function wordSave(store) {
+  STORE.setJSON(STORE.KEYS.WORDS, store);
+}
+
+function getCurrentReadingArticleContext() {
+  const fromReader = (
+    typeof readerChapters !== "undefined" &&
+    typeof currentChapter !== "undefined" &&
+    readerChapters[currentChapter]?.id
+  ) ? readerChapters[currentChapter] : null;
+  if (fromReader) {
+    return {
+      articleId: fromReader.id,
+      title: fromReader.title || "",
+      chapterIndex: currentChapter,
+      source: "reader_state"
+    };
+  }
+  const currentTitle = document.querySelector(".page-reader .sub-nav strong")?.textContent || "";
+  const fallback = window.ReadingContentRegistry?.getAllReadingArticles?.().find((item) => item.title === currentTitle);
+  return {
+    articleId: fallback?.id || "",
+    title: currentTitle,
+    chapterIndex: -1,
+    source: fallback?.id ? "dom_fallback" : "none"
+  };
+}
+
+function getCurrentReadingArticleId() {
+  return getCurrentReadingArticleContext().articleId;
+}
+
+function recordReadingNewWord({ word, translation = "" } = {}) {
+  const normalizedWord = typeof word === "string" ? word.trim() : "";
+  if (!normalizedWord) return { added: false, duplicate: false, reason: "missing_word", articleId: "", wordId: "" };
+
+  const ctx = getCurrentReadingArticleContext();
+  const articleId = ctx.articleId;
+  if (!articleId) return { added: false, duplicate: false, reason: "missing_article_id", articleId: "", wordId: "" };
+
+  const wordId = normalizedWord.toLowerCase();
+  const store = wordStore();
+  if (store[wordId]) return { added: false, duplicate: true, reason: "already_exists", articleId, wordId };
+
+  wordTrack(normalizedWord, translation, "reading", false, { articleId, source: "reading" });
+  updateReadingStats();
+  return { added: true, duplicate: false, reason: "", articleId, wordId };
+}
+
+window.recordReadingNewWord = recordReadingNewWord;
+
+function wordTrack(text, trans, type, struggled, metadata = {}) {
+  const key = String(text || "").toLowerCase().trim();
+  if (!key) return;
+  const store = wordStore();
+  const existed = !!store[key];
+  const articleId = metadata.articleId || (type === "reading" ? getCurrentReadingArticleId() : null);
+  recordVocabularyEvidence({
+    type: type === "reading" ? "reading_word_added" : (existed ? "vocabulary_word_seen" : "vocabulary_word_added"),
+    word: text,
+    source: metadata.source || (type === "reading" ? "reader_runtime_v1" : "word_training_runtime_v1"),
+    articleId,
+    quality: "tracked"
+  });
+  upsertLegacyVocabularyMetadata({
+    text,
+    trans,
+    type,
+    source: metadata.source || (type === "reading" ? "reading" : type),
+    articleId,
+    lessonId: metadata.lessonId || null,
+    courseId: metadata.courseId || null
+  });
+  if (type === "reading" && articleId) {
+    const stateApi = window.ReadingUserState;
+    if (stateApi) {
+      const nextState = stateApi.recordNewWord({
+        state: stateApi.loadReadingUserState(),
+        articleId,
+        wordId: key,
+        timestamp: new Date().toISOString()
+      });
+      stateApi.saveReadingUserState(nextState);
+    }
+    window.LearningContextLinker?.recordActivity?.("reading_word_added", { articleId, targetId: key, source: "reader_runtime_v1" });
+  }
+  const projection = buildVocabularyMemoryConsumerProjection();
+  GrowthRecord.recordVocabularySnapshot({
+    total: projection?.counts?.total || 0,
+    mastered: projection?.counts?.mastered || 0,
+    capabilityScore: projection?.capability?.score || 0
+  });
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const sk = STORE.getJSON(STORE.KEYS.STREAK, { days: 0, lastDate: "" });
+    if (sk.lastDate !== today) {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      sk.days = sk.lastDate === yesterday ? sk.days + 1 : 1;
+      sk.lastDate = today;
+      STORE.setJSON(STORE.KEYS.STREAK, sk);
+    }
+  } catch {}
+}
+
+function wordGetReviewCandidates() {
+  const store = wordStore();
+  return getVocabularyTrainingState(Object.values(store)).review.slice();
+}
+
 document.querySelectorAll(".fav-tabs button").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".fav-tabs button").forEach((b) => b.classList.remove("active"));
@@ -11839,60 +13301,6 @@ function showToast(msg, duration) {
 /* ══════════════════════════════════════════
      隐藏系统 1：词库追踪（localStorage）
      ══════════════════════════════════════════ */
-  const WORD_STORE_KEY = "yks_words";
-
-  function wordStore() {
-    return STORE.getJSON(STORE.KEYS.WORDS, {});
-  }
-
-  function wordSave(store) {
-    STORE.setJSON(STORE.KEYS.WORDS, store);
-  }
-
-  function wordTrack(text, trans, type, struggled) {
-    const store = wordStore();
-    const key = text.toLowerCase().trim();
-    const entry = store[key] || { text, trans, type, count: 0, struggles: 0, lastSeen: 0, reviews: 0 };
-    entry.count++;
-    entry.lastSeen = Date.now();
-    if (struggled) entry.struggles++;
-    store[key] = entry;
-    wordSave(store);
-    /* 记录词汇量到成长记录 */
-    GrowthRecord.recordScore('vocabulary', Object.keys(store).length);
-    /* 同步更新连续天数 */
-    try {
-      const today = new Date().toISOString().slice(0, 10);
-      const sk = STORE.getJSON(STORE.KEYS.STREAK, { days: 0, lastDate: "" });
-      if (sk.lastDate !== today) {
-        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-        sk.days = sk.lastDate === yesterday ? sk.days + 1 : 1;
-        sk.lastDate = today;
-        STORE.setJSON(STORE.KEYS.STREAK, sk);
-      }
-    } catch {}
-  }
-
-  function wordGetReviewCandidates() {
-    const store = wordStore();
-    const now = Date.now();
-    return Object.values(store)
-      .filter(w => {
-        const days = (now - w.lastSeen) / 86400000;
-        return w.struggles > 0 || (days > 1.5 && w.reviews < 3);
-      })
-      .sort((a, b) => b.struggles - a.struggles || a.lastSeen - b.lastSeen);
-  }
-
-  function wordMarkReviewed(text) {
-    const store = wordStore();
-    const key = text.toLowerCase().trim();
-    if (store[key]) {
-      store[key].reviews++;
-      store[key].lastSeen = Date.now();
-      wordSave(store);
-    }
-  }
   let themeIndex   = 0;
   let stageIndex   = 0;
   let recording    = false;
@@ -11935,20 +13343,8 @@ function showToast(msg, duration) {
     return Boolean(s.listenOnly || (s.type === "dialogue" && s.role && s.role !== "user"));
   }
 
-  /* 检查收藏状态 */
-  function checkFavoriteStatus() {
-    const s = cs();
-    const term = s.text || "lesson_" + stageIndex;
-    try {
-      const favorites = STORE.getJSON(STORE.KEYS.FAVORITES, []);
-      const exists = favorites.some(f => f.term === term);
-      const replayBtn = document.querySelector(".ls-replay");
-      if (replayBtn) {
-        replayBtn.classList.toggle("active", exists);
-        replayBtn.setAttribute("aria-pressed", exists ? "true" : "false");
-      }
-    } catch {}
-  }
+  /* 课程页通用收藏入口已移除：checkFavoriteStatus 函数已删除，
+     单词级收藏（data-add-to-vocab）仍保留，收藏页和 STORE.KEYS.FAVORITES 不变。 */
 
   function loadStage() {
     const s = cs();
@@ -11973,8 +13369,6 @@ function showToast(msg, duration) {
     if (isListenStage(s)) {
       setTimeout(() => speakLessonText(1), 420);
     }
-    /* 检查收藏状态 */
-    checkFavoriteStatus();
     /* 重置慢速和提示按钮状态 */
     document.querySelector(".ls-listen")?.classList.remove("active");
     document.querySelector(".ls-follow")?.classList.remove("active");
@@ -12178,18 +13572,16 @@ function showToast(msg, duration) {
     showToast(hint, 2200);
   };
 
-  const toggleLessonFavorite = (btn) => {
-    const active = btn.classList.toggle("active");
-    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  /* 历史回顾态显示"解析"：与首次学习的"提示"区分，查看解析不消耗首次提示次数 */
+  const showLessonAnalysis = () => {
     const s = cs();
-    const term = s.text || "lesson_" + stageIndex;
-    const subText = s.sub || "";
-    if (active) {
-      addFavorite(term, "lesson", subText);
-    } else {
-      removeFavorite(term);
-    }
+    const analysis = s.hint || s.trans || s.text || "";
+    showToast(analysis, 2400);
   };
+
+  /* 课程页通用收藏 handler（toggleLessonFavorite）已移除，
+     原因：语义不明确且与单词级收藏混淆。单词收藏 data-add-to-vocab、收藏页、
+     STORE.KEYS.FAVORITES 均保持不变。 */
 
   const cardSound = document.querySelector(".ls-card-sound");
   cardSound?.setAttribute("role", "button");
@@ -12212,10 +13604,6 @@ function showToast(msg, duration) {
   document.querySelector(".ls-follow")?.addEventListener("click", (e) => {
     e.currentTarget.classList.add("active");
     showLessonHint();
-  });
-
-  document.querySelector(".ls-replay")?.addEventListener("click", (e) => {
-    toggleLessonFavorite(e.currentTarget);
   });
 
 pageHooks.lesson = {
@@ -12661,7 +14049,6 @@ pageHooks.lesson = {
 (function () {
   const sheet = document.getElementById('cefrSheet');
   const handle = document.getElementById('cefrSheetHandle');
-  const trigger = document.getElementById('profileXpLine');
 
   function openCefr() {
     if (!sheet) return;
@@ -12690,7 +14077,6 @@ pageHooks.lesson = {
   // 暴露到全局以便其他地方调用
   window.closeCefr = closeCefr;
 
-  trigger?.addEventListener('click', openCefr);
   handle?.addEventListener('click', closeCefr);
 })();
 
@@ -12924,7 +14310,7 @@ rootDetailBackBtn?.addEventListener("click", () => {
     }
   });
 
-  // 加入生词本按钮 — 复用统一收藏逻辑（包含20词上限检查）
+  // 加入生词本按钮 — 复用统一收藏逻辑
   document.getElementById("addToFavBtn")?.addEventListener("click", () => {
     const word = document.getElementById("bubbleWord")?.textContent;
     const meaning = document.getElementById("bubbleMeaning")?.textContent;
@@ -13591,6 +14977,7 @@ window.refreshArticleCard = refreshArticleCard;
 /* 初始渲染文章卡片 */
 (function initArticleCards() {
   const container = getArticleList();
+  readingSelectionReady = true;
   if (container) renderReadingViewModel(buildReadingViewModel());
 })();
 window.showUpgradeModal = showUpgradeModal;
@@ -15101,6 +16488,13 @@ function completeFunRuntime(kind, overrideTarget) {
   return target;
 }
 
+/* Memory Scheduling Phase 1 is a shadow projection: existing WORDS remains
+   the UI source, while tracked snapshots are incrementally mirrored as
+   synthetic evidence for the future scheduler. */
+try {
+  window.LearningState?.syncLegacyWordMemory?.(STORE.getJSON(STORE.KEYS.WORDS, {}));
+} catch (e) {}
+
 document.addEventListener("click", function (event) {
   const entry = event.target.closest("[data-target]");
   if (!entry || entry.classList.contains("tab")) return;
@@ -15127,3 +16521,5 @@ document.addEventListener("click", function (event) {
 document.querySelector('.page-daily-challenge [data-target="coach"]')?.addEventListener("click", function () {
   window.pendingDailyChallengeCompletion = true;
 });
+
+bootstrapCurrentRoute();

@@ -115,6 +115,8 @@ function createSandbox(overrides) {
 
 function loadModuleInSandbox(src, sandbox) {
   vm.createContext(sandbox);
+  vm.runInContext(readFile("js/domain/memory/vocabulary-memory-read-model.js"), sandbox);
+  vm.runInContext(readFile("js/domain/memory/vocabulary-memory-consumer-projection.js"), sandbox);
   vm.runInContext(src, sandbox);
   return sandbox.window.RuntimeProgressSummary;
 }
@@ -180,8 +182,9 @@ function loadModuleInSandbox(src, sandbox) {
   /* ── 10c. vocabulary evidenceBoundary ── */
   check("24e", src.includes("vocabulary: \"review_verified_only_lookup_excluded\""), "vocabulary evidence boundary documented");
 
-  /* ── 10d. 词汇掌握要求 reviews > 0 ── */
-  check("24f", src.includes("safeNumber(w.reviews, 0) > 0"), "vocabulary score requires reviews > 0");
+  /* ── 10d. Phase 2D: 词汇能力分来自统一 memory consumer projection ── */
+  check("24f", src.includes("VocabularyMemoryConsumerProjection") && src.includes("buildVocabularyMemoryConsumerProjection"), "vocabulary score uses memory consumer projection");
+  check("24g", !/w\.(reviews|struggles|box|nextReviewAt|userTracked|mastered)/.test(src), "vocabulary score ignores legacy WORDS scheduling fields");
 
   /* ── 11. app.js 改造 ── */
   check(25, appSrc.includes("getAbilityGrowth"), "app.js references getAbilityGrowth");
@@ -229,37 +232,60 @@ function loadModuleInSandbox(src, sandbox) {
     check("31d", false, "stage Pre-A1 test: " + e.message);
   }
 
-  /* ── 13c. 仅查词（reviews=0）不会提高词汇能力分 ── */
+  /* ── 13c. Phase 2D 词汇能力分按正式 memory 状态计算 ── */
   try {
-    const { sandbox: sb1 } = createSandbox({
-      store: {
-        yks_words: JSON.stringify({
-          w1: { struggles: 0, reviews: 0, lastSeen: Date.now() },
-          w2: { struggles: 0, reviews: 0, lastSeen: Date.now() },
-          w3: { struggles: 0, reviews: 0, lastSeen: Date.now() },
-        }),
-      },
+    const scoreFor = (memoryItems, legacyWords = {}) => {
+      const { sandbox } = createSandbox({
+        learningState: {
+          completedLessons: [],
+          lessonResults: {},
+          weaknesses: [],
+          weakChunks: [],
+          pendingRescuePacks: [],
+          completedRescuePacks: [],
+          reviewHistory: [],
+          memoryItems,
+        },
+        store: { yks_words: JSON.stringify(legacyWords) },
+      });
+      return loadModuleInSandbox(src, sandbox).getAbilityGrowth().dimensions.vocabulary;
+    };
+    const future = "2999-01-01T00:00:00.000Z";
+    const past = "2000-01-01T00:00:00.000Z";
+    const item = (key, status, extra = {}) => ({
+      itemKey: key,
+      itemType: "word",
+      status,
+      text: key.replace(/^word:/, ""),
+      ...extra,
     });
-    const rps1 = loadModuleInSandbox(src, sb1);
-    const lookupOnly = rps1.getAbilityGrowth();
 
-    const { sandbox: sb2 } = createSandbox({
-      store: {
-        yks_words: JSON.stringify({
-          w1: { struggles: 0, reviews: 3, lastSeen: Date.now() },
-          w2: { struggles: 0, reviews: 2, lastSeen: Date.now() },
-          w3: { struggles: 0, reviews: 1, lastSeen: Date.now() },
-        }),
-      },
+    check("31e", scoreFor({}).score === 0, "empty vocabulary memory score is 0");
+    const onlyNew = scoreFor({ "word:new": item("word:new", "new") });
+    check("31f", onlyNew.score === 0 && onlyNew.evidenceCount === 0, "new-only vocabulary score is 0 and attemptedCount is 0");
+    check("31g", scoreFor({ "word:focus": item("word:focus", "focus", { priority: 90 }) }).score === 20, "one focus word scores 20");
+    check("31h", scoreFor({ "word:due": item("word:due", "learning", { nextReviewAt: past }) }).score === 45, "one due word scores 45");
+    check("31i", scoreFor({ "word:learning": item("word:learning", "learning", { nextReviewAt: future }) }).score === 65, "one learning word scores 65");
+    check("31j", scoreFor({ "word:mastered": item("word:mastered", "mastered", { nextReviewAt: future }) }).score === 100, "one mastered word scores 100");
+    const mixed = scoreFor({
+      "word:focus": item("word:focus", "focus", { priority: 90 }),
+      "word:due": item("word:due", "learning", { nextReviewAt: past }),
+      "word:learning": item("word:learning", "learning", { nextReviewAt: future }),
+      "word:mastered": item("word:mastered", "mastered", { nextReviewAt: future }),
     });
-    const rps2 = loadModuleInSandbox(src, sb2);
-    const withReviews = rps2.getAbilityGrowth();
-
-    check("31e", lookupOnly.dimensions.vocabulary.score === 0, "lookup-only words produce 0 vocabulary score");
-    check("31f", withReviews.dimensions.vocabulary.score > 0, "reviewed words produce positive vocabulary score");
+    check("31k", mixed.score === 58, `mixed vocabulary score follows fixed formula (got ${mixed.score})`);
+    const withSuspended = scoreFor({
+      "word:focus": item("word:focus", "focus", { priority: 90 }),
+      "word:suspended": item("word:suspended", "suspended"),
+    });
+    check("31l", withSuspended.score === 20 && withSuspended.evidenceCount === 1, "suspended words do not affect attemptedCount or score");
+    const memoryItems = { "word:stable": item("word:stable", "learning", { nextReviewAt: future }) };
+    const legacyA = scoreFor(memoryItems, { stable: { reviews: 0, struggles: 0, box: 0, nextReviewAt: past } });
+    const legacyB = scoreFor(memoryItems, { stable: { reviews: 99, struggles: 99, box: 9, nextReviewAt: future, mastered: true } });
+    check("31m", legacyA.score === legacyB.score, "legacy WORDS scheduling fields do not change vocabulary score");
   } catch (e) {
-    check("31e", false, "lookup-only test: " + e.message);
-    check("31f", false, "reviewed words test: " + e.message);
+    check("31e", false, "memory vocabulary score test: " + e.message);
+    check("31f", false, "memory vocabulary attempted test: " + e.message);
   }
 
   /* ── 14. 总分始终在 0-1000 ── */

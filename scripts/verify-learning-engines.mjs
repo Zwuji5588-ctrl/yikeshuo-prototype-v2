@@ -73,9 +73,15 @@ global.window.STORE = {
 // ────────────────────────────────────────────────────────────────────────────
 // 顺序很重要：被依赖的先加载。
 const ENGINE_FILES = [
+  "data/pre-a1-001-microtasks.js",
+  "domain/course-content/pre-a1-content.js",
+  "domain/course-content/course-content-domain.js",
   "data/mvp-learning-data.js", // window.MvpLearningData（数据源，最先）
   "engines/assessment-engine.js", // window.AssessmentEngine（被 CourseEngine 依赖）
   "engines/course-engine.js", // window.CourseEngine
+  "domain/memory/memory-item-identity.js",
+  "domain/memory/vocabulary-memory-read-model.js",
+  "domain/memory/vocabulary-memory-consumer-projection.js",
   "engines/reinforcement-engine.js", // window.ReinforcementEngine
   "engines/stage-engine.js", // window.StageEngine（依赖 ReinforcementEngine/MvpLearningData）
   "engines/learning-state.js", // window.LearningState
@@ -100,6 +106,14 @@ const {
   LearningState,
   PracticeEngine,
 } = global.window;
+
+function buildVocabularyProjection(memoryItems, legacyWords = {}) {
+  return global.window.VocabularyMemoryConsumerProjection.buildVocabularyMemoryConsumerProjection({
+    memoryItems,
+    legacyWords,
+    now: "2026-07-16T12:00:00.000Z",
+  });
+}
 
 // ────────────────────────────────────────────────────────────────────────────
 // 3) 极简断言工具（不依赖任何测试框架）
@@ -551,12 +565,13 @@ console.log("✅ AssessmentEngine structured result passed");
     ok(Array.isArray(result.weakChunks) && result.weakChunks.length === 0, "weakness 1: weakChunks still empty (compat)", () => result.weakChunks);
   }
 
-  // 2) pre-a1-005 partial (输入 "thank") → expression(medium) + pronunciation(low) + vocabulary(low)
+  // 2) pre-a1-005 partial (输入 "thank") → Evidence Attribution Policy v1：只有 expression weakness
+  //    文本缺词不能自动推断 pronunciation / vocabulary / grammar
   {
     const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-005", userInputText: "thank" });
     ok(result.status === "partial", "weakness 2: pre-a1-005 partial status", () => result.status);
     ok(Array.isArray(result.weakChunks) && result.weakChunks.includes("chunk_thank_you"), "weakness 2: weakChunks has chunk_thank_you", () => result.weakChunks);
-    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 3, "weakness 2: at least 3 weaknesses", () => result.weaknesses?.length);
+    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 1, "weakness 2: at least 1 weakness (expression only)", () => result.weaknesses?.length);
 
     const expr = findWeaknessByType(result.weaknesses, "expression");
     ok(Boolean(expr), "weakness 2: expression weakness exists", () => result.weaknesses.map((w) => w.type));
@@ -568,27 +583,19 @@ console.log("✅ AssessmentEngine structured result passed");
     ok(expr?.source === "course_output", "weakness 2: expression source", () => expr?.source);
     checkWeaknessFields(expr, "weakness 2 expression");
 
-    const pron = findWeaknessByType(result.weaknesses, "pronunciation");
-    ok(Boolean(pron), "weakness 2: pronunciation weakness exists", () => result.weaknesses.map((w) => w.type));
-    ok(pron?.id === "phonetics_th", "weakness 2: pronunciation id phonetics_th", () => pron?.id);
-    ok(pron?.severity === "low", "weakness 2: pronunciation severity low", () => pron?.severity);
-    ok(pron?.recommendationType === "pronunciation", "weakness 2: pronunciation recommendationType", () => pron?.recommendationType);
-    checkWeaknessFields(pron, "weakness 2 pronunciation");
-
-    const vocab = findWeaknessByType(result.weaknesses, "vocabulary");
-    ok(Boolean(vocab), "weakness 2: vocabulary weakness exists", () => result.weaknesses.map((w) => w.type));
-    ok(vocab?.id === "word_thank", "weakness 2: vocabulary id word_thank", () => vocab?.id);
-    ok(vocab?.severity === "low", "weakness 2: vocabulary severity low", () => vocab?.severity);
-    ok(vocab?.recommendationType === "vocabulary", "weakness 2: vocabulary recommendationType", () => vocab?.recommendationType);
-    checkWeaknessFields(vocab, "weakness 2 vocabulary");
+    // Evidence Attribution Policy v1：文本输入不得自动生成 pronunciation / vocabulary / grammar weakness
+    ok(!findWeaknessByType(result.weaknesses, "pronunciation"), "weakness 2: no pronunciation weakness (text cannot infer pronunciation)", () => result.weaknesses.map((w) => w.type));
+    ok(!findWeaknessByType(result.weaknesses, "vocabulary"), "weakness 2: no vocabulary weakness (text cannot infer vocabulary)", () => result.weaknesses.map((w) => w.type));
+    ok(!findWeaknessByType(result.weaknesses, "grammar"), "weakness 2: no grammar weakness (text cannot infer grammar)", () => result.weaknesses.map((w) => w.type));
   }
 
-  // 3) pre-a1-004 partial (输入 "want") → expression(medium) + grammar(low)
+  // 3) pre-a1-004 partial (输入 "want") → Evidence Attribution Policy v1：只有 expression weakness
+  //    文本缺词不能自动推断 grammar
   {
     const result = AssessmentEngine.evaluate({ lessonId: "pre-a1-004", userInputText: "want" });
     ok(result.status === "partial", "weakness 3: pre-a1-004 partial status", () => result.status);
     ok(Array.isArray(result.weakChunks) && result.weakChunks.includes("chunk_i_want"), "weakness 3: weakChunks has chunk_i_want", () => result.weakChunks);
-    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 2, "weakness 3: at least 2 weaknesses", () => result.weaknesses?.length);
+    ok(Array.isArray(result.weaknesses) && result.weaknesses.length >= 1, "weakness 3: at least 1 weakness (expression only)", () => result.weaknesses?.length);
 
     const expr = findWeaknessByType(result.weaknesses, "expression");
     ok(Boolean(expr), "weakness 3: expression weakness exists", () => result.weaknesses.map((w) => w.type));
@@ -597,14 +604,8 @@ console.log("✅ AssessmentEngine structured result passed");
     ok(expr?.recommendationType === "light_review", "weakness 3: expression recommendationType light_review", () => expr?.recommendationType);
     checkWeaknessFields(expr, "weakness 3 expression");
 
-    const gram = findWeaknessByType(result.weaknesses, "grammar");
-    ok(Boolean(gram), "weakness 3: grammar weakness exists", () => result.weaknesses.map((w) => w.type));
-    ok(gram?.id === "grammar_i_want", "weakness 3: grammar id grammar_i_want", () => gram?.id);
-    ok(gram?.severity === "low", "weakness 3: grammar severity low", () => gram?.severity);
-    ok(gram?.recommendationType === "grammar", "weakness 3: grammar recommendationType", () => gram?.recommendationType);
-    checkWeaknessFields(gram, "weakness 3 grammar");
-
-    // pre-a1-004 不应有 pronunciation / vocabulary（chunk_i_want 只有 expression + grammar）
+    // Evidence Attribution Policy v1：文本输入不得自动生成 grammar / pronunciation / vocabulary weakness
+    ok(!findWeaknessByType(result.weaknesses, "grammar"), "weakness 3: no grammar weakness (text cannot infer grammar)", () => result.weaknesses.map((w) => w.type));
     ok(!findWeaknessByType(result.weaknesses, "pronunciation"), "weakness 3: no pronunciation for chunk_i_want", () => result.weaknesses.map((w) => w.type));
     ok(!findWeaknessByType(result.weaknesses, "vocabulary"), "weakness 3: no vocabulary for chunk_i_want", () => result.weaknesses.map((w) => w.type));
   }
@@ -1109,22 +1110,48 @@ console.log("✅ PracticeEngine multi-source recommendations passed");
     checkRecFields(first, "weak-rec 3 pronunciation");
   }
 
-  // 4) vocabulary weakness → vocabulary 推荐
+  // 4) Phase 2D: vocabulary recommendation comes from memory projection, not legacy vocabulary weakness.
+  {
+    const projection = buildVocabularyProjection({
+      "word:thank": {
+        itemKey: "word:thank",
+        itemType: "word",
+        text: "thank",
+        status: "focus",
+        category: "focus",
+        priority: 96,
+        lessonId: "pre-a1-005",
+      },
+    }, {
+      thank: { text: "thank", meaning: "谢谢", source: "reading" },
+    });
+    const state = {
+      pendingRescuePacks: [],
+      weakChunks: [],
+      weaknesses: [],
+      vocabularyMemoryProjection: projection,
+    };
+    const recs = PracticeEngine.getRecommendations(state);
+    const first = recs[0];
+    ok(first?.type === "vocabulary", "weak-rec 4: first rec vocabulary from memory projection", () => first?.type);
+    ok(first?.priority === 75, "weak-rec 4: memory focus priority 75", () => first?.priority);
+    ok(first?.targetId === "thank", "weak-rec 4: targetId thank", () => first?.targetId);
+    ok(first?.source === "vocabulary_memory_consumer_projection", "weak-rec 4: source memory projection", () => first?.source);
+    ok(first?.memoryItemKey === "word:thank", "weak-rec 4: memory item key word:thank", () => first?.memoryItemKey);
+    checkRecFields(first, "weak-rec 4 vocabulary memory");
+  }
+
+  // 4b) Legacy vocabulary weaknesses no longer create formal vocabulary recommendations.
   {
     const state = {
       pendingRescuePacks: [],
       weakChunks: [],
       weaknesses: [
         { type: "vocabulary", id: "word_thank", label: "thank", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you", recommendationType: "vocabulary" }
-      ]
+      ],
     };
     const recs = PracticeEngine.getRecommendations(state);
-    const first = recs[0];
-    ok(first?.type === "vocabulary", "weak-rec 4: first rec vocabulary", () => first?.type);
-    ok(first?.priority === 50, "weak-rec 4: priority 50", () => first?.priority);
-    ok(first?.targetId === "word_thank", "weak-rec 4: targetId word_thank", () => first?.targetId);
-    ok(first?.source === "weakness", "weak-rec 4: source weakness", () => first?.source);
-    checkRecFields(first, "weak-rec 4 vocabulary");
+    ok(!recs.some((r) => r.type === "vocabulary"), "weak-rec 4b: legacy vocabulary weakness alone does not create vocabulary recommendation", () => recs.map((r) => r.type));
   }
 
   // 5) grammar weakness → grammar 推荐
@@ -1196,20 +1223,33 @@ console.log("✅ PracticeEngine multi-source recommendations passed");
     ok(top && first && top.id === first.id, "weak-rec 9: getTopRecommendation === getRecommendations[0]", () => ({ topId: top?.id, firstId: first?.id }));
   }
 
-  // 10) 多个 typed weaknesses 同时存在 → 按 priority 降序（pronunciation > vocabulary > grammar > default）
+  // 10) Multiple sources: memory vocabulary recommendation plus non-vocabulary weaknesses.
   {
+    const projection = buildVocabularyProjection({
+      "word:thank": {
+        itemKey: "word:thank",
+        itemType: "word",
+        text: "thank",
+        status: "focus",
+        category: "focus",
+        priority: 90,
+        lessonId: "pre-a1-005",
+      },
+    }, {
+      thank: { text: "thank", meaning: "谢谢" },
+    });
     const state = {
       pendingRescuePacks: [],
       weakChunks: [],
       weaknesses: [
         { type: "grammar", id: "grammar_i_want", label: "I want + 名词", status: "active", relatedLessonId: "pre-a1-004", relatedChunkId: "chunk_i_want" },
-        { type: "vocabulary", id: "word_thank", label: "thank", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you" },
         { type: "pronunciation", id: "phonetics_th", label: "th 发音", status: "active", relatedLessonId: "pre-a1-005", relatedChunkId: "chunk_thank_you" }
-      ]
+      ],
+      vocabularyMemoryProjection: projection,
     };
     const recs = PracticeEngine.getRecommendations(state);
-    ok(recs[0]?.type === "pronunciation", "weak-rec 10: first pronunciation", () => recs[0]?.type);
-    ok(recs[1]?.type === "vocabulary", "weak-rec 10: second vocabulary", () => recs[1]?.type);
+    ok(recs[0]?.type === "vocabulary", "weak-rec 10: first vocabulary from memory projection", () => recs[0]?.type);
+    ok(recs[1]?.type === "pronunciation", "weak-rec 10: second pronunciation", () => recs[1]?.type);
     ok(recs[2]?.type === "grammar", "weak-rec 10: third grammar", () => recs[2]?.type);
     // default 应在 typed weaknesses 之后
     const defIdx = recs.findIndex((r) => r.type === "default");
@@ -1833,12 +1873,13 @@ console.log("✅ LearningState applyCourseResult passed");
   }
 
   // 1) partial 保存 weaknesses（pre-a1-005 thank）
+  //    Evidence Attribution Policy v1：文本输入只生成 expression weakness
   {
     LearningState.resetLearningState();
     const result = runLesson("pre-a1-005", "thank");
     LearningState.applyCourseResult(result);
     const state = LearningState.getLearningState();
-    ok(Array.isArray(state.weaknesses) && state.weaknesses.length >= 3, "weak-state 1: weaknesses saved", () => state.weaknesses?.length);
+    ok(Array.isArray(state.weaknesses) && state.weaknesses.length >= 1, "weak-state 1: weaknesses saved (expression only)", () => state.weaknesses?.length);
 
     const expr = findWeaknessByType(state.weaknesses, "expression");
     ok(Boolean(expr), "weak-state 1: expression weakness exists", () => state.weaknesses.map((w) => w.type));
@@ -1850,13 +1891,9 @@ console.log("✅ LearningState applyCourseResult passed");
     ok(typeof expr?.createdAt === "string", "weak-state 1: expression createdAt", () => expr?.createdAt);
     ok(typeof expr?.updatedAt === "string", "weak-state 1: expression updatedAt", () => expr?.updatedAt);
 
-    const pron = findWeaknessByType(state.weaknesses, "pronunciation");
-    ok(Boolean(pron) && pron.id === "phonetics_th", "weak-state 1: pronunciation weakness", () => pron?.id);
-    ok(pron?.status === "active", "weak-state 1: pronunciation status active", () => pron?.status);
-
-    const vocab = findWeaknessByType(state.weaknesses, "vocabulary");
-    ok(Boolean(vocab) && vocab.id === "word_thank", "weak-state 1: vocabulary weakness", () => vocab?.id);
-    ok(vocab?.status === "active", "weak-state 1: vocabulary status active", () => vocab?.status);
+    // Evidence Attribution Policy v1：文本输入不得生成 pronunciation / vocabulary weakness
+    ok(!findWeaknessByType(state.weaknesses, "pronunciation"), "weak-state 1: no pronunciation weakness (text cannot infer)", () => state.weaknesses.map((w) => w.type));
+    ok(!findWeaknessByType(state.weaknesses, "vocabulary"), "weak-state 1: no vocabulary weakness (text cannot infer)", () => state.weaknesses.map((w) => w.type));
   }
 
   // 2) 去重检查：重复 apply 同一个 partial result 两次，weaknesses 不重复

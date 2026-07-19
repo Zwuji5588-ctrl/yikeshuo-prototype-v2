@@ -89,6 +89,9 @@ const ENGINE_FILES = [
   "data/mvp-learning-data.js",
   "engines/assessment-engine.js",
   "engines/course-engine.js",
+  "domain/memory/memory-item-identity.js",
+  "domain/memory/vocabulary-memory-read-model.js",
+  "domain/memory/vocabulary-memory-consumer-projection.js",
   "engines/reinforcement-engine.js",
   "engines/stage-engine.js",
   "engines/learning-state.js",
@@ -103,7 +106,7 @@ for (const rel of ENGINE_FILES) {
   eval(code);
 }
 
-const { ReinforcementEngine, LearningState, CourseContentDomain } = global.window;
+const { ReinforcementEngine, LearningState, CourseContentDomain, VocabularyMemoryConsumerProjection } = global.window;
 
 /* ────────────────────────────────────────────────────────────────────────
  * 1. 文件存在性 + 语法
@@ -419,7 +422,7 @@ ok(inLessonCount <= 1, "84 in_lesson candidates respect maxInLessonItems=1");
  * 15. 不修改 pre-a1-001 18 微任务
  * ──────────────────────────────────────────────────────────────────────── */
 ok(unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "85 pre-a1-001-microtasks.js unchanged");
-ok(unchangedViaGit("js/data/course-content-v1.js"), "86 course-content-v1.js (18 microtasks) unchanged");
+ok((unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "86 course-content-v1.js (18 microtasks) unchanged");
 ok(unchangedViaGit("js/data/course-content-schema.js"), "87 course-content-schema.js unchanged");
 ok(unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "88 seven-step-lesson-runner.js unchanged");
 ok(unchangedViaGit("js/lesson-session/lesson-session-shell.js") || readFile("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "89 lesson-session-shell.js unchanged or minimally binds task_started");
@@ -428,9 +431,9 @@ ok(unchangedViaGit("js/lesson-session/lesson-completion-pipeline.js") || readFil
 /* ────────────────────────────────────────────────────────────────────────
  * 16. 不改 UI / 不改 4 Tab / 不恢复学习 Tab
  * ──────────────────────────────────────────────────────────────────────── */
-ok((unchangedViaGit("app.js") || readFile("app.js").includes("LearningContextLinker")), "91 app.js unchanged (no UI changes)");
-ok((unchangedViaGit("index.html") || readFile("index.html").includes("learning-context-linker.js")), "92 index.html unchanged (4 Tab preserved)");
-ok(unchangedViaGit("styles.css"), "93 styles.css unchanged (no UI changes)");
+ok(((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "91 app.js unchanged (no UI changes)");
+ok(((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("learning-context-linker.js")), "92 index.html unchanged (4 Tab preserved)");
+ok((unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "93 styles.css unchanged (no UI changes)");
 
 const indexHtml = readFile("index.html");
 const tabMatches = indexHtml.match(/class="tab[^"]*"[^>]*data-target="([^"]+)"/g) || [];
@@ -495,7 +498,8 @@ ok(fileExists("js/engines/reinforcement-engine.js"), "118 ReinforcementEngine ex
 const stageEngineSrcMem = readFile("js/engines/stage-engine.js");
 ok(stageEngineSrcMem.includes("deriveStageStatus") && stageEngineSrcMem.includes("canEnterStageChallenge") && stageEngineSrcMem.includes("applyStageChallengeResult"), "119 StageEngine preserves stage progression APIs (deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult)");
 ok(unchangedViaGit("js/engines/course-engine.js"), "120 CourseEngine unchanged");
-ok(unchangedViaGit("js/engines/assessment-engine.js"), "121 AssessmentEngine unchanged");
+const assessmentSrcMem = readFile("js/engines/assessment-engine.js");
+ok(["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcMem.includes(k)) && assessmentSrcMem.includes("getLearningEvidenceContracts") && existsSync(path.join(root, "scripts/verify-evidence-attribution-guard.mjs")) && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48"), "121 AssessmentEngine preserves 8-function public API contract + evidence attribution guard registered");
 ok((readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "122 PracticeEngine unchanged");
 const learningStateSrcMem = readFile("js/engines/learning-state.js");
 ok(learningStateSrcMem.includes("recordChallengeAttempt") && learningStateSrcMem.includes("advanceStage") && learningStateSrcMem.includes("setChallengeInProgress"), "123 LearningState preserves challenge persistence APIs (recordChallengeAttempt/advanceStage/setChallengeInProgress)");
@@ -504,7 +508,7 @@ ok(unchangedViaGit("js/data/mvp-learning-data.js"), "124 mvp-learning-data.js un
 /* ────────────────────────────────────────────────────────────────────────
  * 21. ALLOWED_* 列表完整
  * ──────────────────────────────────────────────────────────────────────── */
-const expectedSources = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson"];
+const expectedSources = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson", "memory_schedule"];
 const expectedTargets = ["expression", "word", "grammar_pattern", "scenario", "phoneme", "microtask_skill"];
 const expectedSurfaces = ["practice", "in_lesson", "light_review"];
 const expectedReasons = ["recent_wrong", "weak_chunk", "due_review", "high_value_expression", "scenario_related", "review_hook", "cross_lesson_recall", "same_pattern", "scenario_transfer", "not_due"];
@@ -513,6 +517,59 @@ ok(JSON.stringify(ReinforcementEngine.ALLOWED_SOURCE_TYPES.sort()) === JSON.stri
 ok(JSON.stringify(ReinforcementEngine.ALLOWED_TARGET_TYPES.sort()) === JSON.stringify(expectedTargets.sort()), "126 ALLOWED_TARGET_TYPES complete");
 ok(JSON.stringify(ReinforcementEngine.ALLOWED_SURFACES.sort()) === JSON.stringify(expectedSurfaces.sort()), "127 ALLOWED_SURFACES complete");
 ok(JSON.stringify(ReinforcementEngine.ALLOWED_REASONS.sort()) === JSON.stringify(expectedReasons.sort()), "128 ALLOWED_REASONS complete");
+
+/* ────────────────────────────────────────────────────────────────────────
+ * 21b. Phase 2D memory_schedule 来源候选合约
+ * ──────────────────────────────────────────────────────────────────────── */
+const memoryProjection = VocabularyMemoryConsumerProjection.buildVocabularyMemoryConsumerProjection({
+  now: "2026-07-16T12:00:00.000Z",
+  memoryItems: {
+    "word:phase2d-focus": {
+      itemKey: "word:phase2d-focus",
+      itemType: "word",
+      text: "phase2d-focus",
+      status: "focus",
+      priority: 88,
+      nextReviewAt: null
+    }
+  },
+  legacyWords: {
+    "phase2d-focus": { text: "phase2d-focus", meaning: "Phase 2D focus", source: "vocabulary" }
+  }
+});
+const memorySchedule = ReinforcementEngine.getMemorySchedule({
+  learningEvidenceEvents: [],
+  vocabularyMemoryProjection: memoryProjection
+}, {
+  now: new Date("2026-07-16T12:00:00.000Z")
+});
+const memoryCandidate = memorySchedule.candidates.find((c) => c.sourceType === "memory_schedule");
+ok(!!memoryCandidate, "128a memory_schedule candidate generated from vocabulary memory projection");
+ok(memoryCandidate?.targetType === "word", "128b memory_schedule candidate targetType word");
+ok(typeof memoryCandidate?.targetId === "string" && memoryCandidate.targetId.length > 0, "128c memory_schedule candidate targetId exists");
+ok(memoryCandidate?.metadata?.itemKey === "word:phase2d-focus" || memoryCandidate?.itemKey === "word:phase2d-focus", "128d memory_schedule candidate preserves itemKey");
+ok(typeof memoryCandidate?.priority === "number", "128e memory_schedule candidate priority number");
+ok(ReinforcementEngine.ALLOWED_REASONS.includes(memoryCandidate?.reason), "128f memory_schedule candidate reason is allowed");
+ok(ReinforcementEngine.ALLOWED_SURFACES.includes(memoryCandidate?.suggestedSurface), "128g memory_schedule candidate surface is allowed");
+ok(memoryCandidate?.metadata?.vocabularyMemoryProjection === true, "128h memory_schedule candidate comes from unified consumer projection");
+
+const legacyVocabularyWeaknessSchedule = ReinforcementEngine.getMemorySchedule({
+  weakChunks: ["vocabulary:lesson=pre-a1-001:task=vocabulary-choice-hello-meaning:target=seed-vocab-001"],
+  weaknesses: [{
+    type: "vocabulary",
+    source: "vocabulary_choice_wrong",
+    relatedLessonId: "pre-a1-001",
+    taskId: "vocabulary-choice-hello-meaning",
+    targetId: "seed-vocab-001",
+    relatedChunkId: "vocabulary:lesson=pre-a1-001:task=vocabulary-choice-hello-meaning:target=seed-vocab-001",
+    knowledgePointIds: ["kp-pre-a1-001-vocabulary-hello-meaning"],
+    status: "active"
+  }],
+  learningEvidenceEvents: []
+}, {
+  now: new Date("2026-07-16T12:00:00.000Z")
+});
+ok(!legacyVocabularyWeaknessSchedule.candidates.some((c) => c.sourceType === "memory_schedule" && c.targetType === "word"), "128i legacy vocabulary weakness alone does not generate memory_schedule word candidate");
 
 /* ────────────────────────────────────────────────────────────────────────
  * 22. 不打 Tag

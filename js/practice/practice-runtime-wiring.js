@@ -241,6 +241,20 @@
 
   /* ── fallback ── */
 
+  function buildVocabularyMemoryProjection(state) {
+    try {
+      var api = typeof window !== "undefined" ? window.VocabularyMemoryConsumerProjection : null;
+      if (!api || typeof api.buildVocabularyMemoryConsumerProjection !== "function") return null;
+      return api.buildVocabularyMemoryConsumerProjection({
+        memoryItems: state && state.memoryItems || {},
+        legacyWords: window.STORE?.getJSON?.(window.STORE.KEYS.WORDS, {}) || {},
+        now: new Date().toISOString()
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
   function getPracticeRecommendationViewModel() {
     var learningStateApi = typeof window !== "undefined" ? window.LearningState : null;
     var practiceEngine = typeof window !== "undefined" ? window.PracticeEngine : null;
@@ -254,6 +268,11 @@
       completedRescuePacks: [],
       lightReviews: []
     };
+    var vocabularyMemoryProjection = buildVocabularyMemoryProjection(fallbackState);
+    fallbackState = Object.assign({}, fallbackState, {
+      vocabularyMemoryProjection: vocabularyMemoryProjection,
+      vocabularyRecommendationSignals: vocabularyMemoryProjection && vocabularyMemoryProjection.recommendationSignals || null
+    });
     var recommendations = practiceEngine && typeof practiceEngine.getRecommendations === "function"
       ? practiceEngine.getRecommendations(fallbackState)
       : [];
@@ -474,6 +493,146 @@
   }
 
   /* ── export ── */
+  function getAdaptiveListeningAdapter() {
+    if (typeof window === "undefined") return null;
+    if (window.__adaptiveListeningPracticeAdapter) return window.__adaptiveListeningPracticeAdapter;
+    if (window.__adaptiveListeningPracticeVerticalSlice &&
+        typeof window.__adaptiveListeningPracticeVerticalSlice.getAdapter === "function") {
+      return window.__adaptiveListeningPracticeVerticalSlice.getAdapter();
+    }
+    if (window.PracticeRuntimeAdapter &&
+        typeof window.PracticeRuntimeAdapter.createBrowserPracticeRuntimeAdapter === "function") {
+      try {
+        window.__adaptiveListeningPracticeAdapter =
+          window.PracticeRuntimeAdapter.createBrowserPracticeRuntimeAdapter(window);
+        return window.__adaptiveListeningPracticeAdapter;
+      } catch (error) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function getAdaptiveListeningOpportunity() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.inspectListeningOpportunity !== "function") {
+      return { available: false, reason: "adaptive_listening_unavailable" };
+    }
+    return adapter.inspectListeningOpportunity();
+  }
+
+  function getAdaptiveListeningViewModel() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getListeningViewModel !== "function") {
+      return { visible: false, status: "unavailable" };
+    }
+    return adapter.getListeningViewModel();
+  }
+
+  function startAdaptiveListeningPractice(options) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.startListeningPractice !== "function") {
+      return { started: false, reason: "adaptive_listening_unavailable" };
+    }
+    return adapter.startListeningPractice(options || {});
+  }
+
+  function markAdaptiveListeningPlaybackCompleted(payload) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.markPlaybackCompleted !== "function") {
+      return { played: false, reason: "adaptive_listening_unavailable" };
+    }
+    return adapter.markPlaybackCompleted(payload || {});
+  }
+
+  function submitAdaptiveListeningAnswer(payload) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.submitListeningAnswer !== "function") {
+      return { submitted: false, reason: "adaptive_listening_unavailable" };
+    }
+    return adapter.submitListeningAnswer(payload || {});
+  }
+
+  function resetAdaptiveListeningPractice() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.resetListeningPractice !== "function") {
+      return { status: "unavailable" };
+    }
+    return adapter.resetListeningPractice();
+  }
+
+  function getAdaptiveVocabularyOpportunity() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.inspectVocabularyOpportunity !== "function") {
+      return { available: false, reason: "adaptive_vocabulary_unavailable" };
+    }
+    return adapter.inspectVocabularyOpportunity();
+  }
+
+  function getAdaptiveVocabularyViewModel() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getVocabularyViewModel !== "function") {
+      return { visible: false, status: "unavailable" };
+    }
+    return adapter.getVocabularyViewModel();
+  }
+
+  function getAdaptiveVocabularyRuntimeState() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getRuntimeState !== "function") {
+      return { status: "unavailable", session: null };
+    }
+    return adapter.getRuntimeState();
+  }
+
+  function startAdaptiveVocabularyPractice(options) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.startVocabularyPractice !== "function") {
+      return { started: false, reason: "adaptive_vocabulary_unavailable" };
+    }
+    return adapter.startVocabularyPractice(options || {});
+  }
+
+  function submitAdaptiveVocabularyAnswer(payload) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.submitVocabularyAnswer !== "function") {
+      return { submitted: false, reason: "adaptive_vocabulary_unavailable" };
+    }
+    return adapter.submitVocabularyAnswer(payload || {});
+  }
+
+  function getAdaptiveGrammarOpportunity() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.inspectGrammarOpportunity !== "function") {
+      return { available: false, reason: "adaptive_grammar_unavailable" };
+    }
+    return adapter.inspectGrammarOpportunity();
+  }
+
+  function getAdaptiveGrammarViewModel() {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.getGrammarViewModel !== "function") {
+      return { visible: false, status: "unavailable" };
+    }
+    return adapter.getGrammarViewModel();
+  }
+
+  function startAdaptiveGrammarPractice(options) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.startGrammarPractice !== "function") {
+      return { started: false, reason: "adaptive_grammar_unavailable" };
+    }
+    return adapter.startGrammarPractice(options || {});
+  }
+
+  function submitAdaptiveGrammarAnswer(payload) {
+    var adapter = getAdaptiveListeningAdapter();
+    if (!adapter || typeof adapter.submitGrammarAnswer !== "function") {
+      return { submitted: false, reason: "adaptive_grammar_unavailable" };
+    }
+    return adapter.submitGrammarAnswer(payload || {});
+  }
+
   var api = {
     getPracticeRuntimeWiringState: getPracticeRuntimeWiringState,
     getRuntimePracticeData: getRuntimePracticeData,
@@ -490,6 +649,21 @@
     getPracticeApprovalState: getPracticeApprovalState,
     getPracticeFallbackData: getPracticeFallbackData,
     mapPracticeRuntimeToViewModel: mapPracticeRuntimeToViewModel,
+    getAdaptiveListeningOpportunity: getAdaptiveListeningOpportunity,
+    getAdaptiveListeningViewModel: getAdaptiveListeningViewModel,
+    startAdaptiveListeningPractice: startAdaptiveListeningPractice,
+    markAdaptiveListeningPlaybackCompleted: markAdaptiveListeningPlaybackCompleted,
+    submitAdaptiveListeningAnswer: submitAdaptiveListeningAnswer,
+    resetAdaptiveListeningPractice: resetAdaptiveListeningPractice,
+    getAdaptiveVocabularyOpportunity: getAdaptiveVocabularyOpportunity,
+    getAdaptiveVocabularyViewModel: getAdaptiveVocabularyViewModel,
+    getAdaptiveVocabularyRuntimeState: getAdaptiveVocabularyRuntimeState,
+    startAdaptiveVocabularyPractice: startAdaptiveVocabularyPractice,
+    submitAdaptiveVocabularyAnswer: submitAdaptiveVocabularyAnswer,
+    getAdaptiveGrammarOpportunity: getAdaptiveGrammarOpportunity,
+    getAdaptiveGrammarViewModel: getAdaptiveGrammarViewModel,
+    startAdaptiveGrammarPractice: startAdaptiveGrammarPractice,
+    submitAdaptiveGrammarAnswer: submitAdaptiveGrammarAnswer,
     validatePracticeRuntimeWiring: validatePracticeRuntimeWiring,
     resetPracticeRuntimeWiring: resetPracticeRuntimeWiring
   };

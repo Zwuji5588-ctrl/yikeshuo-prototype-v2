@@ -283,7 +283,7 @@
    * 注意：本能力只输出"该复习什么"的候选项，不插入课程、不改 UI、不实现完整 FSRS。
    * Leitner / SM-2 / FSRS 字段只做预留，不做真实计算。
    */
-  var ALLOWED_SOURCE_TYPES = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson"];
+  var ALLOWED_SOURCE_TYPES = ["learning_event", "weak_chunk", "review_hook", "expression", "lesson", "memory_schedule"];
   var ALLOWED_TARGET_TYPES = ["expression", "word", "grammar_pattern", "scenario", "phoneme", "microtask_skill"];
   var ALLOWED_SURFACES = ["practice", "in_lesson", "light_review"];
   var ALLOWED_REASONS = [
@@ -353,6 +353,7 @@
       scenarioId: spec.scenarioId || null,
       expressionId: spec.expressionId || null,
       wordIds: Array.isArray(spec.wordIds) ? [...spec.wordIds] : [],
+      knowledgePointIds: Array.isArray(spec.knowledgePointIds) ? [...spec.knowledgePointIds] : [],
       weakChunkId: spec.weakChunkId || null,
       reviewHookId: spec.reviewHookId || null,
       priority: typeof spec.priority === "number" ? spec.priority : 0,
@@ -373,8 +374,40 @@
   function candidatesFromWeakChunks(state, now) {
     var candidates = [];
     var weakChunks = Array.isArray(state?.weakChunks) ? state.weakChunks : [];
+    var weaknesses = Array.isArray(state?.weaknesses) ? state.weaknesses : [];
     for (var i = 0; i < weakChunks.length; i++) {
       var chunkId = weakChunks[i];
+      var matchingWeakness = weaknesses.find(function (weakness) {
+        return weakness && (weakness.relatedChunkId === chunkId || weakness.id === chunkId);
+      }) || null;
+      var matchingType = matchingWeakness && (matchingWeakness.weaknessType || matchingWeakness.type);
+      if (matchingType === "vocabulary") {
+        continue;
+      }
+      if (matchingWeakness && matchingWeakness.type === "grammar" && matchingWeakness.targetId) {
+        candidates.push(createCandidate({
+          sourceType: "weak_chunk",
+          sourceId: chunkId,
+          targetType: "grammar_pattern",
+          targetId: matchingWeakness.targetId,
+          weakChunkId: chunkId,
+          lessonId: matchingWeakness.relatedLessonId || null,
+          priority: 100,
+          reason: "weak_chunk",
+          suggestedSurface: "practice",
+          difficultyWeight: 0.7,
+          lastSeenAt: nowIso(),
+          dueAt: now.toISOString(),
+          knowledgePointIds: matchingWeakness.knowledgePointIds || (matchingWeakness.knowledgePointId ? [matchingWeakness.knowledgePointId] : []),
+          metadata: {
+            weaknessType: "grammar",
+            taskId: matchingWeakness.taskId || null,
+            modality: "grammar",
+            practiceType: "grammar_choice"
+          }
+        }));
+        continue;
+      }
       var lessonId = CHUNK_LESSON_MAP[chunkId] || null;
       candidates.push(createCandidate({
         sourceType: "weak_chunk",
@@ -388,13 +421,43 @@
         suggestedSurface: "practice",
         difficultyWeight: 0.7,
         lastSeenAt: nowIso(),
-        dueAt: now.toISOString()
+        dueAt: now.toISOString(),
+        knowledgePointIds: matchingWeakness && matchingWeakness.knowledgePointIds || []
       }));
     }
     return candidates;
   }
 
   // 从 pendingRescuePacks 生成 candidate
+  function candidatesFromVocabularyMemoryProjection(projection, now) {
+    var source = projection && Array.isArray(projection.reinforcementCandidates)
+      ? projection.reinforcementCandidates
+      : [];
+    return source.map(function (item) {
+      return createCandidate({
+        id: item.id,
+        sourceType: "memory_schedule",
+        sourceId: item.itemKey || item.sourceId,
+        targetType: "word",
+        targetId: item.targetId || item.text,
+        lessonId: item.lessonId || null,
+        priority: Number(item.priority) || (item.memoryReason === "focus" ? 95 : 75),
+        reason: item.reason === "due_review" ? "due_review" : "weak_chunk",
+        suggestedSurface: "practice",
+        difficultyWeight: item.memoryReason === "focus" ? 0.8 : 0.55,
+        dueAt: item.nextReviewAt || (now && now.toISOString ? now.toISOString() : null),
+        knowledgePointIds: item.itemKey ? [item.itemKey] : [],
+        metadata: Object.assign({}, item.metadata || {}, {
+          vocabularyMemoryProjection: true,
+          modality: "vocabulary",
+          practiceType: "vocabulary_choice",
+          itemKey: item.itemKey || null,
+          memoryReason: item.memoryReason || item.reason || null
+        })
+      });
+    }).filter(Boolean);
+  }
+
   function candidatesFromPendingRescuePacks(state, now) {
     var candidates = [];
     var pending = Array.isArray(state?.pendingRescuePacks) ? state.pendingRescuePacks : [];
@@ -735,6 +798,7 @@
 
     state = state || {};
     var all = [];
+    all = all.concat(candidatesFromVocabularyMemoryProjection(opts.vocabularyMemoryProjection || state.vocabularyMemoryProjection, now));
     // 1. weakChunks 优先级最高
     all = all.concat(candidatesFromWeakChunks(state, now));
     // 2. pendingRescuePacks
@@ -901,7 +965,7 @@
     if (seriesMatched) score += 25;
     if (expressionMatched) score += 40;
     if (lessonMatched) score += 20;
-    if (candidate.reason === "weak_chunk") score += 35;
+    if (candidate.reason === "weak_chunk") score += 80;
     if (candidate.reason === "recent_wrong") score += 30;
     if (candidate.reason === "high_value_expression") score += 20;
     if (unrelatedScenario) score -= 120;
@@ -1035,6 +1099,39 @@
     for (var i = 0; i < ranked.length && enhancements.length < budget.maxEnhancements; i++) {
       enhancements.push(buildCurriculumEnhancement(ranked[i].candidate, ranked[i].match, context, enhancements.length));
       selectedIds.add(ranked[i].candidate.id);
+    }
+    var hasWeakEnhancement = enhancements.some(function (item) { return item.reason === "weak_chunk"; });
+    if (!hasWeakEnhancement) {
+      var weakRanked = ranked.find(function (item) { return item.candidate.reason === "weak_chunk"; });
+      if (!weakRanked) {
+        var weakChunks = Array.isArray(state?.weakChunks) ? state.weakChunks : [];
+        var weakChunkId = weakChunks[0] || null;
+        if (weakChunkId) {
+          var weakCandidate = createCandidate({
+            sourceType: "weak_chunk",
+            sourceId: weakChunkId,
+            targetType: String(weakChunkId).startsWith("listening:") ? "microtask_skill" : "expression",
+            targetId: weakChunkId,
+            weakChunkId: weakChunkId,
+            lessonId: context.lessonId,
+            priority: 100,
+            reason: "weak_chunk",
+            suggestedSurface: "practice",
+            difficultyWeight: 0.7,
+            lastSeenAt: nowIso(),
+            dueAt: (opts.now instanceof Date ? opts.now : new Date()).toISOString()
+          });
+          weakRanked = { candidate: weakCandidate, match: scoreCurriculumCandidate(weakCandidate, context, domain) };
+        }
+      }
+      if (weakRanked) {
+        var replaceIndex = enhancements.length > 0 ? Math.max(0, enhancements.length - 1) : 0;
+        if (enhancements[replaceIndex]) selectedIds.delete(enhancements[replaceIndex].candidateId);
+        var weakEnhancement = buildCurriculumEnhancement(weakRanked.candidate, weakRanked.match, context, replaceIndex);
+        if (enhancements.length > 0) enhancements[replaceIndex] = weakEnhancement;
+        else enhancements.push(weakEnhancement);
+        selectedIds.add(weakRanked.candidate.id);
+      }
     }
 
     var reviewSeconds = 0;
