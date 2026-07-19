@@ -227,6 +227,56 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   check(51, /HomeLearningState/.test(appSrc), "app.js contains HomeLearningState integration");
   const hasAppListener = /yikeshuo:lesson-completed/.test(appSrc) || /applyLessonCompletionToHomeState/.test(appSrc);
   check(52, hasAppListener, "app.js contains lesson completion to home state reflection logic");
+  /* 静态检查：事件目标一致性 */
+  check(52.1, /window\.addEventListener\(\s*["']yikeshuo:lesson-completed["']/.test(appSrc), "app.js listens on window for yikeshuo:lesson-completed");
+  check(52.2, !/document\.addEventListener\(\s*["']yikeshuo:lesson-completed["']/.test(appSrc), "app.js does not listen on document for yikeshuo:lesson-completed");
+  check(52.3, /function\s+handleLessonCompletedForHome/.test(appSrc), "app.js has named handler handleLessonCompletedForHome");
+
+  /* 提取 handleLessonCompletedForHome 具名函数完整代码块 */
+  function extractFunctionBody(source, name) {
+    const pattern = new RegExp(`function\\s+${name}\\s*\\([^{]*\\)\\s*\\{`);
+    const startMatch = source.match(pattern);
+    if (!startMatch) return null;
+    const start = startMatch.index;
+    let depth = 0;
+    let i = start + startMatch[0].length - 1;
+    depth = 1;
+    i++;
+    while (i < source.length && depth > 0) {
+      if (source[i] === "{") depth++;
+      else if (source[i] === "}") depth--;
+      i++;
+    }
+    return source.slice(start, i);
+  }
+  const handlerBody = extractFunctionBody(appSrc, "handleLessonCompletedForHome");
+  check(52.4, !!handlerBody, "handleLessonCompletedForHome function body extracted");
+  if (handlerBody) {
+    check(52.5, /applyLessonCompletionToHomeState/.test(handlerBody), "handler body calls applyLessonCompletionToHomeState");
+    check(52.6, /integrateHomeLearningInformation/.test(handlerBody), "handler body calls integrateHomeLearningInformation");
+    /* 严格状态白名单：completed 或 success */
+    check(52.7, /status\s*!==\s*["']completed["']\s*&&\s*status\s*!==\s*["']success["']/.test(handlerBody), "handler body uses strict status whitelist (completed/success)");
+    /* 稳定幂等键优先级查找 */
+    check(52.8, /detail\.idempotencyKey/.test(handlerBody), "handler body reads detail.idempotencyKey");
+    check(52.9, /completionResult\.idempotencyKey/.test(handlerBody), "handler body reads completionResult.idempotencyKey");
+    check(52.10, /completionEvent\.idempotencyKey/.test(handlerBody), "handler body reads completionEvent.idempotencyKey");
+    check(52.11, /finalization\.idempotencyKey/.test(handlerBody), "handler body reads finalization.idempotencyKey");
+    check(52.12, /finalization\.finalizedAt/.test(handlerBody), "handler body reads finalization.finalizedAt");
+    check(52.13, /completionEvent\.completedAt/.test(handlerBody), "handler body reads completionEvent.completedAt");
+    /* 缺失稳定键时不处理 */
+    check(52.14, /if\s*\(\s*!stableCompletionToken\s*\)\s*return/.test(handlerBody), "handler body returns when stable token missing");
+    /* 幂等键延迟消费：add 必须在 applyLessonCompletionToHomeState 调用之后 */
+    const applyIdx = handlerBody.indexOf("applyLessonCompletionToHomeState");
+    const addIdx = handlerBody.indexOf("__processedLessonCompletions.add");
+    check(52.15, applyIdx >= 0 && addIdx >= 0 && addIdx > applyIdx, "idempotencyKey.add is after applyLessonCompletionToHomeState call");
+    /* 次要操作独立 try/catch */
+    check(52.16, /catch\s*\(\s*error\s*\)\s*\{[\s\S]*?Lesson completion activity recording failed[\s\S]*?\}/.test(handlerBody), "handler body isolates recordActivity errors");
+    check(52.17, /catch\s*\(\s*error\s*\)\s*\{[\s\S]*?Lesson completion home rendering failed[\s\S]*?\}/.test(handlerBody), "handler body isolates integrateHome errors");
+    /* 状态投影本身失败时使用统一 warn */
+    check(52.18, /catch\s*\(\s*error\s*\)\s*\{[\s\S]*?Lesson completion home sync failed[\s\S]*?\}/.test(handlerBody), "handler body uses outer warn for state projection failure");
+  } else {
+    for (let i = 52.5; i <= 52.18; i++) check(i, false, "handler body check skipped (no body)");
+  }
 
   /* ── 12. shell dispatch ── */
   const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");

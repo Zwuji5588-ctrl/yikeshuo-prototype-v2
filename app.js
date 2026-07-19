@@ -16454,26 +16454,99 @@ function showStageAdvancedPage(learningState) {
   });
 }
 
-/* Home Learning State v1：监听课程完成事件，更新首页 memory state */
-document.addEventListener("yikeshuo:lesson-completed", function (event) {
+/* Home Learning State v1：监听课程完成事件，更新首页 memory state
+   修复：事件在 window 上派发，监听器也必须注册在 window 上。
+   严格状态白名单（completed/success）、稳定幂等键优先级、延迟消费、
+   隔离次要操作（recordActivity/integrateHome 独立 try/catch）。 */
+var __processedLessonCompletions = new Set();
+
+function handleLessonCompletedForHome(event) {
   try {
-    var detail = (event && event.detail) || {};
-    var completedLessonId = detail.completionResult?.lessonId || "pre-a1-001";
-    window.LearningContextLinker?.recordActivity?.("course_completed", {
-      targetFeature: "lesson",
-      targetId: completedLessonId,
-      sourceLessonId: completedLessonId,
-    });
+    /* 1. 校验事件 */
+    var detail = (event && event.detail) || null;
+    if (!detail) return;
+
+    var completionResult = detail.completionResult;
+    if (!completionResult || typeof completionResult !== "object") return;
+
+    var finalization = completionResult.completionFinalization || {};
+    var completionEvent = completionResult.event || {};
+
+    /* 2. 严格校验完成状态：只接受 completed 或 success */
+    var status = finalization.status || completionResult.status;
+    if (status !== "completed" && status !== "success") return;
+
+    /* 3. 解析 lessonId，缺失时不使用默认课程冒充完成 */
+    var lessonId = completionEvent.lessonId || finalization.lessonId || completionResult.lessonId;
+    if (!lessonId) return;
+
+    /* 4. 解析稳定幂等键（按优先级查找），缺失稳定 token 时不处理 */
+    var stableCompletionToken =
+      detail.idempotencyKey
+      || completionResult.idempotencyKey
+      || completionEvent.idempotencyKey
+      || finalization.idempotencyKey
+      || finalization.finalizedAt
+      || completionEvent.completedAt;
+    if (!stableCompletionToken) return;
+    var idempotencyKey = lessonId + "|" + stableCompletionToken;
+
+    /* 5. 检查是否已经成功处理 */
+    if (__processedLessonCompletions.has(idempotencyKey)) return;
+
+    /* 6. 检查 HomeLearningState 是否可用 */
     var HomeLearningState = window.HomeLearningState;
-    if (!HomeLearningState || typeof HomeLearningState.applyLessonCompletionToHomeState !== "function") return;
+    if (!HomeLearningState
+        || typeof HomeLearningState.applyLessonCompletionToHomeState !== "function"
+        || typeof HomeLearningState.getCurrentHomeLearningState !== "function") return;
+
+    /* 7. 获取首页状态 */
     var state = HomeLearningState.getCurrentHomeLearningState();
+    if (!state) return;
+
+    /* 构造规范化 completionResult，保证 HomeLearningState 读到一致 lessonId 与 completedAt */
+    var finalizedAt = finalization.finalizedAt || completionEvent.completedAt || "";
+    var normalizedEvent = Object.assign({}, completionEvent, {
+      lessonId: lessonId,
+      completedAt: completionEvent.completedAt || finalizedAt,
+    });
+    var normalizedCompletionResult = Object.assign({}, completionResult, {
+      event: normalizedEvent,
+    });
+
+    /* 8. 调用 applyLessonCompletionToHomeState */
     HomeLearningState.applyLessonCompletionToHomeState({
       state: state,
-      completionResult: detail.completionResult || null,
+      completionResult: normalizedCompletionResult,
       speechSummary: detail.speechSummary || null,
     });
-  } catch (e) {}
-});
+
+    /* 9-10. apply 成功后才将幂等键加入已处理集合 */
+    __processedLessonCompletions.add(idempotencyKey);
+
+    /* 11. 记录学习活动 - 独立 try/catch */
+    try {
+      window.LearningContextLinker?.recordActivity?.("course_completed", {
+        targetFeature: "lesson",
+        targetId: lessonId,
+        sourceLessonId: lessonId,
+      });
+    } catch (error) {
+      console.warn("Lesson completion activity recording failed", error);
+    }
+
+    /* 12. 刷新首页 - 独立 try/catch */
+    try {
+      integrateHomeLearningInformation();
+    } catch (error) {
+      console.warn("Lesson completion home rendering failed", error);
+    }
+  } catch (error) {
+    console.warn("Lesson completion home sync failed", error);
+  }
+}
+
+window.addEventListener("yikeshuo:lesson-completed", handleLessonCompletedForHome);
 
 /* Typed runtime targets bridge cards, error-book items and actual training
    pages. The existing page shells remain unchanged; only their content source
