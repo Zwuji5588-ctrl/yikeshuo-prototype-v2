@@ -3464,6 +3464,7 @@ function initEditModal() {
   const input = document.getElementById('editModalInput');
   const verifyInput = document.getElementById('editModalVerifyInput');
   const verifyBtn = document.getElementById('editModalVerifyBtn');
+  const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
 
   /* 点击遮罩关闭 */
   if (overlay) {
@@ -3474,7 +3475,6 @@ function initEditModal() {
 
   /* 点击弹窗内部自动聚焦输入框 */
   const modal = document.querySelector('.edit-modal');
-  const oldPasswordInput = document.getElementById('editModalOldPasswordInput');
   if (modal && input) {
     modal.addEventListener('click', (e) => {
       /* 排除验证码输入框、发送按钮、原密码输入框及其内部元素 */
@@ -3615,17 +3615,22 @@ function initEditModal() {
     });
   }
 
-  /* 回车确认：与点击确认按钮共用同一提交函数，避免绕过原密码/验证码校验 */
-  if (input) {
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        submitProfileChange();
-      }
-      if (e.key === 'Escape') {
-        closeEditModal();
-      }
-    });
+  /* 回车/Escape 统一处理：三个输入框共用同一键盘处理函数 */
+  function handleEditModalKeydown(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submitProfileChange();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeEditModal();
+    }
   }
+
+  [input, oldPasswordInput, verifyInput].forEach((element) => {
+    element?.addEventListener('keydown', handleEditModalKeydown);
+  });
 }
 
 document.addEventListener('DOMContentLoaded', initEditModal);
