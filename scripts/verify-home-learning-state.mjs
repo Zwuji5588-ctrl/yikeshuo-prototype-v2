@@ -227,6 +227,12 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   check(51, /HomeLearningState/.test(appSrc), "app.js contains HomeLearningState integration");
   const hasAppListener = /yikeshuo:lesson-completed/.test(appSrc) || /applyLessonCompletionToHomeState/.test(appSrc);
   check(52, hasAppListener, "app.js contains lesson completion to home state reflection logic");
+  /* 静态检查：事件目标一致性 */
+  check(52.1, /window\.addEventListener\(\s*["']yikeshuo:lesson-completed["']/.test(appSrc), "app.js listens on window for yikeshuo:lesson-completed");
+  check(52.2, !/document\.addEventListener\(\s*["']yikeshuo:lesson-completed["']/.test(appSrc), "app.js does not listen on document for yikeshuo:lesson-completed");
+  check(52.3, /function\s+handleLessonCompletedForHome/.test(appSrc), "app.js has named handler handleLessonCompletedForHome");
+  check(52.4, /applyLessonCompletionToHomeState/.test(appSrc), "app.js handler calls applyLessonCompletionToHomeState");
+  check(52.5, /integrateHomeLearningInformation/.test(appSrc.slice(appSrc.indexOf("handleLessonCompletedForHome"))), "app.js handler calls integrateHomeLearningInformation");
 
   /* ── 12. shell dispatch ── */
   const shellSrc = readFile("js/lesson-session/lesson-session-shell.js");

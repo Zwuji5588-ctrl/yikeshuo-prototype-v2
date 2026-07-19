@@ -16454,26 +16454,60 @@ function showStageAdvancedPage(learningState) {
   });
 }
 
-/* Home Learning State v1：监听课程完成事件，更新首页 memory state */
-document.addEventListener("yikeshuo:lesson-completed", function (event) {
+/* Home Learning State v1：监听课程完成事件，更新首页 memory state
+   修复：事件在 window 上派发，监听器也必须注册在 window 上。
+   提取具名函数，支持严格校验、幂等保护和统一首页刷新。 */
+var __processedLessonCompletions = new Set();
+
+function handleLessonCompletedForHome(event) {
   try {
-    var detail = (event && event.detail) || {};
-    var completedLessonId = detail.completionResult?.lessonId || "pre-a1-001";
+    var detail = (event && event.detail) || null;
+    if (!detail) return;
+
+    var completionResult = detail.completionResult;
+    if (!completionResult || typeof completionResult !== "object") return;
+
+    /* 严格校验完成状态 */
+    var finalization = completionResult.completionFinalization || {};
+    var status = finalization.status || completionResult.status;
+    if (status === "failed") return;
+
+    /* 取得有效 lessonId，缺失时不使用默认课程冒充完成 */
+    var completionEvent = completionResult.event || {};
+    var lessonId = completionEvent.lessonId || finalization.lessonId || completionResult.lessonId;
+    if (!lessonId) return;
+
+    /* 幂等保护：相同完成结果只处理一次 */
+    var finalizedAt = finalization.finalizedAt || completionEvent.completedAt || "";
+    var idempotencyKey = detail.idempotencyKey || (lessonId + "|" + finalizedAt);
+    if (__processedLessonCompletions.has(idempotencyKey)) return;
+    __processedLessonCompletions.add(idempotencyKey);
+
+    /* 记录学习活动 */
     window.LearningContextLinker?.recordActivity?.("course_completed", {
       targetFeature: "lesson",
-      targetId: completedLessonId,
-      sourceLessonId: completedLessonId,
+      targetId: lessonId,
+      sourceLessonId: lessonId,
     });
+
+    /* 更新首页状态投影 */
     var HomeLearningState = window.HomeLearningState;
     if (!HomeLearningState || typeof HomeLearningState.applyLessonCompletionToHomeState !== "function") return;
     var state = HomeLearningState.getCurrentHomeLearningState();
     HomeLearningState.applyLessonCompletionToHomeState({
       state: state,
-      completionResult: detail.completionResult || null,
+      completionResult: completionResult,
       speechSummary: detail.speechSummary || null,
     });
-  } catch (e) {}
-});
+
+    /* 统一刷新首页 */
+    integrateHomeLearningInformation();
+  } catch (error) {
+    console.warn("Lesson completion home sync failed", error);
+  }
+}
+
+window.addEventListener("yikeshuo:lesson-completed", handleLessonCompletedForHome);
 
 /* Typed runtime targets bridge cards, error-book items and actual training
    pages. The existing page shells remain unchanged; only their content source
