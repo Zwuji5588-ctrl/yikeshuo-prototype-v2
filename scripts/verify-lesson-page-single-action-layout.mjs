@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 
 const ROOT = process.cwd();
 const DOC = "docs/lesson-page-single-action-layout-v1.md";
@@ -122,7 +123,7 @@ const visibleUiCopy = `${visibleCopy} ${visibleSentenceCopy}`;
 
 check(28, visibleSentenceCopy.includes("Hi, I'm"), "lesson UI contains the Hello, I'm expression");
 check(29, shellSource.includes("lesson-session__progress") && css.includes("lesson-session__progress"), "lesson progress is present");
-check(30, shellSource.includes('var energy = el("div", "lesson-session__xp ls-energy")') && shellSource.includes('energy.setAttribute("aria-label", "剩余爱心 " + energyCount)') && shellSource.includes("lesson-session__energy-count") && shellSource.includes("M12 21s-7.5-4.5"), "lesson UI contains the heart life indicator with a dynamic count");
+check(30, shellSource.includes("lesson-session__ability-growth ls-ability-growth") && shellSource.includes("lesson-session__ability-growth-value") && shellSource.includes("getCurrentAbilityGrowthSnapshot") && !shellSource.includes("lesson-session__energy-count"), "lesson UI contains the XP ability growth badge instead of a heart life count");
 check(31, visibleCopy.includes("开始听"), "lesson UI contains 开始听");
 check(32, visibleSentenceCopy.includes("Hi, I'm Coco."), "lesson UI contains the continuous Hi, I'm Coco. sentence");
 check(33, !visibleCopy.includes("先听一遍，不急着说。"), "lesson UI excludes the repeated first-step hint");
@@ -181,7 +182,7 @@ check(54, unchanged("js/practice/practice-module-framework.js"), "no practice co
 check(55, indexSource.includes("profile-page-subtitle") && css.includes(".page-profile .profile-page-subtitle"), "current profile page changes remain present");
 check(56, appSource.includes('document.getElementById("vocabularyReviewPanel")?.remove()') && !appSource.includes("renderVocabularyReviewFramework("), "full vocabulary and review module has not returned to profile");
 check(57, shellSource.includes("lesson-session--practice-shell lesson-shell"), "lesson reuses the practice shell root classes");
-check(58, shellSource.includes("ls-topbar") && shellSource.includes("ls-progress") && shellSource.includes("ls-energy"), "lesson reuses the practice topbar structure");
+check(58, shellSource.includes("ls-topbar") && shellSource.includes("ls-progress") && shellSource.includes("ls-ability-growth"), "lesson reuses the practice topbar structure with ability growth badge");
 check(59, shellSource.includes("lesson-session__card lesson-session__focus ls-card"), "lesson content stays inside the shared white task card");
 check(60, shellSource.includes("renderPracticeShellIllustration"), "lesson includes the shared illustration structure");
 check(61, shellSource.includes("lesson-session__helpers ls-actions"), "lesson includes the shared helper action row");
@@ -248,6 +249,18 @@ const microVm = shellApi?.getMicroTaskViewModel?.({
 check(91, stepVm?.lessonTitle === "点杯咖啡", "legacy step view model uses shortTitle");
 check(92, microVm?.lessonTitle === "点杯咖啡", "microTask view model uses shortTitle");
 check(93, !/lessonTitle:\s*lesson\s*&&\s*lesson\.title|lessonTitle:\s*lesson\.title/.test(shellSource), "view models do not directly expose lesson.title as display title");
+
+const require = createRequire(import.meta.url);
+const courseDomain = require("../js/domain/course-content/course-content-domain.js");
+const formalLessons = courseDomain.getAllLessonIds().map((lessonId) => courseDomain.getLesson(lessonId));
+const lessonsWithoutChineseShortTitle = formalLessons.filter((lesson) => {
+  const shortTitle = typeof lesson?.shortTitle === "string" ? lesson.shortTitle.trim() : "";
+  return !shortTitle || !/[\u3400-\u9fff]/u.test(shortTitle);
+});
+check(94, formalLessons.length > 0, "course domain exposes formal lessons for the display contract");
+check(95, lessonsWithoutChineseShortTitle.length === 0, `all formal lessons have a Chinese shortTitle (missing: ${lessonsWithoutChineseShortTitle.map((lesson) => lesson?.lessonId || lesson?.id).join(", ") || "none"})`);
+check(96, courseDomain.getLesson("pre-a1-001")?.shortTitle === "点杯咖啡", "pre-a1-001 displays 点杯咖啡");
+check(97, courseDomain.getLesson("pre-a1-002")?.shortTitle === "初次见面", "pre-a1-002 displays 初次见面");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

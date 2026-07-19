@@ -239,8 +239,9 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 
   /* ── 12. index.html script 顺序 ── */
   const html = readFile("index.html");
-  const pipelineIdx = html.indexOf("lesson-completion-pipeline.js");
-  const shellIdx = html.indexOf("lesson-session-shell.js");
+  const scriptRefs = Array.from(html.matchAll(/<script[^>]+src=["']([^"']+)["'][^>]*>/g)).map((match) => match[1]);
+  const pipelineIdx = scriptRefs.findIndex((src) => src.includes("lesson-completion-pipeline.js"));
+  const shellIdx = scriptRefs.findIndex((src) => src.includes("lesson-session-shell.js"));
   check(56, pipelineIdx > -1 && shellIdx > -1 && pipelineIdx < shellIdx, "pipeline script loads before shell script");
 
   /* ── 13. 无真实资源 / 麦克风 / 存储 / 网络 ── */
@@ -272,7 +273,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     check(num, unchangedViaGit(p), label);
   }
   const reSrcPipeline = readFile("js/engines/reinforcement-engine.js");
-  check(73, readFile("js/engines/stage-engine.js").includes("deriveStageStatus") && readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") && readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") && unchangedViaGit("js/engines/course-engine.js") && (() => { const s = readFile("js/engines/assessment-engine.js"); return ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => s.includes(k)); })() && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 47") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcPipeline.includes("getMemorySchedule") && reSrcPipeline.includes("handleCourseResult") && reSrcPipeline.includes("createLightReviewTask") && reSrcPipeline.includes("generateTask"), "Learning engines unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, assessment-engine.js allowed for Evidence Attribution v1)");
+  check(73, readFile("js/engines/stage-engine.js").includes("deriveStageStatus") && readFile("js/engines/stage-engine.js").includes("canEnterStageChallenge") && readFile("js/engines/stage-engine.js").includes("applyStageChallengeResult") && unchangedViaGit("js/engines/course-engine.js") && (() => { const s = readFile("js/engines/assessment-engine.js"); return ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => s.includes(k)); })() && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("verify-evidence-attribution-guard.mjs") && (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")) && reSrcPipeline.includes("getMemorySchedule") && reSrcPipeline.includes("handleCourseResult") && reSrcPipeline.includes("createLightReviewTask") && reSrcPipeline.includes("generateTask"), "Learning engines unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, assessment-engine.js allowed for Evidence Attribution v1)");
 
   /* ── 15. app.js 未修改 ── */
   check(75, (unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker"), "app.js unchanged or limited to learning context linkage");

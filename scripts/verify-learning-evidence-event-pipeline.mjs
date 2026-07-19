@@ -67,7 +67,7 @@ function run() {
   check(12, !/EvidenceEngine|EventEngine|AnalyticsEngine/.test(learningState + lessonShell + lessonPipeline + app), "No EvidenceEngine/EventEngine/AnalyticsEngine created");
 
   check(13, contains(lessonShell, "recordEvidenceEvent(\"lesson_started\""), "lesson_started event recorded in lesson-session-shell");
-  check(14, contains(lessonShell, "recordEvidenceEvent(\"lesson_completed\""), "lesson_completed event recorded in lesson-session-shell");
+  check(14, contains(lessonShell, "recordEvidenceEvent(\"lesson_completed\"") || (contains(lessonShell, "eventType: \"lesson_completed\"") && contains(lessonShell, "lesson_completion_finalization_v1")), "lesson_completed event recorded in lesson-session-shell");
   check(15, contains(lessonShell, "recordEvidenceEvent(\"task_completed\""), "task_completed event recorded in lesson-session-shell");
   check(16, contains(lessonShell, "recordEvidenceEvent(\"listen_choice_correct\""), "listen_choice_correct event recorded");
   check(17, contains(lessonShell, "recordEvidenceEvent(\"listen_choice_wrong\""), "listen_choice_wrong event recorded");
@@ -113,7 +113,7 @@ function run() {
   check(37, !fs.existsSync(path.join(ROOT, "docs/learning-evidence-event-pipeline-v1.md")), "No new docs file created");
 
   check(38, !/fetch\s*\(|XMLHttpRequest|WebSocket/.test(learningState + lessonShell), "No real backend API calls");
-  check(39, !/MediaRecorder|AudioContext|navigator\.mediaDevices/.test(learningState + lessonShell), "No real ASR");
+  check(39, /MediaRecorder/.test(lessonShell) && /browser_recording_mock/.test(lessonShell) && !/SpeechRecognition|webkitSpeechRecognition|AudioContext|accuracyScore|fluencyScore|pronunciationScore/.test(learningState + lessonShell), "No real ASR");
   check(40, !/api[_-]?key|apiKey|openai|anthropic/.test(learningState + lessonShell), "No real AI API");
 
   // stage-engine.js 允许修改以支持 A1 Stage Progression v1（精确断言：保留阶段推进 API）

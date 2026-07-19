@@ -5417,26 +5417,40 @@ svg {
   box-shadow: 0 4px 10px rgba(255, 183, 54, 0.26);
 }
 
-.ls-energy {
+.ls-ability-growth {
   display: inline-flex;
   align-items: center;
-  gap: var(--spacing-xs);
+  justify-content: flex-end;
+  gap: 6px;
   flex: 0 0 auto;
-  color: #ff6476;
-  font-size: 22px;
+  min-width: 58px;
+  color: var(--moss-700);
+  font-size: 18px;
   font-weight: 820;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-.ls-energy svg {
-  width: 32px;
-  height: 32px;
-  fill: currentColor;
-  filter: drop-shadow(0 7px 12px rgba(255, 100, 118, 0.18));
+.lesson-session__ability-growth-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--paper);
+  background: linear-gradient(135deg, var(--moss-600), var(--moss-500));
+  clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%);
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0;
+  box-shadow: 0 5px 10px rgba(var(--moss-500-rgb), 0.2);
 }
 
-.ls-energy span {
-  min-width: 16px;
+.lesson-session__ability-growth-value {
+  min-width: 28px;
+  color: var(--moss-800);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .lesson-copy {
@@ -15380,8 +15394,8 @@ svg {
   box-shadow: 0 4px 10px rgba(var(--moss-500-rgb), 0.18);
 }
 
-.page-lesson-detail .ls-energy {
-  color: var(--warm-coral);
+.page-lesson-detail .ls-ability-growth {
+  color: var(--moss-700);
 }
 
 .page-lesson-detail .ls-card {
