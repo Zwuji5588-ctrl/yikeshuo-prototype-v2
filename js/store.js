@@ -41,6 +41,7 @@ const STORE = {
     PHONEME_SCORES:        "yks_phoneme_scores",
     LEARNING_PATH:         "yks_learning_path",
     REINFORCEMENT_QUEUE:   "yks_reinforcement_queue",
+    ACTIVITY_LEDGER:       "yks_learning_activity_ledger_v1",
   }),
 
   /* 旧 key 映射到新 key（用于数据迁移） */
