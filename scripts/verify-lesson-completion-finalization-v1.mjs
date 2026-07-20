@@ -372,7 +372,15 @@ check(38, shellSource.includes("继续下一课"), "unique completion page owns 
 check(39, !appSource.includes("augmentLessonCompletionView") || (appSource.includes("LessonSessionShell") && appSource.includes("resolveNextLesson")), "app completion augmentation delegates next lesson resolution to shell");
 check(40, !/DEFAULT_XP_DELTA[\s\S]{0,160}abilityGrowthContribution/.test(shellSource + "\n" + runtimeSource), "finalization does not use legacy DEFAULT_XP_DELTA for ability growth");
 check(41, !/yks_lesson_xp|sessionXp|lessonXpAccount|yks_session_xp/.test(shellSource + "\n" + appSource), "completion finalization creates no new XP account or localStorage key");
-check(42, !/js\/reading|reading-filter|ReadingFilterRuntime/.test(execFileSync("git", ["diff", "--name-only", "HEAD"], { cwd: ROOT, encoding: "utf8" })), "this task does not modify reading files");
+/* 检查 42：本任务不得修改 reading 源码文件。
+ * 注意：scripts/ 目录下的验证脚本（如 verify-reading-filter-runtime-v1.mjs）可能因
+ * verify-all runner 计数更新而被修改，这不属于"修改 reading 文件"。
+ * 因此先过滤掉 scripts/ 路径，只检查源码与样式文件。 */
+const readingFilesDiff = execFileSync("git", ["diff", "--name-only", "HEAD"], { cwd: ROOT, encoding: "utf8" })
+  .split(/\r?\n/)
+  .filter((line) => line && !line.startsWith("scripts/"))
+  .join("\n");
+check(42, !/js\/reading|reading-filter|ReadingFilterRuntime/.test(readingFilesDiff), "this task does not modify reading files");
 
 let nextMountContainer = null;
 let nextTaskRoot = null;

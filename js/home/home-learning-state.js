@@ -193,11 +193,11 @@
       source: COMPLETION_SOURCE,
     };
 
-    /* 更新 today */
+    /* 更新 today — studyMinutes 不再固定 +10，由 LearningActivityLedger 记录真实时间 */
     state.today = {
       completedLessonCount: safeNumber(state.today.completedLessonCount, 0) + 1,
       xp: safeNumber(state.today.xp, 0) + xpDelta,
-      studyMinutes: safeNumber(state.today.studyMinutes, 0) + 10,
+      studyMinutes: safeNumber(state.today.studyMinutes, 0),
       speechMockCount: safeNumber(state.today.speechMockCount, 0) + speechCompletedCount,
       averageSpeechScore: speechAverageScore !== null
         ? speechAverageScore

@@ -202,6 +202,121 @@ total++; if (check("24", allFields, "progressSummary contains all required field
 /* ── 25. growthSeries 从真实数据读取 ── */
 total++; if (check("25", summary.includes("growthSeries") && summary.includes("STORE?.getJSON"), "growthSeries from real STORE data")) passed++;
 
+/* ── 26. todayMinutes 来自 LearningActivityLedger ── */
+total++; if (check("26",
+  summary.includes("LearningActivityLedger") &&
+  summary.includes("ledger.getSummary") &&
+  /getTodayMinutes[\s\S]{0,200}ledger\.getSummary/.test(summary),
+  "todayMinutes 从 LearningActivityLedger.getSummary 读取")) passed++;
+
+/* ── 27. weeklyMinutes 来自 LearningActivityLedger ── */
+total++; if (check("27",
+  /getWeeklyMinutes[\s\S]{0,300}ledger\.getSummary/.test(summary) ||
+  /getWeeklyMinutes[\s\S]{0,300}LearningActivityLedger/.test(summary),
+  "weeklyMinutes 从 LearningActivityLedger 读取")) passed++;
+
+/* ── 28. streakDays 来自 LearningActivityLedger ── */
+total++; if (check("28",
+  /getStreakDays[\s\S]{0,200}ledger\.getSummary/.test(summary) ||
+  /getStreakDays[\s\S]{0,200}LearningActivityLedger/.test(summary),
+  "streakDays 从 LearningActivityLedger 读取")) passed++;
+
+/* ── 29. 不再从 HomeLearningState 固定分钟计算 todayMinutes ── */
+const todayMinutesSource = summary.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
+total++; if (check("29",
+  !/HomeLearningState[\s\S]{0,100}studyMinutes[\s\S]{0,100}todayMinutes/.test(todayMinutesSource),
+  "不再从 HomeLearningState.studyMinutes 计算 todayMinutes")) passed++;
+
+/* ── 30. 不再从 legacy yks_streak 自动推算 streak ── */
+const streakSource = summary.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, "");
+total++; if (check("30",
+  !/yks_streak/.test(streakSource) &&
+  !/streakState[\s\S]{0,100}days[\s\S]{0,100}\+\s*1/.test(streakSource),
+  "不再从 legacy yks_streak 自动 +1 推算 streak")) passed++;
+
+/* ── 31. 首页与我的页使用同一 summary ──
+ * buildHomeViewModel 直接调用 buildProgressSummary；
+ * buildProfileViewModel 通过 getCurrentProfileDataViewModel 调用 buildProgressSummary。 */
+total++; if (check("31",
+  app.includes("RuntimeProgressSummary?.buildProgressSummary") &&
+  /buildHomeViewModel[\s\S]{0,500}buildProgressSummary/.test(app) &&
+  app.includes("function getCurrentProfileDataViewModel") &&
+  /getCurrentProfileDataViewModel[\s\S]{0,500}buildProgressSummary/.test(app) &&
+  /buildProfileViewModel[\s\S]{0,300}getCurrentProfileDataViewModel/.test(app),
+  "首页和我的页都从 RuntimeProgressSummary.buildProgressSummary 读取")) passed++;
+
+/* ── 32. index.html 加载了 learning-activity-ledger.js ── */
+total++; if (check("32",
+  index.includes("learning-activity-ledger.js"),
+  "index.html 加载 learning-activity-ledger.js")) passed++;
+
+/* ── 33. Ledger 加载顺序在 runtime-progress-summary 之前 ── */
+const ledgerIdx = index.indexOf("learning-activity-ledger.js");
+const summaryIdx = index.indexOf("runtime-progress-summary.js");
+total++; if (check("33",
+  ledgerIdx > 0 && summaryIdx > 0 && ledgerIdx < summaryIdx,
+  `learning-activity-ledger.js 在 runtime-progress-summary.js 之前加载 (ledger: ${ledgerIdx}, summary: ${summaryIdx})`)) passed++;
+
+/* ── 34. app.js 桥接 Ledger.startActivity ── */
+total++; if (check("34",
+  app.includes("LearningActivityLedger") &&
+  app.includes("ledger.startActivity") &&
+  app.includes("ledger.stopActivity"),
+  "app.js 桥接 LearningActivityLedger.startActivity/stopActivity")) passed++;
+
+/* ── 35. 统一 progress-updated 事件监听器 ── */
+total++; if (check("35",
+  app.includes("yikeshuo:progress-updated") &&
+  /addEventListener\(["']yikeshuo:progress-updated["']/.test(app),
+  "app.js 注册统一 yikeshuo:progress-updated 监听器")) passed++;
+
+/* ── 36. RuntimeProgressSummary 全部使用 persistedOnly 读取 Ledger ──
+ * 首页/我的页展示数据必须来自已成功持久化的快照，避免显示"刷新后消失"的未保存数据。 */
+const summaryNoComments = summary.replace(/\/\/.*|\/\*[\s\S]*?\*\//gm, "");
+const hasPersistedOnly = /persistedOnly/.test(summaryNoComments);
+const callsPersistedOnly = /getSummary\s*\(\s*\{\s*persistedOnly:\s*true\s*\}\s*\)/.test(summaryNoComments);
+/* 不得存在不带参数的 getSummary() 调用（裸读内存） */
+const hasNakedGetSummary = /ledger\.getSummary\s*\(\s*\)/.test(summaryNoComments);
+total++; if (check("36",
+  hasPersistedOnly && callsPersistedOnly && !hasNakedGetSummary,
+  `RuntimeProgressSummary 全部使用 getSummary({ persistedOnly: true }) (hasOption: ${hasPersistedOnly}, callsWithTrue: ${callsPersistedOnly}, noNaked: ${!hasNakedGetSummary})`)) passed++;
+
+/* ── 37. updateHomeDailyStats 使用 persistedOnly ── */
+const homeStatsPersistedOnly = /updateHomeDailyStats[\s\S]{0,500}getSummary\s*\(\s*\{\s*persistedOnly:\s*true\s*\}\s*\)/.test(appNoComments);
+total++; if (check("37", homeStatsPersistedOnly, "updateHomeDailyStats 使用 getSummary({ persistedOnly: true })")) passed++;
+
+/* ── 38. updateHomeDailyStats 不再回退到 StudyTimer.getDailyTime 读 DAILY_TIME ──
+ * 旧 yks_daily_time 不再作为首页统计来源。 */
+const noDailyTimeFallback = !/updateHomeDailyStats[\s\S]{0,800}StudyTimer\.getDailyTime/.test(appNoComments);
+total++; if (check("38", noDailyTimeFallback, "updateHomeDailyStats 不再回退到 StudyTimer.getDailyTime")) passed++;
+
+/* ── 39. StudyTimer.getDailyTime 委托 Ledger ──
+ * 兼容 getDailyTime 必须从 Ledger 读 persistedOnly，不再读旧 DAILY_TIME。 */
+const studyTimerDelegates = /function getDailyTime[\s\S]{0,400}ledger\.getSummary\s*\(\s*\{\s*persistedOnly:\s*true\s*\}\s*\)/.test(appNoComments);
+total++; if (check("39", studyTimerDelegates, "StudyTimer.getDailyTime 委托 Ledger.getSummary({ persistedOnly: true })")) passed++;
+
+/* ── 40. StudyTimer 内不再写 DAILY_TIME ── */
+const noDailyTimeWrite = !/STORE\.setJSON\s*\(\s*STORE\.KEYS\.DAILY_TIME/.test(appNoComments);
+total++; if (check("40", noDailyTimeWrite, "StudyTimer 不再调用 STORE.setJSON 写 yks_daily_time")) passed++;
+
+/* ── 41. StudyTimer 不再运行每秒计时 interval ── */
+const noPerSecondInterval = !/setInterval\s*\(\s*tick\s*,\s*1000\s*\)/.test(appNoComments);
+const noAddSeconds = !/function addSeconds/.test(appNoComments);
+const noSaveDailyTime = !/function saveDailyTime/.test(appNoComments);
+total++; if (check("41", noPerSecondInterval && noAddSeconds && noSaveDailyTime, `StudyTimer 不再维护每秒 interval/独立计时 (noInterval: ${noPerSecondInterval}, noAddSeconds: ${noAddSeconds}, noSaveDailyTime: ${noSaveDailyTime})`)) passed++;
+
+/* ── 42. learning-context-linker 不再用 completedAt 构造完成 ID ── */
+const linkerSrc = read("js/system/learning-context-linker.js");
+const linkerNoComments = linkerSrc.replace(/\/\/.*|\/\*[\s\S]*?\*\//gm, "");
+const noCompletedAtKey = !/\+\s*["']\|["']\s*\+\s*event\.completedAt/.test(linkerNoComments);
+total++; if (check("42", noCompletedAtKey, "learning-context-linker 不再用 targetId + '|' + event.completedAt 构造完成 ID")) passed++;
+
+/* ── 43. learning-context-linker 传递 sessionId/completionId/attemptId 给 Ledger ── */
+const passesSessionFields = /recordCompletion[\s\S]{0,300}sessionId:\s*data\.sessionId/.test(linkerNoComments) &&
+  /recordCompletion[\s\S]{0,300}completionId:\s*data\.completionId/.test(linkerNoComments) &&
+  /recordCompletion[\s\S]{0,300}attemptId:\s*data\.attemptId/.test(linkerNoComments);
+total++; if (check("43", passesSessionFields, "learning-context-linker 传递 sessionId/completionId/attemptId 给 recordCompletion")) passed++;
+
 console.log(`\nTotal: ${total}  |  Passed: ${passed}  |  Failed: ${total - passed}`);
 if (passed === total) {
   console.log("All verification passed");

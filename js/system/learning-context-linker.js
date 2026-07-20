@@ -185,6 +185,53 @@
     var event = { id: "runtime-" + type + "-" + Date.now(), type: type, targetFeature: data.targetFeature || null, targetId: data.targetId || null, sourceLessonId: data.sourceLessonId || null, articleId: data.articleId || data.targetId || null, progressPercent: Number(data.progressPercent || 0), completion: data.completion === true, source: data.source || "learning_context_linker_v1", completedAt: new Date().toISOString() };
     stats.activityHistory = array(stats.activityHistory).concat([event]).slice(-100); stats.updatedAt = event.completedAt;
     try { window.LearningState?.recordLearningEvidenceEvent?.({ type: "runtime_" + type, lessonId: data.sourceLessonId || null, taskId: data.targetId || null, source: event.source, timestamp: event.completedAt, metadata: event }); } catch (e) {}
+    /* ── 桥接基础完成事件到 LearningActivityLedger ──
+     * 只桥接 course_completed / practice_completed / reading_completed 三个基础事件，
+     * 不把 fun_training / word_match_completed 等子事件视为独立完成。
+     * 同一次业务完成必须只有一个稳定 completionId：
+     *   优先 data.idempotencyKey → data.completionId → data.attemptId → data.sessionId
+     *   → Ledger 当前/最近匹配 type+targetId 的 sessionId。
+     * 不再使用 targetId + "|" + event.completedAt 作为伪稳定键。 */
+    try {
+      var ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.recordCompletion === "function") {
+        if (type === "course_completed") {
+          var lessonId = data.sourceLessonId || data.targetId || "";
+          if (lessonId) {
+            ledger.recordCompletion({
+              type: "lesson",
+              targetId: lessonId,
+              idempotencyKey: data.idempotencyKey,
+              completionId: data.completionId,
+              attemptId: data.attemptId,
+              sessionId: data.sessionId
+            });
+          }
+        } else if (type === "practice_completed") {
+          var practiceTargetId = data.targetId || data.targetFeature || "practice";
+          ledger.recordCompletion({
+            type: "practice",
+            targetId: practiceTargetId,
+            idempotencyKey: data.idempotencyKey,
+            completionId: data.completionId,
+            attemptId: data.attemptId,
+            sessionId: data.sessionId
+          });
+        } else if (type === "reading_completed") {
+          var articleId = data.articleId || data.targetId || "";
+          if (articleId) {
+            ledger.recordCompletion({
+              type: "reading",
+              targetId: articleId,
+              idempotencyKey: data.idempotencyKey,
+              completionId: data.completionId,
+              attemptId: data.attemptId,
+              sessionId: data.sessionId
+            });
+          }
+        }
+      }
+    } catch (e) {}
     return saveStats(stats);
   }
   function completeTrainingTarget(link, activityType) { var target = setActiveLearningTarget(link); recordActivity(activityType || "practice_completed", target); return target; }

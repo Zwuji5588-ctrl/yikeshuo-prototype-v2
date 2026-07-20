@@ -144,6 +144,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 
   /* ── 8. applyLessonCompletionToHomeState ── */
   let applyResult = null;
+  let stateForApply = null;
   try {
     const mockCompletionResult = {
       resultType: "lesson_completion_result",
@@ -175,9 +176,10 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
       suggestion: "表现不错",
       results: [],
     };
-    const stateForApply = homeModule.getDefaultHomeLearningState();
+    const stateForApplyInner = homeModule.getDefaultHomeLearningState();
+    stateForApply = stateForApplyInner;
     applyResult = homeModule.applyLessonCompletionToHomeState({
-      state: stateForApply,
+      state: stateForApplyInner,
       completionResult: mockCompletionResult,
       speechSummary: mockSpeechSummary,
     });
@@ -192,9 +194,35 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     check(41, Array.isArray(applyResult.recentCompletedLessons) && applyResult.recentCompletedLessons.length === 1, "after completion recentCompletedLessons increased");
     check(42, applyResult.growthSummary && applyResult.growthSummary.totalMockXp === 10, "after completion growthSummary updated");
     check(43, applyResult.today.averageSpeechScore === 84, "after completion averageSpeechScore comes from speechSummary");
+    /* ── v1 新增：不再固定 +10 分钟 ──
+     * studyMinutes 必须保持不变，由 LearningActivityLedger 记录真实时间 */
+    check(43.1, applyResult.today.studyMinutes === 0, "after completion studyMinutes unchanged (no fixed +10 minutes)");
+    check(43.2, applyResult.today.studyMinutes === stateForApply.today.studyMinutes, "studyMinutes equals pre-completion value");
   } else {
     for (let i = 39; i <= 43; i++) check(i, false, "after completion check (no apply result)");
+    check("43.1", false, "after completion check (no apply result)");
+    check("43.2", false, "after completion check (no apply result)");
   }
+
+  /* ── 8.1 静态检查：源码中不存在固定 +10 分钟逻辑 ── */
+  const homeStateSrc = readFile("js/home/home-learning-state.js");
+  const homeStateNoComments = homeStateSrc.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, "");
+  check(43.3, !/studyMinutes\s*\+\s*10/.test(homeStateNoComments), "source has no studyMinutes + 10 logic");
+  check(43.4, !/studyMinutes\s*=\s*\d+\s*\+\s*10/.test(homeStateNoComments), "source has no fixed 10 minute accumulation");
+  check(43.5, !/\+\s*10\s*$/.test(homeStateNoComments) || !/studyMinutes[\s\S]{0,50}\+\s*10/.test(homeStateNoComments), "no studyMinutes related +10 anywhere");
+  /* 注释中明确说明不再固定 +10 */
+  check(43.6, /不再固定\s*\+10|不再.*固定.*10\s*分钟|LearningActivityLedger.*记录真实时间/.test(homeStateSrc), "source documents that fixed +10 is removed in favor of LearningActivityLedger");
+
+  /* ── 8.2 v1 新增：home-learning-state 不直接读 DAILY_TIME ──
+   * 旧 yks_daily_time 不再作为首页统计来源，HomeLearningState 保持纯净。 */
+  check(43.7, !/DAILY_TIME|yks_daily_time/.test(homeStateNoComments), "home-learning-state 不直接读 yks_daily_time");
+  /* ── 8.3 v1 新增：home-learning-state 不维护独立计时 ──
+   * 计时由 LearningActivityLedger 统一管理，HomeLearningState 只做状态投影。 */
+  check(43.8, !/setInterval\s*\(/.test(homeStateNoComments), "home-learning-state 不维护 setInterval");
+  check(43.9, !/setTimeout\s*\(/.test(homeStateNoComments), "home-learning-state 不维护 setTimeout");
+  /* ── 8.4 v1 新增：home-learning-state 不直接调用 Ledger ──
+   * HomeLearningState 应保持与计时系统解耦，由 app.js / runtime-progress-summary 桥接。 */
+  check(43.10, !/LearningActivityLedger/.test(homeStateNoComments), "home-learning-state 不直接依赖 LearningActivityLedger（由上层桥接）");
 
   /* ── 9. Query ── */
   try {

@@ -75,6 +75,8 @@ const SCRIPTS = [
   "scripts/verify-minimal-learning-runtime-binding-fixes.mjs",
   "scripts/verify-app-wide-feature-linkage-runtime.mjs",
   "scripts/verify-real-runtime-data-display-binding.mjs",
+  "scripts/verify-learning-activity-ledger.mjs",
+  "scripts/verify-learning-activity-browser-bootstrap.mjs",
   "scripts/verify-ability-growth-score-runtime.mjs",
   "scripts/verify-stage-progression-reinforcement-flow.mjs",
   "scripts/verify-lesson-review-navigation-v1.mjs",

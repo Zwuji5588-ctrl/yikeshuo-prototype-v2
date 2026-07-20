@@ -131,17 +131,16 @@
     }
   }
 
-  /* ── Streak 计算（从 STORE 读取）── */
+  /* ── Streak 计算（从 LearningActivityLedger 读取，不自动 +1）── */
   function getStreakDays() {
     try {
-      var data = window.STORE?.getJSON?.("yks_streak", { days: 0, lastDate: "" }) || {};
-      var today = new Date().toISOString().slice(0, 10);
-      if (data.lastDate === today) return safeNumber(data.days, 0);
-      var yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-      return data.lastDate === yesterday ? safeNumber(data.days, 0) + 1 : (data.lastDate ? 1 : 0);
-    } catch (e) {
-      return 0;
-    }
+      var ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.getSummary === "function") {
+        var summary = ledger.getSummary({ persistedOnly: true });
+        return safeNumber(summary.streakDays, 0);
+      }
+    } catch (e) {}
+    return 0;
   }
 
   /* ── 从 LearningState 获取 activity 统计 ── */
@@ -314,7 +313,7 @@
     }
   }
 
-  /* ── 练习统计 ── */
+  /* ── 练习统计（不再从 linkageStats.todayMinutes 读取，避免课程/阅读被误算）── */
   function getPracticeStats() {
     try {
       var practiceState = window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || {};
@@ -322,9 +321,19 @@
       var activities = safeArray(practiceState.recentActivities);
       var linkageStats = window.LearningContextLinker?.getActivityStats?.() || {};
 
+      /* practiceMinutes 从 LearningActivityLedger 读取，不再从 linkageStats.todayMinutes 相加 */
+      var ledgerPracticeMinutes = 0;
+      try {
+        var ledger = window.LearningActivityLedger;
+        if (ledger && typeof ledger.getSummary === "function") {
+          var ledgerSummary = ledger.getSummary({ persistedOnly: true });
+          ledgerPracticeMinutes = Math.floor(safeNumber(ledgerSummary.todayPracticeSeconds, 0) / 60);
+        }
+      } catch (e) {}
+
       return {
         practiceCompletedCount: Math.max(safeNumber(today.completedPracticeCount, 0), safeNumber(linkageStats.practicesCompleted, 0)),
-        practiceMinutes: safeNumber(today.practiceMinutes, 0) + safeNumber(linkageStats.todayMinutes, 0),
+        practiceMinutes: ledgerPracticeMinutes,
         practiceXp: safeNumber(today.mockXp, 0) + safeNumber(linkageStats.xp, 0),
         dailyChallengeCompletedCount: safeNumber(linkageStats.dailyChallengeCompletedCount, 0),
         wordMatchCompletedCount: safeNumber(linkageStats.wordMatchCompletedCount, 0),
@@ -378,28 +387,28 @@
     ];
   }
 
-  /* ── 今日分钟数 ── */
+  /* ── 今日分钟数（从 LearningActivityLedger 读取，只展示已持久化数据）── */
   function getTodayMinutes() {
     try {
-      var homeState = window.HomeLearningState?.getCurrentHomeLearningState?.() || {};
-      var studyMinutes = safeNumber(homeState.today?.studyMinutes, 0);
-      var readingStats = getReadingStats();
-      var practiceStats = getPracticeStats();
-      return studyMinutes + readingStats.todayReadingMinutes + practiceStats.practiceMinutes;
-    } catch (e) {
-      return 0;
-    }
+      var ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.getSummary === "function") {
+        var summary = ledger.getSummary({ persistedOnly: true });
+        return safeNumber(summary.todayMinutes, 0);
+      }
+    } catch (e) {}
+    return 0;
   }
 
-  /* ── 本周分钟数 ── */
+  /* ── 本周分钟数（从 LearningActivityLedger 读取最近 7 个本地日期，只展示已持久化数据）── */
   function getWeeklyMinutes() {
     try {
-      var homeState = window.HomeLearningState?.getCurrentHomeLearningState?.() || {};
-      var studyMinutes = safeNumber(homeState.today?.studyMinutes, 0);
-      return studyMinutes;
-    } catch (e) {
-      return 0;
-    }
+      var ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.getSummary === "function") {
+        var summary = ledger.getSummary({ persistedOnly: true });
+        return safeNumber(summary.weeklyMinutes, 0);
+      }
+    } catch (e) {}
+    return 0;
   }
 
   /* ── XP / 等级 / 阶段进度（legacy，保留兼容）── */
@@ -737,6 +746,16 @@
     var weeklyMinutes = getWeeklyMinutes();
     var streakDays = getStreakDays();
 
+    /* 从 LearningActivityLedger 获取分项数据（只展示已持久化数据） */
+    var ledgerSummary = null;
+    try {
+      var ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.getSummary === "function") {
+        ledgerSummary = ledger.getSummary({ persistedOnly: true });
+      }
+    } catch (e) {}
+    if (!ledgerSummary) ledgerSummary = {};
+
     return {
       currentLessonId: lessonProgress.currentLessonId,
       currentLessonTitle: lessonProgress.currentLessonTitle,
@@ -746,6 +765,10 @@
       todayMinutes: todayMinutes,
       weeklyMinutes: weeklyMinutes,
       streakDays: streakDays,
+      todayLessonMinutes: Math.floor(safeNumber(ledgerSummary.todayLessonSeconds, 0) / 60),
+      todayPracticeMinutes: Math.floor(safeNumber(ledgerSummary.todayPracticeSeconds, 0) / 60),
+      todayReadingMinutes: Math.floor(safeNumber(ledgerSummary.todayReadingSeconds, 0) / 60),
+      longestStreak: safeNumber(ledgerSummary.longestStreak, 0),
       courseCompletedCount: lsStats.courseCompletedCount,
       practiceCompletedCount: practiceStats.practiceCompletedCount,
       readingMinutes: readingStats.readingMinutes,

@@ -7670,11 +7670,43 @@ function openReadingArticle(articleId) {
   const index = readerChapters.findIndex((chapter) => chapter.id === articleId);
   if (index < 0) return;
   const previousId = readerChapters[currentChapter]?.id;
+  /* 同文章重复打开：只 markInteraction，不停止也不启动新 session */
+  var isSameArticle = previousId && previousId === articleId;
+  if (isSameArticle) {
+    try {
+      var ledger0 = window.LearningActivityLedger;
+      var current0 = ledger0 && typeof ledger0.getCurrentSession === "function" ? ledger0.getCurrentSession() : null;
+      if (current0 && current0.type === "reading" && current0.targetId === articleId) {
+        if (ledger0 && typeof ledger0.markInteraction === "function") {
+          ledger0.markInteraction();
+        }
+        /* 仍执行必要的 UI 渲染，但 sessionId 保持不变 */
+        const article0 = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
+        if (article0 && readerContent) {
+          readerContent.innerHTML = article0.body;
+          readerContent.scrollTop = 0;
+          updateChapterNav();
+          updateReaderHeaderTitle();
+          initReaderProgress();
+        }
+        return;
+      }
+    } catch (e) {}
+  }
   if (previousId && readerContent) {
     const max = Math.max(1, readerContent.scrollHeight - readerContent.clientHeight);
     const currentProgress = Math.round(Math.min(100, (readerContent.scrollTop / max) * 100));
     const stateApi = window.ReadingUserState;
     if (stateApi) stateApi.saveReadingUserState(stateApi.recordReadingProgress({ state: stateApi.loadReadingUserState(), articleId: previousId, progressPercent: currentProgress, timestamp: new Date().toISOString() }));
+  }
+  /* 切换文章时停止上一个 Ledger session，保留累计时间 */
+  if (previousId && previousId !== articleId) {
+    try {
+      var ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.stopActivity === "function") {
+        ledger.stopActivity({ completed: false });
+      }
+    } catch (e) {}
   }
   currentChapter = index;
   const article = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
@@ -7690,6 +7722,16 @@ function openReadingArticle(articleId) {
     readerContent.scrollTop = max * (progress / 100);
     initReaderProgress();
   }, 0);
+  /* 进入新文章时启动 Ledger reading session，记录真实活跃时间 */
+  try {
+    var ledger2 = window.LearningActivityLedger;
+    if (ledger2 && typeof ledger2.startActivity === "function") {
+      ledger2.startActivity({
+        type: "reading",
+        targetId: articleId
+      });
+    }
+  } catch (e) {}
 }
 document.getElementById("prevChapterBtn")?.addEventListener("click", () => {
   if (currentChapter > 0) openReadingArticle(readerChapters[currentChapter - 1].id);
@@ -15022,13 +15064,19 @@ window.advanceLessonStep = advanceLessonStep;
 window.resetSpeakFlow = resetSpeakFlow;
 
 /* ══════════════════════════════════════════
-   学习时间计时系统 StudyTimer
+   学习时间计时系统 StudyTimer（兼容适配器）
    ══════════════════════════════════════════
-   Flutter 对应逻辑：
-   - 使用 Timer.periodic 每秒累加
-   - 用 SharedPreferences 存储 yks_daily_time { date, seconds }
-   - 页面切换时通过路由观察者 RouteAware 触发 start/stop
-   - 30秒无操作自动暂停，可通过 GestureDetector 监听恢复
+   v2 起 StudyTimer 不再作为独立计时系统：
+   - 移除每秒 tick interval
+   - 移除 addSeconds / saveDailyTime 对 yks_daily_time 的写入
+   - 移除独立 30 秒 idleTimer
+   - 移除独立 isRunning 时间累计
+   - 移除独立 visibility 计时判断
+   只负责：
+   - 根据页面名判断是否是实际学习页面
+   - 调用 LearningActivityLedger.startActivity / stopActivity / markInteraction
+   - 提供兼容 getDailyTime（委托 Ledger）
+   旧 yks_daily_time key 保留历史数据，不再写入，也不再作为首页统计来源。
    ══════════════════════════════════════════ */
 const StudyTimer = (function () {
   /* 需要计时的学习页面 */
@@ -15051,13 +15099,54 @@ const StudyTimer = (function () {
     "accent-challenge",    /* 口音挑战 */
   ]);
 
-  const IDLE_TIMEOUT = 30000; /* 30秒无操作暂停 */
-  let tickInterval = null;    /* 每秒累加定时器 */
-  let idleTimer = null;       /* 无操作检测定时器 */
-  let isRunning = false;
   let currentPage = null;
 
-  /* ── 今日数据读写 ── */
+  /* ── LearningActivityLedger 桥接 ──
+   * 将页面名映射为 Ledger activity type，避免每个 pageHook 重复写计时逻辑。
+   * 课程(lesson)由 showLessonSessionShell 单独管理，这里只处理 practice 类页面。 */
+  function mapPageToLedgerType(pageName) {
+    if (!pageName) return null;
+    /* 课程 overlay 由 showLessonSessionShell 显式调用 Ledger，不走 StudyTimer */
+    if (pageName === "lesson") return null;
+    /* 阅读由 openReadingArticle 显式调用 Ledger，避免文章切换时丢时间 */
+    if (pageName === "reader" || pageName === "reading") return null;
+    /* 其余 LEARNING_PAGES 全部视为 practice */
+    if (LEARNING_PAGES.has(pageName)) return "practice";
+    return null;
+  }
+
+  function bridgeStartToLedger(pageName) {
+    try {
+      var ledger = window.LearningActivityLedger;
+      if (!ledger || typeof ledger.startActivity !== "function") return;
+      var type = mapPageToLedgerType(pageName);
+      if (!type) return;
+      ledger.startActivity({
+        type: type,
+        targetId: pageName,
+        sourceLessonId: (window.currentLearningTarget && window.currentLearningTarget.sourceLessonId) || ""
+      });
+    } catch (e) {}
+  }
+
+  function bridgeStopToLedger() {
+    try {
+      var ledger = window.LearningActivityLedger;
+      if (!ledger || typeof ledger.stopActivity !== "function") return;
+      ledger.stopActivity({ completed: false });
+    } catch (e) {}
+  }
+
+  function bridgeMarkInteraction() {
+    try {
+      var ledger = window.LearningActivityLedger;
+      if (!ledger || typeof ledger.markInteraction !== "function") return;
+      ledger.markInteraction();
+    } catch (e) {}
+  }
+
+  /* ── 今日数据读取（委托 Ledger）──
+   * 不再读取旧 yks_daily_time 作为真实来源。 */
   function getTodayStr() {
     const d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -15065,71 +15154,49 @@ const StudyTimer = (function () {
 
   function getDailyTime() {
     try {
-      const data = STORE.getJSON(STORE.KEYS.DAILY_TIME, { date: "", seconds: 0 });
-      if (data.date !== getTodayStr()) {
-        return { date: getTodayStr(), seconds: 0 };
+      const ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.getSummary === "function") {
+        const summary = ledger.getSummary({ persistedOnly: true });
+        return {
+          date: summary.localDate || getTodayStr(),
+          seconds: Number(summary.todaySeconds || 0)
+        };
       }
-      return data;
-    } catch {
-      return { date: getTodayStr(), seconds: 0 };
-    }
+    } catch (e) {}
+    return { date: getTodayStr(), seconds: 0 };
   }
 
-  function saveDailyTime(seconds) {
-    STORE.setJSON(STORE.KEYS.DAILY_TIME, { date: getTodayStr(), seconds: seconds });
-  }
-
-  function addSeconds(n) {
-    const data = getDailyTime();
-    data.seconds += n;
-    saveDailyTime(data.seconds);
-    updateHomeDailyStats();
-  }
-
-  /* ── 计时核心 ── */
-  function tick() {
-    if (!isRunning) return;
-    addSeconds(1);
-  }
-
-  function resetIdleTimer() {
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      /* 超过30秒无操作，暂停计时 */
-      if (isRunning) {
-        isRunning = false;
-      }
-    }, IDLE_TIMEOUT);
-  }
-
-  function onUserActivity() {
-    if (currentPage && LEARNING_PAGES.has(currentPage)) {
-      if (!isRunning) {
-        isRunning = true;
-        resetIdleTimer();
-      } else {
-        resetIdleTimer();
-      }
-    }
-  }
-
+  /* ── 启动/停止适配 ── */
   function start(pageName) {
     if (!pageName || !LEARNING_PAGES.has(pageName)) return;
-    /* 切换学习页面时自动接力，不重复计时 */
-    if (isRunning && currentPage === pageName) return;
-    currentPage = pageName;
-    isRunning = true;
-    resetIdleTimer();
-    if (!tickInterval) {
-      tickInterval = setInterval(tick, 1000);
+    var expectedType = mapPageToLedgerType(pageName);
+    /* 同一练习页面重复导航：只 markInteraction，不停止也不启动新 session */
+    if (currentPage === pageName && expectedType) {
+      try {
+        var ledger = window.LearningActivityLedger;
+        var current = ledger && typeof ledger.getCurrentSession === "function" ? ledger.getCurrentSession() : null;
+        if (current && current.type === expectedType && current.targetId === pageName) {
+          if (ledger && typeof ledger.markInteraction === "function") {
+            ledger.markInteraction();
+          }
+          return;
+        }
+      } catch (e) {}
     }
+    /* 切换不同学习页面时，先停止上一个 Ledger session */
+    if (currentPage && currentPage !== pageName) {
+      bridgeStopToLedger();
+    }
+    currentPage = pageName;
+    /* 桥接到 LearningActivityLedger，由 Ledger 统一管理活跃时间 */
+    bridgeStartToLedger(pageName);
   }
 
   function stop() {
-    isRunning = false;
+    /* 离开页面时必须停止 Ledger session，即使旧 isRunning 为 false 也尝试停止
+     *（stopActivity 本身幂等，currentSession 为 null 时直接返回） */
+    bridgeStopToLedger();
     currentPage = null;
-    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-    /* 保留 tickInterval，避免频繁创建/销毁 */
   }
 
   function startIfLearningPage(pageName) {
@@ -15140,39 +15207,40 @@ const StudyTimer = (function () {
     }
   }
 
-  /* ── 全局用户活动监听 ── */
+  /* ── 全局用户活动监听（只转发交互给 Ledger，不做独立计时）── */
   function init() {
-    document.addEventListener("click", onUserActivity, { passive: true });
-    document.addEventListener("touchstart", onUserActivity, { passive: true });
-    document.addEventListener("mousemove", onUserActivity, { passive: true });
-    document.addEventListener("keydown", onUserActivity, { passive: true });
-    /* 页面关闭时保存 */
+    document.addEventListener("click", bridgeMarkInteraction, { passive: true });
+    document.addEventListener("touchstart", bridgeMarkInteraction, { passive: true });
+    document.addEventListener("mousemove", bridgeMarkInteraction, { passive: true });
+    document.addEventListener("keydown", bridgeMarkInteraction, { passive: true });
+    /* 页面关闭时停止 Ledger session */
     window.addEventListener("beforeunload", stop);
-    /* 可见性变化：切到后台时暂停 */
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        isRunning = false;
-      } else if (currentPage && LEARNING_PAGES.has(currentPage)) {
-        isRunning = true;
-        resetIdleTimer();
-      }
-    });
+    /* 可见性变化由 Ledger 内部处理，这里不再做独立计时判断 */
   }
 
   init();
 
-  return { start, stop, startIfLearningPage, getDailyTime, LEARNING_PAGES };
+  return { start, stop, startIfLearningPage, getDailyTime, markInteraction: bridgeMarkInteraction, LEARNING_PAGES };
 })();
 
 /* ══════════════════════════════════════════
    首页统计：今日分钟 + 每日目标进度条
+   今日分钟统一从 LearningActivityLedger 读取（persistedOnly），
+   旧 yks_daily_time 不再作为首页统计来源。
    ══════════════════════════════════════════ */
 function updateHomeDailyStats() {
   const mpMins = document.getElementById("mpMins");
   if (!mpMins) return;
 
-  const data = StudyTimer.getDailyTime();
-  const minutes = Math.floor(data.seconds / 60);
+  /* 从 LearningActivityLedger 读取已成功持久化的真实活跃分钟 */
+  let minutes = 0;
+  try {
+    const ledger = window.LearningActivityLedger;
+    if (ledger && typeof ledger.getSummary === "function") {
+      const summary = ledger.getSummary({ persistedOnly: true });
+      minutes = Math.floor(Number(summary.todayMinutes || 0));
+    }
+  } catch (e) {}
   mpMins.textContent = minutes;
 
   /* 读取每日目标 */
@@ -15215,6 +15283,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.StudyTimer = StudyTimer;
 window.updateHomeDailyStats = updateHomeDailyStats;
+
+/* ── 阅读器页面离开时停止 Ledger session ──
+ * openReadingArticle 负责文章切换时重启 session；
+ * 离开 reader 页面（返回阅读首页或切换到其他主 Tab）时统一停止。 */
+const originalReaderOnLeave = pageHooks["reader"]?.onLeave;
+pageHooks["reader"] = {
+  onLeave(payload) {
+    try {
+      const ledger = window.LearningActivityLedger;
+      if (ledger && typeof ledger.stopActivity === "function") {
+        ledger.stopActivity({ completed: false });
+      }
+    } catch (e) {}
+    if (typeof originalReaderOnLeave === "function") {
+      try { originalReaderOnLeave(payload); } catch (e) {}
+    }
+  }
+};
+
+/* ── 统一 progress-updated 监听器 ──
+ * Ledger flush / stop / completion 时派发 yikeshuo:progress-updated，
+ * 此处统一接收并在首页可见时刷新首页数据链：
+ *   buildProgressSummary → buildHomeViewModel → renderHomeViewModel
+ * 只注册一个监听器，避免重复绑定。 */
+window.addEventListener("yikeshuo:progress-updated", function (event) {
+  try {
+    /* 只在首页可见时重绘，避免后台页面不必要渲染 */
+    var homePage = document.querySelector('.page[data-page="home"]');
+    if (!homePage || !homePage.classList.contains("active")) return;
+    /* 重建首页数据链 */
+    integrateHomeLearningInformation();
+    /* 同步顶部分钟显示 */
+    if (typeof updateHomeDailyStats === "function") {
+      updateHomeDailyStats();
+    }
+  } catch (e) {
+    console.warn("progress-updated home refresh failed", e);
+  }
+});
 
 /* ── 会员中心卡片更新逻辑 ── */
 const updateMemberCenterCard = () => {
@@ -15812,6 +15919,21 @@ function showLessonSessionShell(lessonId) {
     console.warn("LessonSessionShell not loaded");
     return;
   }
+  var effectiveLessonId = lessonId || "pre-a1-001";
+  /* 同一课程 overlay 仍存在且 Ledger session 匹配：只 markInteraction，不新建 session */
+  var existingOverlay = document.querySelector(".lesson-session-overlay");
+  if (existingOverlay) {
+    try {
+      var ledger0 = window.LearningActivityLedger;
+      var current0 = ledger0 && typeof ledger0.getCurrentSession === "function" ? ledger0.getCurrentSession() : null;
+      if (current0 && current0.type === "lesson" && current0.targetId === effectiveLessonId) {
+        if (ledger0 && typeof ledger0.markInteraction === "function") {
+          ledger0.markInteraction();
+        }
+        return;
+      }
+    } catch (e) {}
+  }
   /* 销毁已有外壳 */
   try { shell.destroyLessonSessionShell(); } catch (e) {}
   /* 清理旧 Observer，确保同一时间只有一个有效 Observer */
@@ -15828,16 +15950,43 @@ function showLessonSessionShell(lessonId) {
     document.body.appendChild(overlay);
   }
 
+  /* 进入课程 shell 时启动 Ledger session，记录真实学习时间 */
+  try {
+    var ledger = window.LearningActivityLedger;
+    if (ledger && typeof ledger.startActivity === "function") {
+      ledger.startActivity({
+        type: "lesson",
+        targetId: lessonId || "pre-a1-001",
+        sourceLessonId: lessonId || "pre-a1-001"
+      });
+    }
+  } catch (e) {}
+
   shell.renderLessonSessionShell(overlay, {
     lessonId: lessonId || "pre-a1-001",
     onExit: function () {
       disconnectLessonCompletionObserver();
+      /* 退出课程 shell 时停止 Ledger session（未完成） */
+      try {
+        var ledger = window.LearningActivityLedger;
+        if (ledger && typeof ledger.stopActivity === "function") {
+          ledger.stopActivity({ completed: false });
+        }
+      } catch (e) {}
       try { shell.destroyLessonSessionShell(); } catch (e) {}
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
       try { switchPage("home"); } catch (e) {}
     },
     onComplete: function () {
       disconnectLessonCompletionObserver();
+      /* 课程完成：停止 Ledger session 时标记 completed: true
+       * 完成事件由 handleLessonCompletedForHome 统一调用 recordCompletion，此处只标记 session 完成 */
+      try {
+        var ledger = window.LearningActivityLedger;
+        if (ledger && typeof ledger.stopActivity === "function") {
+          ledger.stopActivity({ completed: true });
+        }
+      } catch (e) {}
       /* 第 7 步完成：显示占位反馈后返回首页 */
       try { shell.destroyLessonSessionShell(); } catch (e) {}
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
@@ -16524,12 +16673,15 @@ function handleLessonCompletedForHome(event) {
     /* 9-10. apply 成功后才将幂等键加入已处理集合 */
     __processedLessonCompletions.add(idempotencyKey);
 
-    /* 11. 记录学习活动 - 独立 try/catch */
+    /* 11. 记录学习活动 - 独立 try/catch
+     * LearningContextLinker.recordActivity 内部会桥接到 LearningActivityLedger.recordCompletion，
+     * 传入 idempotencyKey 保证同一完成事件只计数一次。 */
     try {
       window.LearningContextLinker?.recordActivity?.("course_completed", {
         targetFeature: "lesson",
         targetId: lessonId,
         sourceLessonId: lessonId,
+        idempotencyKey: idempotencyKey,
       });
     } catch (error) {
       console.warn("Lesson completion activity recording failed", error);
