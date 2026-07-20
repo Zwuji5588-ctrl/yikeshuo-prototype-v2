@@ -139,8 +139,8 @@ const forbiddenStatusText = ["当前", "下一步", "已完成", "未学习", "�
 
 check(1, homeUi.includes("学习路径"), "card title is 学习路径");
 check(2, runtimeProbe.loaded && challengeNodes.length === 4, "challenge_ready renders exactly four nodes");
-check(3, JSON.stringify(challengeTitles) === JSON.stringify(["表达感谢", "Pre-A1 挑战", "A1 入门", "A1 课程"]), "challenge_ready nodes are the approved labels");
-check(4, !challengeTitles.includes("A1 阶段挑战") && !runtimeProbe.renderedLabels.includes("A1 阶段挑战"), "A1 阶段挑战 is not shown");
+check(3, JSON.stringify(challengeTitles) === JSON.stringify(["表达感谢", "A1挑战", "A1 入门", "A1 课程"]), "challenge_ready nodes are the approved labels");
+check(4, !["Pre-A1 阶段挑战", "Pre-A1挑战", "A1 阶段挑战", "A1阶段挑战"].some((text) => challengeTitles.includes(text) || runtimeProbe.renderedLabels.includes(text)), "legacy stage challenge labels are not shown");
 check(5, !challengeTitles.includes("Thank you.") && !pathMarkup.includes("Thank you."), "Thank you. is not shown in path card");
 check(6, !challengeTitles.some((title) => title.includes("...") || title.includes("…")), "node labels are not ellipsized text");
 check(7, challengeStatuses[0] === "completed" && runtimeProbe.renderedClasses[0]?.includes("learning-path-preview__node--completed"), "completed node has completed visual class");
@@ -157,7 +157,7 @@ check(17, challengeNodes[1]?.type === "stage_challenge" && challengeNodes[1]?.st
 check(18, app.includes("continueLearningCard") && app.includes("actionTarget: isLessonLearningState") && app.includes("heroActionTarget"), "Hero CTA and actionTarget flow remain intact");
 check(19, !/addEventListener\([^)]*homeLearningPathPreview/.test(app) && !/onclick\s*=/.test(pathMarkup), "path card adds no click event");
 check(20, app.includes("const unitLifeMap = null") && !app.includes("homeLifeMap") && !app.includes("buildHomeUnitLifeMap"), "path card does not read homeLifeMap active path");
-check(21, runtimeProbe.renderedLabels[1] === "Pre-A1 挑战", "Pre-A1 挑战 renders in full");
+check(21, runtimeProbe.renderedLabels[1] === "A1挑战", "A1挑战 renders in full");
 check(22, !/white-space:\s*nowrap/.test(styles.slice(styles.indexOf(".learning-path-preview__label"), styles.indexOf(".learning-path-preview__node--completed"))), "label style does not force one line");
 check(23, /\.learning-path-preview__node--current[\s\S]*background:\s*var\(--moss-600\)/.test(styles), "current node uses solid brand green");
 check(24, /\.learning-path-preview__node--completed[\s\S]*rgba\(var\(--moss-500-rgb\), 0\.15\)/.test(styles), "completed node uses subtle green visual");
@@ -237,6 +237,16 @@ check(72, /\.page-home\s+\.hero-progress\s*\{[\s\S]*margin-top:\s*20px/.test(sty
 check(73, /\.page-home\s+\.hero-cta\s*\{[\s\S]*margin-top:\s*16px/.test(styles), "home progress-to-CTA spacing is 16px");
 check(74, /\.page-home\s+\.hero-desc\s*\{[\s\S]*white-space:\s*nowrap/.test(styles), "home shortDescription remains single-line by contract");
 check(75, !/pre-a1-001[\s\S]{0,80}\.hero-desc|\.pre-a1-001/.test(styles), "home spacing has no current-course-specific CSS");
+
+/* ── 阶段挑战节点文案一致性专项（A1挑战统一）── */
+check(76, app.includes("HOME_STAGE_CHALLENGE_LABEL_BY_STAGE") && app.includes("function getHomeStageChallengeLabel"), "stage challenge label mapping exists");
+check(77, app.includes('"Pre-A1": "A1挑战"') && app.includes('"pre-a1": "A1挑战"'), "Pre-A1 and pre-a1 both map to A1挑战");
+check(78, challengeNodes[1]?.stageId === "Pre-A1", "internal stageId remains Pre-A1 (not renamed)");
+check(79, !app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function getHomeContinueLearningPathTitle")).includes('"Pre-A1 挑战"'), "old Pre-A1 挑战 literal removed from buildLearningPathPreview");
+check(80, !["Pre-A1 阶段挑战", "Pre-A1挑战", "A1 阶段挑战", "A1阶段挑战"].some((text) => app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function getHomeContinueLearningPathTitle")).includes(text)), "no legacy stage challenge label in buildLearningPathPreview");
+check(81, challengeNodes[0]?.title === "表达感谢" && learningTitles[2] === "表达喜好" && learningTitles[3] === "表达需求", "first three learning path node titles unchanged");
+check(82, challengeNodes[1]?.type === "stage_challenge" && challengeNodes[1]?.status === "current", "challenge node type and status logic unchanged");
+check(83, !/onclick\s*=/.test(pathMarkup) && !/addEventListener\([^)]*homeLearningPathPreview/.test(app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function renderHomeViewModel"))), "challenge node click and state logic unchanged");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));

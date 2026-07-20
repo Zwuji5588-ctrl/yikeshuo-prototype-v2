@@ -1952,6 +1952,19 @@ const HOME_SCENARIO_ICON_BY_ID = Object.freeze({
   "thanks": "heart"
 });
 
+/* ── 首页学习路径：阶段挑战节点显示文案映射 ──
+ * 内部 stageId / levelId 保持原值（Pre-A1、A1 等），仅控制首页学习路径节点的用户可见标题。
+ * 不影响其他页面的正式等级名称显示。 */
+const HOME_STAGE_CHALLENGE_LABEL_BY_STAGE = Object.freeze({
+  "Pre-A1": "A1挑战",
+  "pre-a1": "A1挑战"
+});
+
+function getHomeStageChallengeLabel(stageId) {
+  const key = typeof stageId === "string" && stageId ? stageId : "Pre-A1";
+  return HOME_STAGE_CHALLENGE_LABEL_BY_STAGE[key] || "A1挑战";
+}
+
 function getHomeLearningPathIconKey(node) {
   if (!node) return "person";
   if (node.type === "stage_challenge") return "challenge";
@@ -1982,7 +1995,7 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
       ...rawPreview,
       nodes: [
         { title: "表达感谢", status: "completed", type: "lesson", lessonId: "pre-a1-005" },
-        { title: "Pre-A1 挑战", status: "current", type: "stage_challenge", stageId: "Pre-A1" },
+        { title: getHomeStageChallengeLabel("Pre-A1"), status: "current", type: "stage_challenge", stageId: "Pre-A1" },
         { title: "A1 入门", status: "upcoming", type: "stage_placeholder", stageId: "A1", planned: true },
         { title: "A1 课程", status: "future", type: "stage_placeholder", stageId: "A1", planned: true }
       ],
