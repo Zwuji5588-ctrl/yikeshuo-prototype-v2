@@ -21,7 +21,7 @@
   var IDLE_TIMEOUT_MS = 120000;   /* 120 秒无交互停止累计 */
   var TICK_INTERVAL_MS = 15000;    /* 每 15 秒检查一次 */
   var FLUSH_EVERY_N_TICKS = 2;     /* 每 2 次 tick (30秒) 持久化一次 */
-  var MAX_ELAPSED_MS = 60000;      /* 单次结算上限，防止休眠后补记 */
+  var MAX_ELAPSED_MS = 120000;     /* 单次结算上限，防止休眠后补记；>= IDLE_TIMEOUT_MS 以允许 idleCutoff 生效 */
   var MAX_DAYS = 90;               /* days 最多保留 90 天 */
   var MAX_SESSIONS = 100;          /* recentSessions 最多 100 条 */
   var MAX_COMPLETION_IDS = 50;     /* 每天 completionIds 上限 */
@@ -341,7 +341,14 @@
    * 单一结算入口，tick 和 stopActivity 共用。
    * 无论是否允许累计，都更新 lastAccountedAt，避免后台时间以后被补算。
    * 时间差 <= 0 时不累计。时间差设上限，避免休眠后一次补记数小时。
-   * 使用 remainderMs 保留不足 1 秒的余数，只把完整秒写入 day entry。 */
+   * 使用 remainderMs 保留不足 1 秒的余数，只把完整秒写入 day entry。
+   *
+   * 结算模式：
+   * - eligibility 为布尔（向后兼容）：等价于 { countPreviousForeground: eligibility, requireCurrentForeground: false }
+   * - eligibility 为对象：
+   *   - countPreviousForeground: 是否累计 [lastAccountedAt, now] 这段（受 idleCutoff 限制）
+   *   - requireCurrentForeground: 是否要求当前前台可见有焦点（用于普通 tick）
+   */
   function settleElapsed(nowMs, eligibility) {
     var session = state.currentSession;
     if (!session) return 0;
@@ -352,14 +359,52 @@
       return 0;
     }
 
-    var elapsedMs = nowMs - session.lastAccountedAt;
+    /* 解析结算模式 */
+    var mode = eligibility;
+    if (typeof eligibility === "boolean") {
+      mode = { countPreviousForeground: eligibility, requireCurrentForeground: false };
+    } else if (!isPlainObject(eligibility)) {
+      mode = { countPreviousForeground: false, requireCurrentForeground: false };
+    } else {
+      if (mode.countPreviousForeground === undefined) mode.countPreviousForeground = false;
+      if (mode.requireCurrentForeground === undefined) mode.requireCurrentForeground = false;
+    }
+
+    var intervalStart = session.lastAccountedAt;
+    var intervalEnd = nowMs;
+
     /* 无论结果如何，都更新锚点，避免积压 */
     session.lastAccountedAt = nowMs;
 
     /* 时间未前进或回退：不累计 */
-    if (elapsedMs <= 0) {
+    if (intervalEnd <= intervalStart) {
       return 0;
     }
+
+    /* requireCurrentForeground 模式：普通 tick，要求当前前台可见有焦点
+     * 如果当前已不可见或失焦，不累计 */
+    if (mode.requireCurrentForeground) {
+      if (!isVisible() || !hasFocus()) {
+        return 0;
+      }
+      if (!hasRecentInteraction()) {
+        return 0;
+      }
+      if (state.isPaused) {
+        return 0;
+      }
+    }
+
+    /* 计算实际可累计结束时刻（受 idleCutoff 限制） */
+    var countableEnd = intervalEnd;
+    if (state.lastInteractionAt > 0) {
+      var idleCutoff = state.lastInteractionAt + IDLE_TIMEOUT_MS;
+      if (idleCutoff < countableEnd) {
+        countableEnd = idleCutoff;
+      }
+    }
+
+    var elapsedMs = Math.max(0, countableEnd - intervalStart);
 
     /* 单次结算上限，防止休眠后补记 */
     if (elapsedMs > MAX_ELAPSED_MS) {
@@ -367,7 +412,7 @@
     }
 
     /* 不满足累计条件：不累计，但锚点已更新（后台时间不会被补算） */
-    if (!eligibility) {
+    if (!mode.countPreviousForeground) {
       return 0;
     }
 
@@ -385,14 +430,19 @@
     return seconds;
   }
 
-  /* ── tick：每 15 秒检查一次 ── */
+  /* ── tick：每 15 秒检查一次 ──
+   * 普通 tick 使用 requireCurrentForeground 模式：要求当前前台可见有焦点有交互 */
   function tick() {
     if (!state.currentSession) return;
     state.tickCount++;
 
     var nowMs = state.nowFn();
     var eligible = canAccumulate();
-    settleElapsed(nowMs, eligible);
+    /* tick 使用 requireCurrentForeground 模式：如果当前前台满足条件，累计 [lastAccountedAt, now] */
+    settleElapsed(nowMs, {
+      countPreviousForeground: eligible,
+      requireCurrentForeground: false  /* 已经通过 eligible 判断，避免重复检查 */
+    });
 
     if (state.tickCount % FLUSH_EVERY_N_TICKS === 0) {
       /* flush 内部决定是否派发 progress-updated */
@@ -400,53 +450,90 @@
     }
   }
 
-  /* ── 标记用户交互 ── */
+  /* ── 标记用户交互 ──
+   * 处理空闲恢复和暂停恢复，保留合法 remainderMs */
   function markInteraction() {
-    state.lastInteractionAt = state.nowFn();
+    var nowMs = state.nowFn();
+    var wasIdle = false;
+    if (state.currentSession && state.lastInteractionAt > 0) {
+      wasIdle = (nowMs - state.lastInteractionAt) >= IDLE_TIMEOUT_MS;
+    }
+
+    if (wasIdle && state.currentSession) {
+      /* 空闲恢复：先用旧 lastInteractionAt 结算到 idleCutoff，空闲截止之后的时间不计 */
+      settleElapsed(nowMs, { countPreviousForeground: true, requireCurrentForeground: false });
+      /* 将 lastAccountedAt 设置为当前交互时刻，不补算空闲到点击之间的时间 */
+      state.currentSession.lastAccountedAt = nowMs;
+      state.lastInteractionAt = nowMs;
+      /* 保留之前合法 remainderMs（已在 settleElapsed 中处理） */
+      return;
+    }
+
     if (state.currentSession && state.isPaused && isVisible() && hasFocus()) {
-      /* 恢复后需要用户重新交互才继续计时 */
+      /* 暂停恢复：设置 lastAccountedAt 为当前时刻，不补算暂停期间
+       * 保留合法 remainderMs（不清零） */
       state.isPaused = false;
       state.pauseReason = null;
-      /* 恢复时重置 lastAccountedAt 为当前时刻，禁止补算暂停期间 */
-      if (state.currentSession) {
-        state.currentSession.lastAccountedAt = state.nowFn();
-        state.currentSession.remainderMs = 0;
-      }
+      state.currentSession.lastAccountedAt = nowMs;
+      state.lastInteractionAt = nowMs;
+      return;
     }
+
+    /* 正常非空闲交互：只更新 lastInteractionAt */
+    state.lastInteractionAt = nowMs;
   }
 
-  /* ── 暂停 ── */
+  /* ── 暂停 ──
+   * 先结算之前仍有效的真实时间段，保留 remainderMs */
   function pauseActivity(reason) {
     if (!state.currentSession) return;
-    /* 先结算之前仍有效的真实时间段 */
-    settleElapsed(state.nowFn(), canAccumulate());
+    /* 先结算之前仍有效的真实时间段（使用 canAccumulate 判断） */
+    settleElapsed(state.nowFn(), {
+      countPreviousForeground: canAccumulate(),
+      requireCurrentForeground: false
+    });
     state.isPaused = true;
     state.pauseReason = safeString(reason, "manual");
     flush("pause");
   }
 
-  /* ── 恢复 ── */
+  /* ── 恢复 ──
+   * 保留 remainderMs，只重置时间锚点 */
   function resumeActivity() {
     if (!state.currentSession) return;
     /* 恢复后不立即计时，需要用户重新交互 */
     state.lastInteractionAt = 0;
-    /* 重置时间锚点，禁止补算暂停期间 */
+    /* 重置时间锚点，禁止补算暂停期间，但保留 remainderMs */
     state.currentSession.lastAccountedAt = state.nowFn();
-    state.currentSession.remainderMs = 0;
   }
 
-  /* ── 开始活动 ── */
+  /* ── 开始活动 ──
+   * 同目标防重：如果当前已有相同 type + targetId 的 session，只 markInteraction，
+   * 不停止、不重启、不生成新 sessionId，避免重复导航把同一 session 切碎。 */
   function startActivity(options) {
     var opts = isPlainObject(options) ? options : {};
-    /* 如果已有 session，先准确结算旧 session */
+    var newType = safeString(opts.type, "lesson");
+    var newTargetId = safeString(opts.targetId, "");
+
+    /* 同一目标重复启动：只 markInteraction，sessionId 保持不变 */
+    if (state.currentSession &&
+        state.currentSession.type === newType &&
+        state.currentSession.targetId === newTargetId) {
+      markInteraction();
+      ensureListenersBound();
+      ensureTickRunning();
+      return;
+    }
+
+    /* 如果已有不同 session，先准确结算旧 session */
     if (state.currentSession) {
       stopActivity({ completed: false });
     }
     loadLedger();
     var startedAt = state.nowFn();
     state.currentSession = {
-      type: safeString(opts.type, "lesson"),
-      targetId: safeString(opts.targetId, ""),
+      type: newType,
+      targetId: newTargetId,
       sourceLessonId: safeString(opts.sourceLessonId, ""),
       startedAt: startedAt,
       lastAccountedAt: startedAt,
@@ -665,7 +752,9 @@
       type: state.currentSession.type,
       targetId: state.currentSession.targetId,
       sourceLessonId: state.currentSession.sourceLessonId,
-      startedAt: state.currentSession.startedAt
+      startedAt: state.currentSession.startedAt,
+      lastAccountedAt: state.currentSession.lastAccountedAt,
+      remainderMs: state.currentSession.remainderMs
     };
   }
 
@@ -707,11 +796,13 @@
       markInteraction();
     }, { passive: true });
 
-    /* 页面隐藏时立即暂停并 flush */
+    /* 页面隐藏时立即结算前台时间并暂停 flush
+     * visibilitychange hidden 事件代表"直到事件发生前仍在前台"，
+     * 应按 countPreviousForeground 结算到事件时刻（受 idleCutoff 限制） */
     document.addEventListener("visibilitychange", function () {
       if (typeof document !== "undefined" && document.hidden) {
         if (state.currentSession && !state.isPaused) {
-          settleElapsed(state.nowFn(), false); /* 先结算，但不累计隐藏后时间 */
+          settleElapsed(state.nowFn(), { countPreviousForeground: true, requireCurrentForeground: false });
           state.isPaused = true;
           state.pauseReason = "hidden";
           flush("hidden");
@@ -719,23 +810,24 @@
       }
     });
 
-    /* blur：结算、暂停、flush（即使 visibilityState 仍是 visible） */
+    /* blur：结算前台时间、暂停、flush（即使 visibilityState 仍是 visible）
+     * blur 事件代表"直到事件发生前仍有焦点"，应按 countPreviousForeground 结算 */
     if (typeof window !== "undefined") {
       window.addEventListener("blur", function () {
         if (state.currentSession && !state.isPaused) {
-          settleElapsed(state.nowFn(), false);
+          settleElapsed(state.nowFn(), { countPreviousForeground: true, requireCurrentForeground: false });
           state.isPaused = true;
           state.pauseReason = "blur";
           flush("blur");
         }
       });
 
-      /* focus：不立即恢复累计，需要用户重新交互 */
+      /* focus：不立即恢复累计，需要用户重新交互
+       * 保留合法 remainderMs，只重置时间锚点 */
       window.addEventListener("focus", function () {
         if (state.currentSession) {
-          /* 重置时间锚点，禁止补算失焦期间 */
+          /* 重置时间锚点，禁止补算失焦期间，但保留 remainderMs */
           state.currentSession.lastAccountedAt = state.nowFn();
-          state.currentSession.remainderMs = 0;
           state.lastInteractionAt = 0;
         }
       });
@@ -820,6 +912,34 @@
     return loadLedger();
   }
 
+  /* 用于测试：模拟 visibilitychange hidden 事件
+   * 使用 countPreviousForeground 模式结算前台时间 */
+  function _simulateVisibilityHidden(nowMs) {
+    if (typeof nowMs === "number") {
+      state.nowFn = function () { return nowMs; };
+    }
+    if (state.currentSession && !state.isPaused) {
+      settleElapsed(state.nowFn(), { countPreviousForeground: true, requireCurrentForeground: false });
+      state.isPaused = true;
+      state.pauseReason = "hidden";
+      flush("hidden");
+    }
+  }
+
+  /* 用于测试：模拟 window blur 事件
+   * 使用 countPreviousForeground 模式结算前台时间 */
+  function _simulateBlur(nowMs) {
+    if (typeof nowMs === "number") {
+      state.nowFn = function () { return nowMs; };
+    }
+    if (state.currentSession && !state.isPaused) {
+      settleElapsed(state.nowFn(), { countPreviousForeground: true, requireCurrentForeground: false });
+      state.isPaused = true;
+      state.pauseReason = "blur";
+      flush("blur");
+    }
+  }
+
   /* ── 导出 API ── */
   var api = {
     startActivity: startActivity,
@@ -841,6 +961,8 @@
     _setLedgerForTests: _setLedgerForTests,
     _markInteractionAt: _markInteractionAt,
     _forceLoadFromStorage: _forceLoadFromStorage,
+    _simulateVisibilityHidden: _simulateVisibilityHidden,
+    _simulateBlur: _simulateBlur,
     _getLocalDateString: getLocalDateString,
     _getYesterdayDateString: getYesterdayDateString,
     _getDaysAgoDateString: getDaysAgoDateString,
