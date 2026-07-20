@@ -1068,6 +1068,322 @@ console.log("=== verify-learning-activity-ledger.mjs ===\n");
     `blur 暂停 focus 不立即恢复 (blur 前: ${beforeBlur}, blur 后: ${afterBlur}, focus 后: ${afterFocusNoInteraction})`);
 })();
 
+/* ── 51. 前台活跃 14 秒后切到后台，这 14 秒应被记录 ──
+ * 当前实现 visibilitychange hidden 时调用 settleElapsed(now, false)，
+ * 但此时 canAccumulate() 已返回 false，导致前台最后一段被丢弃。
+ * 关键：只 tick 一次到 7 秒，然后 14 秒切后台——hidden 应结算 7-14 秒这段 */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L51" });
+  /* 只 tick 到 7 秒，累计 7 秒 */
+  ledger._tick(baseTime + 7000, { visible: true, focused: true, recentInteraction: true });
+  const beforeHidden = ledger.getSummary().todaySeconds;
+  /* 第 14 秒切到后台：visibilitychange hidden 事件
+   * 应该结算 7-14 秒这段前台时间（约 7 秒），总计约 14 秒 */
+  ledger._simulateVisibilityHidden(baseTime + 14000);
+  const afterHidden = ledger.getSummary().todaySeconds;
+  check(51,
+    afterHidden >= 13 && afterHidden <= 15,
+    `切后台前 14 秒应被记录 (隐藏前: ${beforeHidden}s, 隐藏后: ${afterHidden}s, 期望 13-15s)`);
+})();
+
+/* ── 52. 前台活跃 14 秒后窗口 blur，这 14 秒应被记录 ──
+ * 只 tick 一次到 7 秒，然后 14 秒 blur——blur 应结算 7-14 秒这段 */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L52" });
+  ledger._tick(baseTime + 7000, { visible: true, focused: true, recentInteraction: true });
+  const beforeBlur = ledger.getSummary().todaySeconds;
+  /* 第 14 秒 blur：应结算 7-14 秒，然后暂停 */
+  ledger._simulateBlur(baseTime + 14000);
+  const afterBlur = ledger.getSummary().todaySeconds;
+  check(52,
+    afterBlur >= 13 && afterBlur <= 15,
+    `blur 前 14 秒应被记录 (blur 前: ${beforeBlur}s, blur 后: ${afterBlur}s, 期望 13-15s)`);
+})();
+
+/* ── 53. 后台停留 120 秒不计入 ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L53" });
+  ledger._tick(baseTime + 10000, { visible: true, focused: true, recentInteraction: true });
+  ledger._simulateVisibilityHidden(baseTime + 10000);
+  const beforeBack = ledger.getSummary().todaySeconds;
+  /* 后台停留 120 秒 */
+  ledger._tick(baseTime + 70000, { visible: false, focused: true, recentInteraction: false });
+  ledger._tick(baseTime + 130000, { visible: false, focused: true, recentInteraction: false });
+  const afterBack = ledger.getSummary().todaySeconds;
+  check(53,
+    afterBack >= beforeBack - 1 && afterBack <= beforeBack + 1,
+    `后台 120 秒不计入 (后台前: ${beforeBack}s, 后台后: ${afterBack}s, 期望 ≈${beforeBack}s)`);
+})();
+
+/* ── 54. blur 后停留 120 秒不计入 ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L54" });
+  ledger._tick(baseTime + 10000, { visible: true, focused: true, recentInteraction: true });
+  ledger._simulateBlur(baseTime + 10000);
+  const beforeWait = ledger.getSummary().todaySeconds;
+  /* blur 后停留 120 秒 */
+  ledger._tick(baseTime + 70000, { visible: true, focused: false, recentInteraction: false });
+  ledger._tick(baseTime + 130000, { visible: true, focused: false, recentInteraction: false });
+  const afterWait = ledger.getSummary().todaySeconds;
+  check(54,
+    afterWait >= beforeWait - 1 && afterWait <= beforeWait + 1,
+    `blur 后 120 秒不计入 (blur 前: ${beforeWait}s, 等待后: ${afterWait}s, 期望 ≈${beforeWait}s)`);
+})();
+
+/* ── 55. 用户空闲超过 120 秒后重新点击，点击前的空闲时间不得计入 ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L55" });
+  ledger._tick(baseTime + 10000, { visible: true, focused: true, recentInteraction: true });
+  const beforeIdle = ledger.getSummary().todaySeconds;
+  /* 空闲 130 秒（超过 120 秒阈值）*/
+  ledger._tick(baseTime + 70000, { visible: true, focused: true, recentInteraction: false });
+  ledger._tick(baseTime + 140000, { visible: true, focused: true, recentInteraction: false });
+  const afterIdle = ledger.getSummary().todaySeconds;
+  /* 重新点击 */
+  ledger._setNowFn(() => baseTime + 140000);
+  ledger.markInteraction();
+  ledger._tick(baseTime + 145000, { visible: true, focused: true, recentInteraction: true });
+  const afterClick = ledger.getSummary().todaySeconds;
+  check(55,
+    afterIdle <= beforeIdle + 11 && (afterClick - afterIdle) <= 6,
+    `空闲 130s 不计入，点击后只计 5s (空闲前: ${beforeIdle}s, 空闲后: ${afterIdle}s, 点击后: ${afterClick}s)`);
+})();
+
+/* ── 56. 空闲后重新点击 5 秒，再停止，只增加约 5 秒 ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L56" });
+  ledger._tick(baseTime + 10000, { visible: true, focused: true, recentInteraction: true });
+  /* 空闲 130 秒 */
+  ledger._tick(baseTime + 140000, { visible: true, focused: true, recentInteraction: false });
+  const beforeClick = ledger.getSummary().todaySeconds;
+  /* 重新点击后操作 5 秒 */
+  ledger._setNowFn(() => baseTime + 140000);
+  ledger.markInteraction();
+  ledger._tick(baseTime + 145000, { visible: true, focused: true, recentInteraction: true });
+  ledger._setNowFn(() => baseTime + 145000);
+  ledger.stopActivity({ completed: false });
+  const afterStop = ledger.getSummary().todaySeconds;
+  const delta = afterStop - beforeClick;
+  check(56,
+    delta >= 4 && delta <= 6,
+    `空闲后点击 5 秒只增加约 5 秒 (点击前: ${beforeClick}s, 停止后: ${afterStop}s, 增量: ${delta}s)`);
+})();
+
+/* ── 57. 空闲阈值落在两次 tick 中间时，只累计到空闲截止时刻 ──
+ * 最后交互在 0 秒，空闲阈值 120 秒
+ * 第 150 秒切到后台，最多只能累计到第 120 秒 */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L57" });
+  /* 最后交互在 0 秒（startActivity 时设置）*/
+  /* 第 150 秒切到后台，期间无交互 */
+  ledger._simulateVisibilityHidden(baseTime + 150000);
+  const afterHidden = ledger.getSummary().todaySeconds;
+  /* 最多累计 120 秒（到空闲截止时刻），不能是 150 秒 */
+  check(57,
+    afterHidden >= 119 && afterHidden <= 121,
+    `空闲阈值落在 tick 中间，只累计到 120s (实际: ${afterHidden}s, 期望 119-121s, 不能是 150s)`);
+})();
+
+/* ── 58. 暂停和恢复不能清除之前合法产生的毫秒余数 ──
+ * remainderMs 只在新 session 创建时初始化为 0，暂停/恢复时保留。 */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L58" });
+  /* 累计 1500ms 余数（不足 1 秒）*/
+  ledger._tick(baseTime + 1500, { visible: true, focused: true, recentInteraction: true });
+  const sessionBeforePause = ledger.getCurrentSession();
+  const remainderBefore = sessionBeforePause ? sessionBeforePause.remainderMs : -1;
+  /* 暂停 */
+  ledger._setNowFn(() => baseTime + 1500);
+  ledger.pauseActivity("manual");
+  const sessionAfterPause = ledger.getCurrentSession();
+  const remainderAfterPause = sessionAfterPause ? sessionAfterPause.remainderMs : -1;
+  /* 恢复交互 */
+  ledger._setNowFn(() => baseTime + 5000);
+  ledger.markInteraction();
+  const sessionAfterResume = ledger.getCurrentSession();
+  const remainderAfterResume = sessionAfterResume ? sessionAfterResume.remainderMs : -1;
+  check(58,
+    remainderBefore > 0 && remainderAfterPause === remainderBefore && remainderAfterResume === remainderBefore,
+    `暂停恢复保留 remainderMs (前: ${remainderBefore}, 暂停后: ${remainderAfterPause}, 恢复后: ${remainderAfterResume})`);
+})();
+
+/* ── 59. 同一练习页面重复调用 startActivity，不产生新 sessionId ──
+ * 需要通过 ledger 的 "same target" 防重逻辑实现。 */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "practice", targetId: "word-match" });
+  const session1 = ledger.getCurrentSession();
+  const id1 = session1 ? session1.sessionId : null;
+  /* 重复调用同一 targetId，应保持 sessionId 不变 */
+  ledger.startActivity({ type: "practice", targetId: "word-match" });
+  const session2 = ledger.getCurrentSession();
+  const id2 = session2 ? session2.sessionId : null;
+  check(59,
+    id1 !== null && id2 !== null && id1 === id2,
+    `同一练习重复 start 不产生新 sessionId (id1: ${id1}, id2: ${id2})`);
+})();
+
+/* ── 60. 同一练习页面重复 start，不新增 recentSessions ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "practice", targetId: "word-match" });
+  const beforeCount = ledger._getInternalState();
+  /* 读取 recentSessions 长度 */
+  const summary1 = ledger.getSummary();
+  /* 重复调用 3 次 */
+  ledger.startActivity({ type: "practice", targetId: "word-match" });
+  ledger.startActivity({ type: "practice", targetId: "word-match" });
+  ledger.startActivity({ type: "practice", targetId: "word-match" });
+  /* 没有 stop，recentSessions 不应增加 */
+  const ledgerData = ledger._forceLoadFromStorage();
+  const sessionsCount = (ledgerData && ledgerData.recentSessions) ? ledgerData.recentSessions.length : 0;
+  check(60,
+    sessionsCount === 0,
+    `同一练习重复 start 不新增 recentSessions (实际: ${sessionsCount}, 期望: 0)`);
+})();
+
+/* ── 61. 同一文章重复打开不重启 reading session ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "reading", targetId: "article-A" });
+  const id1 = ledger.getCurrentSession().sessionId;
+  /* 重复打开同一文章 */
+  ledger.startActivity({ type: "reading", targetId: "article-A" });
+  const id2 = ledger.getCurrentSession().sessionId;
+  check(61,
+    id1 === id2,
+    `同一文章重复打开不重启 reading session (id1: ${id1}, id2: ${id2})`);
+})();
+
+/* ── 62. 不同文章切换仍正确停止旧 session 并启动新 session ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "reading", targetId: "article-A" });
+  const id1 = ledger.getCurrentSession().sessionId;
+  /* 切换到文章 B */
+  ledger.startActivity({ type: "reading", targetId: "article-B" });
+  const id2 = ledger.getCurrentSession().sessionId;
+  const ledgerData = ledger._forceLoadFromStorage();
+  const sessions = (ledgerData && ledgerData.recentSessions) ? ledgerData.recentSessions : [];
+  const hasA = sessions.some(s => s.targetId === "article-A");
+  check(62,
+    id1 !== id2 && hasA,
+    `不同文章切换正确停止旧 session (id1: ${id1}, id2: ${id2}, A 在 recent: ${hasA})`);
+})();
+
+/* ── 63. 同一课程重复启动不得产生两个 lesson session ── */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "pre-a1-001", sourceLessonId: "pre-a1-001" });
+  const id1 = ledger.getCurrentSession().sessionId;
+  /* 重复启动同一课程 */
+  ledger.startActivity({ type: "lesson", targetId: "pre-a1-001", sourceLessonId: "pre-a1-001" });
+  const id2 = ledger.getCurrentSession().sessionId;
+  const ledgerData = ledger._forceLoadFromStorage();
+  const sessions = (ledgerData && ledgerData.recentSessions) ? ledgerData.recentSessions : [];
+  check(63,
+    id1 === id2 && sessions.length === 0,
+    `同一课程重复启动不产生两个 session (id1: ${id1}, id2: ${id2}, recent: ${sessions.length})`);
+})();
+
+/* ── 64. 浏览器 bootstrap 沙盒执行 Ledger 后 window.LearningActivityLedger === "object" ── */
+(() => {
+  const { ledger } = createSandbox();
+  const ok = typeof ledger === "object" && ledger !== null;
+  check(64, ok, `bootstrap 沙盒执行后 window.LearningActivityLedger 为 object (实际: ${typeof ledger})`);
+})();
+
+/* ── 65. index.html 中 Ledger 位于 store.js 之后、runtime-progress-summary.js 和 app.js 之前 ── */
+(() => {
+  const indexHtml = read("index.html");
+  const storeIdx = indexHtml.indexOf("store.js");
+  const ledgerIdx = indexHtml.indexOf("learning-activity-ledger.js");
+  const summaryIdx = indexHtml.indexOf("runtime-progress-summary.js");
+  const appIdx = indexHtml.indexOf("app.js");
+  const ok = storeIdx > 0 && ledgerIdx > 0 && summaryIdx > 0 && appIdx > 0 &&
+    storeIdx < ledgerIdx && ledgerIdx < summaryIdx && ledgerIdx < appIdx;
+  check(65, ok,
+    `index.html 中 Ledger 顺序正确 (store: ${storeIdx}, ledger: ${ledgerIdx}, summary: ${summaryIdx}, app: ${appIdx})`);
+})();
+
+/* ── 66. Ledger 文件请求内容不是 HTML ──
+ * 检查本地文件首字符不是 < 或 <! */
+(() => {
+  const src = read("js/system/learning-activity-ledger.js");
+  const trimmed = src.trim();
+  const isHtml = trimmed.startsWith("<") || trimmed.startsWith("<!") || trimmed.startsWith("<html");
+  check(66, !isHtml,
+    `Ledger 文件不是 HTML (首字符: ${JSON.stringify(trimmed.slice(0, 20))})`);
+})();
+
+/* ── 67. 所有页面重复渲染不会将当前 session 无意义切碎 ──
+ * 模拟同一 session 内多次 tick 且页面可见有焦点有交互，session 不应被切碎 */
+(() => {
+  const { ledger } = createSandbox();
+  ledger.resetForTests();
+  const baseTime = Date.now();
+  ledger._setNowFn(() => baseTime);
+  ledger.startActivity({ type: "lesson", targetId: "L67" });
+  const id1 = ledger.getCurrentSession().sessionId;
+  /* 模拟多次页面重渲染（触发 tick 但不 stop）*/
+  for (let i = 1; i <= 5; i++) {
+    ledger._tick(baseTime + i * 5000, { visible: true, focused: true, recentInteraction: true });
+  }
+  const id2 = ledger.getCurrentSession().sessionId;
+  const ledgerData = ledger._forceLoadFromStorage();
+  const sessions = (ledgerData && ledgerData.recentSessions) ? ledgerData.recentSessions : [];
+  check(67,
+    id1 === id2 && sessions.length === 0,
+    `重复渲染不切碎 session (id1: ${id1}, id2: ${id2}, recent: ${sessions.length})`);
+})();
+
 /* ── 总结 ── */
 console.log(`\nTotal: ${total}  |  Passed: ${passed}  |  Failed: ${total - passed}`);
 if (passed === total) {

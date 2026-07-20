@@ -91,6 +91,7 @@ const expectedScripts = [
   "scripts/verify-app-wide-feature-linkage-runtime.mjs",
   "scripts/verify-real-runtime-data-display-binding.mjs",
   "scripts/verify-learning-activity-ledger.mjs",
+  "scripts/verify-learning-activity-browser-bootstrap.mjs",
   "scripts/verify-ability-growth-score-runtime.mjs",
   "scripts/verify-stage-progression-reinforcement-flow.mjs",
   "scripts/verify-lesson-review-navigation-v1.mjs",
@@ -114,8 +115,8 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 70, "expected script count is 70");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 70 scripts");
+check(9, expectedScripts.length === 71, "expected script count is 71");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 71 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
