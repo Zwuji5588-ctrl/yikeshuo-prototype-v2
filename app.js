@@ -1952,19 +1952,6 @@ const HOME_SCENARIO_ICON_BY_ID = Object.freeze({
   "thanks": "heart"
 });
 
-/* ── 首页学习路径：阶段挑战节点显示文案映射 ──
- * 内部 stageId / levelId 保持原值（Pre-A1、A1 等），仅控制首页学习路径节点的用户可见标题。
- * 不影响其他页面的正式等级名称显示。 */
-const HOME_STAGE_CHALLENGE_LABEL_BY_STAGE = Object.freeze({
-  "Pre-A1": "A1挑战",
-  "pre-a1": "A1挑战"
-});
-
-function getHomeStageChallengeLabel(stageId) {
-  const key = typeof stageId === "string" && stageId ? stageId : "Pre-A1";
-  return HOME_STAGE_CHALLENGE_LABEL_BY_STAGE[key] || "A1挑战";
-}
-
 function getHomeLearningPathIconKey(node) {
   if (!node) return "person";
   if (node.type === "stage_challenge") return "challenge";
@@ -1981,12 +1968,25 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
   const rawPreview = window.CourseContentDomain.getLearningPathWindow(currentLessonId, stageStatus);
   if (!rawPreview || !Array.isArray(rawPreview.nodes)) return null;
 
+  /* 统一路径节点标题解析：
+   * - lesson：使用 lesson.pathTitle（四字标题）
+   * - stage_challenge：使用领域层 getStageChallengePathTitle（唯一来源）
+   * - 其他：保留 node.title（已由领域层产生） */
   const resolvePathTitle = (node) => {
-    if (!node || node.type !== "lesson" || !node.lessonId) return node?.title || "";
-    const lesson = typeof window.CourseContentDomain.getLesson === "function"
-      ? window.CourseContentDomain.getLesson(node.lessonId)
-      : null;
-    return typeof lesson?.pathTitle === "string" ? lesson.pathTitle : "";
+    if (!node) return "";
+    if (node.type === "lesson" && node.lessonId) {
+      const lesson = typeof window.CourseContentDomain.getLesson === "function"
+        ? window.CourseContentDomain.getLesson(node.lessonId)
+        : null;
+      return typeof lesson?.pathTitle === "string" ? lesson.pathTitle : "";
+    }
+    if (node.type === "stage_challenge") {
+      const resolver = typeof window.CourseContentDomain.getStageChallengePathTitle === "function"
+        ? window.CourseContentDomain.getStageChallengePathTitle
+        : null;
+      return resolver ? resolver(node.stageId) : (node.title || "");
+    }
+    return node.title || "";
   };
 
   const status = stageStatus?.status || "learning";
@@ -1995,7 +1995,7 @@ function buildLearningPathPreview(currentLessonId, stageStatus) {
       ...rawPreview,
       nodes: [
         { title: "表达感谢", status: "completed", type: "lesson", lessonId: "pre-a1-005" },
-        { title: getHomeStageChallengeLabel("Pre-A1"), status: "current", type: "stage_challenge", stageId: "Pre-A1" },
+        { title: resolvePathTitle({ type: "stage_challenge", stageId: "Pre-A1" }), status: "current", type: "stage_challenge", stageId: "Pre-A1" },
         { title: "A1 入门", status: "upcoming", type: "stage_placeholder", stageId: "A1", planned: true },
         { title: "A1 课程", status: "future", type: "stage_placeholder", stageId: "A1", planned: true }
       ],

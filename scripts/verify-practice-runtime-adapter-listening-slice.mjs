@@ -1,4 +1,4 @@
-﻿import fs from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -49,6 +49,59 @@ function onlyAddsPathTitle(rel) {
   const removed = changedLines.filter((line) => line.startsWith("-")).map(normalize).filter(Boolean);
   const added = changedLines.filter((line) => line.startsWith("+")).map(normalize).filter(Boolean);
   return changedLines.length > 0 && JSON.stringify(removed) === JSON.stringify(added);
+}
+
+function onlyAddsStageChallengePathTitle(rel) {
+  const diff = spawnSync("git", ["diff", "--unified=0", "HEAD", "--", rel], { cwd: root, encoding: "utf8" }).stdout || "";
+  const changedLines = diff.split(/\r?\n/)
+    .filter((line) => /^[+-]/.test(line) && !line.startsWith("+++") && !line.startsWith("---"));
+  if (changedLines.length === 0) return false;
+  /* 归一化：把旧拼接和新函数调用互相归一化，使替换对在 normalize 后相同 */
+  const normalize = (line) => line
+    .slice(1)
+    .replace(/stageId \+ " 阶段挑战"/g, "__STAGE_CHALLENGE_TITLE__")
+    .replace(/getStageChallengePathTitle\(stageId\)/g, "__STAGE_CHALLENGE_TITLE__")
+    .trim();
+  const removed = changedLines.filter((line) => line.startsWith("-")).map(normalize).filter(Boolean);
+  const added = changedLines.filter((line) => line.startsWith("+")).map(normalize).filter(Boolean);
+  /* 允许两类变更：
+   * 1. 替换对：旧拼接 ↔ 新函数调用（normalize 后相同）
+   * 2. 纯新增：映射表、函数定义、导出 */
+  const allowedPureAdditions = [
+    /^\/\* ── 阶段挑战节点用户可见标题的唯一来源 ──$/,
+    /^\* 内部 stageId 保持原值（Pre-A1、A1 等），仅控制学习路径节点的用户可见标题。$/,
+    /^\* 不影响其他页面的正式等级名称显示。$/,
+    /^\* 当前已有阶段：Pre-A1。其他 stageId 走 fallback。 \*\/$/,
+    /^var STAGE_CHALLENGE_PATH_TITLE_BY_STAGE = \{$/,
+    /^"Pre-A1": "A1挑战"$/,
+    /^\};$/,
+    /^function getStageChallengePathTitle\(stageId\) \{$/,
+    /^var key = typeof stageId === "string" && stageId \? stageId : "Pre-A1";$/,
+    /^return STAGE_CHALLENGE_PATH_TITLE_BY_STAGE\[key\] \|\| \(key \+ "挑战"\);$/,
+    /^\}$/,
+    /^getStageChallengePathTitle: getStageChallengePathTitle,$/
+  ];
+  /* 检查每个 + 行：要么是替换对的新行（与前一 - 行 normalize 后相同），要么是纯新增白名单 */
+  for (let i = 0; i < changedLines.length; i += 1) {
+    const line = changedLines[i];
+    if (line.startsWith("+")) {
+      const text = line.slice(1).trim();
+      if (!text) continue;
+      const normalized = normalize(line);
+      const prevRemoved = i > 0 && changedLines[i - 1].startsWith("-") ? normalize(changedLines[i - 1]) : null;
+      const isReplacement = prevRemoved !== null && prevRemoved === normalized;
+      const isPureAddition = allowedPureAdditions.some((pattern) => pattern.test(text));
+      if (!isReplacement && !isPureAddition) return false;
+    } else {
+      const text = line.slice(1).trim();
+      if (!text) continue;
+      const normalized = normalize(line);
+      const nextAdded = i + 1 < changedLines.length && changedLines[i + 1].startsWith("+") ? normalize(changedLines[i + 1]) : null;
+      const isReplacement = nextAdded !== null && nextAdded === normalized;
+      if (!isReplacement) return false;
+    }
+  }
+  return true;
 }
 
 function onlyAddsHintPolicyValidation(rel) {
@@ -887,7 +940,7 @@ check(124, read("js/domain/practice/practice-resource-registry.js").includes("ge
 check(125, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target fields");
 check(126, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("evaluatePracticeTaskResponse") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract-driven practice type support");
 check(127, !read("scripts/verify-all.mjs").includes("planningOnly"), "planningOnly not modified");
-check(128, (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")) && (unchanged("js/domain/course-content/course-content-domain.js") || onlyAddsHintPolicyValidation("js/domain/course-content/course-content-domain.js")), "Pre-A1 domain content unchanged except pathTitle/shortTitle/shortDescription labels and hint/title validation");
+check(128, (unchanged("js/domain/course-content/pre-a1-content.js") || onlyAddsPathTitle("js/domain/course-content/pre-a1-content.js")) && (unchanged("js/domain/course-content/course-content-domain.js") || onlyAddsHintPolicyValidation("js/domain/course-content/course-content-domain.js") || onlyAddsStageChallengePathTitle("js/domain/course-content/course-content-domain.js")), "Pre-A1 domain content unchanged except pathTitle/shortTitle/shortDescription labels, hint/title validation, and stage challenge path title resolution");
 check(129, unchanged("js/data/pre-a1-001-microtasks.js"), "18 microtasks unchanged");
 check(130, (unchanged("styles.css") || read("styles.css").includes("unit-life-map")) && !indexSrc.includes("adaptive-listening-host") ? false : true, "UI change is scoped to Practice host/controller");
 const statusLinesForFlutter = spawnSync("git", ["status", "--short"], { cwd: root, encoding: "utf8" }).stdout
