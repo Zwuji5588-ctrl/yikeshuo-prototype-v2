@@ -80,6 +80,7 @@ const SCRIPTS = [
   "scripts/verify-ability-growth-score-runtime.mjs",
   "scripts/verify-stage-progression-reinforcement-flow.mjs",
   "scripts/verify-lesson-review-navigation-v1.mjs",
+  "scripts/verify-learning-system-runtime-boundaries-v1.mjs",
 ];
 
 const passed = [];
