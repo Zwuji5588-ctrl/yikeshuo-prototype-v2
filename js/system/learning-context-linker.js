@@ -188,25 +188,46 @@
     /* ── 桥接基础完成事件到 LearningActivityLedger ──
      * 只桥接 course_completed / practice_completed / reading_completed 三个基础事件，
      * 不把 fun_training / word_match_completed 等子事件视为独立完成。
-     * 同一次业务完成必须只有一个稳定 completionId，优先复用 payload.idempotencyKey。 */
+     * 同一次业务完成必须只有一个稳定 completionId：
+     *   优先 data.idempotencyKey → data.completionId → data.attemptId → data.sessionId
+     *   → Ledger 当前/最近匹配 type+targetId 的 sessionId。
+     * 不再使用 targetId + "|" + event.completedAt 作为伪稳定键。 */
     try {
       var ledger = window.LearningActivityLedger;
       if (ledger && typeof ledger.recordCompletion === "function") {
         if (type === "course_completed") {
           var lessonId = data.sourceLessonId || data.targetId || "";
-          var lessonKey = data.idempotencyKey || (lessonId ? lessonId + "|" + event.completedAt : "");
-          if (lessonKey) {
-            ledger.recordCompletion({ type: "lesson", targetId: lessonId, idempotencyKey: lessonKey });
+          if (lessonId) {
+            ledger.recordCompletion({
+              type: "lesson",
+              targetId: lessonId,
+              idempotencyKey: data.idempotencyKey,
+              completionId: data.completionId,
+              attemptId: data.attemptId,
+              sessionId: data.sessionId
+            });
           }
         } else if (type === "practice_completed") {
           var practiceTargetId = data.targetId || data.targetFeature || "practice";
-          var practiceKey = data.idempotencyKey || (practiceTargetId + "|" + event.completedAt);
-          ledger.recordCompletion({ type: "practice", targetId: practiceTargetId, idempotencyKey: practiceKey });
+          ledger.recordCompletion({
+            type: "practice",
+            targetId: practiceTargetId,
+            idempotencyKey: data.idempotencyKey,
+            completionId: data.completionId,
+            attemptId: data.attemptId,
+            sessionId: data.sessionId
+          });
         } else if (type === "reading_completed") {
           var articleId = data.articleId || data.targetId || "";
-          var readingKey = data.idempotencyKey || (articleId ? articleId + "|" + event.completedAt : "");
-          if (readingKey) {
-            ledger.recordCompletion({ type: "reading", targetId: articleId, idempotencyKey: readingKey });
+          if (articleId) {
+            ledger.recordCompletion({
+              type: "reading",
+              targetId: articleId,
+              idempotencyKey: data.idempotencyKey,
+              completionId: data.completionId,
+              attemptId: data.attemptId,
+              sessionId: data.sessionId
+            });
           }
         }
       }

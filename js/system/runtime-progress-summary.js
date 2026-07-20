@@ -136,7 +136,7 @@
     try {
       var ledger = window.LearningActivityLedger;
       if (ledger && typeof ledger.getSummary === "function") {
-        var summary = ledger.getSummary();
+        var summary = ledger.getSummary({ persistedOnly: true });
         return safeNumber(summary.streakDays, 0);
       }
     } catch (e) {}
@@ -326,7 +326,7 @@
       try {
         var ledger = window.LearningActivityLedger;
         if (ledger && typeof ledger.getSummary === "function") {
-          var ledgerSummary = ledger.getSummary();
+          var ledgerSummary = ledger.getSummary({ persistedOnly: true });
           ledgerPracticeMinutes = Math.floor(safeNumber(ledgerSummary.todayPracticeSeconds, 0) / 60);
         }
       } catch (e) {}
@@ -387,24 +387,24 @@
     ];
   }
 
-  /* ── 今日分钟数（从 LearningActivityLedger 读取）── */
+  /* ── 今日分钟数（从 LearningActivityLedger 读取，只展示已持久化数据）── */
   function getTodayMinutes() {
     try {
       var ledger = window.LearningActivityLedger;
       if (ledger && typeof ledger.getSummary === "function") {
-        var summary = ledger.getSummary();
+        var summary = ledger.getSummary({ persistedOnly: true });
         return safeNumber(summary.todayMinutes, 0);
       }
     } catch (e) {}
     return 0;
   }
 
-  /* ── 本周分钟数（从 LearningActivityLedger 读取最近 7 个本地日期）── */
+  /* ── 本周分钟数（从 LearningActivityLedger 读取最近 7 个本地日期，只展示已持久化数据）── */
   function getWeeklyMinutes() {
     try {
       var ledger = window.LearningActivityLedger;
       if (ledger && typeof ledger.getSummary === "function") {
-        var summary = ledger.getSummary();
+        var summary = ledger.getSummary({ persistedOnly: true });
         return safeNumber(summary.weeklyMinutes, 0);
       }
     } catch (e) {}
@@ -746,12 +746,12 @@
     var weeklyMinutes = getWeeklyMinutes();
     var streakDays = getStreakDays();
 
-    /* 从 LearningActivityLedger 获取分项数据 */
+    /* 从 LearningActivityLedger 获取分项数据（只展示已持久化数据） */
     var ledgerSummary = null;
     try {
       var ledger = window.LearningActivityLedger;
       if (ledger && typeof ledger.getSummary === "function") {
-        ledgerSummary = ledger.getSummary();
+        ledgerSummary = ledger.getSummary({ persistedOnly: true });
       }
     } catch (e) {}
     if (!ledgerSummary) ledgerSummary = {};
