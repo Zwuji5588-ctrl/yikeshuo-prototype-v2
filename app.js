@@ -7670,6 +7670,29 @@ function openReadingArticle(articleId) {
   const index = readerChapters.findIndex((chapter) => chapter.id === articleId);
   if (index < 0) return;
   const previousId = readerChapters[currentChapter]?.id;
+  /* 同文章重复打开：只 markInteraction，不停止也不启动新 session */
+  var isSameArticle = previousId && previousId === articleId;
+  if (isSameArticle) {
+    try {
+      var ledger0 = window.LearningActivityLedger;
+      var current0 = ledger0 && typeof ledger0.getCurrentSession === "function" ? ledger0.getCurrentSession() : null;
+      if (current0 && current0.type === "reading" && current0.targetId === articleId) {
+        if (ledger0 && typeof ledger0.markInteraction === "function") {
+          ledger0.markInteraction();
+        }
+        /* 仍执行必要的 UI 渲染，但 sessionId 保持不变 */
+        const article0 = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
+        if (article0 && readerContent) {
+          readerContent.innerHTML = article0.body;
+          readerContent.scrollTop = 0;
+          updateChapterNav();
+          updateReaderHeaderTitle();
+          initReaderProgress();
+        }
+        return;
+      }
+    } catch (e) {}
+  }
   if (previousId && readerContent) {
     const max = Math.max(1, readerContent.scrollHeight - readerContent.clientHeight);
     const currentProgress = Math.round(Math.min(100, (readerContent.scrollTop / max) * 100));
@@ -15146,6 +15169,20 @@ const StudyTimer = (function () {
   /* ── 启动/停止适配 ── */
   function start(pageName) {
     if (!pageName || !LEARNING_PAGES.has(pageName)) return;
+    var expectedType = mapPageToLedgerType(pageName);
+    /* 同一练习页面重复导航：只 markInteraction，不停止也不启动新 session */
+    if (currentPage === pageName && expectedType) {
+      try {
+        var ledger = window.LearningActivityLedger;
+        var current = ledger && typeof ledger.getCurrentSession === "function" ? ledger.getCurrentSession() : null;
+        if (current && current.type === expectedType && current.targetId === pageName) {
+          if (ledger && typeof ledger.markInteraction === "function") {
+            ledger.markInteraction();
+          }
+          return;
+        }
+      } catch (e) {}
+    }
     /* 切换不同学习页面时，先停止上一个 Ledger session */
     if (currentPage && currentPage !== pageName) {
       bridgeStopToLedger();
@@ -15881,6 +15918,21 @@ function showLessonSessionShell(lessonId) {
   if (!shell) {
     console.warn("LessonSessionShell not loaded");
     return;
+  }
+  var effectiveLessonId = lessonId || "pre-a1-001";
+  /* 同一课程 overlay 仍存在且 Ledger session 匹配：只 markInteraction，不新建 session */
+  var existingOverlay = document.querySelector(".lesson-session-overlay");
+  if (existingOverlay) {
+    try {
+      var ledger0 = window.LearningActivityLedger;
+      var current0 = ledger0 && typeof ledger0.getCurrentSession === "function" ? ledger0.getCurrentSession() : null;
+      if (current0 && current0.type === "lesson" && current0.targetId === effectiveLessonId) {
+        if (ledger0 && typeof ledger0.markInteraction === "function") {
+          ledger0.markInteraction();
+        }
+        return;
+      }
+    } catch (e) {}
   }
   /* 销毁已有外壳 */
   try { shell.destroyLessonSessionShell(); } catch (e) {}
