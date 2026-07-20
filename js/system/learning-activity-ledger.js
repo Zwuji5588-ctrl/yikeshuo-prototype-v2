@@ -4,10 +4,15 @@
  *
  * 设计要点：
  * - 所有内部时间使用秒，页面显示分钟时再向下取整
+ * - 真实时间差累计：基于 lastAccountedAt 和 remainderMs，不使用固定 tick 秒数
  * - 日期使用用户本地日期 (getFullYear/getMonth/getDate)，禁止 toISOString().slice(0,10)
  * - localStorage 损坏时安全降级为空状态
+ * - persistLedger 检查 STORE.setJSON 的布尔返回值
+ * - 保存失败时不派发 progress-updated，保留 dirty 状态等待重试
  * - 读取 summary 不修改连续天数
+ * - sessionId 在 session 生命周期内稳定，用于完成事件幂等
  * - 同一 completionId 重复提交时保持幂等
+ * - 无稳定 ID 时不伪造，recordCompletion 返回 false
  */
 (function () {
   "use strict";
@@ -16,7 +21,7 @@
   var IDLE_TIMEOUT_MS = 120000;   /* 120 秒无交互停止累计 */
   var TICK_INTERVAL_MS = 15000;    /* 每 15 秒检查一次 */
   var FLUSH_EVERY_N_TICKS = 2;     /* 每 2 次 tick (30秒) 持久化一次 */
-  var MAX_TICK_SECONDS = 60;       /* 单次 tick 累计上限，防止休眠后补记 */
+  var MAX_ELAPSED_MS = 60000;      /* 单次结算上限，防止休眠后补记 */
   var MAX_DAYS = 90;               /* days 最多保留 90 天 */
   var MAX_SESSIONS = 100;          /* recentSessions 最多 100 条 */
   var MAX_COMPLETION_IDS = 50;     /* 每天 completionIds 上限 */
@@ -57,6 +62,19 @@
 
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  /* ── sessionId 生成 ──
+   * 使用全局递增序号 + startedAt + type + targetId 组合，保证同一次 session 内稳定。 */
+  var sessionIdCounter = 0;
+  function generateSessionId(session) {
+    sessionIdCounter++;
+    return [
+      session.type || "unknown",
+      session.targetId || "unknown",
+      String(session.startedAt || 0),
+      String(sessionIdCounter)
+    ].join("|");
   }
 
   /* ── 存储抽象 ── */
@@ -140,17 +158,21 @@
     tickInterval: null,
     tickCount: 0,
     listenersBound: false,
+    dirty: false,                      /* 内存数据是否比持久化快照新 */
+    lastPersistedSnapshot: null,       /* 最后一次成功持久化的快照 */
     nowFn: function () { return Date.now(); }
   };
 
   /* ── 持久化 ──
    * loadLedger 只在 state.ledger 为空时从 storage 加载，避免覆盖内存中尚未持久化的修改。
-   * 如需强制从 storage 重新加载（例如模拟页面刷新），请先调用 resetForTests 或手动置空 state.ledger。 */
+   * 加载成功后建立 lastPersistedSnapshot，用于 persistedOnly summary。 */
   function loadLedger() {
     if (state.ledger) return state.ledger;
     var storage = getStorage();
     if (!storage) {
       state.ledger = createEmptyLedger();
+      state.lastPersistedSnapshot = createEmptyLedger();
+      state.dirty = false;
       return state.ledger;
     }
     try {
@@ -160,19 +182,30 @@
       } else {
         state.ledger = sanitizeLedger(raw);
       }
+      state.lastPersistedSnapshot = JSON.parse(JSON.stringify(state.ledger));
+      state.dirty = false;
     } catch (e) {
       state.ledger = createEmptyLedger();
+      state.lastPersistedSnapshot = createEmptyLedger();
+      state.dirty = false;
     }
     return state.ledger;
   }
 
+  /* ── persistLedger 检查 setJSON 布尔返回值 ── */
   function persistLedger() {
     var storage = getStorage();
     if (!storage || !state.ledger) return false;
     try {
       state.ledger.updatedAt = nowISO();
-      storage.setJSON(getStorageKey(), state.ledger);
-      return true;
+      var saved = storage.setJSON(getStorageKey(), state.ledger);
+      if (saved === true) {
+        state.lastPersistedSnapshot = JSON.parse(JSON.stringify(state.ledger));
+        state.dirty = false;
+        return true;
+      }
+      /* 保存失败，保持 dirty = true，等待重试 */
+      return false;
     } catch (e) {
       return false;
     }
@@ -215,8 +248,9 @@
     return null;
   }
 
-  /* ── 累加时间到 day entry ── */
+  /* ── 累加时间到 day entry（只累加完整秒）── */
   function addSecondsToDate(dateStr, activityType, seconds) {
+    if (seconds <= 0) return getOrCreateDay(dateStr);
     var day = getOrCreateDay(dateStr);
     var field = getSecondsField(activityType);
     if (field) {
@@ -224,6 +258,7 @@
     }
     day.totalActiveSeconds = safeNumber(day.totalActiveSeconds, 0) + seconds;
     day.updatedAt = nowISO();
+    state.dirty = true;
     return day;
   }
 
@@ -251,7 +286,6 @@
     if (streak.lastQualifiedDate === yesterdayStr) {
       streak.currentStreak = prevStreak + 1;
     } else if (streak.lastQualifiedDate === dateStr) {
-      /* 已处理，不重复 */
       return;
     } else {
       streak.currentStreak = 1;
@@ -259,6 +293,7 @@
 
     streak.longestStreak = Math.max(safeNumber(streak.longestStreak, 0), streak.currentStreak);
     streak.lastQualifiedDate = dateStr;
+    state.dirty = true;
   }
 
   /* ── 可见性/焦点/交互检查（带测试覆盖支持）── */
@@ -271,7 +306,7 @@
         return document.visibilityState === "visible";
       }
     } catch (e) {}
-    return true; /* 测试环境降级 */
+    return true;
   }
 
   function hasFocus() {
@@ -281,7 +316,7 @@
         return document.hasFocus();
       }
     } catch (e) {}
-    return true; /* 测试环境降级 */
+    return true;
   }
 
   function hasRecentInteraction() {
@@ -302,21 +337,66 @@
     return true;
   }
 
+  /* ── 真实时间差结算函数 ──
+   * 单一结算入口，tick 和 stopActivity 共用。
+   * 无论是否允许累计，都更新 lastAccountedAt，避免后台时间以后被补算。
+   * 时间差 <= 0 时不累计。时间差设上限，避免休眠后一次补记数小时。
+   * 使用 remainderMs 保留不足 1 秒的余数，只把完整秒写入 day entry。 */
+  function settleElapsed(nowMs, eligibility) {
+    var session = state.currentSession;
+    if (!session) return 0;
+    if (!session.lastAccountedAt) {
+      /* 首次结算，只设置锚点 */
+      session.lastAccountedAt = nowMs;
+      session.remainderMs = 0;
+      return 0;
+    }
+
+    var elapsedMs = nowMs - session.lastAccountedAt;
+    /* 无论结果如何，都更新锚点，避免积压 */
+    session.lastAccountedAt = nowMs;
+
+    /* 时间未前进或回退：不累计 */
+    if (elapsedMs <= 0) {
+      return 0;
+    }
+
+    /* 单次结算上限，防止休眠后补记 */
+    if (elapsedMs > MAX_ELAPSED_MS) {
+      elapsedMs = MAX_ELAPSED_MS;
+    }
+
+    /* 不满足累计条件：不累计，但锚点已更新（后台时间不会被补算） */
+    if (!eligibility) {
+      return 0;
+    }
+
+    /* 使用 remainderMs 保留不足 1 秒的余数 */
+    session.remainderMs = safeNumber(session.remainderMs, 0) + elapsedMs;
+    var seconds = Math.floor(session.remainderMs / 1000);
+    if (seconds <= 0) {
+      return 0;
+    }
+    session.remainderMs = session.remainderMs % 1000;
+
+    var dateStr = getLocalDateString();
+    addSecondsToDate(dateStr, session.type, seconds);
+    checkAndMarkQualified(dateStr);
+    return seconds;
+  }
+
   /* ── tick：每 15 秒检查一次 ── */
   function tick() {
     if (!state.currentSession) return;
     state.tickCount++;
 
-    if (canAccumulate()) {
-      var elapsed = Math.min(TICK_INTERVAL_MS / 1000, MAX_TICK_SECONDS);
-      var dateStr = getLocalDateString();
-      addSecondsToDate(dateStr, state.currentSession.type, elapsed);
-      checkAndMarkQualified(dateStr);
-    }
+    var nowMs = state.nowFn();
+    var eligible = canAccumulate();
+    settleElapsed(nowMs, eligible);
 
     if (state.tickCount % FLUSH_EVERY_N_TICKS === 0) {
-      flush();
-      dispatchProgressUpdated("tick");
+      /* flush 内部决定是否派发 progress-updated */
+      flush("tick");
     }
   }
 
@@ -327,15 +407,22 @@
       /* 恢复后需要用户重新交互才继续计时 */
       state.isPaused = false;
       state.pauseReason = null;
+      /* 恢复时重置 lastAccountedAt 为当前时刻，禁止补算暂停期间 */
+      if (state.currentSession) {
+        state.currentSession.lastAccountedAt = state.nowFn();
+        state.currentSession.remainderMs = 0;
+      }
     }
   }
 
   /* ── 暂停 ── */
   function pauseActivity(reason) {
     if (!state.currentSession) return;
+    /* 先结算之前仍有效的真实时间段 */
+    settleElapsed(state.nowFn(), canAccumulate());
     state.isPaused = true;
     state.pauseReason = safeString(reason, "manual");
-    flush();
+    flush("pause");
   }
 
   /* ── 恢复 ── */
@@ -343,46 +430,53 @@
     if (!state.currentSession) return;
     /* 恢复后不立即计时，需要用户重新交互 */
     state.lastInteractionAt = 0;
+    /* 重置时间锚点，禁止补算暂停期间 */
+    state.currentSession.lastAccountedAt = state.nowFn();
+    state.currentSession.remainderMs = 0;
   }
 
   /* ── 开始活动 ── */
   function startActivity(options) {
     var opts = isPlainObject(options) ? options : {};
-    /* 如果已有 session，先停止 */
+    /* 如果已有 session，先准确结算旧 session */
     if (state.currentSession) {
       stopActivity({ completed: false });
     }
     loadLedger();
+    var startedAt = state.nowFn();
     state.currentSession = {
       type: safeString(opts.type, "lesson"),
       targetId: safeString(opts.targetId, ""),
       sourceLessonId: safeString(opts.sourceLessonId, ""),
-      startedAt: state.nowFn()
+      startedAt: startedAt,
+      lastAccountedAt: startedAt,
+      remainderMs: 0,
+      sessionId: ""
     };
+    state.currentSession.sessionId = generateSessionId(state.currentSession);
     state.isPaused = false;
     state.pauseReason = null;
-    state.lastInteractionAt = state.nowFn();
+    state.lastInteractionAt = startedAt;
     state.tickCount = 0;
     ensureListenersBound();
     ensureTickRunning();
   }
 
-  /* ── 停止活动 ── */
+  /* ── 停止活动 ──
+   * 只结算尚未统计的真实余数，不固定补 15 秒。
+   * 多次 stopActivity 安全幂等（currentSession 为 null 时直接返回）。 */
   function stopActivity(options) {
     if (!state.currentSession) return;
     var opts = isPlainObject(options) ? options : {};
     var session = state.currentSession;
 
-    /* 最终 tick 累计剩余时间 */
-    if (canAccumulate()) {
-      var elapsed = Math.min(TICK_INTERVAL_MS / 1000, MAX_TICK_SECONDS);
-      var dateStr = getLocalDateString();
-      addSecondsToDate(dateStr, session.type, elapsed);
-      checkAndMarkQualified(dateStr);
-    }
+    /* 最终结算真实余数 */
+    var eligible = canAccumulate();
+    settleElapsed(state.nowFn(), eligible);
 
-    /* 记录 session */
+    /* 记录 session（含 sessionId） */
     var sessionRecord = {
+      sessionId: session.sessionId,
       type: session.type,
       targetId: session.targetId,
       sourceLessonId: session.sourceLessonId,
@@ -394,25 +488,67 @@
     if (state.ledger.recentSessions.length > MAX_SESSIONS) {
       state.ledger.recentSessions = state.ledger.recentSessions.slice(-MAX_SESSIONS);
     }
+    state.dirty = true;
 
     state.currentSession = null;
     state.isPaused = false;
     state.pauseReason = null;
 
-    flush();
-    dispatchProgressUpdated("stop");
+    flush("stop");
   }
 
-  /* ── 记录完成 ── */
+  /* ── 解析完成 ID ──
+   * 优先级：
+   * 1. options.idempotencyKey
+   * 2. options.completionId
+   * 3. options.attemptId
+   * 4. options.sessionId
+   * 5. 当前匹配 type + targetId 的 sessionId
+   * 6. 最近停止且匹配 type + targetId 的 sessionId
+   * 上述都不存在时返回 null，不伪造稳定 ID。 */
+  function resolveCompletionId(options) {
+    var opts = isPlainObject(options) ? options : {};
+    var activityType = safeString(opts.type, "lesson");
+    var targetId = safeString(opts.targetId, "");
+
+    if (opts.idempotencyKey) return String(opts.idempotencyKey);
+    if (opts.completionId) return String(opts.completionId);
+    if (opts.attemptId) return String(opts.attemptId);
+    if (opts.sessionId) return String(opts.sessionId);
+
+    /* 当前 session 匹配 */
+    if (state.currentSession &&
+        state.currentSession.type === activityType &&
+        state.currentSession.targetId === targetId) {
+      return state.currentSession.sessionId;
+    }
+
+    /* 最近停止且匹配的 session */
+    if (state.ledger && Array.isArray(state.ledger.recentSessions)) {
+      for (var i = state.ledger.recentSessions.length - 1; i >= 0; i--) {
+        var s = state.ledger.recentSessions[i];
+        if (s.type === activityType && s.targetId === targetId && s.sessionId) {
+          return s.sessionId;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /* ── 记录完成 ──
+   * 无稳定 ID 时返回 false，不使用当前时间伪造幂等键。 */
   function recordCompletion(options) {
     var opts = isPlainObject(options) ? options : {};
     loadLedger();
 
     var activityType = safeString(opts.type, "lesson");
     var targetId = safeString(opts.targetId, "");
-    var idempotencyKey = safeString(opts.idempotencyKey, "");
+    var idempotencyKey = resolveCompletionId(opts);
+
     if (!idempotencyKey) {
-      idempotencyKey = targetId + "|" + nowISO();
+      /* 无稳定业务 ID 或 session ID，不得伪造 */
+      return false;
     }
 
     var dateStr = getLocalDateString();
@@ -428,19 +564,25 @@
       day.completionIds = day.completionIds.slice(-MAX_COMPLETION_IDS);
     }
     day.updatedAt = nowISO();
+    state.dirty = true;
 
     /* 完成也使当天达标 */
     checkAndMarkQualified(dateStr);
 
-    flush();
-    dispatchProgressUpdated("completion");
+    flush("completion");
     return true;
   }
 
-  /* ── 持久化并派发事件 ── */
-  function flush() {
+  /* ── 持久化并派发事件 ──
+   * 保存成功才派发 progress-updated，失败不派发。
+   * 返回真实布尔结果。 */
+  function flush(reason) {
     pruneOldData();
-    return persistLedger();
+    var saved = persistLedger();
+    if (saved) {
+      dispatchProgressUpdated(reason || "flush");
+    }
+    return saved;
   }
 
   /* ── 派发 progress-updated 事件 ── */
@@ -459,23 +601,22 @@
     } catch (e) {}
   }
 
-  /* ── 读取 summary（不修改 streak）── */
-  function getSummaryInternal() {
-    loadLedger();
+  /* ── 读取 summary（不修改 streak）──
+   * persistedOnly: true 时只返回已成功持久化的数据快照 */
+  function buildSummaryFromLedger(ledger) {
     var todayStr = getLocalDateString();
-    var today = state.ledger.days[todayStr] || {};
+    var today = ledger.days[todayStr] || {};
 
-    /* 最近 7 个本地日期 */
     var weeklySeconds = 0;
     for (var i = 0; i < 7; i++) {
       var dateStr = getDaysAgoDateString(i);
-      var day = state.ledger.days[dateStr];
+      var day = ledger.days[dateStr];
       if (day) {
         weeklySeconds += safeNumber(day.totalActiveSeconds, 0);
       }
     }
 
-    var streak = state.ledger.streak || {};
+    var streak = ledger.streak || {};
 
     return {
       todaySeconds: safeNumber(today.totalActiveSeconds, 0),
@@ -494,9 +635,38 @@
     };
   }
 
+  function getSummaryInternal() {
+    loadLedger();
+    return buildSummaryFromLedger(state.ledger);
+  }
+
   function getSummary(options) {
-    /* 读取时不修改 streak */
-    return getSummaryInternal();
+    var opts = isPlainObject(options) ? options : {};
+    if (opts.persistedOnly === true) {
+      /* 只返回已成功持久化的数据 */
+      var snapshot = state.lastPersistedSnapshot || loadLedger();
+      if (!snapshot) snapshot = createEmptyLedger();
+      var summary = buildSummaryFromLedger(snapshot);
+      summary.dirty = false;
+      summary.persisted = true;
+      return summary;
+    }
+    var memSummary = getSummaryInternal();
+    memSummary.dirty = !!state.dirty;
+    memSummary.persisted = !state.dirty;
+    return memSummary;
+  }
+
+  /* ── 获取当前 session（只读）── */
+  function getCurrentSession() {
+    if (!state.currentSession) return null;
+    return {
+      sessionId: state.currentSession.sessionId,
+      type: state.currentSession.type,
+      targetId: state.currentSession.targetId,
+      sourceLessonId: state.currentSession.sourceLessonId,
+      startedAt: state.currentSession.startedAt
+    };
   }
 
   /* ── 定时器管理 ── */
@@ -541,18 +711,38 @@
     document.addEventListener("visibilitychange", function () {
       if (typeof document !== "undefined" && document.hidden) {
         if (state.currentSession && !state.isPaused) {
+          settleElapsed(state.nowFn(), false); /* 先结算，但不累计隐藏后时间 */
           state.isPaused = true;
           state.pauseReason = "hidden";
-          flush();
-          dispatchProgressUpdated("hidden");
+          flush("hidden");
         }
       }
     });
 
-    /* pagehide 时 flush */
+    /* blur：结算、暂停、flush（即使 visibilityState 仍是 visible） */
     if (typeof window !== "undefined") {
+      window.addEventListener("blur", function () {
+        if (state.currentSession && !state.isPaused) {
+          settleElapsed(state.nowFn(), false);
+          state.isPaused = true;
+          state.pauseReason = "blur";
+          flush("blur");
+        }
+      });
+
+      /* focus：不立即恢复累计，需要用户重新交互 */
+      window.addEventListener("focus", function () {
+        if (state.currentSession) {
+          /* 重置时间锚点，禁止补算失焦期间 */
+          state.currentSession.lastAccountedAt = state.nowFn();
+          state.currentSession.remainderMs = 0;
+          state.lastInteractionAt = 0;
+        }
+      });
+
+      /* pagehide 时 flush */
       window.addEventListener("pagehide", function () {
-        flush();
+        flush("pagehide");
       });
     }
   }
@@ -565,6 +755,8 @@
     state.pauseReason = null;
     state.lastInteractionAt = 0;
     state.tickCount = 0;
+    state.dirty = false;
+    state.lastPersistedSnapshot = createEmptyLedger();
     stopTick();
     var storage = getStorage();
     if (storage) {
@@ -601,15 +793,19 @@
       hasSession: !!state.currentSession,
       sessionType: state.currentSession ? state.currentSession.type : null,
       sessionTargetId: state.currentSession ? state.currentSession.targetId : null,
+      sessionId: state.currentSession ? state.currentSession.sessionId : null,
       isPaused: state.isPaused,
       pauseReason: state.pauseReason,
-      lastInteractionAt: state.lastInteractionAt
+      lastInteractionAt: state.lastInteractionAt,
+      dirty: state.dirty
     };
   }
 
   /* 用于测试：直接写入 ledger 数据 */
   function _setLedgerForTests(ledger) {
     state.ledger = sanitizeLedger(ledger);
+    state.lastPersistedSnapshot = JSON.parse(JSON.stringify(state.ledger));
+    state.dirty = false;
   }
 
   /* 用于测试：模拟交互 */
@@ -620,6 +816,7 @@
   /* 用于测试：强制从 storage 重新加载（模拟页面刷新） */
   function _forceLoadFromStorage() {
     state.ledger = null;
+    state.lastPersistedSnapshot = null;
     return loadLedger();
   }
 
@@ -633,6 +830,8 @@
     recordCompletion: recordCompletion,
     flush: flush,
     getSummary: getSummary,
+    getCurrentSession: getCurrentSession,
+    resolveCompletionId: resolveCompletionId,
     loadLedger: loadLedger,
     resetForTests: resetForTests,
     /* 测试辅助 */
