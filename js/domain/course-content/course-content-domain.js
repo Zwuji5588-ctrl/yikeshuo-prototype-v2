@@ -204,6 +204,19 @@
       return lessons.map(function (lesson) { return lesson.id || lesson.lessonId; });
     }
 
+    /* ── 阶段挑战节点用户可见标题的唯一来源 ──
+     * 内部 stageId 保持原值（Pre-A1、A1 等），仅控制学习路径节点的用户可见标题。
+     * 不影响其他页面的正式等级名称显示。
+     * 当前已有阶段：Pre-A1。其他 stageId 走 fallback。 */
+    var STAGE_CHALLENGE_PATH_TITLE_BY_STAGE = {
+      "Pre-A1": "A1挑战"
+    };
+
+    function getStageChallengePathTitle(stageId) {
+      var key = typeof stageId === "string" && stageId ? stageId : "Pre-A1";
+      return STAGE_CHALLENGE_PATH_TITLE_BY_STAGE[key] || (key + "挑战");
+    }
+
     function getGlobalLearningPath() {
       var path = [];
       var stageOrder = ["Pre-A1", "A1", "A2", "B1", "B2"];
@@ -212,7 +225,7 @@
         var stage = findById(stages, stageId);
         if (!stage) {
           path.push({ type: "stage_placeholder", stageId: stageId, title: stageId + " 阶段", planned: true });
-          path.push({ type: "stage_challenge", stageId: stageId, title: stageId + " 阶段挑战", planned: true });
+          path.push({ type: "stage_challenge", stageId: stageId, title: getStageChallengePathTitle(stageId), planned: true });
           return;
         }
 
@@ -237,7 +250,7 @@
         path.push({
           type: "stage_challenge",
           stageId: stageId,
-          title: stageId + " 阶段挑战",
+          title: getStageChallengePathTitle(stageId),
           planned: false
         });
       });
@@ -420,6 +433,7 @@
       resolveEvidenceContext: resolveEvidenceContext,
       validateHintPolicyOverride: validateHintPolicyOverride,
       getAllLessonIds: getAllLessonIds,
+      getStageChallengePathTitle: getStageChallengePathTitle,
       getGlobalLearningPath: getGlobalLearningPath,
       getLearningPathWindow: getLearningPathWindow,
       validateContent: validateContent

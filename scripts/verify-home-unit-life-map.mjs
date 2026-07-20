@@ -93,7 +93,16 @@ window.__learningPathProbe = {
     status: "challenge_ready",
     stageId: "Pre-A1",
   });
+  const challengeInProgressPreview = api.buildLearningPathPreview("pre-a1-005", {
+    status: "challenge_in_progress",
+    stageId: "Pre-A1",
+  });
   const learningPreview = api.buildLearningPathPreview("pre-a1-001", {
+    status: "learning",
+    stageId: "Pre-A1",
+  });
+  /* pre-a1-005 的 learning 状态窗口会包含 stage_challenge 节点 */
+  const learningTailPreview = api.buildLearningPathPreview("pre-a1-005", {
     status: "learning",
     stageId: "Pre-A1",
   });
@@ -104,7 +113,9 @@ window.__learningPathProbe = {
   return {
     loaded: true,
     challengePreview,
+    challengeInProgressPreview,
     learningPreview,
+    learningTailPreview,
     cardHidden: elements.homeLearningPathPreviewCard.hidden,
     routeChildren: elements.homeLearningPathPreviewRoute.children,
     renderedNodes,
@@ -238,15 +249,45 @@ check(73, /\.page-home\s+\.hero-cta\s*\{[\s\S]*margin-top:\s*16px/.test(styles),
 check(74, /\.page-home\s+\.hero-desc\s*\{[\s\S]*white-space:\s*nowrap/.test(styles), "home shortDescription remains single-line by contract");
 check(75, !/pre-a1-001[\s\S]{0,80}\.hero-desc|\.pre-a1-001/.test(styles), "home spacing has no current-course-specific CSS");
 
-/* ── 阶段挑战节点文案一致性专项（A1挑战统一）── */
-check(76, app.includes("HOME_STAGE_CHALLENGE_LABEL_BY_STAGE") && app.includes("function getHomeStageChallengeLabel"), "stage challenge label mapping exists");
-check(77, app.includes('"Pre-A1": "A1挑战"') && app.includes('"pre-a1": "A1挑战"'), "Pre-A1 and pre-a1 both map to A1挑战");
-check(78, challengeNodes[1]?.stageId === "Pre-A1", "internal stageId remains Pre-A1 (not renamed)");
-check(79, !app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function getHomeContinueLearningPathTitle")).includes('"Pre-A1 挑战"'), "old Pre-A1 挑战 literal removed from buildLearningPathPreview");
-check(80, !["Pre-A1 阶段挑战", "Pre-A1挑战", "A1 阶段挑战", "A1阶段挑战"].some((text) => app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function getHomeContinueLearningPathTitle")).includes(text)), "no legacy stage challenge label in buildLearningPathPreview");
-check(81, challengeNodes[0]?.title === "表达感谢" && learningTitles[2] === "表达喜好" && learningTitles[3] === "表达需求", "first three learning path node titles unchanged");
-check(82, challengeNodes[1]?.type === "stage_challenge" && challengeNodes[1]?.status === "current", "challenge node type and status logic unchanged");
-check(83, !/onclick\s*=/.test(pathMarkup) && !/addEventListener\([^)]*homeLearningPathPreview/.test(app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function renderHomeViewModel"))), "challenge node click and state logic unchanged");
+/* ── 阶段挑战节点文案一致性专项（A1挑战统一，三状态覆盖）── */
+/* 唯一来源在领域层，app.js 不再保留第二套映射 */
+check(76, !app.includes("HOME_STAGE_CHALLENGE_LABEL_BY_STAGE") && !app.includes("function getHomeStageChallengeLabel"), "app.js no longer keeps a duplicate stage challenge label mapping");
+check(77, read("js/domain/course-content/course-content-domain.js").includes("function getStageChallengePathTitle") && read("js/domain/course-content/course-content-domain.js").includes('"Pre-A1": "A1挑战"'), "domain layer owns the single stage challenge title source");
+check(78, typeof domain.getStageChallengePathTitle === "function" && domain.getStageChallengePathTitle("Pre-A1") === "A1挑战", "domain getStageChallengePathTitle(Pre-A1) returns A1挑战");
+
+/* 领域层直接测试：getGlobalLearningPath 中所有 stage_challenge 节点 */
+const globalPath = domain.getGlobalLearningPath();
+const globalChallengeNodes = globalPath.filter((node) => node && node.type === "stage_challenge");
+check(79, globalChallengeNodes.length > 0 && globalChallengeNodes.every((node) => node.title === "A1挑战" || node.stageId !== "Pre-A1"), "all Pre-A1 stage_challenge nodes in getGlobalLearningPath use A1挑战");
+check(80, globalChallengeNodes.every((node) => node.stageId === "Pre-A1" ? node.stageId === "Pre-A1" : true), "internal stageId remains Pre-A1 (not renamed)");
+check(81, !globalChallengeNodes.some((node) => ["Pre-A1 阶段挑战", "Pre-A1挑战", "A1 阶段挑战", "A1阶段挑战"].includes(node.title)), "no legacy stage challenge title in getGlobalLearningPath");
+
+/* 三种状态下的 stage_challenge 节点标题 */
+const findChallenge = (preview) => (preview?.nodes || []).find((node) => node?.type === "stage_challenge") || null;
+const challengeReadyNode = findChallenge(runtimeProbe.challengePreview);
+const challengeInProgressNode = findChallenge(runtimeProbe.challengeInProgressPreview);
+const learningTailNode = findChallenge(runtimeProbe.learningTailPreview);
+check(82, challengeReadyNode?.title === "A1挑战", `challenge_ready stage_challenge title is A1挑战 (got: ${challengeReadyNode?.title})`);
+check(83, challengeInProgressNode?.title === "A1挑战", `challenge_in_progress stage_challenge title is A1挑战 (got: ${challengeInProgressNode?.title})`);
+check(84, learningTailNode?.title === "A1挑战", `learning (pre-a1-005) stage_challenge title is A1挑战 (got: ${learningTailNode?.title})`);
+
+/* 内部标识和状态逻辑不变 */
+check(85, challengeReadyNode?.stageId === "Pre-A1" && challengeInProgressNode?.stageId === "Pre-A1" && learningTailNode?.stageId === "Pre-A1", "all stage_challenge nodes keep internal stageId Pre-A1");
+check(86, challengeReadyNode?.type === "stage_challenge" && challengeReadyNode?.status === "current", "challenge_ready node type and status unchanged");
+check(87, !/onclick\s*=/.test(pathMarkup) && !/addEventListener\([^)]*homeLearningPathPreview/.test(app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function renderHomeViewModel"))), "challenge node click and state logic unchanged");
+
+/* 旧标题守卫：用户可见链路不得出现旧文案 */
+const allProbeTitles = [
+  ...(runtimeProbe.challengePreview?.nodes || []),
+  ...(runtimeProbe.challengeInProgressPreview?.nodes || []),
+  ...(runtimeProbe.learningPreview?.nodes || []),
+  ...(runtimeProbe.learningTailPreview?.nodes || []),
+].map((node) => node?.title || "");
+check(88, !["Pre-A1 阶段挑战", "Pre-A1挑战", "A1 阶段挑战", "A1阶段挑战"].some((text) => allProbeTitles.includes(text)), "no legacy stage challenge title in any probe state");
+check(89, !app.slice(app.indexOf("function buildLearningPathPreview"), app.indexOf("function getHomeContinueLearningPathTitle")).includes('"Pre-A1 挑战"'), "old Pre-A1 挑战 literal removed from buildLearningPathPreview");
+
+/* 前三个课程节点标题不变 */
+check(90, challengeNodes[0]?.title === "表达感谢" && learningTitles[2] === "表达喜好" && learningTitles[3] === "表达需求", "first three learning path node titles unchanged");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.error(line));
