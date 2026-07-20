@@ -270,6 +270,53 @@ total++; if (check("35",
   /addEventListener\(["']yikeshuo:progress-updated["']/.test(app),
   "app.js 注册统一 yikeshuo:progress-updated 监听器")) passed++;
 
+/* ── 36. RuntimeProgressSummary 全部使用 persistedOnly 读取 Ledger ──
+ * 首页/我的页展示数据必须来自已成功持久化的快照，避免显示"刷新后消失"的未保存数据。 */
+const summaryNoComments = summary.replace(/\/\/.*|\/\*[\s\S]*?\*\//gm, "");
+const hasPersistedOnly = /persistedOnly/.test(summaryNoComments);
+const callsPersistedOnly = /getSummary\s*\(\s*\{\s*persistedOnly:\s*true\s*\}\s*\)/.test(summaryNoComments);
+/* 不得存在不带参数的 getSummary() 调用（裸读内存） */
+const hasNakedGetSummary = /ledger\.getSummary\s*\(\s*\)/.test(summaryNoComments);
+total++; if (check("36",
+  hasPersistedOnly && callsPersistedOnly && !hasNakedGetSummary,
+  `RuntimeProgressSummary 全部使用 getSummary({ persistedOnly: true }) (hasOption: ${hasPersistedOnly}, callsWithTrue: ${callsPersistedOnly}, noNaked: ${!hasNakedGetSummary})`)) passed++;
+
+/* ── 37. updateHomeDailyStats 使用 persistedOnly ── */
+const homeStatsPersistedOnly = /updateHomeDailyStats[\s\S]{0,500}getSummary\s*\(\s*\{\s*persistedOnly:\s*true\s*\}\s*\)/.test(appNoComments);
+total++; if (check("37", homeStatsPersistedOnly, "updateHomeDailyStats 使用 getSummary({ persistedOnly: true })")) passed++;
+
+/* ── 38. updateHomeDailyStats 不再回退到 StudyTimer.getDailyTime 读 DAILY_TIME ──
+ * 旧 yks_daily_time 不再作为首页统计来源。 */
+const noDailyTimeFallback = !/updateHomeDailyStats[\s\S]{0,800}StudyTimer\.getDailyTime/.test(appNoComments);
+total++; if (check("38", noDailyTimeFallback, "updateHomeDailyStats 不再回退到 StudyTimer.getDailyTime")) passed++;
+
+/* ── 39. StudyTimer.getDailyTime 委托 Ledger ──
+ * 兼容 getDailyTime 必须从 Ledger 读 persistedOnly，不再读旧 DAILY_TIME。 */
+const studyTimerDelegates = /function getDailyTime[\s\S]{0,400}ledger\.getSummary\s*\(\s*\{\s*persistedOnly:\s*true\s*\}\s*\)/.test(appNoComments);
+total++; if (check("39", studyTimerDelegates, "StudyTimer.getDailyTime 委托 Ledger.getSummary({ persistedOnly: true })")) passed++;
+
+/* ── 40. StudyTimer 内不再写 DAILY_TIME ── */
+const noDailyTimeWrite = !/STORE\.setJSON\s*\(\s*STORE\.KEYS\.DAILY_TIME/.test(appNoComments);
+total++; if (check("40", noDailyTimeWrite, "StudyTimer 不再调用 STORE.setJSON 写 yks_daily_time")) passed++;
+
+/* ── 41. StudyTimer 不再运行每秒计时 interval ── */
+const noPerSecondInterval = !/setInterval\s*\(\s*tick\s*,\s*1000\s*\)/.test(appNoComments);
+const noAddSeconds = !/function addSeconds/.test(appNoComments);
+const noSaveDailyTime = !/function saveDailyTime/.test(appNoComments);
+total++; if (check("41", noPerSecondInterval && noAddSeconds && noSaveDailyTime, `StudyTimer 不再维护每秒 interval/独立计时 (noInterval: ${noPerSecondInterval}, noAddSeconds: ${noAddSeconds}, noSaveDailyTime: ${noSaveDailyTime})`)) passed++;
+
+/* ── 42. learning-context-linker 不再用 completedAt 构造完成 ID ── */
+const linkerSrc = read("js/system/learning-context-linker.js");
+const linkerNoComments = linkerSrc.replace(/\/\/.*|\/\*[\s\S]*?\*\//gm, "");
+const noCompletedAtKey = !/\+\s*["']\|["']\s*\+\s*event\.completedAt/.test(linkerNoComments);
+total++; if (check("42", noCompletedAtKey, "learning-context-linker 不再用 targetId + '|' + event.completedAt 构造完成 ID")) passed++;
+
+/* ── 43. learning-context-linker 传递 sessionId/completionId/attemptId 给 Ledger ── */
+const passesSessionFields = /recordCompletion[\s\S]{0,300}sessionId:\s*data\.sessionId/.test(linkerNoComments) &&
+  /recordCompletion[\s\S]{0,300}completionId:\s*data\.completionId/.test(linkerNoComments) &&
+  /recordCompletion[\s\S]{0,300}attemptId:\s*data\.attemptId/.test(linkerNoComments);
+total++; if (check("43", passesSessionFields, "learning-context-linker 传递 sessionId/completionId/attemptId 给 recordCompletion")) passed++;
+
 console.log(`\nTotal: ${total}  |  Passed: ${passed}  |  Failed: ${total - passed}`);
 if (passed === total) {
   console.log("All verification passed");

@@ -213,6 +213,17 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   /* 注释中明确说明不再固定 +10 */
   check(43.6, /不再固定\s*\+10|不再.*固定.*10\s*分钟|LearningActivityLedger.*记录真实时间/.test(homeStateSrc), "source documents that fixed +10 is removed in favor of LearningActivityLedger");
 
+  /* ── 8.2 v1 新增：home-learning-state 不直接读 DAILY_TIME ──
+   * 旧 yks_daily_time 不再作为首页统计来源，HomeLearningState 保持纯净。 */
+  check(43.7, !/DAILY_TIME|yks_daily_time/.test(homeStateNoComments), "home-learning-state 不直接读 yks_daily_time");
+  /* ── 8.3 v1 新增：home-learning-state 不维护独立计时 ──
+   * 计时由 LearningActivityLedger 统一管理，HomeLearningState 只做状态投影。 */
+  check(43.8, !/setInterval\s*\(/.test(homeStateNoComments), "home-learning-state 不维护 setInterval");
+  check(43.9, !/setTimeout\s*\(/.test(homeStateNoComments), "home-learning-state 不维护 setTimeout");
+  /* ── 8.4 v1 新增：home-learning-state 不直接调用 Ledger ──
+   * HomeLearningState 应保持与计时系统解耦，由 app.js / runtime-progress-summary 桥接。 */
+  check(43.10, !/LearningActivityLedger/.test(homeStateNoComments), "home-learning-state 不直接依赖 LearningActivityLedger（由上层桥接）");
+
   /* ── 9. Query ── */
   try {
     const summary = homeModule.getHomeLearningSummary(applyResult || defaultState);
