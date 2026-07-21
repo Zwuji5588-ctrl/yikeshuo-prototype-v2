@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "auditBaseline": {
     "mainSha": "191e4f89a5c01f448998e9316b74778aef676cbf",
     "originMainSha": "191e4f89a5c01f448998e9316b74778aef676cbf",
@@ -7,22 +7,34 @@
     "auditDate": "2026-07-21",
     "auditMethod": "static source analysis (Grep + Read), no runtime code modified"
   },
+  "auditBaselineCalibration": {
+    "calibrationBranch": "audit/learning-system-runtime-boundaries-v1-1",
+    "calibrationDate": "2026-07-21",
+    "calibrationMainSha": "8f8b84e3698dffe4205af0328c19a22948522e12",
+    "calibrationOriginMainSha": "8f8b84e3698dffe4205af0328c19a22948522e12",
+    "calibrationMethod": "static source analysis (Grep + Read), no runtime code modified",
+    "calibrationCorrections": [
+      "mastery 来源校准：原 V1 报告称 StageEngine mastery 由真实学习证据推导，实际 mastery 由 LessonCompletionPipeline 默认为 0，StageEngine 直接读取该 0 值不走 status 兜底",
+      "Practice Runtime 分类校准：原 V1 报告称 PracticeRuntimeAdapter 仅 fallback，实际通过 PracticeRuntimeWiring 在 aiBuddyBtn → goTodayRecommendation 真实用户路径上运行，创建完整练习会话",
+      "绝对行号守卫校准：原 V1 合同使用 app.js:15746 等绝对行号，改为基于函数体作用域的结构化守卫"
+    ]
+  },
   "liveCourseRuntime": [
     {
       "module": "LessonSessionShell",
       "path": "js/lesson-session/lesson-session-shell.js",
       "export": "window.LessonSessionShell",
       "entryFunction": "renderLessonSessionShell",
-      "productionEntry": "app.js:15929 function showLessonSessionShell(lessonId)",
+      "productionEntry": "app.js function showLessonSessionShell(lessonId)",
       "userReachable": true,
-      "userEntryProof": "index.html:59 <button data-lesson-session=\"pre-a1-001\">继续学习</button> -> app.js:16184-16188 click listener -> showLessonSessionShell"
+      "userEntryProof": "index.html <button data-lesson-session=\"pre-a1-001\"> -> app.js global click listener -> showLessonSessionShell"
     },
     {
       "module": "Lesson Completion Pipeline",
       "path": "js/lesson-session/lesson-completion-pipeline.js",
       "export": "window.LessonCompletionPipeline",
       "entryFunction": "runLessonCompletionPipeline",
-      "productionEntry": "js/lesson-session/lesson-session-shell.js:2102 (microTask path); js/lesson-session/lesson-session-shell.js:2825 (legacy 7-step path)",
+      "productionEntry": "js/lesson-session/lesson-session-shell.js finishMicroTaskLesson (microTask path); legacy 7-step path",
       "userReachable": true,
       "userEntryProof": "called by finishMicroTaskLesson inside lesson-session-shell after microTask finalization"
     }
@@ -33,7 +45,7 @@
       "path": "js/engines/learning-state.js",
       "export": "window.LearningState",
       "primaryWriters": ["LessonCompletionPipeline.applyRuntimeLearningResult", "recordLearningEvidenceEvent", "recordChallengeAttempt", "advanceStage"],
-      "primaryReaders": ["StageEngine", "ReinforcementEngine", "PracticeEngine", "RuntimeProgressSummary", "LearningContextLinker", "HomeLearningState"],
+      "primaryReaders": ["StageEngine", "ReinforcementEngine", "PracticeEngine", "RuntimeProgressSummary", "LearningContextLinker", "HomeLearningState", "PracticeRuntimeAdapter"],
       "storageKey": "yikeshuo_learning_state_v1",
       "persistedFields": 16,
       "userReachable": true
@@ -67,7 +79,7 @@
       "module": "AdaptiveReinforcementScheduler",
       "path": "js/domain/practice/adaptive-reinforcement-scheduler.js",
       "export": "createAdaptiveReinforcementScheduler",
-      "primaryConsumers": ["app.js:515-524 buildAdaptiveScheduleForDailyRecommendationPlan", "PracticeRuntimeAdapter"],
+      "primaryConsumers": ["app.js buildAdaptiveScheduleForDailyRecommendationPlan", "PracticeRuntimeAdapter"],
       "userReachable": true
     },
     {
@@ -82,16 +94,40 @@
       "module": "DailyRecommendationPlan",
       "path": "js/recommendation/daily-recommendation-plan.js",
       "export": "createDailyRecommendationPlan",
-      "primaryConsumers": ["app.js:544 buildDailyRecommendationPlan"],
+      "primaryConsumers": ["app.js buildDailyRecommendationPlan"],
       "userReachable": true
     },
     {
       "module": "LearningActivityLedger",
       "path": "js/system/learning-activity-ledger.js",
       "export": "window.LearningActivityLedger",
-      "primaryConsumers": ["app.js:15970 (startActivity)", "app.js:16693 (recordCompletion via LearningContextLinker)"],
+      "primaryConsumers": ["app.js startActivity", "LearningContextLinker recordCompletion"],
       "storageKey": "yks_learning_activity_ledger_v1",
       "userReachable": true
+    },
+    {
+      "module": "PracticeRuntimeAdapter",
+      "path": "js/practice/practice-runtime-adapter.js",
+      "export": "window.PracticeRuntimeAdapter",
+      "primaryConsumers": ["js/practice/practice-runtime-wiring.js (getAdaptiveListeningAdapter)", "js/practice/listening-practice-vertical-slice.js (createDefaultAdapter)", "js/practice/vocabulary-practice-vertical-slice.js"],
+      "userReachable": true,
+      "notes": "V1.1 校准：通过 PracticeRuntimeWiring 在 aiBuddyBtn → goTodayRecommendation 真实用户路径上运行；内部调用 PracticeSessionGenerator.createPracticeSession 创建完整会话；提交答案后调用 LearningState.recordLearningEvidenceEvent 回写 evidence；reassessment 模式下调用 resolve*WeaknessAfterReassessment 解决弱点；不写回 mastery/score/lessonResults"
+    },
+    {
+      "module": "PracticeSessionGenerator",
+      "path": "js/domain/practice/practice-session-generator.js",
+      "export": "window.PracticeSessionGenerator",
+      "primaryConsumers": ["PracticeRuntimeAdapter.createPracticeSession"],
+      "userReachable": true,
+      "notes": "V1.1 校准：被 PracticeRuntimeAdapter 在真实用户路径上调用，创建练习会话"
+    },
+    {
+      "module": "CandidateMaterializer",
+      "path": "js/domain/practice/candidate-materializer.js",
+      "export": "window.CandidateMaterializer",
+      "primaryConsumers": ["PracticeRuntimeAdapter (内部调用)"],
+      "userReachable": true,
+      "notes": "V1.1 校准：被 PracticeRuntimeAdapter 在真实用户路径上间接调用（materializeCandidate 用于 createPracticeSession 的输入）"
     }
   ],
   "partiallyLiveModules": [
@@ -101,7 +137,7 @@
       "export": "window.StageEngine",
       "liveApis": ["getStageProgress", "getStageStatusSummary", "getStageChallengeReadiness", "recommendNext", "deriveStageStatus"],
       "userReachable": true,
-      "issue": "reads/writes legacy storage `yks_mvp_stage` (stage-engine.js:156 handleCourseResult), overlapping with LearningState.lessonResults",
+      "issue": "reads/writes legacy storage yks_mvp_stage (handleCourseResult), overlapping with LearningState.lessonResults",
       "classification": "KEEP_BUT_SPLIT_LATER",
       "futureAction": "split legacy storage, unify into LearningState"
     },
@@ -111,7 +147,7 @@
       "export": "window.ReinforcementEngine",
       "liveApis": ["generateTask", "handleCourseResult", "getPendingTask", "getCurriculumAwareReinforcementPlan", "createLightReviewTask", "getLightReviewMeta", "getMemorySchedule"],
       "userReachable": true,
-      "issue": "reads/writes legacy storage `yks_mvp_reinforcement` (reinforcement-engine.js:143 handleCourseResult), overlapping with LearningState.lightReviews/pendingRescuePacks",
+      "issue": "reads/writes legacy storage yks_mvp_reinforcement (handleCourseResult), overlapping with LearningState.lightReviews/pendingRescuePacks",
       "classification": "KEEP_BUT_SPLIT_LATER",
       "futureAction": "split legacy storage, unify into LearningState"
     }
@@ -132,7 +168,7 @@
       "export": "window.AssessmentEngine",
       "legacyApis": ["evaluate", "evaluateRaw"],
       "userReachable": false,
-      "notes": "only called by CourseEngine (course-engine.js:156) and PracticeEngine (practice-engine.js:171); new LessonCompletionPipeline does NOT call AssessmentEngine",
+      "notes": "only called by CourseEngine (submitStep) and PracticeEngine (submitStep); new LessonCompletionPipeline does NOT call AssessmentEngine",
       "classification": "FREEZE",
       "futureAction": "freeze; remove after Course V2"
     }
@@ -140,126 +176,137 @@
   "legacyEntryPoints": [
     {
       "symbol": "openMvpCourse",
-      "definition": "app.js:15746",
-      "productionCallSites": [
-        "app.js:15754 (inside enterMvpRecommendation)",
-        "app.js:15767 (inside submitCourseStep, failure reopen)",
-        "app.js:15914 (exposed via window.MvpLearningLoop)"
-      ],
+      "definitionFile": "app.js",
+      "definitionEnclosingFunction": "<module>",
       "uiReachable": false,
       "uiReachableReason": "index.html contains no [data-mvp-entry] element; only callable via window.MvpLearningLoop from console"
     },
     {
       "symbol": "openMvpPractice",
-      "definition": "app.js:15747",
-      "productionCallSites": [
-        "app.js:15753 (inside enterMvpRecommendation)",
-        "app.js:1018 (external bridge window.MvpLearningLoop?.openMvpPractice?.(taskId))",
-        "app.js:15914 (exposed via window.MvpLearningLoop)"
-      ],
+      "definitionFile": "app.js",
+      "definitionEnclosingFunction": "<module>",
       "uiReachable": false,
       "uiReachableReason": "same as openMvpCourse"
     },
     {
       "symbol": "MvpLearningLoop",
-      "definition": "app.js:15914 (window.MvpLearningLoop = { enterMvpRecommendation, openMvpCourse, openMvpPractice })",
-      "productionCallSites": [
-        "app.js:1018 (external bridge to openMvpPractice)"
-      ],
+      "definitionFile": "app.js",
+      "definitionEnclosingFunction": "<module>",
       "uiReachable": false,
-      "uiReachableReason": "index.html contains no [data-mvp-entry] element; click listener at app.js:15839 cannot be triggered"
+      "uiReachableReason": "index.html contains no [data-mvp-entry] element; window.MvpLearningLoop only invoked from goTodayRecommendation when recommendation.type is rescue_pack/light_review (legacy fallback)"
     },
     {
       "symbol": "CourseEngine.startLesson",
-      "definition": "js/engines/course-engine.js:314 (export)",
-      "productionCallSites": [
-        "app.js:15746 (inside openMvpCourse, legacy)",
-        "app.js:15906 (inside pageHooks.lesson.onEnter, legacy fallback when StageEngine.recommendNext returns type:'lesson')"
-      ],
+      "definitionFile": "js/engines/course-engine.js",
+      "definitionEnclosingFunction": "startLesson",
       "uiReachable": false,
       "uiReachableReason": "depends on MvpLearningLoop or pageHooks.lesson.onEnter legacy path"
     },
     {
       "symbol": "PracticeEngine.startPractice",
-      "definition": "js/engines/practice-engine.js (export)",
-      "productionCallSites": [
-        "app.js:15747 (inside openMvpPractice, legacy)",
-        "app.js:15898 (inside pageHooks.lesson.onEnter, legacy when recommendation.type === 'practice')"
-      ],
+      "definitionFile": "js/engines/practice-engine.js",
+      "definitionEnclosingFunction": "startPractice",
       "uiReachable": false,
       "uiReachableReason": "same as openMvpPractice"
     },
     {
       "symbol": "AssessmentEngine.evaluate",
-      "definition": "js/engines/assessment-engine.js:621 (export)",
-      "productionCallSites": [
-        "js/engines/course-engine.js:156 (CourseEngine internal)",
-        "js/engines/practice-engine.js:171 (PracticeEngine internal)"
-      ],
+      "definitionFile": "js/engines/assessment-engine.js",
+      "definitionEnclosingFunction": "evaluate",
       "uiReachable": false,
-      "uiReachableReason": "only invoked indirectly via legacy CourseEngine/PracticeEngine runner paths"
+      "uiReachableReason": "only invoked indirectly via legacy CourseEngine/PracticeEngine submitStep paths"
     },
     {
       "symbol": "AssessmentEngine.evaluateRaw",
-      "definition": "js/engines/assessment-engine.js (export)",
-      "productionCallSites": [],
+      "definitionFile": "js/engines/assessment-engine.js",
+      "definitionEnclosingFunction": "evaluateRaw",
       "uiReachable": false,
       "uiReachableReason": "no production call sites (only test scripts call it)"
     }
   ],
-  "allowedLegacyProductionCallSites": {
-    "openMvpCourse": [
-      "app.js:15746",
-      "app.js:15754",
-      "app.js:15767",
-      "app.js:15914"
-    ],
-    "openMvpPractice": [
-      "app.js:15747",
-      "app.js:15753",
-      "app.js:1018",
-      "app.js:15914"
-    ],
-    "MvpLearningLoop": [
-      "app.js:15914",
-      "app.js:1018"
-    ],
-    "CourseEngine.startLesson": [
-      "app.js:15746",
-      "app.js:15906"
-    ],
-    "PracticeEngine.startPractice": [
-      "app.js:15747",
-      "app.js:15898"
-    ],
-    "AssessmentEngine.evaluate": [
-      "js/engines/course-engine.js:156",
-      "js/engines/practice-engine.js:171"
-    ],
-    "AssessmentEngine.evaluateRaw": []
-  },
+  "allowedLegacyProductionCallSites": [
+    {
+      "symbol": "openMvpCourse",
+      "file": "app.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 3,
+      "classification": "REMOVE_AFTER_COURSE_V2",
+      "notes": "3 occurrences: 1 definition + 2 calls in enterMvpRecommendation/submitCourseStep (IIFE)"
+    },
+    {
+      "symbol": "openMvpPractice",
+      "file": "app.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 3,
+      "classification": "REMOVE_AFTER_COURSE_V2",
+      "notes": "3 occurrences: 1 definition + 1 call in enterMvpRecommendation + 1 in MvpLearningLoop object (IIFE)"
+    },
+
+    {
+      "symbol": "MvpLearningLoop",
+      "file": "app.js",
+      "enclosingFunction": "goTodayRecommendation",
+      "allowedCount": 1,
+      "classification": "REMOVE_AFTER_COURSE_V2",
+      "notes": "window.MvpLearningLoop?.openMvpPractice?.(taskId)"
+    },
+    {
+      "symbol": "CourseEngine.startLesson",
+      "file": "app.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 2,
+      "classification": "FREEZE",
+      "notes": "2 call sites: openMvpCourse + pageHooks.lesson.onEnter (IIFE)"
+    },
+    {
+      "symbol": "PracticeEngine.startPractice",
+      "file": "app.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 2,
+      "classification": "FREEZE",
+      "notes": "2 call sites: openMvpPractice + pageHooks.lesson.onEnter (IIFE)"
+    },
+    {
+      "symbol": "AssessmentEngine.evaluate",
+      "file": "js/engines/course-engine.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 1,
+      "classification": "FREEZE",
+      "notes": "CourseEngine.submitStep (IIFE internal)"
+    },
+    {
+      "symbol": "AssessmentEngine.evaluate",
+      "file": "js/engines/practice-engine.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 1,
+      "classification": "FREEZE",
+      "notes": "PracticeEngine.submitStep (IIFE internal)"
+    },
+    {
+      "symbol": "AssessmentEngine.evaluateRaw",
+      "file": "js/engines/assessment-engine.js",
+      "enclosingFunction": "<module>",
+      "allowedCount": 2,
+      "classification": "FREEZE",
+      "notes": "called internally by evaluate() function and exported"
+    }
+  ],
   "futureRemovalCandidates": [
     {
       "module": "MvpLearningLoop",
-      "path": "app.js:15914",
+      "path": "app.js",
       "classification": "REMOVE_AFTER_COURSE_V2",
       "reason": "UI-unreachable legacy entry, freeze and remove after Course V2"
     },
     {
-      "module": "CourseEngine.startLesson",
-      "path": "js/engines/course-engine.js:314",
+      "module": "CourseEngine.startLesson / submitStep / complete / goToNextStep",
+      "path": "js/engines/course-engine.js",
       "classification": "REMOVE_AFTER_COURSE_V2",
       "reason": "legacy course execution; new path uses LessonSessionShell"
     },
     {
-      "module": "CourseEngine.submitStep / complete / goToToNextStep",
-      "path": "js/engines/course-engine.js",
-      "classification": "REMOVE_AFTER_COURSE_V2",
-      "reason": "legacy course step runner"
-    },
-    {
       "module": "AssessmentEngine.evaluate / evaluateRaw",
-      "path": "js/engines/assessment-engine.js:621",
+      "path": "js/engines/assessment-engine.js",
       "classification": "REMOVE_AFTER_COURSE_V2",
       "reason": "legacy assessment; new LessonCompletionPipeline does not call it"
     },
@@ -267,7 +314,13 @@
       "module": "PracticeEngine.startPractice / submitStep / complete / advance",
       "path": "js/engines/practice-engine.js",
       "classification": "REMOVE_AFTER_COURSE_V2",
-      "reason": "legacy practice runner; new path uses vertical-slice"
+      "reason": "legacy practice runner; new path uses PracticeRuntimeAdapter"
+    },
+    {
+      "module": "openMvpCourse / openMvpPractice",
+      "path": "app.js",
+      "classification": "REMOVE_AFTER_COURSE_V2",
+      "reason": "UI-unreachable legacy entry functions"
     }
   ],
   "unknownModules": [],
@@ -286,9 +339,9 @@
     "AdaptiveReinforcementScheduler": "KEEP",
     "ReinforcementReassessmentStateMachine": "KEEP",
     "DailyRecommendationPlan": "KEEP",
-    "CandidateMaterializer": "MIGRATE_LATER",
-    "PracticeSessionGenerator": "MIGRATE_LATER",
-    "PracticeRuntimeAdapter": "MIGRATE_LATER",
+    "CandidateMaterializer": "KEEP",
+    "PracticeSessionGenerator": "KEEP",
+    "PracticeRuntimeAdapter": "KEEP",
     "LearningActivityLedger": "KEEP"
   },
   "legacyStorageKeys": [
@@ -305,6 +358,119 @@
       "classification": "KEEP_BUT_SPLIT_LATER"
     }
   ],
+  "masterySource": {
+    "currentMode": "legacy_course_result_field",
+    "stageEngineReads": [
+      "LearningState.lessonResults[lessonId].mastery",
+      "LearningState.completedLessons"
+    ],
+    "evidenceEventsRecorded": true,
+    "evidenceDerivedMasteryEnabled": false,
+    "stageEngineMasteryBehavior": "StageEngine.masteryFromResult 直接返回 lessonResult.mastery（值为 0），不按 status 兜底",
+    "runtimeProgressSummaryBehavior": "RuntimeProgressSummary 在 lessonResult.mastery === 0 时按 status 兜底为 0.80/0.95",
+    "evidenceEventsNotUsedForMastery": "LearningState.recordLearningEvidenceEvent 写入 state.evidenceEvents，但不参与 lessonResult.mastery / lessonResult.score 计算",
+    "knownDirectAssignments": [
+      {
+        "file": "js/lesson-session/lesson-completion-pipeline.js",
+        "function": "applyRuntimeLearningResult",
+        "field": "courseResult.statePatch.lessonResult",
+        "assignment": "{ status: status, completedAt: new Date().toISOString() }",
+        "notes": "不设置 mastery / score 字段，导致 LearningState.applyCourseResult 默认为 0"
+      },
+      {
+        "file": "js/engines/learning-state.js",
+        "function": "applyCourseResult",
+        "field": "lessonResult.mastery",
+        "assignment": "const mastery = typeof lr.mastery === \"number\" ? lr.mastery : (typeof courseResult.mastery === \"number\" ? courseResult.mastery : 0);",
+        "notes": "lr 来自 statePatch.lessonResult；courseResult 来自 LessonCompletionPipeline，未设置 mastery 字段，因此实际写入值为 0"
+      },
+      {
+        "file": "js/engines/learning-state.js",
+        "function": "applyCourseResult",
+        "field": "lessonResult.score",
+        "assignment": "const score = typeof lr.score === \"number\" ? lr.score : (typeof courseResult.score === \"number\" ? courseResult.score : 0);",
+        "notes": "同上，实际写入值为 0"
+      },
+      {
+        "file": "js/engines/stage-engine.js",
+        "function": "masteryFromResult",
+        "field": "return value",
+        "assignment": "if (typeof result.mastery === \"number\") return result.mastery;",
+        "notes": "由于 lessonResult.mastery 总是数字 0，此处直接返回 0，不会走 status 兜底分支（mastered=0.95/passed=0.80 等）"
+      },
+      {
+        "file": "js/system/runtime-progress-summary.js",
+        "function": "buildProgressSummary (anonymous inner forEach)",
+        "field": "mastery",
+        "assignment": "if (mastery === 0) { if (result.status === \"mastered\") mastery = 0.95; else if (result.status === \"passed\") mastery = 0.80; }",
+        "notes": "首页 RuntimeProgressSummary 有 status 兜底，与 StageEngine 行为不一致"
+      },
+      {
+        "file": "js/lesson-session/lesson-session-shell.js",
+        "function": "microTask 状态初始化",
+        "field": "previous.mastery",
+        "assignment": "mastery: Number.isFinite(previous.mastery) ? previous.mastery : 0.8",
+        "notes": "仅用于任务开始时的 previous 状态默认值，不写入 LearningState.lessonResults"
+      },
+      {
+        "file": "js/engines/assessment-engine.js",
+        "function": "evaluate (STATUS_TO_SCORE 表)",
+        "field": "mastery",
+        "assignment": "mastered: { score: 95, mastery: 0.95 }, passed: { score: 80, mastery: 0.80 }, partial: { score: 55, mastery: 0.50 }, failed: { score: 20, mastery: 0.20 }",
+        "notes": "仅用于旧 CourseEngine/PracticeEngine 路径，新 LessonCompletionPipeline 不调用 AssessmentEngine"
+      }
+    ]
+  },
+  "practiceRuntimeStatus": {
+    "liveRecommendationLayers": [
+      {
+        "module": "DailyRecommendationPlan",
+        "path": "js/recommendation/daily-recommendation-plan.js",
+        "liveConsumer": "app.js buildDailyRecommendationPlan"
+      },
+      {
+        "module": "CandidateMaterializer",
+        "path": "js/domain/practice/candidate-materializer.js",
+        "liveConsumer": "PracticeRuntimeAdapter (内部调用 materializeCandidate 作为 createPracticeSession 输入)"
+      },
+      {
+        "module": "PracticeEngine.getRecommendations",
+        "path": "js/engines/practice-engine.js",
+        "liveConsumer": "app.js buildPracticeRecommendationsViewModel, practice-runtime-wiring.js getPracticeRecommendationViewModel, learning-context-linker.js"
+      },
+      {
+        "module": "PracticeEngine.getPracticeResourcePool",
+        "path": "js/engines/practice-engine.js",
+        "liveConsumer": "learning-context-linker.js"
+      }
+    ],
+    "liveExecutableRuntimes": [
+      {
+        "module": "PracticeRuntimeAdapter",
+        "path": "js/practice/practice-runtime-adapter.js",
+        "entry": "PracticeRuntimeWiring.startAdaptiveListeningPractice / startAdaptiveVocabularyPractice / startAdaptiveGrammarPractice",
+        "userPath": "app.js aiBuddyBtn click -> goTodayRecommendation -> wiring.startAdaptive*Practice -> PracticeRuntimeAdapter.start*Practice -> PracticeSessionGenerator.createPracticeSession -> 用户答题 -> recordLearningEvidenceEvent -> (reassessment 模式) resolve*WeaknessAfterReassessment",
+        "modalities": ["listening", "vocabulary", "grammar"],
+        "writesEvidence": true,
+        "writesMastery": false,
+        "writesWeaknessResolution": true,
+        "notes": "V1.1 校准：PracticeRuntimeAdapter 通过 PracticeRuntimeWiring 在真实用户路径上运行，不是 fallback only"
+      }
+    ],
+    "partiallyLiveRuntimes": [],
+    "legacyFrozenRuntimes": [
+      {
+        "module": "PracticeEngine.startPractice",
+        "path": "js/engines/practice-engine.js",
+        "legacyCallSites": [
+          "app.js openMvpPractice (enclosingFunction: openMvpPractice)",
+          "app.js pageHooks.lesson.onEnter (enclosingFunction: pageHooks.lesson.onEnter)"
+        ],
+        "uiReachable": false,
+        "reason": "无 HTML 入口，依赖 data-mvp-entry 或 window.MvpLearningLoop 外部调用"
+      }
+    ]
+  },
   "contractInvariants": {
     "mainCourseDoesNotInvokeCourseEngine": true,
     "mainCourseDoesNotInvokeAssessmentEngine": true,
@@ -312,6 +478,9 @@
     "legacyEntryCallSiteCountFrozen": true,
     "lessonResultsDualWrite": true,
     "lightReviewsDualWrite": true,
-    "pendingTaskDualWrite": true
+    "pendingTaskDualWrite": true,
+    "masteryNotDerivedFromEvidence": true,
+    "practiceRuntimeAdapterInLiveUserPath": true,
+    "noAbsoluteLineNumbersInContract": true
   }
 }

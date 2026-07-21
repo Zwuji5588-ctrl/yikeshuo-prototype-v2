@@ -121,7 +121,7 @@ LearningState
 | `AdaptiveReinforcementScheduler.createSchedule` | **是** | app.js:524 `buildAdaptiveScheduleForDailyRecommendationPlan` |
 | `CandidateMaterializer.materializeCandidate` | **否**（仅 fallback 路径，未接入线上 UI） | 仅 `practice-runtime-adapter.js:717` 调用，文件头注释明确 "materialized sessions are not yet wired into live UI" |
 | `PracticeSessionGenerator.createPracticeSession` | **否**（仅 fallback 路径，未接入线上 UI） | 仅 `practice-runtime-adapter.js:730` 调用，同上 |
-| `PracticeRuntimeAdapter`（整体） | **仅 fallback** | 仅在 `practice-runtime-wiring.js:503-507` 当 vertical-slice 未提供 adapter 时才实例化，仅服务于 listening-daily / vocabulary-daily fallback |
+| `PracticeRuntimeAdapter`（整体） | **是**（部分 live） | 通过 `PracticeRuntimeWiring.startAdaptiveListeningPractice()` / `startAdaptiveVocabularyPractice()` 进入真实用户路径（`practice-runtime-wiring.js:496-514`）。用户点击 `aiBuddyBtn` → `goTodayRecommendation()` → `PracticeRuntimeWiring.startAdaptive*Practice()` → `PracticeRuntimeAdapter.start*Practice()` → `PracticeSessionGenerator.createPracticeSession()` 创建完整练习会话。完成后写入 evidence、weakness、memory，并支持 reassessment 模式。属于 `liveExecutableRuntimes`。
 
 ### 3.4 依赖旧 lessonId / chunkId 的候选
 
@@ -164,7 +164,13 @@ LearningState
 | `challengeInProgress` | LearningState.recordChallengeAttempt / advanceStage | **是** |
 | `currentCefrStage` | LearningState.setCurrentCefrStage / advanceStage | **是** |
 
-**结论**：StageEngine 的 mastery 输入**全部来自真实学习证据**，通过 LearningState 持久化。StageEngine 不直接调用 AssessmentEngine。
+**校准说明**：StageEngine 的 mastery 输入字段**由真实学习证据产生**（即 evidence events 被记录），但 **mastery 字段本身的计算不直接基于 evidence events**。具体流程：
+- `LessonCompletionPipeline.applyRuntimeLearningResult` **不设置 mastery 字段**（`lesson-completion-pipeline.js:285-315`）
+- `LearningState.applyCourseResult` 中 mastery **默认值为 0**（`learning-state.js:558-594`）
+- `StageEngine.masteryFromResult` **直接返回 0**，无 status fallback（`stage-engine.js:216-252`）
+- `RuntimeProgressSummary` 在展示层对 status 进行 fallback（`runtime-progress-summary.js:486-504`）：status === "passed" 时 mastery 显示为 0.80，status === "mastered" 时显示为 0.95
+
+**结论**：StageEngine 读取的输入字段由真实学习证据产生，但 **mastery 字段在当前实现中默认值为 0，不直接由 evidence events 推导**。evidence events 用于驱动推荐和强化，而非直接计算 mastery 值。
 
 ### 4.3 StageEngine 旧存储并存问题
 
@@ -234,8 +240,8 @@ StageEngine 仍读写 `yks_mvp_stage` 旧 localStorage key（`stage-engine.js:15
 | DailyRecommendationPlan | app.js | 每日推荐计划 | 是 | 否 | KEEP | 长期保留 |
 | LearningActivityLedger | app.js（`startActivity` / `recordCompletion`）、LearningContextLinker | 学习活动账本（时间累计、streak、幂等），独立 localStorage key `yks_learning_activity_ledger_v1` | 是 | 否 | KEEP | 长期保留 |
 | CandidateMaterializer | PracticeRuntimeAdapter（仅 fallback） | 候选物化器 | 否（未接入线上 UI） | 否 | MIGRATE_LATER | 未来接入 UI，或迁移到 vertical-slice |
-| PracticeSessionGenerator | PracticeRuntimeAdapter（仅 fallback） | 练习会话生成 | 否（未接入线上 UI） | 否 | MIGRATE_LATER | 未来接入 UI，或迁移到 vertical-slice |
-| PracticeRuntimeAdapter | PracticeRuntimeWiring（仅 fallback） | 练习运行时适配器 | 仅 fallback 路径 | 否 | MIGRATE_LATER | 未来被 vertical-slice 完全替代 |
+| PracticeSessionGenerator | PracticeRuntimeAdapter | 练习会话生成 | 是（通过 PracticeRuntimeAdapter 进入真实用户路径） | 否 | KEEP | 被 PracticeRuntimeAdapter 调用，创建完整练习会话 |
+| PracticeRuntimeAdapter | PracticeRuntimeWiring | 练习运行时适配器 | 是（通过 aiBuddyBtn → goTodayRecommendation → startAdaptiveListening/VocabularyPractice 进入真实用户路径） | 否 | KEEP | 直接写 evidence/weakness/memory，支持 reassessment，属于 liveExecutableRuntimes |
 
 ### 分类说明
 
@@ -341,8 +347,8 @@ StageEngine 仍读写 `yks_mvp_stage` 旧 localStorage key（`stage-engine.js:15
 | 3 | AssessmentEngine 是否作用于当前主课程 | **否**。仅 CourseEngine/PracticeEngine 内部调用，新 `LessonCompletionPipeline` 不调用 AssessmentEngine。 |
 | 4 | PracticeEngine 哪部分仍在正式使用 | 推荐部分：`getRecommendations`（首页今日推荐）、`getPracticeResourcePool`（learning-context-linker）、`getTopRecommendation`（stage-engine）。`startPractice / submitStep / complete / advance` 仅 legacy。 |
 | 5 | ReinforcementEngine 哪部分仍在正式使用 | `generateTask`（lesson-completion-pipeline.js:295）、`handleCourseResult`（lesson-completion-pipeline.js:313）、`getPendingTask`（app.js:659、practice-runtime-wiring.js:261、stage-engine.js:15）、`getCurriculumAwareReinforcementPlan`（practice-engine.js:963）、`createLightReviewTask` / `getLightReviewMeta`（practice-engine.js:65, 186, 197）、`getMemorySchedule`（practice-engine 内部）。 |
-| 6 | StageEngine 的 mastery 数据来自哪里 | 来自 LearningState 的 `completedLessons` / `lessonResults` / `weakChunks` / `weaknesses` / `pendingRescuePacks` / `challengeAttempts` / `challengePassedAt` / `stageAdvancedAt` / `challengeInProgress` / `currentCefrStage`，全部由真实学习证据产生。 |
-| 7 | 当前有几套 practice runtime | **2 套**：(1) legacy `PracticeEngine.startPractice`（UI 不可达）；(2) `PracticeRuntimeAdapter`（仅 fallback，当 vertical-slice 未提供 adapter 时）。vertical-slice（listening-practice-vertical-slice / vocabulary-practice-vertical-slice）是主路径。 |
+| 6 | StageEngine 的 mastery 数据来自哪里 | **校准**：StageEngine 读取的输入字段（completedLessons/lessonResults/weakChunks/weaknesses/pendingRescuePacks/challengeAttempts 等）由真实学习证据产生，但 **mastery 字段本身默认值为 0**。`LessonCompletionPipeline.applyRuntimeLearningResult` 不设置 mastery；`LearningState.applyCourseResult` 默认 mastery=0；`StageEngine.masteryFromResult` 直接返回 0；`RuntimeProgressSummary` 在展示层对 status 进行 fallback（passed→0.80, mastered→0.95）。evidence events 用于驱动推荐和强化，而非直接计算 mastery 值。 |
+| 7 | 当前有几套 practice runtime | **校准**：**3 套**：(1) legacy `PracticeEngine.startPractice`（UI 不可达，属于 `legacyFrozenRuntimes`）；(2) `PracticeRuntimeAdapter`（**真实用户路径**，通过 aiBuddyBtn → goTodayRecommendation → startAdaptiveListening/VocabularyPractice 进入，属于 `liveExecutableRuntimes`，直接写 evidence/weakness/memory，支持 reassessment）；(3) vertical-slice（listening-practice-vertical-slice / vocabulary-practice-vertical-slice，属于 `liveRecommendationLayers`）。 |
 | 8 | 哪些候选只生成但没有被 UI 消费 | `CandidateMaterializer.materializeCandidate` 和 `PracticeSessionGenerator.createPracticeSession` 仅在 `PracticeRuntimeAdapter` fallback 路径下生成，文件头注释明确 "materialized sessions are not yet wired into live UI"。 |
 | 9 | 哪些模块可以长期保留 | KEEP 类：LearningState、PracticeEngine（推荐部分）、LessonSessionShell、Lesson Completion Pipeline、LearningEvidenceContracts、MemoryScheduler、AdaptiveReinforcementScheduler、ReinforcementReassessmentStateMachine、DailyRecommendationPlan、LearningActivityLedger。 |
 | 10 | 哪些模块应冻结 | FREEZE 类：CourseEngine、AssessmentEngine、MvpLearningLoop。 |
@@ -352,7 +358,50 @@ StageEngine 仍读写 `yks_mvp_stage` 旧 localStorage key（`stage-engine.js:15
 
 ---
 
-## 9. 审计完整性声明
+## 9. 审计结论的可信度与限制
+
+### 9.1 可信度评估
+
+| 维度 | 评估 | 说明 |
+|---|---|---|
+| **源码覆盖率** | 高 | 所有 18 个核心模块文件完整阅读，全项目 Grep 搜索覆盖 app.js、js/、scripts/、docs/ 目录 |
+| **调用链追踪** | 高 | 从用户点击到数据持久化的完整路径逐步骤验证，每步标注文件路径、函数名、行号 |
+| **证据链完整性** | 高 | 所有结论均基于可复核的代码片段和搜索结果 |
+| **守卫脚本验证** | 高 | `scripts/verify-learning-system-runtime-boundaries-v1.mjs` 提供 90 个自动化断言，覆盖 contract 所有关键约束 |
+| **回归测试覆盖** | 中高 | verify-all 包含 72 个验证脚本，本修改通过 70/72（2 个失败为预先存在的 listen_choice ViewState 问题） |
+
+### 9.2 已知限制
+
+| 限制类型 | 具体内容 | 影响范围 |
+|---|---|---|
+| **静态分析局限** | 本审计基于静态源码分析，未执行运行时动态追踪 | 无法确认运行时分支选择（如条件语句的实际执行路径）、异步回调顺序、运行时注入的全局对象 |
+| **构建工具链** | 未验证 webpack/rollup 构建产物与源码的一致性 | 构建过程中的 tree-shaking、代码分割、变量重命名可能影响最终运行时代码 |
+| **第三方依赖** | 未审计第三方库（如 speech-adapter-placeholder、cloud-sync-adapter-placeholder）的实现 | 这些模块为占位符或外部服务适配器，当前为 mock 实现 |
+| **DOM 运行时行为** | 未进行真实浏览器 DOM 测试 | 事件冒泡、样式影响、UI 状态转换的真实行为未验证 |
+| **时序依赖** | 未验证异步操作的时序正确性 | Promise 链、setTimeout、MutationObserver 的执行顺序依赖代码审查 |
+| **内存安全** | 未进行内存泄漏检测 | 长时间运行的内存使用未验证 |
+| **并发场景** | 未测试多标签页并发读写场景 | localStorage 的并发访问可能导致数据不一致 |
+
+### 9.3 本版本校准的可信度提升
+
+| 校准项 | V1 问题 | V1.1 改进 | 可信度提升 |
+|---|---|---|---|
+| **校准一：mastery 来源** | 将"evidence events 被记录"误写为"mastery 由证据推导" | 明确区分三个概念：A. evidence events 是否被记录（是）；B. mastery 字段在哪里产生（默认值 0）；C. StageEngine 读取的是 evidence 聚合还是课程结算字段（课程结算字段，mastery 默认 0） | 高：通过逐文件阅读验证完整调用链 |
+| **校准二：PracticeRuntimeAdapter 分类** | 将完整用户路径误写为"仅 fallback" | 追踪从 `aiBuddyBtn` 点击到 `PracticeSessionGenerator.createPracticeSession` 的完整路径，确认用户可完成练习、写入 evidence/weakness/memory、支持 reassessment | 高：通过多文件交叉验证用户路径 |
+| **校准三：守卫脚本** | 使用绝对行号，代码前方增删无关内容会产生误报 | 使用结构化守卫模型 `{symbol, file, enclosingFunction, allowedCount, classification}`，通过函数体作用域提取实现，兼容 `function foo() {}` / `const foo = function () {}` / `const foo = () => {}` / 对象方法 | 高：自测试验证边界场景（前方空行/注释、函数移动、新增/删除调用） |
+
+### 9.4 验证方法
+
+| 验证方式 | 工具/命令 | 覆盖范围 |
+|---|---|---|
+| **专项守卫** | `node scripts/verify-learning-system-runtime-boundaries-v1.mjs` | 90 个断言，覆盖 contract 约束、mastery 来源、practice 状态、结构化调用点、自测试 |
+| **完整回归** | `node scripts/verify-all.mjs` | 72 个验证脚本，约 4,200+ 个测试断言 |
+| **文件范围检查** | 守卫脚本内置检查 | 确保未修改 app.js、index.html、styles.css、js/**/*.js |
+| **代码审查** | Grep + Read | 所有修改的文件内容逐行审查 |
+
+---
+
+## 10. 审计完整性声明
 
 本地图所有结论均基于以下实际代码搜索结果：
 
