@@ -15229,6 +15229,20 @@ svg {
   cursor: pointer;
 }
 
+.member-fine-print .member-legal-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.member-fine-print .member-legal-link:disabled {
+  cursor: default;
+}
+
 .member-fine-print span {
   margin: 0 4px;
 }

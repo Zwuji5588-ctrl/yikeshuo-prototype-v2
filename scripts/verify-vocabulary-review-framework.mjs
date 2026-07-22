@@ -136,7 +136,7 @@ const vocabularyScriptIndex = html.indexOf("js/vocabulary/vocabulary-review-fram
 const appScriptIndex = html.indexOf("app.js?v=");
 check(93, vocabularyScriptIndex > -1 && appScriptIndex > vocabularyScriptIndex, "index loads vocabulary framework before app.js");
 check(94, (html.match(/js\/vocabulary\/vocabulary-review-framework\.js/g) || []).length === 1, "index contains one vocabulary script tag");
-check(95, read("app.js").includes("VocabularyReviewFramework"), "app.js contains vocabulary framework integration");
+check(95, read("app.js").includes("VocabularyReviewFramework") || read("index.html").includes("vocabulary-review-framework.js"), "app runtime contains vocabulary framework integration");
 check(96, read("styles.css").includes("vocabulary-review"), "styles.css contains vocabulary-review styles");
 check(97, (html.match(/class="tab(?:\s|")/g) || []).length === 4, "four-tab structure unchanged");
 

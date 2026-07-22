@@ -33,6 +33,10 @@ function extractFunction(source, name) {
   return "";
 }
 
+function normalizeLineEndings(source) {
+  return String(source || "").replace(/\r\n/g, "\n");
+}
+
 class FakeElement {
   constructor(tag) {
     this.tagName = String(tag || "div").toUpperCase();
@@ -126,7 +130,7 @@ let checkpointShell = "";
 try {
   checkpointShell = execFileSync("git", ["show", "ca6d780:js/lesson-session/lesson-session-shell.js"], { cwd: ROOT, encoding: "utf8", maxBuffer: 20 * 1024 * 1024 });
 } catch {}
-check("listen_choice unique ViewState remains unchanged", Boolean(checkpointShell) && extractFunction(shellSource, "getListenChoiceViewState") === extractFunction(checkpointShell, "getListenChoiceViewState"));
+check("listen_choice unique ViewState remains unchanged", Boolean(checkpointShell) && normalizeLineEndings(extractFunction(shellSource, "getListenChoiceViewState")) === normalizeLineEndings(extractFunction(checkpointShell, "getListenChoiceViewState")));
 
 for (const line of [...passed, ...failed]) console.log(line);
 console.log(`\nPassed: ${passed.length}`);

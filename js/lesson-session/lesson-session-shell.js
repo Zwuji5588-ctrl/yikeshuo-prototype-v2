@@ -3,18 +3,18 @@
 
   var LESSON_SESSION_SHELL_VERSION = "1.4.0";
 
-  /* ── stepType �?展示内容映射（UX Polish v1�?──
+  /* Step type display copy mapping (UX Polish v1).
    * 纯静态占位，不访问麦克风 / 音频 / 网络
    */
   var STEP_SHELL_MAP = {
     scene_intro: {
-      stepTitle: "??????????",
-      stepSubtitle: "????????????????",
+      stepTitle: "进入真实场景",
+      stepSubtitle: "先知道今天要在哪个情境里开口",
       taskLabel: "场景",
-      microHint: "?????????????????",
+      microHint: "看一眼场景，再开始听第一句",
       primaryText: "",
       secondaryText: "",
-      helperText: "????????????",
+      helperText: "准备好后进入学习",
       actionLabel: "进入学习",
       secondaryActionLabel: "",
       visualType: "scene",
@@ -22,24 +22,24 @@
       placeholderAction: "",
     },
     listening_input: {
-      stepTitle: "??????",
-      stepSubtitle: "????????????????",
+      stepTitle: "先听懂",
+      stepSubtitle: "听清对方在问什么，再准备回答",
       taskLabel: "听懂",
-      microHint: "???????????????????",
+      microHint: "先完整听一遍，不急着开口",
       primaryText: "",
       secondaryText: "",
-      helperText: "??????????",
+      helperText: "听完后确认你理解了",
       actionLabel: "我听懂了",
       secondaryActionLabel: "",
       visualType: "listening",
-      chips: ["?????"],
-      placeholderAction: "???????",
+      chips: ["听力输入"],
+      placeholderAction: "播放语音",
     },
     key_breakdown: {
       stepTitle: "抓住关键表达",
       stepSubtitle: "只看最重要的一点，不讲复杂语法",
       taskLabel: "理解",
-      microHint: "?????????????",
+      microHint: "点开核心词块，看看中文含义",
       primaryText: "",
       secondaryText: "",
       helperText: "看一下中文意思和使用场景",
@@ -50,13 +50,13 @@
       placeholderAction: "",
     },
     imitation: {
-      stepTitle: "??????",
+      stepTitle: "跟着说一遍",
       stepSubtitle: "先模仿语气和节奏，不追求完美",
       taskLabel: "跟读",
-      microHint: "???????????????",
+      microHint: "听完示范后，再完整说一遍",
       primaryText: "",
       secondaryText: "",
-      helperText: "?????????????",
+      helperText: "说完后可以继续下一步",
       actionLabel: "我说完了",
       secondaryActionLabel: "",
       visualType: "imitation",
@@ -67,10 +67,10 @@
       stepTitle: "换个词也会说",
       stepSubtitle: "把同一个句型换成自己的内容",
       taskLabel: "替换",
-      microHint: "??????????",
+      microHint: "选择一个替换内容",
       primaryText: "",
       secondaryText: "",
-      helperText: "??????????",
+      helperText: "换好后再继续",
       actionLabel: "继续",
       secondaryActionLabel: "",
       visualType: "substitution",
@@ -78,27 +78,27 @@
       placeholderAction: "",
     },
     speaking_output: {
-      stepTitle: "???????",
-      stepSubtitle: "??????????????",
+      stepTitle: "自己说出来",
+      stepSubtitle: "把刚学的表达用在当前情境里",
       taskLabel: "输出",
-      microHint: "????????????",
+      microHint: "想好后说出完整回答",
       primaryText: "",
       secondaryText: "",
-      helperText: "??????????",
+      helperText: "说完后提交表达",
       actionLabel: "完成表达",
       secondaryActionLabel: "",
       visualType: "speaking",
-      chips: ["??????"],
-      placeholderAction: "??????",
+      chips: ["情境表达"],
+      placeholderAction: "开始回答",
     },
     feedback_review: {
       stepTitle: "本节复盘",
-      stepSubtitle: "??????????????",
+      stepSubtitle: "看看今天完成了哪些动作",
       taskLabel: "复盘",
-      microHint: "?????? mock ????? mock ????",
+      microHint: "当前反馈为原型能力，不包含真实发音评分",
       primaryText: "完成占位反馈",
       secondaryText: "",
-      helperText: "????????????????",
+      helperText: "学习记录保存后即可完成",
       actionLabel: "完成本节",
       secondaryActionLabel: "",
       visualType: "review",
@@ -110,7 +110,7 @@
   /* 完成占位视图文案 */
   var COMPLETED_VIEW = {
     stepTitle: "本节完成",
-    stepSubtitle: "你已经走完一次完整的听懂 �?模仿 �?输出流程",
+    stepSubtitle: "你已经走完一次完整的听懂、模仿、输出流程",
     noteText: "真实进度保存将在后续 Pipeline 接入",
     actionLabel: "回到首页",
     visualType: "completed",
@@ -118,10 +118,10 @@
 
   var SINGLE_ACTION_STEP_COPY = {
     scene_intro: {
-      stepTitle: "??????",
-      stepSubtitle: "??????",
+      stepTitle: "进入场景",
+      stepSubtitle: "先听一遍今天要学的表达",
       taskLabel: "",
-      primaryText: "??????",
+      primaryText: "今天会说",
       secondaryText: "",
       microHint: "",
       sentenceParts: [
@@ -136,10 +136,10 @@
       placeholderAction: "",
     },
     listening_input: {
-      stepTitle: "?????",
-      stepSubtitle: "?????",
+      stepTitle: "听懂表达",
+      stepSubtitle: "听清句子，再继续",
       taskLabel: "",
-      primaryText: "?????",
+      primaryText: "先听这一句",
       secondaryText: "",
       microHint: "",
       sentenceParts: [
@@ -151,13 +151,13 @@
       feedbackLabel: "听懂了",
       visualType: "listening",
       chips: [],
-      placeholderAction: "?????",
+      placeholderAction: "播放语音",
     },
     key_breakdown: {
-      stepTitle: "?????",
-      stepSubtitle: "?????",
+      stepTitle: "拆开理解",
+      stepSubtitle: "点开词块看含义",
       taskLabel: "",
-      primaryText: "?????",
+      primaryText: "看懂这一句",
       secondaryText: "",
       microHint: "",
       sentenceParts: [
@@ -172,10 +172,10 @@
       placeholderAction: "",
     },
     imitation: {
-      stepTitle: "???",
-      stepSubtitle: "???",
+      stepTitle: "跟读",
+      stepSubtitle: "听完后模仿说一遍",
       taskLabel: "",
-      primaryText: "???",
+      primaryText: "跟着说",
       secondaryText: "",
       microHint: "",
       sentenceParts: [
@@ -199,7 +199,7 @@
       sentenceParts: [
         { text: "Hi", translation: "你好", suffix: ", " },
         { text: "I'm", translation: "我是", suffix: " " },
-        { text: "???", translation: "????", suffix: "." },
+        { text: "your name", translation: "你的名字", suffix: "." },
       ],
       actionLabel: "换我试试",
       feedbackLabel: "换得很好",
@@ -208,10 +208,10 @@
       placeholderAction: "",
     },
     speaking_output: {
-      stepTitle: "?????",
-      stepSubtitle: "?????",
+      stepTitle: "完整表达",
+      stepSubtitle: "把句子完整说出来",
       taskLabel: "",
-      primaryText: "?????",
+      primaryText: "现在自己说",
       secondaryText: "",
       microHint: "",
       sentenceParts: [
@@ -224,14 +224,14 @@
       feedbackLabel: "已完成，查看结果",
       visualType: "speaking",
       chips: [],
-      placeholderAction: "???",
+      placeholderAction: "开始说",
     },
     feedback_review: {
       stepTitle: "本课完成",
       stepSubtitle: "本课完成",
       taskLabel: "",
       primaryText: "本课完成",
-      secondaryText: "?????????",
+      secondaryText: "学习记录已保存",
       microHint: "",
       sentenceParts: [],
       actionLabel: "完成本课",
@@ -248,8 +248,8 @@
 
   COMPLETED_VIEW = {
     stepTitle: "本节完成",
-    stepSubtitle: "?????????",
-    noteText: "???????",
+    stepSubtitle: "学习记录已保存",
+    noteText: "可以回到首页继续学习",
     actionLabel: "完成本课",
     visualType: "completed",
   };
@@ -294,6 +294,13 @@
       }
     }
     return null;
+  }
+
+  function stopLessonResources(reason) {
+    var audio = getAudioCoordinator();
+    if (!audio) return;
+    if (typeof audio.stop === "function") audio.stop(reason || "lesson_resource_cleanup");
+    if (typeof audio.endRecording === "function") audio.endRecording();
   }
 
   function isPlainObject(value) {
@@ -368,7 +375,7 @@
     return null;
   }
 
-  /* �?step.content 提取展示文本（只读，不改 Course Content 结构�?*/
+  /* Extract display text from step.content without changing Course Content. */
   function extractStepText(step) {
     if (!isPlainObject(step) || !isPlainObject(step.content)) {
       return { primaryText: "", secondaryText: "" };
@@ -530,7 +537,7 @@
   }
 
   /* ── 渲染 ──
-   * �?DOM 操作，不访问本地存储 / 网络 / 麦克�?
+   * DOM only: no local storage, network, or microphone access.
    */
   var currentContainer = null;
   var currentShellState = null;
@@ -844,7 +851,7 @@
       var token = el("button", "lesson-session__sentence-token");
       token.type = "button";
       token.setAttribute("data-translation", part.translation || "");
-      token.setAttribute("aria-label", part.text + "???????");
+      token.setAttribute("aria-label", part.text + "，点击查看含义");
       token.appendChild(el("span", "lesson-session__sentence-token-text", part.text));
       var bubble = el("span", "lesson-session__translation-bubble", part.translation || "");
       bubble.hidden = true;
@@ -883,7 +890,7 @@
     if (!placeholderAction) return;
     var wrap = el("div", "lesson-session__placeholder-action");
 
-    /* 检查是否已�?mock 结果 */
+    /* Check whether a mock result already exists. */
     var speechMock = getSpeechMockModule();
     var existingResult = null;
     if (speechMock && currentShellState && currentShellState.speechMockState && stepType) {
@@ -894,10 +901,10 @@
     }
 
     if (existingResult) {
-      /* 已有 mock 结果，显示结�?*/
+      /* Existing mock result: show the result. */
       renderSpeechMockResult(wrap, existingResult);
     } else if (stepType === "listening_input" || stepType === "imitation" || stepType === "speaking_output") {
-      /* 可交�?mock 按钮 */
+      /* Interactive mock button. */
       var mockBtn = el("button", "lesson-session__speech-mock-button", placeholderAction);
       mockBtn.type = "button";
       mockBtn.setAttribute("data-speech-mock", stepType);
@@ -906,7 +913,7 @@
         handleSpeechMockClick(stepType, stepIndex);
       });
     } else {
-      /* 静态占�?*/
+      /* Static placeholder. */
       var mockControl = el("div", "lesson-session__mock-control", placeholderAction);
       wrap.appendChild(mockControl);
     }
@@ -984,10 +991,10 @@
 
 
   function createMicroTaskLessonState(lesson) {
-    /* 双向普通课程导�?v1
-     * currentTaskIndex: 用户当前屏幕上正在学习的任务（可前进/后退�?
-     * highestReachedTaskIndex: 本节课曾经到达的最远任务位置（只增不减�?
-     * 进度条、课程最高进度和课程结算依据 highestReachedTaskIndex�?
+    /* Bidirectional normal lesson navigation v1.
+     * currentTaskIndex: current task shown on screen.
+     * highestReachedTaskIndex: farthest task reached in this lesson; non-decreasing.
+     * Progress and settlement use highestReachedTaskIndex.
      */
     return {
       currentTaskIndex: 0,
@@ -1474,7 +1481,7 @@
       normalizeTaskExecutionState(merged);
       normalizeLessonGrowthState(merged);
       /* 新状态模型只保留 currentTaskIndex/highestReachedTaskIndex/completedTaskIds 等正式字段；
-       * 旧草稿中残留的废弃字段会经由 saveMicroTaskLessonDraft 显式字段列表自然丢弃，无需在此手动清理�?*/
+       * Deprecated fields left in old drafts are dropped by saveMicroTaskLessonDraft's explicit field list. */
       return merged;
     } catch (e) {
       return null;
@@ -2129,7 +2136,7 @@
         }));
       }
     } catch (e) {}
-    /* 渲染完成总结视图（不直接调用 onComplete，让 MutationObserver 检测并增强后再由用户点击触�?onComplete�?*/
+    /* Render completion summary; user click triggers onComplete after MutationObserver augmentation. */
     rerender();
   }
 
@@ -2151,8 +2158,7 @@
     }
     var isFirstCompletion = state.completedTaskIds.indexOf(task.id) < 0;
     if (isFirstCompletion) {
-      /* 情况 A：第一次正式完�?
-       * 写一�?task_completed + 首次专项 evidence，加�?completedTaskIds */
+      /* First formal completion: write one task_completed event and append completedTaskIds. */
       state.completedTaskIds.push(task.id);
       recordEvidenceEvent("task_completed", {
         taskId: task.id,
@@ -2198,8 +2204,8 @@
       }));
     } else {
       /* 情况 B：返回后再次完成
-       * 不再写第二次 task_completed、不重复 lesson_completed / 奖励 / 爱心结算�?
-       * 通过现有正式 evidence pipeline 写再评估事件�?*/
+       * Do not write a second task_completed or duplicate lesson/reward settlement.
+       * Use the formal evidence pipeline for reassessment events. */
       recordEvidenceEvent("task_reassessment_completed", {
         taskId: task.id,
         taskType: task.type,
@@ -2221,8 +2227,7 @@
       }));
     }
     state.feedback = "";
-    var audio = getAudioCoordinator();
-    if (audio && typeof audio.stop === "function") audio.stop("advance_task");
+    stopLessonResources("advance_task");
     var nextTask = lesson.microTasks[state.currentTaskIndex + 1] || null;
     if (isFinalizationOnlyTask(nextTask)) {
       if (isFirstCompletion) {
@@ -2234,7 +2239,7 @@
       return;
     }
     if (state.currentTaskIndex >= lesson.microTasks.length - 1 || isFinalizationOnlyTask(task)) {
-      /* 只有首次完成最后一道任务才允许触发一�?lesson_completed 和课程结�?*/
+      /* Only first completion of the final task may trigger lesson_completed and final settlement. */
       if (isFirstCompletion) {
         finishMicroTaskLesson(options);
       } else {
@@ -2250,25 +2255,24 @@
       state.highestReachedTaskIndex = state.currentTaskIndex;
     }
     saveMicroTaskLessonDraft(lesson, state);
-    /* 已开始的 task 不重复写 task_started（recordCurrentTaskStarted 内部判断�?*/
+    /* Do not duplicate task_started; recordCurrentTaskStarted guards internally. */
     recordCurrentTaskStarted(lesson, state);
     rerender();
   }
 
-  /* ── 双向普通课程导�?v1
-   * 返回上一道任务：currentTaskIndex �?1，highestReachedTaskIndex 不变�?
-   * 重置目标任务本次尝试的临�?UI 状态，但保留正式历史数据和其他 taskId 的草稿�?
+  /* Bidirectional normal lesson navigation v1.
+   * Previous task decrements currentTaskIndex and preserves highestReachedTaskIndex.
+   * Reset transient UI state for the target task while preserving formal history and other task drafts.
    */
   function goToPreviousMicroTask() {
     if (!currentShellState || !currentShellState.microTaskState) return;
     var state = currentShellState.microTaskState;
     if (state.currentTaskIndex <= 0) return;
-    var audio = getAudioCoordinator();
-    if (audio && typeof audio.stop === "function") audio.stop("navigate_previous");
+    stopLessonResources("navigate_previous");
     var lesson = currentShellState.lesson;
     var targetIndex = state.currentTaskIndex - 1;
     var targetTask = lesson && Array.isArray(lesson.microTasks) ? lesson.microTasks[targetIndex] : null;
-    /* 清理目标任务本次尝试的临�?UI 状�?*/
+    /* Clear transient UI state for the target task attempt. */
     if (targetTask && state.taskProgress[targetTask.id]) {
       state.taskProgress[targetTask.id].ready = false;
       state.taskProgress[targetTask.id].selectedCorrect = "";
@@ -2284,7 +2288,7 @@
     state.currentTaskIndex = targetIndex;
     /* highestReachedTaskIndex 保持不变 */
     saveMicroTaskLessonDraft(lesson, state);
-    /* 不重复写 task_started（recordCurrentTaskStarted 内部判断�?*/
+    /* Do not duplicate task_started; recordCurrentTaskStarted guards internally. */
     recordCurrentTaskStarted(lesson, state);
     rerender();
   }
@@ -2578,12 +2582,12 @@
     root.appendChild(body);
 
     var bottom = el("div", "lesson-session__bottom ls-bottom");
-    /* 双向普通课程导�?v1：始终渲�?上一�?/ 慢�?/ 提示（或解析�?*/
+    /* Bidirectional lesson controls: always render previous / slow / hint or analysis. */
     var taskAlreadyCompleted = state.completedTaskIds.indexOf(task.id) >= 0;
     if (!isCompletionSummary) {
       var helpers = el("section", "lesson-session__helpers ls-actions");
 
-      /* 上一步按钮：第一道任务禁用，其余可用并调�?goToPreviousMicroTask */
+      /* Previous is disabled on the first task and otherwise calls goToPreviousMicroTask. */
       var prevBtn = createLessonHelperButton("ls-prev", "上一步", ["M15 18l-6-6 6-6"]);
       prevBtn.type = "button";
       if (state.currentTaskIndex <= 0) {
@@ -2647,8 +2651,7 @@
     actions.appendChild(primary); bottom.appendChild(actions); root.appendChild(bottom); container.appendChild(root);
 
     closeBtn.addEventListener("click", function () {
-      var closeAudio = getAudioCoordinator();
-      if (closeAudio && typeof closeAudio.stop === "function") closeAudio.stop("lesson_exit");
+      stopLessonResources("lesson_exit");
       if (options && typeof options.onExit === "function") options.onExit();
     });
     primary.addEventListener("click", function () {
@@ -2724,7 +2727,7 @@
     root.setAttribute("data-lesson-id", viewModel.lessonId || "");
     root.setAttribute("data-visual-type", viewModel.visualType || "");
 
-    /* 顶部进度�?*/
+    /* Top progress. */
     var topbar = el("div", "lesson-session__topbar ls-topbar");
     var backBtn = el("button", "lesson-session__back ls-close");
     backBtn.type = "button";
@@ -2750,7 +2753,7 @@
     courseCopy.appendChild(el("h1", "lesson-session__course-title", viewModel.lessonTitle || "课程"));
     root.appendChild(courseCopy);
 
-    /* 中间任务�?*/
+    /* Main task body. */
     var body = el("section", "lesson-session__body lesson-visual");
     var card = el("div", "lesson-session__card lesson-session__focus ls-card");
 
@@ -2766,7 +2769,7 @@
     renderPracticeShellIllustration(body);
     root.appendChild(body);
 
-    /* 复用继续练习页的底部辅助入口与主按钮布局�?*/
+    /* Reuse the lesson bottom helper and primary action layout. */
     var bottom = el("div", "lesson-session__bottom ls-bottom");
     var helpers = el("section", "lesson-session__helpers ls-actions");
     helpers.setAttribute("aria-label", "课程辅助操作");
@@ -2847,7 +2850,7 @@
               }));
             }
           } catch (e) {}
-          /* 渲染完成总结视图（不直接调用 onComplete，让 MutationObserver 检测并增强后再由用户点击触�?onComplete�?*/
+          /* Render completion summary; user click triggers onComplete after MutationObserver augmentation. */
           rerender();
           return;
         }
@@ -2902,7 +2905,7 @@
 
     card.appendChild(summaryDiv);
 
-    /* 完成页显�?mock speech summary */
+    /* Completion page shows mock speech summary. */
     if (currentShellState && currentShellState.speechMockState) {
       renderSpeechSummary(card, currentShellState.speechMockState);
     }
@@ -2947,8 +2950,7 @@
     nextBtn.addEventListener("click", function () {
       if (result && result.completionFinalization && result.completionFinalization.status === "failed") return;
       var nextLesson = next || resolveNextLesson(currentShellState && currentShellState.lessonId);
-      var audio = getAudioCoordinator();
-      if (audio && typeof audio.stop === "function") audio.stop("next_lesson");
+      stopLessonResources("next_lesson");
       if (!nextLesson || !nextLesson.lessonId) {
         completeLessonSessionToHome(options);
         return;
@@ -3047,8 +3049,7 @@
   }
 
   function destroyLessonSessionShell() {
-    var audio = getAudioCoordinator();
-    if (audio && typeof audio.stop === "function") audio.stop("destroy");
+    stopLessonResources("destroy");
     if (currentContainer) {
       clearContainer(currentContainer);
     }

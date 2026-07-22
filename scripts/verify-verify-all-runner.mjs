@@ -36,6 +36,13 @@ const expectedScripts = [
   "scripts/verify-formal-course-executable-contract-v1.mjs",
   "scripts/verify-top-progress-stage-ability-contract-v1.mjs",
   "scripts/verify-mobile-layout-safety-v1.mjs",
+  "scripts/verify-accessibility-interaction-contract-v1.mjs",
+  "scripts/verify-resource-lifecycle-v1.mjs",
+  "scripts/verify-ui-state-contract-v1.mjs",
+  "scripts/verify-clickable-behavior-contract-v1.mjs",
+  "scripts/verify-automated-user-walkthrough-v1.mjs",
+  "scripts/verify-product-optimization-round-v1.mjs",
+  "scripts/verify-product-optimization-round-2-v1.mjs",
   "scripts/verify-lesson-completion-finalization-v1.mjs",
   "scripts/verify-continue-practice-interaction-cleanup.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
@@ -116,8 +123,8 @@ const runner = read("scripts/verify-all.mjs");
 check(6, runner.includes("spawnSync"), "runner uses spawnSync");
 check(7, runner.includes("process.execPath"), "runner uses process.execPath");
 check(8, /stdio\s*:\s*["']inherit["']/.test(runner) || runner.includes("maxBuffer"), "runner streams output or raises buffer limit");
-check(9, expectedScripts.length === 72, "expected script count is 72");
-check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 72 scripts");
+check(9, expectedScripts.length === 79, "expected script count is 79");
+check(10, expectedScripts.every((script) => runner.includes(`"${script}"`)), "runner contains all 79 scripts");
 check(11, !runner.includes('"scripts/verify-all.mjs"'), "runner does not call itself");
 check(12, runner.includes("process.exit(1)") && runner.includes("process.exit(0)"), "runner preserves success and failure exit codes");
 check(13, runner.includes("failed.push") && runner.includes("for (const script of SCRIPTS)"), "runner continues and summarizes failures");
