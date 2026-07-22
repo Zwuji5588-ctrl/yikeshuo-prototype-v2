@@ -711,3 +711,29 @@ git diff --check
 - 当前学习引擎、课程运行时、页面数据绑定、练习、阅读、我的页面和能力成长链路均有 verifier 覆盖；
 - 自动化用户走查完成；
 - 后续人工验收和外部服务接入有明确边界。
+---
+
+## 17. 2026-07-22 收尾更新：步骤 1、2、4、5
+
+本轮按用户最新指令执行五步计划中的 1、2、4、5；第 3 步“课程页面视觉体验优化”明确不做。
+
+执行范围：
+- 全仓库审计：通过 `verify-pre-flutter-readiness-v1`、运行时边界 verifier、阅读/我的数据绑定 verifier 和 `verify-all` 复核当前代码边界。
+- 安全清理：移除首页推荐到旧 MVP practice fallback 的直接入口；冻结 lesson page hook 对旧 `CourseEngine` / `PracticeEngine` 的直接启动路径，只保留兼容外部入口和新运行时链路。
+- 阅读 / 我的 / 练习数据闭环：阅读时长已从正式 reading state 汇总到 `RuntimeProgressSummary`，我的页面与阅读页读取同一正式阅读统计来源。
+- 最终验证：以 `verify-pre-flutter-readiness-v1` 和 `verify-all` 为总 gate，配合 `git diff --check` 验证。
+
+本轮新增本地提交：
+- `13e266f fix: sync reading time across reading and profile`
+- `2093286 fix: remove legacy mvp recommendation fallback`
+- `329e926 fix: freeze legacy lesson page hook`
+
+本轮明确未做：
+- 未执行第 3 步课程页面视觉壳升级。
+- 未接入真实 ASR、后端、登录、支付或云同步。
+- 未创建 Flutter 工程或 Dart 页面。
+- 未合并 `feature-profile`。
+
+交接备注：
+- 自动化验证通过不等于用户人工视觉验收完成。
+- 下一阶段如继续，应优先单独做“课程页面优化 / Coffee Lesson Renderer v2”，并继续保护 microTask、evidence、growth、completion 和 session 生命周期。
