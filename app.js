@@ -965,6 +965,43 @@ function paintStageAdvanceCard() {
   heroBody.append(meta, titleEl, descEl, btn);
 }
 
+function isControlledPracticeFallbackAllowed(rec, taskId) {
+  if (!rec || !taskId) return false;
+  return rec.type === "rescue_pack" || rec.type === "light_review";
+}
+
+function inferControlledPracticeTarget(rec) {
+  const modality = String(rec?.modality || rec?.suggestedPracticeType || rec?.practiceType || "").toLowerCase();
+  const copy = [rec?.title, rec?.reason, rec?.subtitle, rec?.targetId, rec?.relatedChunkId, rec?.taskId]
+    .map((value) => String(value || "").toLowerCase())
+    .join(" ");
+  if (modality === "vocabulary" || /vocab|word|spelling|词|单词/.test(copy)) {
+    return { targetFeature: "vocabulary_practice", targetPage: "word-practice" };
+  }
+  if (modality === "grammar" || /grammar|语法/.test(copy)) {
+    return { targetFeature: "grammar_practice", targetPage: "grammar-training" };
+  }
+  return { targetFeature: "listening_practice", targetPage: "listening-daily" };
+}
+
+function launchControlledPracticeFallback(rec, taskId) {
+  if (!isControlledPracticeFallbackAllowed(rec, taskId)) return false;
+  const target = inferControlledPracticeTarget(rec);
+  openLearningRuntimeTarget({
+    from: "practice_recommendation_fallback",
+    source: rec.source || rec.type,
+    sourceLessonId: rec.relatedLessonId || rec.lessonId || null,
+    lessonId: rec.relatedLessonId || rec.lessonId || null,
+    recommendationType: rec.type,
+    targetFeature: target.targetFeature,
+    targetPage: target.targetPage,
+    practiceTarget: target.targetPage,
+    targetId: rec.relatedChunkId || rec.chunkId || rec.targetId || taskId,
+    taskId: taskId
+  });
+  return true;
+}
+
 function goTodayRecommendation() {
   const dailyPlan = todayPracticeRecommendationViewModel?.dailyRecommendationPlan || currentDailyRecommendationPlan;
   const secondaryTask = dailyPlan?.secondaryTask || null;
@@ -1014,8 +1051,7 @@ function goTodayRecommendation() {
     switchPage("listening-daily");
     return;
   }
-  if ((rec.type === "rescue_pack" || rec.type === "light_review") && taskId) {
-    window.MvpLearningLoop?.openMvpPractice?.(taskId);
+  if ((rec.type === "rescue_pack" || rec.type === "light_review") && taskId && launchControlledPracticeFallback(rec, taskId)) {
     return;
   }
   // default 或明确的展示 fallback 继续使用现有训练入口

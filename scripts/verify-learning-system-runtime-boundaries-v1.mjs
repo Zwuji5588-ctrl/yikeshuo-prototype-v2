@@ -376,6 +376,14 @@ function main() {
   check(82, !showLessonBody || !showLessonBody.includes("AssessmentEngine.evaluate") && !showLessonBody.includes("AssessmentEngine.evaluateRaw"), "showLessonSessionShell does NOT invoke AssessmentEngine.evaluate/evaluateRaw");
   check(83, !showLessonBody || !showLessonBody.includes("openMvpCourse") && !showLessonBody.includes("openMvpPractice"), "showLessonSessionShell does NOT invoke openMvpCourse/openMvpPractice");
 
+  const goTodayBody = findFunctionBody(read("app.js"), "goTodayRecommendation");
+  const practiceFallbackBody = findFunctionBody(read("app.js"), "launchControlledPracticeFallback");
+  check(checkIndex++, goTodayBody !== null, "goTodayRecommendation function body extracted from app.js");
+  check(checkIndex++, practiceFallbackBody !== null, "controlled practice fallback helper exists");
+  check(checkIndex++, !goTodayBody || !goTodayBody.includes("MvpLearningLoop?.openMvpPractice"), "goTodayRecommendation does not call MvpLearningLoop.openMvpPractice directly");
+  check(checkIndex++, !!practiceFallbackBody && practiceFallbackBody.includes("isControlledPracticeFallbackAllowed"), "practice fallback is gated by an allow function");
+  check(checkIndex++, !!practiceFallbackBody && !practiceFallbackBody.includes("MvpLearningLoop") && !practiceFallbackBody.includes("openMvpPractice") && !practiceFallbackBody.includes("openMvpCourse"), "practice fallback does not launch old MVP course or practice runtime");
+
   const lcpSrc = read("js/lesson-session/lesson-completion-pipeline.js");
   check(84, !lcpSrc.includes("CourseEngine.startLesson"), "lesson-completion-pipeline.js does NOT invoke CourseEngine.startLesson");
   check(85, !lcpSrc.includes("AssessmentEngine.evaluate") && !lcpSrc.includes("AssessmentEngine.evaluateRaw"), "lesson-completion-pipeline.js does NOT invoke AssessmentEngine.evaluate/evaluateRaw");

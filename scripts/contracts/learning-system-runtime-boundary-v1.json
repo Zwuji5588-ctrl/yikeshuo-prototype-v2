@@ -193,7 +193,7 @@
       "definitionFile": "app.js",
       "definitionEnclosingFunction": "<module>",
       "uiReachable": false,
-      "uiReachableReason": "index.html contains no [data-mvp-entry] element; window.MvpLearningLoop only invoked from goTodayRecommendation when recommendation.type is rescue_pack/light_review (legacy fallback)"
+      "uiReachableReason": "index.html contains no [data-mvp-entry] element; window.MvpLearningLoop is retained only as a console/external compatibility surface"
     },
     {
       "symbol": "CourseEngine.startLesson",
@@ -237,18 +237,9 @@
       "symbol": "openMvpPractice",
       "file": "app.js",
       "enclosingFunction": "<module>",
-      "allowedCount": 3,
+      "allowedCount": 2,
       "classification": "REMOVE_AFTER_COURSE_V2",
-      "notes": "3 occurrences: 1 definition + 1 call in enterMvpRecommendation + 1 in MvpLearningLoop object (IIFE)"
-    },
-
-    {
-      "symbol": "MvpLearningLoop",
-      "file": "app.js",
-      "enclosingFunction": "goTodayRecommendation",
-      "allowedCount": 1,
-      "classification": "REMOVE_AFTER_COURSE_V2",
-      "notes": "window.MvpLearningLoop?.openMvpPractice?.(taskId)"
+      "notes": "2 occurrences: 1 definition + 1 in MvpLearningLoop object (IIFE); live recommendation fallback no longer calls the legacy MVP practice runtime"
     },
     {
       "symbol": "CourseEngine.startLesson",
