@@ -102,14 +102,34 @@
     return {
       weeklyActivity: {
         totalMinutes: asNumber(runtime.weeklyMinutes, asNumber(growthState.weekly && growthState.weekly.totalMinutes, 0)),
-        completedLessonCount: asNumber(runtime.courseCompletedCount, asNumber(growthState.growthStats && growthState.growthStats.totalCompletedLessons, 0)),
-        practiceCount: asNumber(runtime.practiceCompletedCount, asNumber(growthState.growthStats && growthState.growthStats.totalPracticeCount, 0)),
-        readingCount: asNumber(runtime.articlesRead, asNumber(growthState.growthStats && growthState.growthStats.totalReadingCount, 0))
+        completedLessonCount: asNumber(runtime.weeklyCourseCompletedCount, asNumber(growthState.weekly && growthState.weekly.completedLessonCount, 0)),
+        practiceCount: asNumber(runtime.weeklyPracticeCompletedCount, asNumber(growthState.weekly && growthState.weekly.practiceCount, 0)),
+        readingCount: asNumber(runtime.weeklyReadingCompletedCount, asNumber(growthState.weekly && growthState.weekly.readingCount, 0))
       },
       vocabularyGrowth: clone(asArray(series.vocabulary)),
       pronunciationGrowth: clone(asArray(series.pronunciation)),
       listeningGrowth: clone(asArray(series.listening)),
       speakingGrowth: clone(asArray(series.fluency || series.speaking))
+    };
+  }
+
+  function buildProfileBadgeGallery(input) {
+    var value = isObject(input) ? input : {};
+    var items = asArray(value.badges).map(function (badge) {
+      var item = isObject(badge) ? badge : {};
+      return {
+        id: asString(item.id, ""),
+        title: asString(item.title, ""),
+        description: asString(item.description, ""),
+        progress: asNumber(item.progress, 0),
+        target: asNumber(item.target, 0),
+        status: badgeStatus(item)
+      };
+    }).filter(function (badge) { return !!badge.id && !!badge.title; });
+    return {
+      items: items,
+      unlockedCount: items.filter(function (badge) { return badge.status === "unlocked"; }).length,
+      totalCount: items.length
     };
   }
 
@@ -174,6 +194,7 @@
     buildProfileDataViewModel: buildProfileDataViewModel,
     buildProfileLearningSummary: buildProfileLearningSummary,
     buildProfileGrowthSummary: buildProfileGrowthSummary,
+    buildProfileBadgeGallery: buildProfileBadgeGallery,
     buildProfileAchievementSummary: buildProfileAchievementSummary,
     buildProfileServiceSummary: buildProfileServiceSummary
   };

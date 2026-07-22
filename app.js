@@ -2143,14 +2143,14 @@ function renderLearningPathPreview(learningPathPreview) {
 
 function syncHomeProgress() {
   /* ── 连续天数 ── */
-  const streak = getStreak(true);
+  const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
+  const streak = Math.max(0, Number(summary.streakDays ?? 0));
   const mpStreak = document.getElementById("mpStreak");
   if (mpStreak) mpStreak.textContent = streak;
 
   /* ── 累计词汇 ── */
   let totalWords = 0;
   try {
-    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
     totalWords = Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0);
   } catch {}
   const mpWords = document.getElementById("mpWords");
@@ -2159,7 +2159,6 @@ function syncHomeProgress() {
   /* ── 今日分钟（估算：每词约0.5分钟） ── */
   let todayMins = 0;
   try {
-    const summary = window.RuntimeProgressSummary?.buildProgressSummary?.() || {};
     todayMins = Math.max(0, Math.round(Number(summary.todayMinutes || 0)));
   } catch {}
   const mpMins = document.getElementById("mpMins");
@@ -2359,7 +2358,7 @@ function buildHomeViewModel() {
     subtitle: todayMinutes > 0 ? `今日 ${todayMinutes} 分钟 · 继续完成当前课程` : "今天又是进步的一天",
     today: {
       minutes: todayMinutes,
-      streakDays: summary.streakDays || getStreak() || Number(base.progressSnapshot?.streakDays || 0),
+      streakDays: Math.max(0, Number(summary.streakDays ?? 0)),
       vocabularyCount: Number(summary.vocabularyTotalCount ?? summary.vocabularyLearnedCount ?? 0),
       xp: summary.xp || Number(homeState.today?.xp || userState.xp || 0),
     },
@@ -2749,7 +2748,7 @@ function getGrowthRange() {
 }
 
 function getGrowthStreak() {
-  return getStreak();
+  return Math.max(0, Number(window.RuntimeProgressSummary?.buildProgressSummary?.()?.streakDays ?? 0));
 }
 
 function syncGrowthRecord(profileData) {
@@ -3073,6 +3072,13 @@ function renderProfileViewModel(viewModel) {
   }
   setText("#memberStatus", viewModel.membershipDisplay.title);
   setText("#memberSubtitle", viewModel.membershipDisplay.subtitle);
+  const growthRecordCard = document.getElementById("growthRecordCard");
+  const growthRecordHint = growthRecordCard?.querySelector(".gr-expand-hint span");
+  const growthRecordLabel = viewModel.profileData?.membership?.isMember
+    ? "查看完整成长记录"
+    : "会员解锁完整记录";
+  if (growthRecordHint) growthRecordHint.textContent = growthRecordLabel;
+  if (growthRecordCard) growthRecordCard.setAttribute("aria-label", growthRecordLabel);
   renderProfileWeeklySummary(viewModel.profileData);
   renderProfileAchievementPreview(viewModel.profileData?.achievements);
 }
@@ -9662,15 +9668,8 @@ const EB_KEY = "yks_errorbook";
 function seedErrorbook() {
   if (STORE.get(STORE.KEYS.ERRORBOOK)) return;
   const seed = {
-    correctedCount: 12,
-    errors: [
-      { id: "eb1", cat: "grammar", date: "今天", mistake: "I go to school yesterday.", correct: "I went to school yesterday.", note: "过去时间用过去时，go 的过去式是 went", mastered: false },
-      { id: "eb2", cat: "pronounce", date: "今天", mistake: "θ/ → 发成了 /s", correct: "think · /θɪŋk/ · 舌尖轻触上齿", note: "/θ/ 需要舌尖轻触上齿，气流从舌齿间通过", mastered: false },
-      { id: "eb3", cat: "spell", date: "昨天", mistake: "recieve", correct: "receive", note: "记住：i before e except after c", mastered: false },
-      { id: "eb4", cat: "colloc", date: "昨天", mistake: "make a decision (✓) / do a decision (✗)", correct: "make a decision · make a mistake · make progress", note: "make 常用于表示「产生结果」的搭配", mastered: false },
-      { id: "eb5", cat: "grammar", date: "2 天前", mistake: "He don't like apples.", correct: "He doesn't like apples.", note: "第三人称单数用 doesn't，不是 don't", mastered: false },
-      { id: "eb6", cat: "pronounce", date: "3 天前", mistake: "v/ → 发成了 /w", correct: "very · /ˈveri/ · 上齿轻触下唇", note: "/v/ 上齿触碰下唇并振动声带，/w/ 双唇收圆无接触", mastered: false },
-    ]
+    correctedCount: 0,
+    errors: []
   };
   try { STORE.setJSON(STORE.KEYS.ERRORBOOK, seed); } catch {}
 }
@@ -10349,6 +10348,16 @@ document.querySelector(".lesson-extension")?.addEventListener("click", (e) => {
    词库页 (vocab)
    ════════════════════════════════════════════ */
 
+function syncVocabularyTrainingAvailability(words) {
+  const action = document.querySelector(".page-vocab [data-target='word-practice']")
+    || document.querySelector("[data-target='word-practice']");
+  if (!action) return;
+  const available = Array.isArray(words) && words.length > 0;
+  action.disabled = !available;
+  action.setAttribute("aria-disabled", String(!available));
+  action.textContent = available ? "开始训练" : "暂无可训练单词";
+}
+
 function syncVocab() {
   let store;
   try { store = STORE.getJSON(STORE.KEYS.WORDS, {}); }
@@ -10356,6 +10365,7 @@ function syncVocab() {
 
   const vocabularyState = getVocabularyTrainingState(Object.values(store));
   const words = vocabularyState.tracked;
+  syncVocabularyTrainingAvailability(words);
   const dueWords = vocabularyState.review;
   const focusWords = vocabularyState.focus;
   const masteredWords = vocabularyState.mastered;
@@ -12360,35 +12370,76 @@ const badgeGrid = document.getElementById("badgeModalGrid");
 const badgeDetail = document.getElementById("badgeDetail");
 const badgeModalSub = document.getElementById("badgeModalSub");
 
+const formalBadgeIcons = {
+  "streak-7": "🔥",
+  "streak-winner": "⭐",
+  "lesson-starter": "📚",
+  "reading-sprout": "📖",
+  "speaking-starter": "🎙️",
+  "review-master": "🔁",
+  "daily-challenge": "🏆",
+  "word-match": "⚡"
+};
+
+function getFormalBadgeGallery() {
+  const badges = window.RuntimeProgressSummary?.buildProgressSummary?.()?.badgeProgressList || [];
+  return window.ProfileDataViewModel?.buildProfileBadgeGallery?.({ badges }) || {
+    items: [],
+    unlockedCount: 0,
+    totalCount: 0
+  };
+}
+
 function renderBadgeGrid() {
   if (!badgeGrid) return;
-  syncBadgeStatus();
-  const unlocked = countUnlockedBadges();
-  if (badgeModalSub) badgeModalSub.textContent = `已解锁 ${unlocked} / ${badgeDefs.length}`;
+  const gallery = getFormalBadgeGallery();
+  if (badgeModalSub) badgeModalSub.textContent = `已解锁 ${gallery.unlockedCount} / ${gallery.totalCount}`;
 
-  badgeGrid.innerHTML = badgeDefs.map((b) => {
-    const topTier = getBadgeHighestTier(b);
-    const unlocked = topTier >= 0;
-    const tierLabel = unlocked ? `Lv.${topTier + 1} ${b.tiers[topTier].label}` : "未解锁";
-    return `<article class="badge-card${unlocked ? " unlocked" : ""}" data-badge="${b.id}">
-      <span class="badge-icon">${b.icon}</span>
-      <span class="badge-name">${b.name}</span>
-      <span class="badge-tier">${tierLabel}</span>
+  badgeGrid.innerHTML = gallery.items.map((badge) => {
+    const unlocked = badge.status === "unlocked";
+    const progressLabel = unlocked ? "已解锁" : `${badge.progress} / ${badge.target}`;
+    return `<article class="badge-card${unlocked ? " unlocked" : ""}" data-badge="${badge.id}">
+      <span class="badge-icon">${formalBadgeIcons[badge.id] || "◇"}</span>
+      <span class="badge-name">${badge.title}</span>
+      <span class="badge-tier">${progressLabel}</span>
     </article>`;
   }).join("");
 
   /* 点击徽章卡片 → 显示详情 */
   badgeGrid.querySelectorAll(".badge-card").forEach((card) => {
     card.addEventListener("click", () => {
-      const id = card.dataset.badge;
-      const badge = badgeDefs.find((b) => b.id === id);
-      if (badge) showBadgeDetail(badge);
+      const badge = gallery.items.find((item) => item.id === card.dataset.badge);
+      if (badge) showFormalBadgeDetail(badge);
     });
   });
 };
 
 /* ── 显示徽章详情（次级底部弹窗）── */
 const badgeDetailSheet = document.getElementById("badgeDetailSheet");
+
+function showFormalBadgeDetail(badge) {
+  if (!badgeDetailSheet || !screen || !badge) return;
+  const unlocked = badge.status === "unlocked";
+  const iconEl = document.getElementById("badgeDetailIcon");
+  if (iconEl) {
+    iconEl.textContent = formalBadgeIcons[badge.id] || "◇";
+    iconEl.className = "badge-detail-icon" + (unlocked ? "" : " locked");
+  }
+  const nameEl = document.getElementById("badgeDetailName");
+  if (nameEl) nameEl.textContent = badge.title;
+  const descEl = document.getElementById("badgeDetailDesc");
+  if (descEl) descEl.textContent = badge.description;
+  const tiersEl = document.getElementById("badgeDetailTiers");
+  if (tiersEl) {
+    tiersEl.innerHTML = `<div class="badge-tier-row${unlocked ? " achieved" : " current"}">
+      <span class="tier-dot"></span>
+      <span>${badge.progress} / ${badge.target}</span>
+      ${unlocked ? '<span style="margin-left:auto;font-size:11px;color:#28C7B7">✓</span>' : ""}
+    </div>`;
+  }
+  badgeDetailSheet.removeAttribute("hidden");
+  screen.classList.add("badge-detail-open");
+}
 
 const showBadgeDetail = (badge) => {
   if (!badgeDetailSheet || !screen) return;

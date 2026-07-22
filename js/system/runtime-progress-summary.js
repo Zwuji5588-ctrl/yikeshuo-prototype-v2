@@ -31,6 +31,64 @@
     return Math.max(0, Math.min(100, Math.round(number)));
   }
 
+  var ABILITY_DIMENSION_MAX = Object.freeze({
+    course: 500,
+    vocabulary: 180,
+    grammar: 150,
+    reinforcement: 120,
+    stageChallenge: 50
+  });
+
+  function isRecentTimestamp(value, nowMs) {
+    if (typeof value !== "string" || !value) return false;
+    var timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) return false;
+    var age = nowMs - timestamp;
+    return age >= 0 && age < 7 * 24 * 60 * 60 * 1000;
+  }
+
+  function getWeeklyActivityCounts() {
+    var nowMs = Date.now();
+    var lessonCount = 0;
+    var practiceCount = 0;
+    var readingCount = 0;
+
+    try {
+      var learningState = window.LearningState?.getLearningState?.() || {};
+      var lessonResults = isPlainObject(learningState.lessonResults) ? learningState.lessonResults : {};
+      lessonCount = Object.keys(lessonResults).filter(function (lessonId) {
+        var result = lessonResults[lessonId];
+        return result && (result.status === "passed" || result.status === "mastered") &&
+          isRecentTimestamp(result.completedAt, nowMs);
+      }).length;
+    } catch (e) {}
+
+    try {
+      var practiceState = window.PracticeModuleFramework?.getCurrentPracticeModuleFrameworkState?.() || {};
+      var seenActivities = Object.create(null);
+      safeArray(practiceState.recentActivities).forEach(function (activity, index) {
+        if (!activity || !isRecentTimestamp(activity.createdAt || activity.completedAt || activity.timestamp, nowMs)) return;
+        var id = safeString(activity.activityId || activity.attemptId || activity.id, "practice-" + index);
+        seenActivities[id] = true;
+      });
+      practiceCount = Object.keys(seenActivities).length;
+    } catch (e) {}
+
+    try {
+      var readingState = window.ReadingUserState?.loadReadingUserState?.() || {};
+      var readingArticles = isPlainObject(readingState.articles) ? readingState.articles : {};
+      readingCount = Object.keys(readingArticles).filter(function (articleId) {
+        return isRecentTimestamp(readingArticles[articleId] && readingArticles[articleId].completedAt, nowMs);
+      }).length;
+    } catch (e) {}
+
+    return {
+      weeklyCourseCompletedCount: lessonCount,
+      weeklyPracticeCompletedCount: practiceCount,
+      weeklyReadingCompletedCount: readingCount
+    };
+  }
+
   function getLessonById(lessonId) {
     try {
       var domain = window.CourseContentDomain;
@@ -519,9 +577,10 @@
     try {
       var projection = getVocabularyConsumerProjection();
       var capability = projection?.capability || {};
+      var capabilityRate = Math.max(0, Math.min(100, safeNumber(capability.score, 0)));
       return {
-        score: safeNumber(capability.score, 0),
-        maxScore: 100,
+        score: Math.round(capabilityRate / 100 * ABILITY_DIMENSION_MAX.vocabulary),
+        maxScore: ABILITY_DIMENSION_MAX.vocabulary,
         confidence: Math.min(1, safeNumber(capability.attemptedCount, 0) / 20),
         evidenceCount: safeNumber(capability.attemptedCount, 0),
         masteredRatio: safeNumber(capability.masteredRatio, 0),
@@ -530,7 +589,7 @@
         learningRatio: safeNumber(capability.learningRatio, 0)
       };
     } catch (e) {
-      return { score: 0, maxScore: 100, confidence: 0, evidenceCount: 0 };
+      return { score: 0, maxScore: ABILITY_DIMENSION_MAX.vocabulary, confidence: 0, evidenceCount: 0 };
     }
   }
 
@@ -745,6 +804,7 @@
     var todayMinutes = getTodayMinutes();
     var weeklyMinutes = getWeeklyMinutes();
     var streakDays = getStreakDays();
+    var weeklyActivity = getWeeklyActivityCounts();
 
     /* 从 LearningActivityLedger 获取分项数据（只展示已持久化数据） */
     var ledgerSummary = null;
@@ -770,9 +830,12 @@
       todayReadingMinutes: Math.floor(safeNumber(ledgerSummary.todayReadingSeconds, 0) / 60),
       longestStreak: safeNumber(ledgerSummary.longestStreak, 0),
       courseCompletedCount: lsStats.courseCompletedCount,
+      weeklyCourseCompletedCount: weeklyActivity.weeklyCourseCompletedCount,
       practiceCompletedCount: practiceStats.practiceCompletedCount,
+      weeklyPracticeCompletedCount: weeklyActivity.weeklyPracticeCompletedCount,
       readingMinutes: readingStats.readingMinutes,
       articlesRead: readingStats.articlesRead,
+      weeklyReadingCompletedCount: weeklyActivity.weeklyReadingCompletedCount,
       wordsLookedUp: readingStats.wordsLookedUp,
       todayNewWords: readingStats.todayNewWords,
       todayReadingProgressPercent: readingStats.todayReadingProgressPercent,

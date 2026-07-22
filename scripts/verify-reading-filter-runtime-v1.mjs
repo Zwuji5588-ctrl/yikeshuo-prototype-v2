@@ -427,8 +427,8 @@ check(71, "verify-all registers reading filter verifier exactly once", () => {
 });
 
 check(72, "verify-all runner guard expects correct script count", () => {
-  assert(runnerGuard.includes("expectedScripts.length === 80"));
-  assert(runnerGuard.includes("all 80 scripts"));
+  assert(runnerGuard.includes("expectedScripts.length === 81"));
+  assert(runnerGuard.includes("all 81 scripts"));
 });
 
 check(73, "filter drawer renders sort before difficulty", () => {
@@ -583,7 +583,7 @@ check(97, "filter pills keep usable tap height", () => {
 
 check(98, "verify-all runner registration remains unchanged", () => {
   assert.equal((runner.match(/verify-reading-filter-runtime-v1\.mjs/g) || []).length, 1);
-  assert.match(runnerGuard, /expected script count is 80|EXPECTED_SCRIPT_COUNT\s*=\s*80|EXPECTED_COUNT\s*=\s*80/);
+  assert.match(runnerGuard, /expected script count is 81|EXPECTED_SCRIPT_COUNT\s*=\s*81|EXPECTED_COUNT\s*=\s*81/);
 });
 
 console.log(`Reading Filter Runtime v1 verifier`);

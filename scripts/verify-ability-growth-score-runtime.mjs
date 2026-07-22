@@ -263,22 +263,22 @@ function loadModuleInSandbox(src, sandbox) {
     check("31e", scoreFor({}).score === 0, "empty vocabulary memory score is 0");
     const onlyNew = scoreFor({ "word:new": item("word:new", "new") });
     check("31f", onlyNew.score === 0 && onlyNew.evidenceCount === 0, "new-only vocabulary score is 0 and attemptedCount is 0");
-    check("31g", scoreFor({ "word:focus": item("word:focus", "focus", { priority: 90 }) }).score === 20, "one focus word scores 20");
-    check("31h", scoreFor({ "word:due": item("word:due", "learning", { nextReviewAt: past }) }).score === 45, "one due word scores 45");
-    check("31i", scoreFor({ "word:learning": item("word:learning", "learning", { nextReviewAt: future }) }).score === 65, "one learning word scores 65");
-    check("31j", scoreFor({ "word:mastered": item("word:mastered", "mastered", { nextReviewAt: future }) }).score === 100, "one mastered word scores 100");
+    check("31g", scoreFor({ "word:focus": item("word:focus", "focus", { priority: 90 }) }).score === 36, "one focus word maps 20% capability onto 36/180");
+    check("31h", scoreFor({ "word:due": item("word:due", "learning", { nextReviewAt: past }) }).score === 81, "one due word maps 45% capability onto 81/180");
+    check("31i", scoreFor({ "word:learning": item("word:learning", "learning", { nextReviewAt: future }) }).score === 117, "one learning word maps 65% capability onto 117/180");
+    check("31j", scoreFor({ "word:mastered": item("word:mastered", "mastered", { nextReviewAt: future }) }).score === 180, "one mastered word fills the 180-point vocabulary dimension");
     const mixed = scoreFor({
       "word:focus": item("word:focus", "focus", { priority: 90 }),
       "word:due": item("word:due", "learning", { nextReviewAt: past }),
       "word:learning": item("word:learning", "learning", { nextReviewAt: future }),
       "word:mastered": item("word:mastered", "mastered", { nextReviewAt: future }),
     });
-    check("31k", mixed.score === 58, `mixed vocabulary score follows fixed formula (got ${mixed.score})`);
+    check("31k", mixed.score === 104, `mixed vocabulary score scales the fixed capability formula to 180 (got ${mixed.score})`);
     const withSuspended = scoreFor({
       "word:focus": item("word:focus", "focus", { priority: 90 }),
       "word:suspended": item("word:suspended", "suspended"),
     });
-    check("31l", withSuspended.score === 20 && withSuspended.evidenceCount === 1, "suspended words do not affect attemptedCount or score");
+    check("31l", withSuspended.score === 36 && withSuspended.evidenceCount === 1, "suspended words do not affect attemptedCount or scaled score");
     const memoryItems = { "word:stable": item("word:stable", "learning", { nextReviewAt: future }) };
     const legacyA = scoreFor(memoryItems, { stable: { reviews: 0, struggles: 0, box: 0, nextReviewAt: past } });
     const legacyB = scoreFor(memoryItems, { stable: { reviews: 99, struggles: 99, box: 9, nextReviewAt: future, mastered: true } });
