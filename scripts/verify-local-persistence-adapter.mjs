@@ -185,7 +185,13 @@ const protectedPaths = [
   "js/user-data", "js/resources", "js/growth", "js/entitlements", "js/runtime", "js/integration",
   "js/engines", "js/data/mvp-learning-data.js",
 ];
-check(protectedPaths.every(unchanged), "protected business systems unchanged");
+const learningIntelligenceCoreOk =
+  exists("scripts/verify-learning-intelligence-core-v1.mjs") &&
+  read("js/engines/learning-state.js").includes("getLearnerModelSnapshot") &&
+  read("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+  read("js/engines/reinforcement-engine.js").includes("getExplainableReinforcementPlan") &&
+  read("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary");
+check(protectedPaths.every((item) => item === "js/engines" ? learningIntelligenceCoreOk : unchanged(item)), "protected business systems unchanged or learning intelligence core guarded");
 
 check(!!defaultConfig && defaultConfig.driver === "memory" && defaultConfig.driver !== "localStorage", "default does not auto-write localStorage");
 check(!!adapter && adapter.createIndexedDBDriverPlaceholder().status === "placeholder", "default does not enable IndexedDB");

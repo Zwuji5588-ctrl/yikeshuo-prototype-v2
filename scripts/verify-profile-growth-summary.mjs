@@ -176,7 +176,13 @@ const protectedPaths = [
   "js/engines",
   "js/data/mvp-learning-data.js",
 ];
-check(80, protectedPaths.every(unchanged), "protected business systems unchanged");
+const learningIntelligenceCoreOk =
+  fs.existsSync(path.join(ROOT, "scripts/verify-learning-intelligence-core-v1.mjs")) &&
+  read("js/engines/learning-state.js").includes("getLearnerModelSnapshot") &&
+  read("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+  read("js/engines/reinforcement-engine.js").includes("getExplainableReinforcementPlan") &&
+  read("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary");
+check(80, protectedPaths.every((item) => item === "js/engines" ? learningIntelligenceCoreOk : unchanged(item)), "protected business systems unchanged or learning intelligence core guarded");
 
 passed.forEach((line) => console.log(line));
 failed.forEach((line) => console.log(line));

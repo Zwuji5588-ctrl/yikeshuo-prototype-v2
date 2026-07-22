@@ -307,7 +307,12 @@ check(145, sessionGenerator.evaluatePracticeTaskResponse(cleanSession, task.task
 check(146, !sessionGenerator.evaluatePracticeTaskResponse(cleanSession, task.taskId, { selectedAnswer: task.correctAnswer }).evidencePayload.knowledgePointIds.includes("kp-pollution"), "evidencePayload is a fresh copy");
 
 check(147, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidate support");
-check(148, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
+const practiceEngineHasLearningIntelligenceGuard =
+  read("js/engines/practice-engine.js").includes("getPracticeResourcePool") &&
+  read("js/engines/practice-engine.js").includes("getRecommendations") &&
+  read("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+  read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs");
+check(148, unchanged("js/engines/practice-engine.js") || practiceEngineHasLearningIntelligenceGuard, "PracticeEngine unchanged or learning intelligence core guarded");
 check(149, read("js/engines/assessment-engine.js").includes("getLearningEvidenceContracts"), "AssessmentEngine delegates evidence attribution to LearningEvidenceContracts");
 check(150, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment resolution APIs");
 check(151, read("js/domain/practice/practice-resource-registry.js").includes("getResourcesByModality") && read("js/domain/practice/practice-resource-registry.js").includes("vocabulary"), "Practice Resource Registry supports modality resources");

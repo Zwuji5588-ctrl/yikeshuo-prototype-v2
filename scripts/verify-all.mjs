@@ -32,6 +32,7 @@ const SCRIPTS = [
   "scripts/verify-continue-practice-interaction-cleanup.mjs",
   "scripts/verify-storage-key-compatibility-migration.mjs",
   "scripts/verify-learning-engines.mjs",
+  "scripts/verify-learning-intelligence-core-v1.mjs",
   "scripts/verify-full-app-feature-completion-plan.mjs",
   "scripts/verify-flutter-migration-blueprint.mjs",
   "scripts/verify-flutter-readiness-remaining-feature-plan.mjs",

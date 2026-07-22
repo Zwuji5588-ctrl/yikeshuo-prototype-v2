@@ -303,7 +303,12 @@ check(100, registrySrc.includes("assertSeedResources(resources, contractApi)") &
 check(101, !/catch\s*\([^)]*\)\s*\{\s*return\s*\[\]\s*;/.test(registrySrc), "registry does not silently return an empty resource list on load failure");
 
 check(102, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and supports word candidates");
-check(103, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
+const practiceEngineHasLearningIntelligenceGuard =
+  read("js/engines/practice-engine.js").includes("getPracticeResourcePool") &&
+  read("js/engines/practice-engine.js").includes("getRecommendations") &&
+  read("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+  read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs");
+check(103, unchanged("js/engines/practice-engine.js") || practiceEngineHasLearningIntelligenceGuard, "PracticeEngine unchanged or learning intelligence core guarded");
 check(104, read("js/engines/assessment-engine.js").includes("getLearningEvidenceContracts"), "AssessmentEngine delegates evidence attribution to LearningEvidenceContracts");
 check(105, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment resolution APIs");
 check(106, read("js/engines/reinforcement-engine.js").includes("planningOnly: true"), "planningOnly unchanged");

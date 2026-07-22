@@ -990,9 +990,86 @@
     };
   }
 
+  function getLearnerModelEngine() {
+    if (typeof window !== "undefined" && window.LearnerModelEngine) return window.LearnerModelEngine;
+    if (typeof require === "function") {
+      try { return require("./learner-model-engine.js"); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  function inferResourceDimension(resource) {
+    if (!resource) return "expression";
+    if (resource.targetType === "microtask_skill" || resource.suggestedPracticeType === "listening" || String(resource.targetId || "").startsWith("listening:")) return "listening";
+    if (resource.targetType === "word") return "vocabulary";
+    if (resource.targetType === "grammar_pattern") return "grammar";
+    if (resource.targetType === "phoneme") return "pronunciation";
+    if (resource.suggestedPracticeType === "speaking" || resource.targetType === "scenario_skill") return "speaking";
+    return "expression";
+  }
+
+  function explainPracticeResource(resource, focus) {
+    if (focus && focus.reasonCodes && focus.reasonCodes.indexOf("active_weakness") !== -1) {
+      return "针对当前薄弱点安排这组练习";
+    }
+    if (focus && focus.reasonCodes && focus.reasonCodes.indexOf("recent_error_evidence") !== -1) {
+      return "根据最近错误记录安排巩固练习";
+    }
+    if (resource.reason === "due_review") return "根据到期复习安排这组练习";
+    if (resource.reason === "cross_lesson_recall") return "用于把旧表达迁移到新场景";
+    return "根据当前学习路径安排练习";
+  }
+
+  function getAdaptivePracticePlan(learningState, options = {}) {
+    const state = learningState || window.LearningState?.getLearningState?.() || {};
+    const learnerModel = options.learnerModelSnapshot ||
+      getLearnerModelEngine()?.createLearnerModelSnapshot?.(state, { now: options.now }) ||
+      { recommendedFocus: [] };
+    const focusByDimension = {};
+    (learnerModel.recommendedFocus || []).forEach((focus) => { focusByDimension[focus.dimension] = focus; });
+    const pool = getPracticeResourcePool(state, options);
+    const resources = (pool.resources || []).map((resource) => {
+      const dimension = inferResourceDimension(resource);
+      const focus = focusByDimension[dimension] || null;
+      return {
+        ...resource,
+        learnerFocusDimension: dimension,
+        learnerRiskLevel: focus ? focus.riskLevel : "low",
+        diagnosticReason: focus ? focus.reasonCodes.slice() : [resource.reason],
+        recommendationExplanation: explainPracticeResource(resource, focus),
+        sourceModelVersion: "learning_intelligence_core_v1",
+        safety: {
+          planningOnly: true,
+          writesFormalResult: false,
+          createsNewScoreAccount: false
+        }
+      };
+    }).sort((a, b) => {
+      const focusA = focusByDimension[a.learnerFocusDimension]?.priority || 0;
+      const focusB = focusByDimension[b.learnerFocusDimension]?.priority || 0;
+      return (focusB + b.priority) - (focusA + a.priority);
+    });
+    return {
+      modelVersion: "learning_intelligence_core_v1",
+      generatedAt: (options.now instanceof Date ? options.now : new Date()).toISOString(),
+      learnerFocus: (learnerModel.recommendedFocus || []).map((item) => ({ ...item })),
+      resources,
+      summary: {
+        ...pool.summary,
+        learnerFocusCount: (learnerModel.recommendedFocus || []).length,
+        highRiskResourceCount: resources.filter((item) => item.learnerRiskLevel === "high").length
+      },
+      safety: {
+        readOnlyPlan: true,
+        writesFormalResult: false,
+        mutatesLearningState: false
+      }
+    };
+  }
+
   window.PracticeEngine = {
     startPractice, getCurrentStep, submitStep, advance, complete, getRecommendations, getTopRecommendation,
-    getPracticeResourcePool, createPracticeResource, DEFAULT_PRACTICE_RESOURCE_BUDGET,
+    getPracticeResourcePool, getAdaptivePracticePlan, createPracticeResource, DEFAULT_PRACTICE_RESOURCE_BUDGET,
     PRACTICE_RESOURCE_SOURCE_TYPES, PRACTICE_RESOURCE_TYPES, PRACTICE_RESOURCE_TARGET_TYPES,
     PRACTICE_TYPES, PRACTICE_RESOURCE_REASONS
   };

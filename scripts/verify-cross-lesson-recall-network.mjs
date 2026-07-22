@@ -117,8 +117,8 @@ check(curriculumPlan.enhancements.some((item) => item.metadata?.fromRecallNetwor
 check(curriculumPlan.enhancements.every((item) => item.safety?.mutatesLiveLesson === false), "curriculum plan does not mutate live tasks");
 
 const engineFiles = readdirSync(path.join(root, "js/engines")).filter((name) => name.endsWith(".js"));
-const allowedEngines = ["assessment-engine.js", "course-engine.js", "learning-state.js", "practice-engine.js", "reinforcement-engine.js", "stage-engine.js"];
-check(engineFiles.every((name) => allowedEngines.includes(name)), "no new engine files");
+const allowedEngines = ["assessment-engine.js", "course-engine.js", "learner-model-engine.js", "learning-state.js", "practice-engine.js", "reinforcement-engine.js", "stage-engine.js"];
+check(engineFiles.every((name) => allowedEngines.includes(name)), "no unexpected engine files");
 check(!/window\.(RecallEngine|NetworkEngine|CurriculumEngine|MemoryEngine|SchedulerEngine|ReviewEngine)\s*=/.test(engineSource + domainSource), "no new recall/network/curriculum/memory engine");
 check(!/window\.(EvidenceEngine|EventEngine|AnalyticsEngine)\s*=/.test(engineSource + domainSource), "no new evidence/event/analytics engine");
 check(["pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005"].every((lessonId) => {

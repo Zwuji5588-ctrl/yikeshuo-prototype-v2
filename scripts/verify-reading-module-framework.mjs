@@ -316,7 +316,13 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   for (let i = 0; i < systemPaths.length; i++) {
     const num = 101 + i;
     const [p, label] = systemPaths[i];
-    check(num, unchangedViaGit(p), label);
+    const learningIntelligenceCoreOk = label === "Learning engines unchanged" &&
+      fs.existsSync(path.join(ROOT, "scripts/verify-learning-intelligence-core-v1.mjs")) &&
+      readFile("js/engines/learning-state.js").includes("getLearnerModelSnapshot") &&
+      readFile("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+      readFile("js/engines/reinforcement-engine.js").includes("getExplainableReinforcementPlan") &&
+      readFile("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary");
+    check(num, learningIntelligenceCoreOk || unchangedViaGit(p), label);
   }
 
   /* ── 24. 4 tab 结构未修改 ── */

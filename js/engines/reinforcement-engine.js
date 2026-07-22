@@ -1165,6 +1165,83 @@
     };
   }
 
+  function getLearnerModelEngine() {
+    if (typeof window !== "undefined" && window.LearnerModelEngine) return window.LearnerModelEngine;
+    if (typeof require === "function") {
+      try { return require("./learner-model-engine.js"); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  function resolveCandidateDimension(candidate) {
+    if (!candidate) return "expression";
+    if (candidate.targetType === "microtask_skill" || String(candidate.targetId || candidate.weakChunkId || "").startsWith("listening:")) return "listening";
+    if (candidate.targetType === "word") return "vocabulary";
+    if (candidate.targetType === "grammar_pattern") return "grammar";
+    if (candidate.targetType === "phoneme") return "pronunciation";
+    if (candidate.targetType === "scenario") return "speaking";
+    return "expression";
+  }
+
+  function getExplainableReinforcementPlan(state, options = {}) {
+    const safeState = state || {};
+    const learnerModel = options.learnerModelSnapshot ||
+      getLearnerModelEngine()?.createLearnerModelSnapshot?.(safeState, { now: options.now }) ||
+      { recommendedFocus: [], dimensions: {}, memoryRisk: { riskLevel: "low" } };
+    const schedule = getMemorySchedule(safeState, {
+      domain: options.domain,
+      now: options.now,
+      budget: options.scheduleBudget,
+      vocabularyMemoryProjection: options.vocabularyMemoryProjection || safeState.vocabularyMemoryProjection
+    });
+    const curriculumPlan = getCurriculumAwareReinforcementPlan(
+      safeState,
+      options.lessonContext || {},
+      { domain: options.domain, now: options.now, scheduleBudget: options.scheduleBudget }
+    );
+    const focusByDimension = {};
+    (learnerModel.recommendedFocus || []).forEach(function (focus) {
+      focusByDimension[focus.dimension] = focus;
+    });
+    const candidates = (schedule.candidates || []).map(function (candidate) {
+      const dimension = resolveCandidateDimension(candidate);
+      const focus = focusByDimension[dimension] || null;
+      return Object.assign({}, candidate, {
+        diagnosticBasis: {
+          dimension,
+          riskLevel: focus ? focus.riskLevel : "low",
+          reasonCodes: focus ? focus.reasonCodes.slice() : [candidate.reason],
+          evidenceEventIds: focus ? focus.evidenceEventIds.slice(0, 4) : [],
+          knowledgePointIds: focus ? focus.knowledgePointIds.slice(0, 6) : (candidate.knowledgePointIds || [])
+        },
+        learnerModelPriority: (focus ? focus.priority : 0) + (candidate.priority || 0),
+        explanation: focus
+          ? `根据 ${dimension} 的 ${focus.riskLevel} 风险安排练习`
+          : "根据当前课程和复习计划安排练习",
+        safety: {
+          mutatesLearningState: false,
+          insertsLiveLessonTask: false,
+          planningOnly: true
+        }
+      });
+    }).sort(function (a, b) {
+      return b.learnerModelPriority - a.learnerModelPriority;
+    });
+    return {
+      modelVersion: "learning_intelligence_core_v1",
+      generatedAt: (options.now instanceof Date ? options.now : new Date()).toISOString(),
+      learnerFocus: (learnerModel.recommendedFocus || []).map(clone),
+      candidates,
+      curriculumPlan,
+      sourceScheduleSummary: clone(schedule.summary),
+      safety: {
+        readOnlyPlan: true,
+        mutatesLearningState: false,
+        createsPracticeResult: false
+      }
+    };
+  }
+
   window.ReinforcementEngine = {
     handleCourseResult,
     generateTask,
@@ -1175,6 +1252,7 @@
     /* Memory Scheduling v1 */
     getMemorySchedule,
     getCurriculumAwareReinforcementPlan,
+    getExplainableReinforcementPlan,
     createCandidate,
     DEFAULT_BUDGET,
     CURRICULUM_REINFORCEMENT_DEFAULT_BUDGET,

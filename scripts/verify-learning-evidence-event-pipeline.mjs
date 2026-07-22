@@ -100,9 +100,9 @@ function run() {
   check(32, scenarioCount >= 1, "scenario_completed is recorded");
 
   const engineFiles = fs.readdirSync(path.join(ROOT, "js/engines")).filter(f => f.endsWith(".js"));
-  const knownEngines = ["learning-state.js", "stage-engine.js", "course-engine.js", "assessment-engine.js", "practice-engine.js", "reinforcement-engine.js"];
+  const knownEngines = ["learning-state.js", "stage-engine.js", "course-engine.js", "assessment-engine.js", "learner-model-engine.js", "practice-engine.js", "reinforcement-engine.js"];
   const newEngineFiles = engineFiles.filter(f => !knownEngines.includes(f) && !/EvidenceEngine|EventEngine|AnalyticsEngine/i.test(f));
-  check(33, newEngineFiles.length === 0, "No new engine files created in js/engines");
+  check(33, newEngineFiles.length === 0, "No unexpected engine files created in js/engines");
 
   check(34, index.includes('data-target="home"') && index.includes('data-target="practice"') && index.includes('data-target="reading"') && index.includes('data-target="profile"'), "4-tab structure preserved (首页/练习/阅读/我的)");
 
@@ -123,10 +123,10 @@ function run() {
   // Evidence Attribution Policy v1：AssessmentEngine 允许修改以增加证据归因逻辑
   // 检查 8 函数公开 API 合同 + 专项守卫已注册
   const assessmentSrc = readFile("js/engines/assessment-engine.js");
-  check(43, ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrc.includes(k)) && fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48"), "AssessmentEngine preserves 8-function public API contract + evidence attribution guard registered");
-  check(44, (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "PracticeEngine unchanged");
+  check(43, ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution(","function getAssessmentCapabilityBoundary(","function normalizeAssessmentResult("].every(k => assessmentSrc.includes(k)) && fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && fs.existsSync("scripts/verify-learning-intelligence-core-v1.mjs") && readFile("scripts/verify-all.mjs").includes("verify-learning-intelligence-core-v1.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 80"), "AssessmentEngine preserves public API contract + evidence attribution and learning intelligence guards registered");
+  check(44, (readFile("js/engines/practice-engine.js").includes("getPracticeResourcePool") && readFile("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") && readFile("js/engines/practice-engine.js").includes("getRecommendations")), "PracticeEngine preserves recommendation/resource/adaptive APIs");
   const reSrc = readFile("js/engines/reinforcement-engine.js");
-  check(45, reSrc.includes("getMemorySchedule") && reSrc.includes("handleCourseResult") && reSrc.includes("createLightReviewTask") && reSrc.includes("generateTask"), "ReinforcementEngine modified only for Memory Scheduling v1 (preserves existing APIs + adds getMemorySchedule)");
+  check(45, reSrc.includes("getMemorySchedule") && reSrc.includes("getExplainableReinforcementPlan") && reSrc.includes("handleCourseResult") && reSrc.includes("createLightReviewTask") && reSrc.includes("generateTask"), "ReinforcementEngine preserves Memory Scheduling and adds explainable planning");
 
   check(46, contains(learningState, "weakChunks") && contains(learningState, "pendingRescuePacks"), "weakChunks and pendingRescuePacks still exist");
 

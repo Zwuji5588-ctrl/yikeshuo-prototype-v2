@@ -46,8 +46,8 @@ check(practiceSource.includes("getMemorySchedule") && practiceSource.includes("g
 check(practiceSource.includes("getRecallLinksForLesson") && practiceSource.includes("getExpressionsBySeries"), "PracticeEngine reads Course Content Domain");
 
 const engineFiles = readdirSync(path.join(root, "js/engines")).filter((name) => name.endsWith(".js"));
-const allowedEngines = ["assessment-engine.js", "course-engine.js", "learning-state.js", "practice-engine.js", "reinforcement-engine.js", "stage-engine.js"];
-check(engineFiles.every((name) => allowedEngines.includes(name)), "no new engine files");
+const allowedEngines = ["assessment-engine.js", "course-engine.js", "learner-model-engine.js", "learning-state.js", "practice-engine.js", "reinforcement-engine.js", "stage-engine.js"];
+check(engineFiles.every((name) => allowedEngines.includes(name)), "no unexpected engine files");
 check(!["PracticeResourceEngine", "ResourcePoolEngine", "RecommendationEngine"].some((name) => practiceSource.includes("window." + name + " =")), "no PracticeResource/ResourcePool/Recommendation engine");
 check(!["RecallEngine", "NetworkEngine", "MemoryEngine", "SchedulerEngine", "ReviewEngine"].some((name) => practiceSource.includes("window." + name + " =")), "no Recall/Network/Memory/Scheduler/Review engine");
 check(!["EvidenceEngine", "EventEngine", "AnalyticsEngine"].some((name) => practiceSource.includes("window." + name + " =")), "no Evidence/Event/Analytics engine");

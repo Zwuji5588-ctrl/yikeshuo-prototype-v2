@@ -293,7 +293,7 @@ function contains(haystack, needle) {
     "scripts/verify-adaptive-grammar-practice-vertical-slice.mjs"
   ]);
   const architectureGuard = readFile("scripts/verify-architecture-verification-guard.mjs");
-  check(100, architectureGuard.includes("no new engine files in js/engines") && architectureGuard.includes("no EvidenceEngine created") && architectureGuard.includes("no AnalyticsEngine created"), "new business modules are governed by the central architecture guard");
+  check(100, architectureGuard.includes("no new engine files in js/engines") && architectureGuard.includes("LearnerModelEngine") && architectureGuard.includes("no EvidenceEngine created") && architectureGuard.includes("no AnalyticsEngine created"), "new business modules are governed by the central architecture guard");
 
   /* ── 21. contract 不依赖 DOM ── */
   check(101, !/document\.|window\.addEventListener|querySelector/.test(src), "contract does not depend on DOM");
@@ -301,7 +301,7 @@ function contains(haystack, needle) {
   /* ── 22. contract 不修改业务运行逻辑（stage-engine.js / learning-state.js 允许修改以支持 A1 Stage Progression v1） ── */
   const businessFiles = [
     "js/engines/course-engine.js",
-    "js/engines/assessment-engine.js", "js/engines/practice-engine.js",
+    "js/engines/assessment-engine.js", "js/engines/learner-model-engine.js", "js/engines/practice-engine.js",
     "js/engines/reinforcement-engine.js",
     "js/data/course-content-v1.js", "js/data/mvp-learning-data.js",
     "js/runners/seven-step-lesson-runner.js",
@@ -310,6 +310,7 @@ function contains(haystack, needle) {
   ];
   const bizModified = businessFiles.filter((f) => !unchangedViaGit(f));
   const allowedRuntimeLinkageFiles = [
+    "js/engines/learner-model-engine.js",
     "js/engines/practice-engine.js",
     "js/engines/reinforcement-engine.js",
     "js/content/course-content-domain.js",
@@ -340,8 +341,8 @@ function contains(haystack, needle) {
     practiceSrc.includes("targetType: \"listening\"") &&
     reinforcementSrc.includes('String(chunkId).startsWith("listening:") ? "microtask_skill"');
   const assessmentSrcFlutter = readFile("js/engines/assessment-engine.js");
-  const assessmentApiOkFlutter = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcFlutter.includes(k));
-  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48");
+  const assessmentApiOkFlutter = ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution(","function getAssessmentCapabilityBoundary(","function normalizeAssessmentResult("].every(k => assessmentSrcFlutter.includes(k));
+  const evidenceGuardRegisteredFlutter = fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && fs.existsSync("scripts/verify-learning-intelligence-core-v1.mjs") && readFile("scripts/verify-all.mjs").includes("verify-learning-intelligence-core-v1.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 80");
   check(
     102,
     unexpectedBizModified.length === 0
@@ -352,8 +353,11 @@ function contains(haystack, needle) {
   );
 
   /* ── 23. 不新增大引擎 ── */
-  const newEngineFiles = newFiles.filter((l) => /\/engines\//.test(l) || /Engine\.js/.test(l));
-  check(103, newEngineFiles.length === 0, "no new engine files");
+  const newEngineFiles = newFiles
+    .map((line) => line.replace(/^(?:\?\? |A\s+)/, "").trim())
+    .filter((file) => /\/engines\//.test(file) || /Engine\.js/.test(file));
+  const allowedNewEngineFiles = ["js/engines/learner-model-engine.js"];
+  check(103, newEngineFiles.every((file) => allowedNewEngineFiles.includes(file)), "no unexpected new engine files");
 
   /* ── 24. 不删除 mock ── */
   const mockFiles = [

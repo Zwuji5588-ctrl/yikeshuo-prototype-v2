@@ -59,8 +59,8 @@ check(typeof ReinforcementEngine.getCurriculumAwareReinforcementPlan === "functi
 check(engineSource.includes("getMemorySchedule(state || {}"), "planning API consumes Memory Schedule");
 
 const engineFiles = readdirSync(path.join(root, "js/engines")).filter((name) => name.endsWith(".js"));
-const allowedEngines = ["assessment-engine.js", "course-engine.js", "learning-state.js", "practice-engine.js", "reinforcement-engine.js", "stage-engine.js"];
-check(engineFiles.every((name) => allowedEngines.includes(name)), "no new engine file");
+const allowedEngines = ["assessment-engine.js", "course-engine.js", "learner-model-engine.js", "learning-state.js", "practice-engine.js", "reinforcement-engine.js", "stage-engine.js"];
+check(engineFiles.every((name) => allowedEngines.includes(name)), "no unexpected engine file");
 check(!/window\.CurriculumEngine\s*=|class\s+CurriculumEngine/.test(engineSource), "no CurriculumEngine");
 check(!/window\.(MemoryEngine|SchedulerEngine|ReviewEngine)\s*=|class\s+(MemoryEngine|SchedulerEngine|ReviewEngine)/.test(engineSource), "no Memory/Scheduler/Review engine");
 check(!/window\.(EvidenceEngine|EventEngine|AnalyticsEngine)\s*=|class\s+(EvidenceEngine|EventEngine|AnalyticsEngine)/.test(engineSource), "no Evidence/Event/Analytics engine");

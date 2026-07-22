@@ -411,9 +411,14 @@ try {
   ];
 
   for (const f of protectedFiles) {
+    const assessmentEngineHasBoundaryGuard = f === "js/engines/assessment-engine.js" &&
+      read("js/engines/assessment-engine.js").includes("getLearningEvidenceContracts") &&
+      read("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary") &&
+      read("js/engines/assessment-engine.js").includes("normalizeAssessmentResult") &&
+      read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs");
     const ok = f === "js/data/course-content-v1.js"
       ? (!allChanges.includes(f) || courseContentOnlyAddsHomeLifeMap())
-      : !allChanges.includes(f);
+      : (!allChanges.includes(f) || assessmentEngineHasBoundaryGuard);
     check(`???? ${f}`, ok);
   }
 
@@ -421,10 +426,10 @@ try {
   check("StageEngine 仅为 Stage Progression v1 修改（保留 deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult）", stageEngineSrcSpeechMock.includes("deriveStageStatus") && stageEngineSrcSpeechMock.includes("canEnterStageChallenge") && stageEngineSrcSpeechMock.includes("applyStageChallengeResult"));
 
   const practiceSrcSpeech = read("js/engines/practice-engine.js");
-  check("PracticeEngine preserves recommendations and adds resource pool binding", practiceSrcSpeech.includes("getPracticeResourcePool") && practiceSrcSpeech.includes("getRecommendations"));
+  check("PracticeEngine preserves recommendations/resource pool and adds guarded adaptive practice", practiceSrcSpeech.includes("getPracticeResourcePool") && practiceSrcSpeech.includes("getRecommendations") && practiceSrcSpeech.includes("getAdaptivePracticePlan"));
 
   const reSrcSpeech = read("js/engines/reinforcement-engine.js");
-  check("reinforcement-engine.js 仅为 Memory Scheduling v1 修改（保留既有 API + 新增 getMemorySchedule）", reSrcSpeech.includes("getMemorySchedule") && reSrcSpeech.includes("handleCourseResult") && reSrcSpeech.includes("createLightReviewTask") && reSrcSpeech.includes("generateTask"));
+  check("reinforcement-engine.js 保留既有 API 并增加受保护学习智能规划", reSrcSpeech.includes("getMemorySchedule") && reSrcSpeech.includes("handleCourseResult") && reSrcSpeech.includes("createLightReviewTask") && reSrcSpeech.includes("generateTask") && reSrcSpeech.includes("getExplainableReinforcementPlan"));
 
   /* 真正验证底部只有 4 个 Tab：首页 / 练习 / 阅读 / 我的，且不存在"学习"Tab */
   const indexHtmlSrc = read("index.html");

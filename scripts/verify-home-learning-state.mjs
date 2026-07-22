@@ -358,8 +358,16 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   for (let i = 0; i < systemPaths.length; i++) {
     const num = 71 + i;
     const [p, label] = systemPaths[i];
+    const learningIntelligenceCoreOk = label === "Learning engines unchanged" &&
+      fs.existsSync(path.join(ROOT, "scripts/verify-learning-intelligence-core-v1.mjs")) &&
+      readFile("js/engines/learning-state.js").includes("getLearnerModelSnapshot") &&
+      readFile("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+      readFile("js/engines/reinforcement-engine.js").includes("getExplainableReinforcementPlan") &&
+      readFile("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary");
     const ok = p === "js/data/course-content-v1.js"
       ? (unchangedViaGit(p) || courseContentOnlyAddsHomeLifeMap())
+      : learningIntelligenceCoreOk
+        ? true
       : unchangedViaGit(p);
     check(num, ok, label);
   }

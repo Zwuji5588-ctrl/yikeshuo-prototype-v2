@@ -142,11 +142,12 @@ const existingEngines = [
   "stage-engine.js",
   "course-engine.js",
   "assessment-engine.js",
+  "learner-model-engine.js",
   "practice-engine.js",
   "reinforcement-engine.js",
 ];
 const newEngines = engineFiles.filter((e) => !existingEngines.includes(e));
-ok(newEngines.length === 0, `8 no new engine files (unexpected: ${newEngines.join(", ")})`);
+ok(newEngines.length === 0, `8 no unexpected engine files (unexpected: ${newEngines.join(", ")})`);
 
 // 检查实际创建语句，而非注释中的字符串
 ok(!/window\.MemoryEngine\s*=|class\s+MemoryEngine|function\s+MemoryEngine\b/.test(reSrc), "9 no MemoryEngine created");

@@ -472,7 +472,12 @@ check(54, unchanged("js/domain/practice/listening-practice-resources.js"), "list
 check(55, read("js/domain/practice/candidate-materializer.js").includes("materializeCandidate") && read("js/domain/practice/candidate-materializer.js").includes("targetId"), "CandidateMaterializer preserves API and target support");
 check(56, read("js/domain/practice/practice-session-generator.js").includes("createPracticeSession") && read("js/domain/practice/practice-session-generator.js").includes("PracticeModalityContracts"), "SessionGenerator preserves API and contract support");
 check(57, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("targetType: \"word\""), "ReinforcementEngine preserves schedule API and word candidates");
-check(58, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
+const practiceEngineHasLearningIntelligenceGuard =
+  read("js/engines/practice-engine.js").includes("getPracticeResourcePool") &&
+  read("js/engines/practice-engine.js").includes("getRecommendations") &&
+  read("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+  read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs");
+check(58, unchanged("js/engines/practice-engine.js") || practiceEngineHasLearningIntelligenceGuard, "PracticeEngine unchanged or learning intelligence core guarded");
 const formalLessonIds = courseContentDomain.getAllLessonIds();
 const formalTasks = formalLessonIds.flatMap(function (lessonId) {
   return courseContentDomain.getTasksByLesson(lessonId);

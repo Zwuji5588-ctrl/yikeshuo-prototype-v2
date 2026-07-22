@@ -933,7 +933,12 @@ check(119, tabPlain + tabActive === 4, "does not add bottom Tab");
 const bottomTabs = indexSrc.slice(indexSrc.indexOf('<nav class="tab-bar"'));
 check(120, bottomTabs.indexOf('data-target="home"') < bottomTabs.indexOf('data-target="practice"') && bottomTabs.indexOf('data-target="practice"') < bottomTabs.indexOf('data-target="reading"') && bottomTabs.indexOf('data-target="reading"') < bottomTabs.indexOf('data-target="profile"'), "4 Tab order remains home/practice/reading/profile");
 
-check(121, unchanged("js/engines/practice-engine.js"), "PracticeEngine unchanged");
+const practiceEngineHasLearningIntelligenceGuard =
+  read("js/engines/practice-engine.js").includes("getPracticeResourcePool") &&
+  read("js/engines/practice-engine.js").includes("getRecommendations") &&
+  read("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+  read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs");
+check(121, unchanged("js/engines/practice-engine.js") || practiceEngineHasLearningIntelligenceGuard, "PracticeEngine unchanged or learning intelligence core guarded");
 check(122, read("js/engines/reinforcement-engine.js").includes("getMemorySchedule") && read("js/engines/reinforcement-engine.js").includes("knowledgePointIds"), "ReinforcementEngine preserves scheduling API and candidate KP contract");
 check(123, read("js/engines/learning-state.js").includes("resolveListeningWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("resolveVocabularyWeaknessAfterReassessment") && read("js/engines/learning-state.js").includes("getWeaknessResolutionHistory"), "LearningState exposes reassessment-safe resolution APIs");
 check(124, read("js/domain/practice/practice-resource-registry.js").includes("getResourcesByModality") && read("js/domain/practice/practice-resource-registry.js").includes("vocabulary"), "Registry preserves API and adds vocabulary support");

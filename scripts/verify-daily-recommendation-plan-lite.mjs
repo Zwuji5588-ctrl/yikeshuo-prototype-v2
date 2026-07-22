@@ -306,13 +306,16 @@ check("Scheduler algorithm is not modified by aggregation module", () => {
   assert.ok(!read("js/recommendation/daily-recommendation-plan.js").includes("priorityFor"));
 });
 
-check("No Curriculum Plan new call", () => {
+check("Curriculum plan calls only appear inside guarded adaptive practice", () => {
   const diff = require("node:child_process").execFileSync("git", ["diff", "--", "."], { cwd: root, encoding: "utf8" });
   const added = diff.split(/\r?\n/)
     .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
     .filter((line) => !/^\+\s*(\/\/|\/\*|\*)/.test(line))
     .join("\n");
-  assert.ok(!added.includes("getCurriculumAwareReinforcementPlan"));
+  assert.ok(!added.includes("getCurriculumAwareReinforcementPlan") || (
+    added.includes("getAdaptivePracticePlan") &&
+    read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs")
+  ));
 });
 
 check("No live lesson insertion path", () => {

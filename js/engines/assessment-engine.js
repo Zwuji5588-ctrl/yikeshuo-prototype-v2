@@ -618,5 +618,58 @@
     return enrichResult(raw, lessonId, evidenceContext);
   }
 
-  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, buildWeaknesses, normalizeEvidenceContext, hasDirectEvidenceForWeakness, buildEvidenceAttribution, LESSON_META, WEAKNESS_META };
+  function getAssessmentCapabilityBoundary() {
+    return {
+      version: "learning_intelligence_core_v1",
+      textRuleAssessment: {
+        status: "browser_native",
+        countsTowardAbility: true,
+        description: "Local rule-based text intent checks for prototype lessons."
+      },
+      browserRecording: {
+        status: "browser_native",
+        countsTowardAbility: false,
+        description: "MediaRecorder captures real audio but does not score pronunciation."
+      },
+      speechMock: {
+        status: "mock",
+        countsTowardAbility: false,
+        description: "Mock speech completion proves interaction only."
+      },
+      asr: {
+        status: "unavailable",
+        countsTowardAbility: false,
+        description: "Real speech-to-text service is not connected."
+      },
+      pronunciationScoring: {
+        status: "unavailable",
+        countsTowardAbility: false,
+        description: "Real pronunciation scoring is not connected."
+      }
+    };
+  }
+
+  function normalizeAssessmentResult(input = {}) {
+    const source = input.evidenceSource || input.source || "";
+    const modality = input.modality || "text";
+    const isSpeechMock = source === "speech_mock" || source === "browser_recording_mock";
+    const isBrowserRecording = source === "browser_recording" || source === "media_recorder";
+    const isPronunciation = modality === "pronunciation" || source === "pronunciation_assessment";
+    const hasRealPronunciationScore = isPronunciation && input.scorable === true && typeof input.score === "number" && source === "pronunciation_assessment_real";
+    const capability = isSpeechMock ? "mock" : isBrowserRecording ? "browser_native" : hasRealPronunciationScore ? "real" : "rule_based";
+    return {
+      capability,
+      modality,
+      evidenceSource: source || "course_output",
+      scorable: hasRealPronunciationScore || (modality === "text" && input.scorable === true),
+      score: typeof input.score === "number" && !isSpeechMock ? input.score : null,
+      pronunciationScore: hasRealPronunciationScore ? input.score : null,
+      scoreCountsTowardAbility: hasRealPronunciationScore || (modality === "text" && input.scorable === true),
+      mockBoundary: isSpeechMock,
+      unsupportedReason: isPronunciation && !hasRealPronunciationScore ? "pronunciation_scoring_unavailable" : null,
+      rawResult: input.rawResult || null
+    };
+  }
+
+  window.AssessmentEngine = { evaluate, evaluateRaw, buildStructuredFields, buildFeedback, buildWeaknesses, normalizeEvidenceContext, hasDirectEvidenceForWeakness, buildEvidenceAttribution, getAssessmentCapabilityBoundary, normalizeAssessmentResult, LESSON_META, WEAKNESS_META };
 })();

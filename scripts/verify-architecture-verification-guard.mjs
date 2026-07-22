@@ -172,12 +172,13 @@ function listJsFiles(dirRel) {
     "stage-engine.js",
     "course-engine.js",
     "assessment-engine.js",
+    "learner-model-engine.js",
     "practice-engine.js",
     "reinforcement-engine.js",
   ];
   const currentEngines = listJsFiles("js/engines");
   const newEngines = currentEngines.filter((e) => !existingEngines.includes(e));
-  check(53, newEngines.length === 0, `no new engine files in js/engines (unexpected: ${newEngines.join(", ")})`);
+  check(53, newEngines.length === 0, `no new engine files in js/engines except approved LearnerModelEngine (unexpected: ${newEngines.join(", ")})`);
 
   // 禁止新增 EvidenceEngine / EventEngine / AnalyticsEngine
   const allJsSources = [learningStateSrc, lessonShellSrc, lessonPipelineSrc, appJs].join("\n");
@@ -191,12 +192,12 @@ function listJsFiles(dirRel) {
   check(57, stageEngineSrc.includes("deriveStageStatus") && stageEngineSrc.includes("canEnterStageChallenge") && stageEngineSrc.includes("applyStageChallengeResult") && stageEngineSrc.includes("getStageStatusSummary"), "StageEngine preserves stage progression APIs (deriveStageStatus/canEnterStageChallenge/applyStageChallengeResult/getStageStatusSummary)");
   check(58, unchangedViaGit("js/engines/course-engine.js"), "CourseEngine unchanged");
   const assessmentSrcArch = readFile("js/engines/assessment-engine.js");
-  check(59, ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => assessmentSrcArch.includes(k)) && assessmentSrcArch.includes("getLearningEvidenceContracts") && fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 48"), "AssessmentEngine preserves 8-function public API contract + evidence attribution guard registered");
+  check(59, ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution(","function getAssessmentCapabilityBoundary(","function normalizeAssessmentResult("].every(k => assessmentSrcArch.includes(k)) && assessmentSrcArch.includes("getLearningEvidenceContracts") && fs.existsSync("scripts/verify-evidence-attribution-guard.mjs") && fs.existsSync("scripts/verify-learning-intelligence-core-v1.mjs") && readFile("scripts/verify-all.mjs").includes("verify-learning-intelligence-core-v1.mjs") && readFile("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 80"), "AssessmentEngine preserves public API contract + evidence attribution and learning intelligence guards registered");
   const practiceSrc = readFile("js/engines/practice-engine.js");
-  check(60, practiceSrc.includes("getPracticeResourcePool") && practiceSrc.includes("getRecommendations"), "PracticeEngine preserves recommendations and adds resource pool binding");
+  check(60, practiceSrc.includes("getPracticeResourcePool") && practiceSrc.includes("getAdaptivePracticePlan") && practiceSrc.includes("getRecommendations"), "PracticeEngine preserves recommendations and adds resource pool plus adaptive practice binding");
   // ReinforcementEngine 允许修改以支持 Memory Scheduling v1，但必须保留既有 API 且新增 getMemorySchedule
   const reinforcementSrc = readFile("js/engines/reinforcement-engine.js");
-  check(61, reinforcementSrc.includes("getMemorySchedule") && reinforcementSrc.includes("getCurriculumAwareReinforcementPlan") && reinforcementSrc.includes("handleCourseResult") && reinforcementSrc.includes("createLightReviewTask") && reinforcementSrc.includes("generateTask"), "ReinforcementEngine preserves existing APIs and contains Memory Scheduling plus curriculum-aware planning");
+  check(61, reinforcementSrc.includes("getMemorySchedule") && reinforcementSrc.includes("getCurriculumAwareReinforcementPlan") && reinforcementSrc.includes("getExplainableReinforcementPlan") && reinforcementSrc.includes("handleCourseResult") && reinforcementSrc.includes("createLightReviewTask") && reinforcementSrc.includes("generateTask"), "ReinforcementEngine preserves existing APIs and contains Memory Scheduling, curriculum-aware planning, and explainable planning");
   check(62, unchangedViaGit("js/data/mvp-learning-data.js"), "mvp-learning-data.js unchanged");
 
   /* ──────────────────────────────────────────────────────────────

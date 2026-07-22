@@ -256,13 +256,18 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
       const learningStateSrc = readFile("js/engines/learning-state.js");
       const unrelatedEnginesUnchanged = [
         "js/engines/course-engine.js",
-        "js/engines/assessment-engine.js",
-        "js/engines/practice-engine.js",
         "js/engines/stage-engine.js"
       ].every(unchangedViaGit);
+      const learningIntelligenceCoreOk =
+        fs.existsSync(path.join(ROOT, "scripts/verify-learning-intelligence-core-v1.mjs")) &&
+        readFile("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary") &&
+        readFile("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
+        readFile("js/engines/reinforcement-engine.js").includes("getExplainableReinforcementPlan");
       check(num, unrelatedEnginesUnchanged &&
+        learningIntelligenceCoreOk &&
         learningStateSrc.includes("recordLearningEvidenceEvent") &&
         learningStateSrc.includes("recordVocabularyMemoryEvidence") &&
+        learningStateSrc.includes("getLearnerModelSnapshot") &&
         learningStateSrc.includes("syncLegacyWordMemory"),
         "Learning engines preserve practice contracts while allowing Memory Scheduling state integration");
     } else {

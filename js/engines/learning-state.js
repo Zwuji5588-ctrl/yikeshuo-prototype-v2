@@ -298,6 +298,36 @@
     return deepClone(memoryState);
   }
 
+  function getLearnerModelEngine() {
+    if (typeof window !== "undefined" && window.LearnerModelEngine) return window.LearnerModelEngine;
+    if (typeof require === "function") {
+      try { return require("./learner-model-engine.js"); } catch (e) { return null; }
+    }
+    return null;
+  }
+
+  function getLearnerModelSnapshot(options = {}) {
+    const engine = getLearnerModelEngine();
+    if (!engine || typeof engine.createLearnerModelSnapshot !== "function") {
+      return {
+        version: "unavailable",
+        generatedAt: new Date().toISOString(),
+        dimensions: {},
+        activeWeaknesses: [],
+        memoryRisk: { dueCount: 0, overdueCount: 0, focusCount: 0, riskScore: 0, riskLevel: "low" },
+        recommendedFocus: [],
+        safety: {
+          readOnlyProjection: true,
+          mutatesLearningState: false,
+          createsNewScoreAccount: false
+        },
+        unavailableReason: "learner_model_engine_unavailable"
+      };
+    }
+    const state = options && options.state && typeof options.state === "object" ? options.state : getLearningState();
+    return engine.createLearnerModelSnapshot(state, options);
+  }
+
   function saveLearningState(nextState) {
     const merged = mergeDefaults(nextState || {});
     merged.updatedAt = new Date().toISOString();
@@ -1512,6 +1542,7 @@
     LEGACY_STORAGE_KEY,
     DEFAULT_LEARNING_STATE,
     getLearningState,
+    getLearnerModelSnapshot,
     saveLearningState,
     resetLearningState,
     recordLessonResult,
