@@ -106,6 +106,18 @@ function findFunctionBody(src, funcName) {
   }
 }
 
+function findAllObjectMethodBodies(src, objectPath, methodName) {
+  const bodies = [];
+  const assignmentPattern = new RegExp(`${objectPath.replace(/\./g, "\\.")}\\s*=\\s*\\{`, "g");
+  let match = assignmentPattern.exec(src);
+  while (match) {
+    const body = findFunctionBody(src.slice(match.index), `${objectPath}.${methodName}`);
+    if (body) bodies.push(body);
+    match = assignmentPattern.exec(src);
+  }
+  return bodies;
+}
+
 function extractBodyFromIndex(src, startIndex) {
   let braceDepth = 0;
   let parenDepth = 0;
@@ -378,11 +390,14 @@ function main() {
 
   const goTodayBody = findFunctionBody(read("app.js"), "goTodayRecommendation");
   const practiceFallbackBody = findFunctionBody(read("app.js"), "launchControlledPracticeFallback");
+  const lessonHookBodies = findAllObjectMethodBodies(read("app.js"), "pageHooks.lesson", "onEnter");
   check(checkIndex++, goTodayBody !== null, "goTodayRecommendation function body extracted from app.js");
   check(checkIndex++, practiceFallbackBody !== null, "controlled practice fallback helper exists");
   check(checkIndex++, !goTodayBody || !goTodayBody.includes("MvpLearningLoop?.openMvpPractice"), "goTodayRecommendation does not call MvpLearningLoop.openMvpPractice directly");
   check(checkIndex++, !!practiceFallbackBody && practiceFallbackBody.includes("isControlledPracticeFallbackAllowed"), "practice fallback is gated by an allow function");
   check(checkIndex++, !!practiceFallbackBody && !practiceFallbackBody.includes("MvpLearningLoop") && !practiceFallbackBody.includes("openMvpPractice") && !practiceFallbackBody.includes("openMvpCourse"), "practice fallback does not launch old MVP course or practice runtime");
+  check(checkIndex++, lessonHookBodies.length > 0, "all pageHooks.lesson.onEnter bodies extracted from app.js", `found: ${lessonHookBodies.length}`);
+  check(checkIndex++, lessonHookBodies.every((body) => !body.includes("CourseEngine.startLesson") && !body.includes("PracticeEngine.startPractice")), "lesson page hooks do not launch legacy course or practice runtimes");
 
   const lcpSrc = read("js/lesson-session/lesson-completion-pipeline.js");
   check(84, !lcpSrc.includes("CourseEngine.startLesson"), "lesson-completion-pipeline.js does NOT invoke CourseEngine.startLesson");

@@ -15966,23 +15966,6 @@ window.updateMemberCenterCard = updateMemberCenterCard;
         renderPracticeStep();
         return;
       }
-      const recommendation = window.StageEngine?.recommendNext?.();
-      if (recommendation?.type === "practice") {
-        mvpMode = "practice";
-        practiceResultPending = null;
-        hintPending = false;
-        window.PracticeEngine.startPractice(recommendation.task || recommendation.practiceId);
-        renderPracticeStep();
-        return;
-      }
-      if (recommendation?.type === "lesson" && ["pre-a1-001", "pre-a1-002", "pre-a1-003", "pre-a1-004", "pre-a1-005", "pre-a1-006"].includes(recommendation.lessonId)) {
-        mvpMode = "course";
-        practiceResultPending = null;
-        hintPending = false;
-        window.CourseEngine.startLesson(recommendation.lessonId || "pre-a1-001");
-        renderCourseStep();
-        return;
-      }
       legacyLessonHook.onEnter?.();
     }
   };

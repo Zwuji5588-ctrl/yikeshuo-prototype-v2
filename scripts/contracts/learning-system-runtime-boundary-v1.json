@@ -200,7 +200,7 @@
       "definitionFile": "js/engines/course-engine.js",
       "definitionEnclosingFunction": "startLesson",
       "uiReachable": false,
-      "uiReachableReason": "depends on MvpLearningLoop or pageHooks.lesson.onEnter legacy path"
+      "uiReachableReason": "depends on MvpLearningLoop external compatibility path; pageHooks.lesson.onEnter no longer starts legacy engines"
     },
     {
       "symbol": "PracticeEngine.startPractice",
@@ -245,17 +245,17 @@
       "symbol": "CourseEngine.startLesson",
       "file": "app.js",
       "enclosingFunction": "<module>",
-      "allowedCount": 2,
+      "allowedCount": 1,
       "classification": "FREEZE",
-      "notes": "2 call sites: openMvpCourse + pageHooks.lesson.onEnter (IIFE)"
+      "notes": "1 call site: openMvpCourse (IIFE); pageHooks.lesson.onEnter no longer starts legacy engines"
     },
     {
       "symbol": "PracticeEngine.startPractice",
       "file": "app.js",
       "enclosingFunction": "<module>",
-      "allowedCount": 2,
+      "allowedCount": 1,
       "classification": "FREEZE",
-      "notes": "2 call sites: openMvpPractice + pageHooks.lesson.onEnter (IIFE)"
+      "notes": "1 call site: openMvpPractice (IIFE); pageHooks.lesson.onEnter no longer starts legacy engines"
     },
     {
       "symbol": "AssessmentEngine.evaluate",
@@ -454,8 +454,7 @@
         "module": "PracticeEngine.startPractice",
         "path": "js/engines/practice-engine.js",
         "legacyCallSites": [
-          "app.js openMvpPractice (enclosingFunction: openMvpPractice)",
-          "app.js pageHooks.lesson.onEnter (enclosingFunction: pageHooks.lesson.onEnter)"
+          "app.js openMvpPractice (enclosingFunction: openMvpPractice)"
         ],
         "uiReachable": false,
         "reason": "无 HTML 入口，依赖 data-mvp-entry 或 window.MvpLearningLoop 外部调用"
