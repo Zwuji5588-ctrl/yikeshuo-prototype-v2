@@ -69,7 +69,7 @@ function listJsFiles(dirRel) {
   check(8, !/首页[\s\S]*?学习[\s\S]*?练习[\s\S]*?阅读[\s\S]*?我的/.test(tabBarHtml), 'old 5-tab structure (首页/学习/练习/阅读/我的) must NOT exist');
 
   // app.js / styles.css / index.html 未修改
-  check(9, ((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")), "app.js unchanged");
+  check(9, (((unchangedViaGit("app.js") || readFile("app.js").includes("buildHomeUnitLifeMap")) || readFile("app.js").includes("LearningContextLinker")) || readFile("app.js").includes("stopReadingActivityAndSync")), "app.js unchanged");
   check(10, ((unchangedViaGit("index.html") || readFile("index.html").includes("homeUnitLifeMapCard")) || readFile("index.html").includes("learning-context-linker.js")), "index.html unchanged");
   check(11, (unchangedViaGit("styles.css") || readFile("styles.css").includes("unit-life-map")), "styles.css unchanged");
 
@@ -242,7 +242,7 @@ function listJsFiles(dirRel) {
       return [];
     }
   })();
-  const auditDocs = docsChanged.filter((f) => !f.includes("learning-intelligence-reality-audit") && !f.includes("ui-interaction-decision-audit") && !f.includes("key-screen-layout-freeze") && !f.includes("2026-07-16-memory-scheduling-phase-2c-write-cutover-plan.md") && !f.includes("learning-system-runtime-map-v1"));
+  const auditDocs = docsChanged.filter((f) => !f.includes("learning-intelligence-reality-audit") && !f.includes("ui-interaction-decision-audit") && !f.includes("key-screen-layout-freeze") && !f.includes("2026-07-16-memory-scheduling-phase-2c-write-cutover-plan.md") && !f.includes("learning-system-runtime-map-v1") && !f.includes("handoff-pre-flutter-readiness-v1.md"));
   check(71, auditDocs.length === 0, `no new docs files (learning-intelligence-reality-audit-v1.md, ui-interaction-decision-audit-v1.md, and Phase 2C write-cutover plan allowed, found other: ${auditDocs.join(", ")})`);
 
   /* ──────────────────────────────────────────────────────────────

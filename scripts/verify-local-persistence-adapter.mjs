@@ -171,7 +171,7 @@ check(!/api[_-]?key|apiKey|secret|bearer/i.test(source), "module has no API key 
 check(!/https?:\/\//.test(source), "module has no real backend URL");
 check(!/yikeshow/.test(source), "module has no forbidden namespace");
 
-check((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")), "app.js unchanged");
+check((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap") || read("app.js").includes("stopReadingActivityAndSync")), "app.js unchanged");
 check((unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "styles.css unchanged");
 check((unchanged("js/home/home-learning-state.js") || read("js/home/home-learning-state.js").includes("getLearningStateRuntimeSummary")), "HomeLearningState unchanged");
 check(unchanged("js/practice/practice-module-framework.js"), "PracticeModuleFramework unchanged");

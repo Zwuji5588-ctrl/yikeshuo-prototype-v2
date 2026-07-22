@@ -7679,6 +7679,56 @@ function updateReaderHeaderTitle() {
   const hs = document.querySelector(".page-reader .sub-nav strong");
   if (hs) hs.textContent = readerChapters[currentChapter]?.title || "";
 }
+
+function getPersistedTodayReadingSeconds() {
+  try {
+    const ledger = window.LearningActivityLedger;
+    if (!ledger || typeof ledger.getSummary !== "function") return 0;
+    const summary = ledger.getSummary({ persistedOnly: true }) || {};
+    return Math.max(0, Number(summary.todayReadingSeconds || 0));
+  } catch (e) {
+    return 0;
+  }
+}
+
+function syncReadingSecondsToUserState(articleId, seconds) {
+  const elapsedSeconds = Math.max(0, Math.round(Number(seconds || 0)));
+  if (!articleId || elapsedSeconds <= 0) return 0;
+  try {
+    const stateApi = window.ReadingUserState;
+    if (!stateApi || typeof stateApi.recordReadingSeconds !== "function" || typeof stateApi.saveReadingUserState !== "function") return 0;
+    const nextState = stateApi.recordReadingSeconds({
+      state: stateApi.loadReadingUserState?.() || {},
+      articleId,
+      seconds: elapsedSeconds,
+      timestamp: new Date().toISOString()
+    });
+    stateApi.saveReadingUserState(nextState);
+    return elapsedSeconds;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function stopReadingActivityAndSync(articleId, options = {}) {
+  const before = getPersistedTodayReadingSeconds();
+  let targetArticleId = articleId || "";
+  try {
+    const ledger = window.LearningActivityLedger;
+    const current = ledger && typeof ledger.getCurrentSession === "function" ? ledger.getCurrentSession() : null;
+    if (!targetArticleId && current && current.type === "reading") targetArticleId = current.targetId || "";
+    if (ledger && typeof ledger.stopActivity === "function") {
+      ledger.stopActivity({ completed: !!options.completed });
+    }
+  } catch (e) {}
+  const after = getPersistedTodayReadingSeconds();
+  const syncedSeconds = syncReadingSecondsToUserState(targetArticleId, Math.max(0, after - before));
+  if (syncedSeconds > 0) {
+    try { updateReadingStats(); } catch (e) {}
+  }
+  return syncedSeconds;
+}
+
 function openReadingArticle(articleId) {
   const index = readerChapters.findIndex((chapter) => chapter.id === articleId);
   if (index < 0) return;
@@ -7714,12 +7764,7 @@ function openReadingArticle(articleId) {
   }
   /* 切换文章时停止上一个 Ledger session，保留累计时间 */
   if (previousId && previousId !== articleId) {
-    try {
-      var ledger = window.LearningActivityLedger;
-      if (ledger && typeof ledger.stopActivity === "function") {
-        ledger.stopActivity({ completed: false });
-      }
-    } catch (e) {}
+    stopReadingActivityAndSync(previousId, { completed: false });
   }
   currentChapter = index;
   const article = window.ReadingContentRegistry?.getReadingArticleById?.(articleId);
@@ -15303,12 +15348,7 @@ window.updateHomeDailyStats = updateHomeDailyStats;
 const originalReaderOnLeave = pageHooks["reader"]?.onLeave;
 pageHooks["reader"] = {
   onLeave(payload) {
-    try {
-      const ledger = window.LearningActivityLedger;
-      if (ledger && typeof ledger.stopActivity === "function") {
-        ledger.stopActivity({ completed: false });
-      }
-    } catch (e) {}
+    stopReadingActivityAndSync(readerChapters[currentChapter]?.id, { completed: false });
     if (typeof originalReaderOnLeave === "function") {
       try { originalReaderOnLeave(payload); } catch (e) {}
     }

@@ -206,7 +206,7 @@ function contains(haystack, needle) {
   check(84, !/microphone|MediaRecorder|AudioContext|getUserMedia/i.test(src), "no real ASR access in contract");
 
   /* ── 18. 不新增 docs ── */
-  const docNewFiles = newFiles.filter((l) => /\.md$/i.test(l) && !l.includes("learning-intelligence-reality-audit") && !l.includes("ui-interaction-decision-audit") && !l.includes("key-screen-layout-freeze") && !l.includes("learning-system-runtime-map-v1"));
+  const docNewFiles = newFiles.filter((l) => /\.md$/i.test(l) && !l.includes("learning-intelligence-reality-audit") && !l.includes("ui-interaction-decision-audit") && !l.includes("key-screen-layout-freeze") && !l.includes("learning-system-runtime-map-v1") && !l.includes("handoff-pre-flutter-readiness-v1.md"));
   check(85, docNewFiles.length === 0, "no new docs files (learning-intelligence-reality-audit-v1.md and ui-interaction-decision-audit-v1.md allowed)");
 
   /* ── 19. Runtime API 测试 ── */

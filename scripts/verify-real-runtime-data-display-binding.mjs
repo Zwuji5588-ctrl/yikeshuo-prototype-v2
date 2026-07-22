@@ -5,10 +5,12 @@
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import vm from "node:vm";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, "..");
+const require = createRequire(import.meta.url);
 
 function read(path) {
   try { return readFileSync(join(root, path), "utf-8"); } catch { return ""; }
@@ -316,6 +318,29 @@ const passesSessionFields = /recordCompletion[\s\S]{0,300}sessionId:\s*data\.ses
   /recordCompletion[\s\S]{0,300}completionId:\s*data\.completionId/.test(linkerNoComments) &&
   /recordCompletion[\s\S]{0,300}attemptId:\s*data\.attemptId/.test(linkerNoComments);
 total++; if (check("43", passesSessionFields, "learning-context-linker 传递 sessionId/completionId/attemptId 给 recordCompletion")) passed++;
+
+const readerBridgeCallsRecordSeconds = /recordReadingSeconds\s*\(/.test(appNoComments);
+const readerBridgeReadsLedgerDelta = /todayReadingSeconds/.test(appNoComments) && /syncReadingSecondsToUserState/.test(appNoComments);
+const readerBridgeUsedOnArticleSwitch = /openReadingArticle[\s\S]{0,1800}stopReadingActivityAndSync/.test(appNoComments);
+const readerBridgeUsedOnReaderLeave = /pageHooks\["reader"\][\s\S]{0,900}stopReadingActivityAndSync/.test(appNoComments);
+total++; if (check("44",
+  readerBridgeCallsRecordSeconds && readerBridgeReadsLedgerDelta && readerBridgeUsedOnArticleSwitch && readerBridgeUsedOnReaderLeave,
+  "reader Ledger reading seconds are bridged into ReadingUserState for reading/profile time sync")) passed++;
+
+let readingSyncProjectionOk = false;
+try {
+  const readingUserState = require(join(root, "js/reading/reading-user-state.js"));
+  const now = "2026-07-22T10:00:00.000Z";
+  let state = readingUserState.createReadingUserState();
+  state = readingUserState.recordReadingSeconds({ state, articleId: "article-sync", seconds: 185, timestamp: now });
+  const projection = readingUserState.getReadingStateProjection({
+    state,
+    articles: [{ id: "article-sync", title: "Sync", level: "A1", wordCount: 100 }],
+    now
+  });
+  readingSyncProjectionOk = projection.summary.readingMinutes === 3 && projection.summary.todayReadingMinutes === 3;
+} catch (e) {}
+total++; if (check("45", readingSyncProjectionOk, "ReadingUserState accumulatedSeconds projects to total and today reading minutes")) passed++;
 
 console.log(`\nTotal: ${total}  |  Passed: ${passed}  |  Failed: ${total - passed}`);
 if (passed === total) {
