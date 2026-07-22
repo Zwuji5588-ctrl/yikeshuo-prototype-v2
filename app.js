@@ -9664,9 +9664,17 @@ if (wmPage) {
 
 const EB_KEY = "yks_errorbook";
 
+function isLegacyDemoErrorbook(value) {
+  const expectedIds = ["eb1", "eb2", "eb3", "eb4", "eb5", "eb6"];
+  return value && Number(value.correctedCount) === 12 &&
+    Array.isArray(value.errors) && value.errors.length === expectedIds.length &&
+    value.errors.every((entry, index) => entry && entry.id === expectedIds[index] && entry.mastered !== true);
+}
+
 /* seed data for first load */
 function seedErrorbook() {
-  if (STORE.get(STORE.KEYS.ERRORBOOK)) return;
+  const stored = STORE.getJSON(STORE.KEYS.ERRORBOOK, null);
+  if (stored && !isLegacyDemoErrorbook(stored)) return;
   const seed = {
     correctedCount: 0,
     errors: []

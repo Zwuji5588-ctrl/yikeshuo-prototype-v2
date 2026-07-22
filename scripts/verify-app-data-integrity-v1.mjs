@@ -153,17 +153,48 @@ check(8, badgeGallery?.unlockedCount === 1 && badgeGallery?.totalCount === 2, "b
 check(9, badgeGallery?.items?.[0]?.status === "locked" && badgeGallery?.items?.[1]?.status === "unlocked", "badge gallery preserves formal lock states without time-of-day side effects");
 
 const seedBody = functionBody(appSource, "seedErrorbook");
+const legacyErrorbookBody = functionBody(appSource, "isLegacyDemoErrorbook");
 let seededErrorbook = null;
 try {
   const fakeStore = {
     KEYS: { ERRORBOOK: "yks_errorbook" },
     get() { return null; },
+    getJSON() { return null; },
     setJSON(key, value) { seededErrorbook = value; }
   };
-  vm.runInNewContext(`${seedBody}; seedErrorbook();`, { STORE: fakeStore });
+  vm.runInNewContext(`${legacyErrorbookBody}; ${seedBody}; seedErrorbook();`, { STORE: fakeStore });
 } catch {}
 check(10, seededErrorbook?.correctedCount === 0, "a new user error book starts with zero corrected items");
 check(11, Array.isArray(seededErrorbook?.errors) && seededErrorbook.errors.length === 0, "a new user error book does not receive demo mistakes");
+
+let migratedErrorbook = null;
+try {
+  const legacyDemo = {
+    correctedCount: 12,
+    errors: ["eb1", "eb2", "eb3", "eb4", "eb5", "eb6"].map((id) => ({ id }))
+  };
+  const fakeStore = {
+    KEYS: { ERRORBOOK: "yks_errorbook" },
+    get() { return JSON.stringify(legacyDemo); },
+    getJSON() { return legacyDemo; },
+    setJSON(key, value) { migratedErrorbook = value; }
+  };
+  vm.runInNewContext(`${legacyErrorbookBody}; ${seedBody}; seedErrorbook();`, { STORE: fakeStore });
+} catch {}
+check("11a", migratedErrorbook?.correctedCount === 0 && migratedErrorbook?.errors?.length === 0, "the untouched legacy demo error book is safely migrated to an empty formal state");
+
+let realErrorbookWasOverwritten = false;
+try {
+  const realState = { correctedCount: 1, errors: [{ id: "user-error-1" }] };
+  const fakeStore = {
+    KEYS: { ERRORBOOK: "yks_errorbook" },
+    get() { return JSON.stringify(realState); },
+    getJSON() { return realState; },
+    setJSON() { realErrorbookWasOverwritten = true; }
+  };
+  vm.runInNewContext(`${legacyErrorbookBody}; ${seedBody}; seedErrorbook();`, { STORE: fakeStore });
+} catch {}
+check("11b", !realErrorbookWasOverwritten, "real user error-book data is never removed by the legacy migration");
 
 const syncHomeBody = functionBody(appSource, "syncHomeProgress");
 const buildHomeBody = functionBody(appSource, "buildHomeViewModel");
