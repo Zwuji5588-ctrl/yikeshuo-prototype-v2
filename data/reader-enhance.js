@@ -100,8 +100,19 @@
     readerContent.addEventListener("pointerup", function(e) {
       setTimeout(function() {
         removeTranslateBubble();
+        /* 先关闭原有的 longpress-menu，避免两套菜单同时出现 */
+        var existingMenu = document.getElementById("longpress-menu");
+        if (existingMenu) existingMenu.hidden = true;
+
         var sel = window.getSelection();
         var text = (sel?.toString() || "").trim();
+
+        /* 如果目标是 .word 元素且没有选中文本 → 跳过，让原有 longpress-menu 处理 */
+        var wordEl = e.target.closest ? e.target.closest(".word, .word-highlight") : null;
+        if (wordEl && (!text || text === wordEl.textContent)) {
+          removeHighlightMenu();
+          return;
+        }
 
         /* 情况1：长按在已有划线上 → 显示「删除划线」菜单 */
         var hlEl = e.target.closest ? e.target.closest(".reader-highlight") : null;
