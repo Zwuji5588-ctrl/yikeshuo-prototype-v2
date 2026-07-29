@@ -97,9 +97,10 @@
     if (!readerContent) return;
 
     /* 长按：任何单词/文字长按 420ms 后弹统一菜单 */
-    var pressTimer = null, pressTarget = null;
+    var pressTimer = null, pressTarget = null, pressCoords = { x: 0, y: 0 };
     readerContent.addEventListener("pointerdown", function(e) {
       pressTarget = e.target;
+      pressCoords = { x: e.clientX, y: e.clientY };
       clearTimeout(pressTimer);
       pressTimer = setTimeout(function() {
         var target = pressTarget;
@@ -110,20 +111,26 @@
           showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl);
           return;
         }
-        /* .word 重点单词 或 选中的文本 → 听发音 + 划线 + 翻译 + 生词本 */
+        /* .word 重点单词 → 听发音 + 划线 + 翻译 + 生词本 */
         var wordEl = target.closest ? target.closest(".word") : null;
         if (wordEl) {
           var wRect = wordEl.getBoundingClientRect();
           showHighlightMenu(wRect.left + wRect.width / 2, wRect.top - 8, wordEl.textContent, null, null, wordEl);
           return;
         }
-        /* 普通文字：取选中文本，若有则弹菜单 */
+        /* 普通文字：优先用已有选区，否则用 caretPosition 在按压点取词 */
         var sel = window.getSelection();
         var text = (sel?.toString() || "").trim();
         if (text && text.length >= 2) {
           var range = sel.getRangeAt(0);
           var rect = range.getBoundingClientRect();
           showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range, null, null);
+          return;
+        }
+        /* 长按普通文字时主动取按压点所在单词 */
+        var wordInfo = getWordAtPoint(pressCoords.x, pressCoords.y);
+        if (wordInfo && wordInfo.text && wordInfo.text.length >= 1) {
+          showHighlightMenu(wordInfo.rect.left + wordInfo.rect.width / 2, wordInfo.rect.top - 8, wordInfo.text, wordInfo.range, null, null);
         }
       }, 420);
     });
@@ -231,6 +238,37 @@
 
   function removeHighlightMenu() {
     document.querySelectorAll(".highlight-menu").forEach(function(m) { m.remove(); });
+  }
+
+  /* ── 根据坐标取按压点所在单词及其 Range ── */
+  function getWordAtPoint(x, y) {
+    /* 兼容标准 API 与 webkit 前缀 */
+    var pos = null;
+    if (document.caretPositionFromPoint) {
+      pos = document.caretPositionFromPoint(x, y);
+    } else if (document.caretRangeFromPoint) {
+      var r = document.caretRangeFromPoint(x, y);
+      if (r) pos = { offsetNode: r.startContainer, offset: r.startOffset };
+    }
+    if (!pos || !pos.offsetNode || pos.offsetNode.nodeType !== 3) return null;
+
+    var node = pos.offsetNode;
+    var offset = pos.offset;
+    var data = node.data || "";
+    /* 单词边界：非字母数字撇号 */
+    var isWordChar = function(c) { return /[A-Za-z0-9'\-]/.test(c); };
+    var start = offset;
+    while (start > 0 && isWordChar(data[start - 1])) start--;
+    var end = offset;
+    while (end < data.length && isWordChar(data[end])) end++;
+    if (end <= start) return null;
+
+    var word = data.slice(start, end);
+    var range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    var rect = range.getBoundingClientRect();
+    return { text: word, range: range, rect: rect };
   }
 
   /* ── 听发音：使用浏览器内置语音合成 ── */
