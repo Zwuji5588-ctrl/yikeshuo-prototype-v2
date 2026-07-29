@@ -92,44 +92,63 @@
     if (progressFill) progressFill.style.width = (pct * 100) + "%";
   }
 
-  /* ── 3. 选中文字 → 划线 / 翻译 / 加入生词本 ── */
+  /* ── 3. 选中/长按 → 听发音 / 划线 / 翻译 / 加入生词本 ── */
   function initTextHighlight() {
     if (!readerContent) return;
 
-    /* 选中后弹操作按钮 */
-    readerContent.addEventListener("pointerup", function(e) {
-      setTimeout(function() {
+    /* 长按检测：长按 .word / .reader-highlight 时弹菜单 */
+    var pressTimer = null, pressTarget = null, didLongPress = false;
+    readerContent.addEventListener("pointerdown", function(e) {
+      didLongPress = false;
+      pressTarget = e.target;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function() {
+        didLongPress = true;
         removeTranslateBubble();
-        /* 先关闭原有的 longpress-menu，避免两套菜单同时出现 */
-        var existingMenu = document.getElementById("longpress-menu");
-        if (existingMenu) existingMenu.hidden = true;
-
-        var sel = window.getSelection();
-        var text = (sel?.toString() || "").trim();
-
-        /* 如果目标是 .word 元素且没有选中文本 → 跳过，让原有 longpress-menu 处理 */
-        var wordEl = e.target.closest ? e.target.closest(".word, .word-highlight") : null;
-        if (wordEl && (!text || text === wordEl.textContent)) {
-          removeHighlightMenu();
+        var target = pressTarget;
+        /* 长按在已有划线上 → 删除划线菜单 */
+        var hlEl = target.closest ? target.closest(".reader-highlight") : null;
+        if (hlEl) {
+          var hlRect = hlEl.getBoundingClientRect();
+          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl, true);
           return;
         }
+        /* 长按在 .word 上 → 听发音 + 划线 + 翻译 + 生词本 */
+        var wordEl = target.closest ? target.closest(".word") : null;
+        if (wordEl) {
+          var wRect = wordEl.getBoundingClientRect();
+          showHighlightMenu(wRect.left + wRect.width / 2, wRect.top - 8, wordEl.textContent, null, null, true);
+          return;
+        }
+      }, 420);
+    });
+
+    readerContent.addEventListener("pointerup", function(e) {
+      clearTimeout(pressTimer);
+      /* 如果是长按触发，pointerup 不再重复处理 */
+      if (didLongPress) { didLongPress = false; return; }
+
+      setTimeout(function() {
+        removeTranslateBubble();
+        var sel = window.getSelection();
+        var text = (sel?.toString() || "").trim();
 
         /* 情况1：长按在已有划线上 → 显示「删除划线」菜单 */
         var hlEl = e.target.closest ? e.target.closest(".reader-highlight") : null;
         if (hlEl && (!text || text === hlEl.textContent)) {
           var hlRect = hlEl.getBoundingClientRect();
-          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl);
+          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl, true);
           return;
         }
 
-        /* 情况2：选中文本 → 显示「划线 / 翻译 / 加入生词本」 */
+        /* 情况2：选中文本 → 显示「划线 / 翻译 / 加入生词本」（无听发音） */
         if (!text || text.length < 2) {
           removeHighlightMenu();
           return;
         }
         var range = sel.getRangeAt(0);
         var rect = range.getBoundingClientRect();
-        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range, null);
+        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range, null, false);
       }, 50);
     });
 
@@ -145,17 +164,19 @@
     }
   }
 
-  function showHighlightMenu(x, y, text, savedRange, highlightEl) {
+  function showHighlightMenu(x, y, text, savedRange, highlightEl, canSpeak) {
     removeHighlightMenu();
     var menu = document.createElement("div");
     menu.className = "highlight-menu";
+    var html = "";
+    if (canSpeak) html += '<button data-hl-act="speak">听发音</button>';
     if (highlightEl) {
-      /* 已有划线 → 删除划线 / 翻译 / 加入生词本 */
-      menu.innerHTML = '<button data-hl-act="remove">删除划线</button><button data-hl-act="translate">翻译</button><button data-hl-act="vocab">加入生词本</button>';
-    } else {
-      /* 选中文字 → 划线 / 翻译 / 加入生词本 */
-      menu.innerHTML = '<button data-hl-act="underline">划线</button><button data-hl-act="translate">翻译</button><button data-hl-act="vocab">加入生词本</button>';
+      html += '<button data-hl-act="remove">删除划线</button>';
+    } else if (savedRange && !savedRange.collapsed) {
+      html += '<button data-hl-act="underline">划线</button>';
     }
+    html += '<button data-hl-act="translate">翻译</button><button data-hl-act="vocab">加入生词本</button>';
+    menu.innerHTML = html;
     menu.style.left = x + "px";
     menu.style.top = y + "px";
     document.body.appendChild(menu);
@@ -167,10 +188,11 @@
     menu.addEventListener("click", function(e) {
       var act = e.target.dataset?.hlAct;
       if (!act) return;
-      /* 使用菜单显示时保存的 range，避免选区被折叠后取到空内容 */
       var range = savedRange;
 
-      if (act === "underline") {
+      if (act === "speak") {
+        speakWord(text);
+      } else if (act === "underline") {
         if (range && !range.collapsed) {
           var span = document.createElement("span");
           span.className = "reader-highlight";
@@ -214,6 +236,21 @@
 
   function removeHighlightMenu() {
     document.querySelectorAll(".highlight-menu").forEach(function(m) { m.remove(); });
+  }
+
+  /* ── 听发音：使用浏览器内置语音合成 ── */
+  function speakWord(text) {
+    if (typeof window.speechSynthesis === "undefined") {
+      if (typeof showToast === "function") showToast("当前环境不支持发音", 2000);
+      return;
+    }
+    var word = (text || "").trim();
+    if (!word) return;
+    window.speechSynthesis.cancel();
+    var utter = new SpeechSynthesisUtterance(word);
+    utter.lang = "en-US";
+    utter.rate = 0.9;
+    window.speechSynthesis.speak(utter);
   }
 
   /* ── 翻译：查 mockDictionary 并弹气泡 ── */
