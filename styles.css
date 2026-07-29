@@ -3864,11 +3864,62 @@ svg {
   border-radius: 18px;
 }
 
-/* 鈹€鈹€ 闃呰鍣ㄤ富�?鈹€鈹€ */
+/* === 阅读噐主題（白天/黑夜/护眼） === */
 .page-reader[data-reader-theme="dark"] { background: #1a1a2e; }
-.page-reader[data-reader-theme="dark"] .reader-content,.page-reader[data-reader-theme="dark"] .reader-content h1,.page-reader[data-reader-theme="dark"] .reader-content p { color: #d4d4e8; }
+.page-reader[data-reader-theme="dark"] .reader-content,
+.page-reader[data-reader-theme="dark"] .reader-content h1,
+.page-reader[data-reader-theme="dark"] .reader-content h2,
+.page-reader[data-reader-theme="dark"] .reader-content h3,
+.page-reader[data-reader-theme="dark"] .reader-content p,
+.page-reader[data-reader-theme="dark"] .reader-content .reader-byline { color: #d4d4e8; }
+.page-reader[data-reader-theme="dark"] .reader-top-bar,
+.page-reader[data-reader-theme="dark"] .reader-bottom-bar { background: rgba(26, 26, 46, 0.88); backdrop-filter: saturate(160%) blur(16px); color: #e6e6f5; border-color: rgba(180, 180, 220, 0.18); }
+.page-reader[data-reader-theme="dark"] .reader-top-bar .sub-nav-title,
+.page-reader[data-reader-theme="dark"] .reader-top-bar strong { color: #f0f0fa; }
+.page-reader[data-reader-theme="dark"] .reader-top-bar .back-button,
+.page-reader[data-reader-theme="dark"] .reader-top-bar .font-btn { background: rgba(255, 255, 255, 0.06); color: #e6e6f5; border: 1px solid rgba(255, 255, 255, 0.1); }
+.page-reader[data-reader-theme="dark"] .reader-bottom-bar .chapter-nav button { background: rgba(255, 255, 255, 0.06); color: #e6e6f5; border: 1px solid rgba(255, 255, 255, 0.1); }
+.page-reader[data-reader-theme="dark"] .reader-bottom-bar .chapter-nav span { color: #c4c4d8; }
+.page-reader[data-reader-theme="dark"] .reader-aa-panel { background: #1f1f38; color: #e6e6f5; border-color: rgba(180, 180, 220, 0.25); }
+.page-reader[data-reader-theme="dark"] .reader-aa-panel .aa-label { color: #9a9ab8; }
+.page-reader[data-reader-theme="dark"] .reader-aa-panel .aa-row + .aa-row { border-top-color: rgba(180, 180, 220, 0.16); }
+.page-reader[data-reader-theme="dark"] .reader-aa-panel button { background: rgba(255, 255, 255, 0.06); color: #e6e6f5; border-color: rgba(255, 255, 255, 0.12); }
+.page-reader[data-reader-theme="dark"] .reader-aa-panel button.active { background: rgba(120, 160, 255, 0.25); color: #cfd8ff; border-color: rgba(120, 160, 255, 0.6); }
+.page-reader[data-reader-theme="dark"] .reader-progress span { background: rgba(120, 160, 255, 0.35); }
+.page-reader[data-reader-theme="dark"] .reader-progress i { background: #7fa0ff; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
+.page-reader[data-reader-theme="dark"] .word { color: #d4d4e8; border-color: rgba(120, 160, 255, 0.55); }
+.page-reader[data-reader-theme="dark"] .reader-highlight { background: linear-gradient(transparent 58%, rgba(255, 200, 100, 0.45) 58%); }
+.page-reader[data-reader-theme="dark"] .highlight-menu { background: #1f1f38; color: #e6e6f5; border: 1px solid rgba(180, 180, 220, 0.25); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55); }
+.page-reader[data-reader-theme="dark"] .highlight-menu button { color: #e6e6f5; border-right: 1px solid rgba(180, 180, 220, 0.22); }
+.page-reader[data-reader-theme="dark"] .reader-translate-bubble { background: #1f1f38; color: #e6e6f5; border-color: rgba(180, 180, 220, 0.28); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55); }
+
 .page-reader[data-reader-theme="sepia"] { background: #f4ecd8; }
-.page-reader[data-reader-theme="sepia"] .reader-content,.page-reader[data-reader-theme="sepia"] .reader-content h1,.page-reader[data-reader-theme="sepia"] .reader-content p { color: #5c4f3b; }
+.page-reader[data-reader-theme="sepia"] .reader-content,
+.page-reader[data-reader-theme="sepia"] .reader-content h1,
+.page-reader[data-reader-theme="sepia"] .reader-content h2,
+.page-reader[data-reader-theme="sepia"] .reader-content h3,
+.page-reader[data-reader-theme="sepia"] .reader-content p,
+.page-reader[data-reader-theme="sepia"] .reader-content .reader-byline { color: #5c4f3b; }
+.page-reader[data-reader-theme="sepia"] .reader-top-bar,
+.page-reader[data-reader-theme="sepia"] .reader-bottom-bar { background: rgba(244, 236, 216, 0.88); backdrop-filter: saturate(160%) blur(16px); color: #5c4f3b; border-color: rgba(140, 120, 90, 0.2); }
+.page-reader[data-reader-theme="sepia"] .reader-top-bar .sub-nav-title,
+.page-reader[data-reader-theme="sepia"] .reader-top-bar strong { color: #4a3f2e; }
+.page-reader[data-reader-theme="sepia"] .reader-top-bar .back-button,
+.page-reader[data-reader-theme="sepia"] .reader-top-bar .font-btn { background: rgba(180, 150, 100, 0.12); color: #5c4f3b; border: 1px solid rgba(140, 120, 90, 0.25); }
+.page-reader[data-reader-theme="sepia"] .reader-bottom-bar .chapter-nav button { background: rgba(180, 150, 100, 0.16); color: #5c4f3b; border: 1px solid rgba(140, 120, 90, 0.25); }
+.page-reader[data-reader-theme="sepia"] .reader-bottom-bar .chapter-nav span { color: #7a6a52; }
+.page-reader[data-reader-theme="sepia"] .reader-aa-panel { background: #f8f0dc; color: #5c4f3b; border-color: rgba(140, 120, 90, 0.28); }
+.page-reader[data-reader-theme="sepia"] .reader-aa-panel .aa-label { color: #8a7a5e; }
+.page-reader[data-reader-theme="sepia"] .reader-aa-panel .aa-row + .aa-row { border-top-color: rgba(140, 120, 90, 0.2); }
+.page-reader[data-reader-theme="sepia"] .reader-aa-panel button { background: rgba(180, 150, 100, 0.12); color: #5c4f3b; border-color: rgba(140, 120, 90, 0.25); }
+.page-reader[data-reader-theme="sepia"] .reader-aa-panel button.active { background: rgba(200, 150, 80, 0.35); color: #4a3a1e; border-color: rgba(200, 150, 80, 0.6); }
+.page-reader[data-reader-theme="sepia"] .reader-progress span { background: rgba(180, 140, 80, 0.45); }
+.page-reader[data-reader-theme="sepia"] .reader-progress i { background: #b9873f; box-shadow: 0 1px 6px rgba(80, 50, 10, 0.3); }
+.page-reader[data-reader-theme="sepia"] .word { color: #5c4f3b; border-color: rgba(160, 120, 60, 0.55); }
+.page-reader[data-reader-theme="sepia"] .reader-highlight { background: linear-gradient(transparent 58%, rgba(220, 160, 80, 0.42) 58%); }
+.page-reader[data-reader-theme="sepia"] .highlight-menu { background: #f8f0dc; color: #5c4f3b; border: 1px solid rgba(140, 120, 90, 0.3); box-shadow: 0 12px 36px rgba(80, 50, 10, 0.18); }
+.page-reader[data-reader-theme="sepia"] .highlight-menu button { color: #5c4f3b; border-right: 1px solid rgba(140, 120, 90, 0.22); }
+.page-reader[data-reader-theme="sepia"] .reader-translate-bubble { background: #f8f0dc; color: #5c4f3b; border-color: rgba(140, 120, 90, 0.32); box-shadow: 0 12px 36px rgba(80, 50, 10, 0.18); }
 
 /* 闃呰鍒楄〃绌虹姸�?*/
 .reading-empty {
