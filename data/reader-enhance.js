@@ -92,65 +92,54 @@
     if (progressFill) progressFill.style.width = (pct * 100) + "%";
   }
 
-  /* ── 3. 选中/长按 → 听发音 / 划线 / 翻译 / 加入生词本 ── */
+  /* ── 3. 长按 / 选中 → 听发音 / 划线 / 翻译 / 加入生词本（统一一套逻辑） ── */
   function initTextHighlight() {
     if (!readerContent) return;
 
-    /* 长按检测：长按 .word / .reader-highlight 时弹菜单 */
-    var pressTimer = null, pressTarget = null, didLongPress = false;
+    /* 长按：任何单词/文字长按 420ms 后弹统一菜单 */
+    var pressTimer = null, pressTarget = null;
     readerContent.addEventListener("pointerdown", function(e) {
-      didLongPress = false;
       pressTarget = e.target;
       clearTimeout(pressTimer);
       pressTimer = setTimeout(function() {
-        didLongPress = true;
-        removeTranslateBubble();
         var target = pressTarget;
-        /* 长按在已有划线上 → 删除划线菜单 */
+        /* 已有划线 → 删除划线 + 听发音 + 翻译 + 生词本 */
         var hlEl = target.closest ? target.closest(".reader-highlight") : null;
         if (hlEl) {
           var hlRect = hlEl.getBoundingClientRect();
-          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl, true);
+          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl);
           return;
         }
-        /* 长按在 .word 上 → 听发音 + 划线 + 翻译 + 生词本 */
+        /* .word 重点单词 或 选中的文本 → 听发音 + 划线 + 翻译 + 生词本 */
         var wordEl = target.closest ? target.closest(".word") : null;
         if (wordEl) {
           var wRect = wordEl.getBoundingClientRect();
-          showHighlightMenu(wRect.left + wRect.width / 2, wRect.top - 8, wordEl.textContent, null, null, true);
+          showHighlightMenu(wRect.left + wRect.width / 2, wRect.top - 8, wordEl.textContent, null, null, wordEl);
           return;
+        }
+        /* 普通文字：取选中文本，若有则弹菜单 */
+        var sel = window.getSelection();
+        var text = (sel?.toString() || "").trim();
+        if (text && text.length >= 2) {
+          var range = sel.getRangeAt(0);
+          var rect = range.getBoundingClientRect();
+          showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range, null, null);
         }
       }, 420);
     });
 
-    readerContent.addEventListener("pointerup", function(e) {
+    /* pointerup：仅用于取消长按计时（长按已处理则不再弹菜单） */
+    readerContent.addEventListener("pointerup", function() {
       clearTimeout(pressTimer);
-      /* 如果是长按触发，pointerup 不再重复处理 */
-      if (didLongPress) { didLongPress = false; return; }
-
-      setTimeout(function() {
-        removeTranslateBubble();
-        var sel = window.getSelection();
-        var text = (sel?.toString() || "").trim();
-
-        /* 情况1：长按在已有划线上 → 显示「删除划线」菜单 */
-        var hlEl = e.target.closest ? e.target.closest(".reader-highlight") : null;
-        if (hlEl && (!text || text === hlEl.textContent)) {
-          var hlRect = hlEl.getBoundingClientRect();
-          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl, true);
-          return;
-        }
-
-        /* 情况2：选中文本 → 显示「划线 / 翻译 / 加入生词本」（无听发音） */
-        if (!text || text.length < 2) {
-          removeHighlightMenu();
-          return;
-        }
-        var range = sel.getRangeAt(0);
-        var rect = range.getBoundingClientRect();
-        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range, null, false);
-      }, 50);
     });
+    readerContent.addEventListener("pointercancel", function() { clearTimeout(pressTimer); });
+    readerContent.addEventListener("pointerleave", function() { clearTimeout(pressTimer); });
+    /* 滚动时取消长按 */
+    readerContent.addEventListener("scroll", function() {
+      clearTimeout(pressTimer);
+      removeHighlightMenu();
+      removeTranslateBubble();
+    }, { passive: true });
 
     /* 点击其他地方收起 —— 只注册一次 */
     if (!document._hlMenuListenerAdded) {
@@ -164,15 +153,15 @@
     }
   }
 
-  function showHighlightMenu(x, y, text, savedRange, highlightEl, canSpeak) {
+  function showHighlightMenu(x, y, text, savedRange, highlightEl, wordEl) {
     removeHighlightMenu();
     var menu = document.createElement("div");
     menu.className = "highlight-menu";
-    var html = "";
-    if (canSpeak) html += '<button data-hl-act="speak">听发音</button>';
+    /* 统一菜单：听发音 + 划线/删除划线 + 翻译 + 加入生词本 */
+    var html = '<button data-hl-act="speak">听发音</button>';
     if (highlightEl) {
       html += '<button data-hl-act="remove">删除划线</button>';
-    } else if (savedRange && !savedRange.collapsed) {
+    } else {
       html += '<button data-hl-act="underline">划线</button>';
     }
     html += '<button data-hl-act="translate">翻译</button><button data-hl-act="vocab">加入生词本</button>';
@@ -193,12 +182,18 @@
       if (act === "speak") {
         speakWord(text);
       } else if (act === "underline") {
+        /* 划线：优先用 range，其次用 wordEl */
         if (range && !range.collapsed) {
           var span = document.createElement("span");
           span.className = "reader-highlight";
           span.textContent = range.toString();
           range.deleteContents();
           range.insertNode(span);
+        } else if (wordEl && wordEl.parentNode) {
+          var wSpan = document.createElement("span");
+          wSpan.className = "reader-highlight";
+          wSpan.textContent = wordEl.textContent;
+          wordEl.parentNode.replaceChild(wSpan, wordEl);
         }
       } else if (act === "remove") {
         /* 删除划线：把 span 还原为纯文本 */
