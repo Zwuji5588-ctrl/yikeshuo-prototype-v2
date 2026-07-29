@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4173);
+const host = process.env.HOST || "0.0.0.0";
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -34,6 +35,6 @@ http.createServer(async (req, res) => {
     res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("404");
   }
-}).listen(port, "127.0.0.1", () => {
-  console.log(`Preview http://127.0.0.1:${port}/`);
+}).listen(port, host, () => {
+  console.log(`Preview http://${host}:${port}/`);
 });
