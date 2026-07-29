@@ -92,22 +92,33 @@
     if (progressFill) progressFill.style.width = (pct * 100) + "%";
   }
 
-  /* ── 3. 选中文字 → 划线 + 加入生词本 ── */
+  /* ── 3. 选中文字 → 划线 / 翻译 / 加入生词本 ── */
   function initTextHighlight() {
     if (!readerContent) return;
 
     /* 选中后弹操作按钮 */
     readerContent.addEventListener("pointerup", function(e) {
       setTimeout(function() {
+        removeTranslateBubble();
         var sel = window.getSelection();
         var text = (sel?.toString() || "").trim();
+
+        /* 情况1：长按在已有划线上 → 显示「删除划线」菜单 */
+        var hlEl = e.target.closest ? e.target.closest(".reader-highlight") : null;
+        if (hlEl && (!text || text === hlEl.textContent)) {
+          var hlRect = hlEl.getBoundingClientRect();
+          showHighlightMenu(hlRect.left + hlRect.width / 2, hlRect.top - 8, hlEl.textContent, null, hlEl);
+          return;
+        }
+
+        /* 情况2：选中文本 → 显示「划线 / 翻译 / 加入生词本」 */
         if (!text || text.length < 2) {
           removeHighlightMenu();
           return;
         }
         var range = sel.getRangeAt(0);
         var rect = range.getBoundingClientRect();
-        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range);
+        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range, null);
       }, 50);
     });
 
@@ -115,16 +126,25 @@
     if (!document._hlMenuListenerAdded) {
       document._hlMenuListenerAdded = true;
       document.addEventListener("pointerdown", function(e) {
-        if (!e.target.closest(".highlight-menu")) removeHighlightMenu();
+        if (!e.target.closest(".highlight-menu") && !e.target.closest(".reader-translate-bubble")) {
+          removeHighlightMenu();
+          removeTranslateBubble();
+        }
       });
     }
   }
 
-  function showHighlightMenu(x, y, text, savedRange) {
+  function showHighlightMenu(x, y, text, savedRange, highlightEl) {
     removeHighlightMenu();
     var menu = document.createElement("div");
     menu.className = "highlight-menu";
-    menu.innerHTML = '<button data-hl-act="underline">划线</button><button data-hl-act="vocab">加入生词本</button>';
+    if (highlightEl) {
+      /* 已有划线 → 删除划线 / 翻译 / 加入生词本 */
+      menu.innerHTML = '<button data-hl-act="remove">删除划线</button><button data-hl-act="translate">翻译</button><button data-hl-act="vocab">加入生词本</button>';
+    } else {
+      /* 选中文字 → 划线 / 翻译 / 加入生词本 */
+      menu.innerHTML = '<button data-hl-act="underline">划线</button><button data-hl-act="translate">翻译</button><button data-hl-act="vocab">加入生词本</button>';
+    }
     menu.style.left = x + "px";
     menu.style.top = y + "px";
     document.body.appendChild(menu);
@@ -147,6 +167,15 @@
           range.deleteContents();
           range.insertNode(span);
         }
+      } else if (act === "remove") {
+        /* 删除划线：把 span 还原为纯文本 */
+        if (highlightEl && highlightEl.parentNode) {
+          var parent = highlightEl.parentNode;
+          parent.replaceChild(document.createTextNode(highlightEl.textContent), highlightEl);
+          parent.normalize();
+        }
+      } else if (act === "translate") {
+        translateWord(text, x, y);
       }
       if (act === "vocab") {
         if (typeof window.recordReadingNewWord === "function") {
@@ -166,6 +195,7 @@
           }
         }
       }
+      var sel = window.getSelection();
       sel?.removeAllRanges();
       removeHighlightMenu();
     });
@@ -173,6 +203,54 @@
 
   function removeHighlightMenu() {
     document.querySelectorAll(".highlight-menu").forEach(function(m) { m.remove(); });
+  }
+
+  /* ── 翻译：查 mockDictionary 并弹气泡 ── */
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function translateWord(text, x, y) {
+    var dict = (typeof mockDictionary !== "undefined") ? mockDictionary : null;
+    if (!dict) {
+      if (typeof showToast === "function") showToast("翻译服务暂不可用", 2000);
+      return;
+    }
+    var key = text.toLowerCase().trim();
+    var entry = dict[key];
+    /* 整段查不到时，退而取第一个单词 */
+    if (!entry) {
+      var firstWord = key.replace(/[^a-z'\s]/gi, "").trim().split(/\s+/)[0];
+      if (firstWord && firstWord !== key) entry = dict[firstWord];
+    }
+    if (entry) {
+      showTranslateBubble(x, y, text, entry);
+    } else if (typeof showToast === "function") {
+      showToast("暂无「" + text + "」的翻译", 2500);
+    }
+  }
+
+  function showTranslateBubble(x, y, word, entry) {
+    removeTranslateBubble();
+    var bubble = document.createElement("div");
+    bubble.className = "reader-translate-bubble";
+    var html = '<div class="rtb-head">' + escapeHtml(word) + '</div>';
+    if (entry.phonetic) html += '<div class="rtb-phonetic">' + escapeHtml(entry.phonetic) + '</div>';
+    html += '<div class="rtb-meaning">' + escapeHtml(entry.meaning || entry.zh || "暂无释义") + '</div>';
+    bubble.innerHTML = html;
+    document.body.appendChild(bubble);
+    /* 定位（避免超出屏幕边缘） */
+    var bw = bubble.offsetWidth || 200;
+    var left = Math.max(8, Math.min(x - bw / 2, window.innerWidth - bw - 8));
+    bubble.style.left = left + "px";
+    bubble.style.top = y + "px";
+    requestAnimationFrame(function() { bubble.classList.add("show"); });
+  }
+
+  function removeTranslateBubble() {
+    document.querySelectorAll(".reader-translate-bubble").forEach(function(b) { b.remove(); });
   }
 
   /* ── 4. 阅读时长 → 预计剩余 ── */

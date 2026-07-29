@@ -3381,6 +3381,44 @@ svg {
   padding: 0 2px;
 }
 
+/* ── 翻译气泡 ── */
+.reader-translate-bubble {
+  position: fixed;
+  z-index: 110;
+  width: 200px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 6px 24px rgba(0,0,0,0.18);
+  transform: translate(-50%, -100%) translateY(-8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.reader-translate-bubble.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -100%) translateY(0);
+}
+.reader-translate-bubble .rtb-head {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--clay);
+  word-break: break-word;
+}
+.reader-translate-bubble .rtb-phonetic {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.reader-translate-bubble .rtb-meaning {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  word-break: break-word;
+}
+
 /* 鈹€鈹€ 棰勮鍓╀綑鏃堕棿 鈹€鈹€ */
 .reader-eta {
   text-align: center;
