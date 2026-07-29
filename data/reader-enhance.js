@@ -107,7 +107,7 @@
         }
         var range = sel.getRangeAt(0);
         var rect = range.getBoundingClientRect();
-        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text);
+        showHighlightMenu(rect.left + rect.width / 2, rect.top - 8, text, range);
       }, 50);
     });
 
@@ -120,7 +120,7 @@
     }
   }
 
-  function showHighlightMenu(x, y, text) {
+  function showHighlightMenu(x, y, text, savedRange) {
     removeHighlightMenu();
     var menu = document.createElement("div");
     menu.className = "highlight-menu";
@@ -130,14 +130,17 @@
     document.body.appendChild(menu);
     requestAnimationFrame(function() { menu.classList.add("show"); });
 
+    /* 阻止点击菜单时折叠文本选区 */
+    menu.addEventListener("pointerdown", function(e) { e.preventDefault(); });
+
     menu.addEventListener("click", function(e) {
       var act = e.target.dataset?.hlAct;
       if (!act) return;
-      var sel = window.getSelection();
-      var range = sel?.rangeCount > 0 ? sel.getRangeAt(0) : null;
+      /* 使用菜单显示时保存的 range，避免选区被折叠后取到空内容 */
+      var range = savedRange;
 
       if (act === "underline") {
-        if (range) {
+        if (range && !range.collapsed) {
           var span = document.createElement("span");
           span.className = "reader-highlight";
           span.textContent = range.toString();
