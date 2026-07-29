@@ -3868,6 +3868,18 @@ svg {
 .page-reader[data-reader-theme="dark"] { background: #1a1a2e; }
 /* 覆盖 phone 外壳背景，避免边缘留白透出浅色 */
 .phone:has(.page-reader[data-reader-theme="dark"]) { background: #1a1a2e; }
+/* 黑夜模式下状态栏图标改为浅色 */
+.phone:has(.page-reader[data-reader-theme="dark"]) .status-bar { color: #e6e6f5; }
+.phone:has(.page-reader[data-reader-theme="dark"]) .status-bar .signal {
+  background:
+    linear-gradient(#e6e6f5, #e6e6f5) 0 8px / 3px 4px no-repeat,
+    linear-gradient(#e6e6f5, #e6e6f5) 5px 6px / 3px 6px no-repeat,
+    linear-gradient(#e6e6f5, #e6e6f5) 10px 3px / 3px 9px no-repeat,
+    linear-gradient(#e6e6f5, #e6e6f5) 15px 0 / 3px 12px no-repeat;
+}
+.phone:has(.page-reader[data-reader-theme="dark"]) .status-bar .battery { border-color: #e6e6f5; }
+.phone:has(.page-reader[data-reader-theme="dark"]) .status-bar .battery::before { background: #e6e6f5; }
+.phone:has(.page-reader[data-reader-theme="dark"]) .status-bar .battery::after { background: #e6e6f5; }
 .page-reader[data-reader-theme="dark"] .reader-content,
 .page-reader[data-reader-theme="dark"] .reader-content h1,
 .page-reader[data-reader-theme="dark"] .reader-content h2,
@@ -3898,6 +3910,18 @@ svg {
 .page-reader[data-reader-theme="sepia"] { background: #f4ecd8; }
 /* 覆盖 phone 外壳背景，避免边缘留白透出浅色 */
 .phone:has(.page-reader[data-reader-theme="sepia"]) { background: #f4ecd8; }
+/* 护眼模式下状态栏图标适配 */
+.phone:has(.page-reader[data-reader-theme="sepia"]) .status-bar { color: #5c4f3b; }
+.phone:has(.page-reader[data-reader-theme="sepia"]) .status-bar .signal {
+  background:
+    linear-gradient(#5c4f3b, #5c4f3b) 0 8px / 3px 4px no-repeat,
+    linear-gradient(#5c4f3b, #5c4f3b) 5px 6px / 3px 6px no-repeat,
+    linear-gradient(#5c4f3b, #5c4f3b) 10px 3px / 3px 9px no-repeat,
+    linear-gradient(#5c4f3b, #5c4f3b) 15px 0 / 3px 12px no-repeat;
+}
+.phone:has(.page-reader[data-reader-theme="sepia"]) .status-bar .battery { border-color: #5c4f3b; }
+.phone:has(.page-reader[data-reader-theme="sepia"]) .status-bar .battery::before { background: #5c4f3b; }
+.phone:has(.page-reader[data-reader-theme="sepia"]) .status-bar .battery::after { background: #5c4f3b; }
 .page-reader[data-reader-theme="sepia"] .reader-content,
 .page-reader[data-reader-theme="sepia"] .reader-content h1,
 .page-reader[data-reader-theme="sepia"] .reader-content h2,
