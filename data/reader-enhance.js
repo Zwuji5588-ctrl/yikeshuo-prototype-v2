@@ -176,6 +176,17 @@
     menu.style.left = x + "px";
     menu.style.top = y + "px";
     document.body.appendChild(menu);
+
+    /* 边界约束：菜单不超出屏幕左右边缘，且保证在 phone 容器内 */
+    var mw = menu.offsetWidth;
+    var phoneRect = document.querySelector(".phone")?.getBoundingClientRect();
+    var minLeft = phoneRect ? phoneRect.left + 8 : 8;
+    var maxLeft = (phoneRect ? phoneRect.right : window.innerWidth) - mw - 8;
+    var cx = x + 0; /* x 就是菜单的中心点 */
+    /* 将中心点约束到 [minLeft + mw/2, maxLeft + mw/2] */
+    var clampedCx = Math.max(minLeft + mw / 2, Math.min(cx, maxLeft + mw / 2));
+    menu.style.left = clampedCx + "px";
+
     requestAnimationFrame(function() { menu.classList.add("show"); });
 
     /* 阻止点击菜单时折叠文本选区 */
@@ -322,9 +333,12 @@
     html += '<div class="rtb-meaning">' + escapeHtml(entry.meaning || entry.zh || "暂无释义") + '</div>';
     bubble.innerHTML = html;
     document.body.appendChild(bubble);
-    /* 定位（避免超出屏幕边缘） */
+    /* 边界约束：以 phone 容器或屏幕为边界 */
     var bw = bubble.offsetWidth || 200;
-    var left = Math.max(8, Math.min(x - bw / 2, window.innerWidth - bw - 8));
+    var phoneRect = document.querySelector(".phone")?.getBoundingClientRect();
+    var minLeft = phoneRect ? phoneRect.left + 8 : 8;
+    var maxLeft = (phoneRect ? phoneRect.right : window.innerWidth) - bw - 8;
+    var left = Math.max(minLeft, Math.min(x - bw / 2, maxLeft));
     bubble.style.left = left + "px";
     bubble.style.top = y + "px";
     requestAnimationFrame(function() { bubble.classList.add("show"); });
