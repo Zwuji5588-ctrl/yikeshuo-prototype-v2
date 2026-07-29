@@ -3866,6 +3866,8 @@ svg {
 
 /* === 阅读噐主題（白天/黑夜/护眼） === */
 .page-reader[data-reader-theme="dark"] { background: #1a1a2e; }
+/* 覆盖 phone 外壳背景，避免边缘留白透出浅色 */
+.phone:has(.page-reader[data-reader-theme="dark"]) { background: #1a1a2e; }
 .page-reader[data-reader-theme="dark"] .reader-content,
 .page-reader[data-reader-theme="dark"] .reader-content h1,
 .page-reader[data-reader-theme="dark"] .reader-content h2,
@@ -3894,6 +3896,8 @@ svg {
 .page-reader[data-reader-theme="dark"] .reader-translate-bubble { background: #1f1f38; color: #e6e6f5; border-color: rgba(180, 180, 220, 0.28); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55); }
 
 .page-reader[data-reader-theme="sepia"] { background: #f4ecd8; }
+/* 覆盖 phone 外壳背景，避免边缘留白透出浅色 */
+.phone:has(.page-reader[data-reader-theme="sepia"]) { background: #f4ecd8; }
 .page-reader[data-reader-theme="sepia"] .reader-content,
 .page-reader[data-reader-theme="sepia"] .reader-content h1,
 .page-reader[data-reader-theme="sepia"] .reader-content h2,

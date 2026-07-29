@@ -7481,6 +7481,13 @@ aaPanel?.addEventListener("click", (e) => {
     aaPanel.querySelectorAll("[data-reader-theme]").forEach(b => b.classList.remove("active")); tb.classList.add("active");
     readerPage?.removeAttribute("data-reader-theme");
     if (tb.dataset.readerTheme !== "light") readerPage?.setAttribute("data-reader-theme", tb.dataset.readerTheme);
+    /* 同步切换 phone 外壳背景，避免边缘留白透出浅色 */
+    const phone = document.querySelector(".phone");
+    if (phone) {
+      if (tb.dataset.readerTheme === "dark") phone.style.background = "#1a1a2e";
+      else if (tb.dataset.readerTheme === "sepia") phone.style.background = "#f4ecd8";
+      else phone.style.background = "";
+    }
     return;
   }
   /* 翻书效果切换 */
