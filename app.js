@@ -7481,12 +7481,20 @@ aaPanel?.addEventListener("click", (e) => {
     aaPanel.querySelectorAll("[data-reader-theme]").forEach(b => b.classList.remove("active")); tb.classList.add("active");
     readerPage?.removeAttribute("data-reader-theme");
     if (tb.dataset.readerTheme !== "light") readerPage?.setAttribute("data-reader-theme", tb.dataset.readerTheme);
-    /* 同步切换 phone 外壳背景，避免边缘留白透出浅色 */
+    /* 同步切换 phone 外壳和 screen 容器背景，避免边缘留白透出浅色 */
     const phone = document.querySelector(".phone");
+    const screen = document.querySelector(".screen");
+    const darkBg = "#1a1a2e";
+    const sepiaBg = "#f4ecd8";
     if (phone) {
-      if (tb.dataset.readerTheme === "dark") phone.style.background = "#1a1a2e";
-      else if (tb.dataset.readerTheme === "sepia") phone.style.background = "#f4ecd8";
+      if (tb.dataset.readerTheme === "dark") phone.style.background = darkBg;
+      else if (tb.dataset.readerTheme === "sepia") phone.style.background = sepiaBg;
       else phone.style.background = "";
+    }
+    if (screen) {
+      if (tb.dataset.readerTheme === "dark") { screen.style.background = darkBg; }
+      else if (tb.dataset.readerTheme === "sepia") { screen.style.background = sepiaBg; }
+      else { screen.style.background = ""; }
     }
     return;
   }
