@@ -12651,6 +12651,16 @@ screen?.addEventListener("pointercancel", () => {
 /* ── Browser back/forward: sync page to hash ── */
 window.addEventListener("hashchange", () => {
   const target = resolvePageTarget(window.location.hash, pages);
+  /* 拦截 tab 页面的"返回"：在 tab 页面右滑 / 浏览器 back 导致离开当前 tab 时，
+     立即 pushState 恢复，保持 tab 页面不变（四个 tab 之间不应有返回关系，
+     从子页面进 tab 后 tab 也不应右滑回到子页面/前一个 tab）。
+     - tab → 子页面（主动点击进入）：switchPage 已先把 currentPage 更新为子页面，此处不拦截
+     - 子页面 → tab（正常返回）：currentPage 是子页面（非 tab），不拦截
+     - tab 右滑 back：currentPage 还是 tab（back 没经过 switchPage），拦截 */
+  if (mainPages.has(currentPage) && target !== currentPage) {
+    history.pushState(null, "", "#" + currentPage);
+    return;
+  }
   switchPage(target, { silent: true });
 });
 
