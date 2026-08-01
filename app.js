@@ -3094,6 +3094,61 @@ pageHooks.profile = {
   },
 };
 
+/* ── 会员状态页：已是会员时进入，展示剩余天数/到期日/权益 ── */
+pageHooks["member-status"] = {
+  onEnter() {
+    if (typeof Membership === "undefined") return;
+    const isMember = Membership.isMember();
+    const days = Membership.getRemainingDays();
+    const source = Membership.getSource();
+    const status = Membership.getStatus();
+    const expireDate = status.expireDate || "";
+
+    /* 会员类型文案 */
+    let typeText = "会员";
+    let titleText = "会员有效中";
+    let badgeText = "👑";
+    if (source === "trial") {
+      typeText = "试用会员";
+      titleText = "试用中";
+      badgeText = "🎯";
+    } else if (source === "purchase") {
+      if (days > 365) {
+        typeText = "终身会员";
+        titleText = "终身会员";
+        badgeText = "💎";
+      } else {
+        typeText = "年度会员";
+        titleText = "会员有效中";
+        badgeText = "👑";
+      }
+    } else if (source === "invite") {
+      typeText = "邀请奖励会员";
+      titleText = "邀请奖励中";
+      badgeText = "🎁";
+    }
+
+    setTextSafe("#memberStatusBadge", badgeText);
+    setTextSafe("#memberStatusTitle", titleText);
+    setTextSafe("#memberStatusSubtitle", `剩余 ${days} 天`);
+    setTextSafe("#memberStatusType", typeText);
+    setTextSafe("#memberStatusExpire", expireDate || "—");
+    /* 开通时间：当前未记录 startDate，显示 — */
+    setTextSafe("#memberStatusStart", "—");
+
+    /* 如果不是会员（理论上不应进入此页，但兜底处理），显示提示 */
+    if (!isMember) {
+      setTextSafe("#memberStatusTitle", "尚未开通会员");
+      setTextSafe("#memberStatusSubtitle", "开通即可解锁全部功能");
+    }
+  },
+};
+
+function setTextSafe(selector, text) {
+  const node = document.querySelector(selector);
+  if (node) node.textContent = String(text);
+}
+
 /* 点击昵称跳转到个人主页 */
 document.addEventListener('click', (e) => {
   const usernameEl = e.target.closest('.profile-username');
@@ -5377,6 +5432,10 @@ document.querySelectorAll("[data-target]").forEach((trigger) => {
 
     if (target === "phonetics") recommendedPhonemes = [];
     if (target === "word-practice") setWordPracticeNormalEntryState("explicit_navigation");
+    /* 已是会员时，会员卡入口跳转到会员状态页而非购买页 */
+    if (target === "member" && typeof Membership !== "undefined" && Membership.isMember()) {
+      target = "member-status";
+    }
     switchPage(target);
   });
 });
@@ -12877,6 +12936,19 @@ document.getElementById("startTrialBtn")?.addEventListener("click", () => {
 });
 document.querySelector(".member-restore")?.addEventListener("click", () => {
   showToast("正在检查已有购买记录...");
+});
+
+/* ── 会员状态页：续费按钮 → 跳转到会员购买页 ── */
+document.getElementById("memberStatusRenewBtn")?.addEventListener("click", () => {
+  switchPage("member");
+});
+/* 会员状态页的"恢复购买"复用会员页的提示 */
+document.querySelector(".page-member-status .member-restore")?.addEventListener("click", () => {
+  showToast("正在检查已有购买记录...");
+});
+/* 会员状态页的"邀请好友"按钮 → 跳转到邀请页 */
+document.querySelector(".page-member-status .member-share-btn")?.addEventListener("click", () => {
+  switchPage("invite");
 });
 
 /* 会员页隐私/条款链接 */

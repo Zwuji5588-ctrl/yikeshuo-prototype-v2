@@ -702,6 +702,62 @@
             </section>
           </section>
 
+          <!-- ═══ 会员状态页（已是会员时进入） ═══ -->
+          <section class="page page-member-status" data-page="member-status" aria-label="会员状态">
+            <header class="sub-nav">
+              <button class="back-button" type="button" data-target="profile" aria-label="返回我的页">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 18 9 12l6-6" />
+                </svg>
+              </button>
+              <h1>我的会员</h1>
+            </header>
+
+            <section class="member-status-hero">
+              <div class="member-status-badge" id="memberStatusBadge">👑</div>
+              <h2 id="memberStatusTitle">会员有效中</h2>
+              <p id="memberStatusSubtitle">剩余 0 天</p>
+            </section>
+
+            <section class="member-status-info">
+              <div class="info-row">
+                <span class="info-label">会员类型</span>
+                <span class="info-value" id="memberStatusType">试用会员</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">到期时间</span>
+                <span class="info-value" id="memberStatusExpire">—</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">开通时间</span>
+                <span class="info-value" id="memberStatusStart">—</span>
+              </div>
+            </section>
+
+            <section class="member-status-benefits">
+              <h3>已享权益</h3>
+              <ul id="memberStatusBenefits">
+                <li>每天无限课程学习</li>
+                <li>全部 44 个音标解锁</li>
+                <li>专属成长记录</li>
+                <li>全部词根解锁</li>
+                <li>错题本无限记录</li>
+                <li>AI 对话无限使用</li>
+              </ul>
+            </section>
+
+            <section class="member-status-actions">
+              <button class="primary-action" type="button" id="memberStatusRenewBtn">续费 / 延长会员</button>
+              <button class="member-share-btn" type="button" data-action="invite">邀请好友得会员</button>
+              <button class="member-restore" type="button">恢复购买</button>
+            </section>
+
+            <section class="member-fine-print">
+              <p>会员有效期内可使用全部功能，到期后自动恢复免费模式。</p>
+              <p>遇到问题？<button type="button" class="member-legal-link" disabled aria-disabled="true">联系客服</button></p>
+            </section>
+          </section>
+
           <!-- ═══ 个人主页 ═══ -->
           <section class="page page-profile-detail" data-page="profile-detail" aria-label="个人主页">
             <header class="sub-nav">

@@ -15364,6 +15364,124 @@ svg {
   margin: 0 4px;
 }
 
+/* ── 会员状态页（已是会员时进入） ── */
+.page-member-status {
+  overflow-y: auto;
+  padding-bottom: 24px;
+}
+
+.member-status-hero {
+  margin: 16px 20px 12px;
+  padding: 20px 16px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(var(--moss-500-rgb, 84, 130, 53), 0.18), rgba(var(--paper-rgb), 0.9));
+  border: 1px solid rgba(var(--moss-500-rgb, 84, 130, 53), 0.35);
+  text-align: center;
+}
+
+.member-status-badge {
+  font-size: 44px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.member-status-hero h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--moss-600);
+}
+
+.member-status-hero p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--clay);
+  opacity: .8;
+}
+
+.member-status-info {
+  margin: 0 16px 14px;
+  padding: 4px 16px;
+  border-radius: 18px;
+  background: rgba(var(--paper-rgb), 0.78);
+  border: 1px solid rgba(var(--border-rgb), 0.72);
+}
+
+.member-status-info .info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(var(--border-rgb), 0.4);
+}
+
+.member-status-info .info-row:last-child {
+  border-bottom: 0;
+}
+
+.member-status-info .info-label {
+  font-size: 14px;
+  color: var(--clay);
+  opacity: .7;
+}
+
+.member-status-info .info-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--clay);
+}
+
+.member-status-benefits {
+  margin: 0 16px 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(var(--paper-rgb), 0.78);
+  border: 1px solid rgba(var(--border-rgb), 0.72);
+}
+
+.member-status-benefits h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--moss-600);
+}
+
+.member-status-benefits ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-status-benefits li {
+  position: relative;
+  padding: 6px 0 6px 22px;
+  font-size: 13px;
+  color: var(--clay);
+  line-height: 1.5;
+}
+
+.member-status-benefits li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  color: var(--moss-600);
+  font-weight: 700;
+}
+
+.member-status-actions {
+  margin: 0 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+
+.member-status-actions .primary-action {
+  width: 100%;
+  height: 48px;
+  margin-top: 14px;
+}
+
 /* 鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?   閫氱煡椤?   鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺愨晲鈺?*/
 .notify-list {
   padding: 0 16px 20px;
