@@ -12525,8 +12525,11 @@ document.querySelector(".logout-button")?.addEventListener("click", () => {
    ══════════════════════════════════════════ */
 document.querySelector('[data-action="deleteAccount"]')?.addEventListener("click", () => {
   showConfirm("注销后所有学习数据将被清除，且无法恢复。确定要注销账号吗？", "确认注销", () => {
-    /* 清除所有本地存储数据 */
+    /* 清除所有 yks_ 前缀的本地存储数据 */
     STORE.clear();
+    /* 清除 LearningState（使用非 yks_ 前缀的 key：yikeshuo_learning_state_v1 / yikeshow_learning_state_v1），
+       否则注销后 syncLegacyWordMemory 会从镜像数据恢复出单词记录 */
+    try { window.LearningState?.resetLearningState?.(); } catch (e) { /* ignore */ }
     /* 返回首页 */
     window.location.hash = "";
     location.reload();
