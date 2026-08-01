@@ -9750,17 +9750,12 @@ function updateLessonStepStrip() {
   /* step 5 = summary, handled by revealLessonSummary */
 }
 
-/* 学习流程前进：委托给 LessonFlowEngine，保持全局变量兼容 */
+/* 学习流程前进：直接推进 lessonStep 全局状态（原 LessonFlowEngine 已移除） */
 const advanceLessonStep = () => {
   try {
-    /* 同步全局状态到引擎 */
-    LessonFlowEngine.syncFromGlobals();
-
-    const result = LessonFlowEngine.advance();
-    if (!result) return;
-
-    /* 同步引擎状态回全局变量 */
-    LessonFlowEngine.syncToGlobals();
+    /* 边界守卫：不越过 CHALLENGE */
+    if (lessonStep >= LESSON_STEP.CHALLENGE) return;
+    lessonStep++;
 
     /* 执行步骤进入动作 */
     if (lessonStep === LESSON_STEP.SPEAK) {

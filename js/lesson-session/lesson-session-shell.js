@@ -307,34 +307,6 @@
     return value !== null && typeof value === "object" && !Array.isArray(value);
   }
 
-  function getRunnerModule() {
-    if (typeof window !== "undefined" && window.SevenStepLessonRunner) {
-      return window.SevenStepLessonRunner;
-    }
-    if (typeof require !== "undefined") {
-      try {
-        return require("../runners/seven-step-lesson-runner.js");
-      } catch (e) {
-        return null;
-      }
-    }
-    return null;
-  }
-
-  function getCourseContentModule() {
-    if (typeof window !== "undefined" && window.CourseContentV1) {
-      return window.CourseContentV1;
-    }
-    if (typeof require !== "undefined") {
-      try {
-        return require("../data/course-content-v1.js");
-      } catch (e) {
-        return null;
-      }
-    }
-    return null;
-  }
-
   function getCourseContentDomain() {
     if (typeof window !== "undefined" && window.CourseContentDomain) {
       return window.CourseContentDomain;
@@ -353,26 +325,6 @@
     var domain = getCourseContentDomain();
     if (!domain || typeof domain.getLesson !== "function") return null;
     return domain.getLesson(lessonId);
-  }
-
-  function findLessonById(courseContent, lessonId) {
-    if (!isPlainObject(courseContent) || !Array.isArray(courseContent.stages)) {
-      return null;
-    }
-    for (var i = 0; i < courseContent.stages.length; i++) {
-      var stage = courseContent.stages[i];
-      if (!stage || !Array.isArray(stage.units)) continue;
-      for (var j = 0; j < stage.units.length; j++) {
-        var unit = stage.units[j];
-        if (!unit || !Array.isArray(unit.lessons)) continue;
-        for (var k = 0; k < unit.lessons.length; k++) {
-          if (unit.lessons[k] && unit.lessons[k].lessonId === lessonId) {
-            return unit.lessons[k];
-          }
-        }
-      }
-    }
-    return null;
   }
 
   /* Extract display text from step.content without changing Course Content. */
@@ -434,106 +386,9 @@
   }
 
   /* ── Shell State ── */
-  function createLessonSessionShellState(options) {
-    var opts = isPlainObject(options) ? options : {};
-    var lesson = opts.lesson;
-    var runnerState = opts.runnerState;
-    var runner = getRunnerModule();
-    if (!runner) {
-      throw new Error("SevenStepLessonRunner not available");
-    }
-    var resolvedRunnerState = runnerState || runner.createLessonRunState(lesson);
-    return {
-      lessonId: lesson && lesson.lessonId ? lesson.lessonId : null,
-      lesson: lesson,
-      runnerState: resolvedRunnerState,
-      completed: false,
-      pageMode: "task",
-      completionResult: null,
-      completionFinalization: null,
-      speechMockState: null,
-    };
-  }
-
-  function getLessonSessionProgress(options) {
-    var opts = isPlainObject(options) ? options : {};
-    var runner = getRunnerModule();
-    if (!runner) {
-      return { totalSteps: 0, progressPercent: 0 };
-    }
-    var lesson = opts.lesson;
-    var runnerState = opts.runnerState || runner.createLessonRunState(lesson);
-    var snapshot = runner.getRunnerSnapshot(lesson, runnerState);
-    var totalSteps = snapshot.totalSteps;
-    var completedCount = snapshot.completedCount;
-    var progressPercent = totalSteps === 0 ? 0 : Math.round((completedCount / totalSteps) * 100);
-    if (progressPercent < 0) progressPercent = 0;
-    if (progressPercent > 100) progressPercent = 100;
-    return { totalSteps: totalSteps, progressPercent: progressPercent };
-  }
-
   function getLessonDisplayTitle(lesson) {
     if (!lesson) return "";
     return String(lesson.shortTitle || lesson.title || "").trim();
-  }
-
-  function getLessonSessionStepViewModel(options) {
-    var opts = isPlainObject(options) ? options : {};
-    var runner = getRunnerModule();
-    if (!runner) return null;
-    var lesson = opts.lesson;
-    var runnerState = opts.runnerState || runner.createLessonRunState(lesson);
-    var snapshot = runner.getRunnerSnapshot(lesson, runnerState);
-    var currentStep = runner.getCurrentStep(lesson, runnerState);
-    var mapped = mapStepTypeToShellContent(currentStep);
-    if (!mapped) {
-      mapped = {
-        stepTitle: "",
-        stepSubtitle: "",
-        taskLabel: "",
-        primaryText: "",
-        secondaryText: "",
-        helperText: "",
-        microHint: "",
-        sentenceParts: [],
-        actionLabel: "继续",
-        secondaryActionLabel: "",
-        visualType: "",
-        chips: [],
-        placeholderAction: "",
-      };
-    }
-    var progress = getLessonSessionProgress({ lesson: lesson, runnerState: runnerState });
-    var stageAbilityGrowth = getCurrentAbilityGrowthSnapshot();
-    return {
-      lessonId: lesson && lesson.lessonId ? lesson.lessonId : null,
-      lessonTitle: getLessonDisplayTitle(lesson),
-      currentStepIndex: snapshot.currentStepIndex,
-      totalSteps: snapshot.totalSteps,
-      stepType: snapshot.currentStepType,
-      stepTitle: mapped.stepTitle,
-      stepSubtitle: mapped.stepSubtitle,
-      taskLabel: mapped.taskLabel,
-      primaryText: mapped.primaryText,
-      secondaryText: mapped.secondaryText,
-      helperText: mapped.helperText,
-      microHint: mapped.microHint,
-      sentenceParts: mapped.sentenceParts,
-      actionLabel: mapped.actionLabel,
-      feedbackLabel: mapped.feedbackLabel,
-      secondaryActionLabel: mapped.secondaryActionLabel,
-      canGoBack: !snapshot.isFirstStep,
-      isLastStep: snapshot.isLastStep,
-      progressPercent: progress.progressPercent,
-      courseProgressPercent: progress.progressPercent,
-      stageAbilityGrowth: stageAbilityGrowth,
-      stageAbilityProgressPercent: stageAbilityGrowth.progressPercent,
-      currentExecutableTask: snapshot.currentStepIndex + 1,
-      totalExecutableTasks: snapshot.totalSteps,
-      visualType: mapped.visualType,
-      chips: mapped.chips,
-      placeholderAction: mapped.placeholderAction,
-    };
   }
 
   /* ── 渲染 ──
@@ -2088,21 +1943,11 @@
     } : null;
   }
 
-  function completeLegacyRunnerForPipeline(lesson) {
-    var runner = getRunnerModule();
-    var state = runner.createLessonRunState(lesson);
-    for (var i = 0; i < runner.STEP_TYPES.length; i++) {
-      state = runner.completeCurrentStep(lesson, state);
-      if (i < runner.STEP_TYPES.length - 1) state = runner.goToNextStep(lesson, state);
-    }
-    return state;
-  }
-
   function finishMicroTaskLesson(options) {
     var pipeline = getPipelineModule();
     normalizeLessonGrowthState(currentShellState.microTaskState);
     var lessonGrowthResult = buildLessonGrowthResult(currentShellState.microTaskState);
-    currentShellState.runnerState = completeLegacyRunnerForPipeline(currentShellState.lesson);
+    currentShellState.runnerState = null;
     var legacyCompletionResult = null;
     if (pipeline && typeof pipeline.runLessonCompletionPipeline === "function") {
       try {
@@ -2722,147 +2567,6 @@
     });
   }
 
-  function renderStepView(container, viewModel, options) {
-    var root = el("div", "lesson-session lesson-session--practice-shell lesson-shell");
-    root.setAttribute("data-lesson-id", viewModel.lessonId || "");
-    root.setAttribute("data-visual-type", viewModel.visualType || "");
-
-    /* Top progress. */
-    var topbar = el("div", "lesson-session__topbar ls-topbar");
-    var backBtn = el("button", "lesson-session__back ls-close");
-    backBtn.type = "button";
-    backBtn.setAttribute("aria-label", "关闭课程");
-    backBtn.appendChild(svgIcon(["M18.3 5.7 5.7 18.3", "M5.7 5.7l12.6 12.6"]));
-    var canExitLesson = options && typeof options.onExit === "function";
-    if (!viewModel.canGoBack && !canExitLesson) {
-      backBtn.classList.add("lesson-session__back--disabled");
-    }
-    var progress = el("div", "lesson-session__progress ls-progress");
-    progress.appendChild(el("div", "lesson-session__progress-track ls-progress-track"));
-    var progressFill = el("div", "lesson-session__progress-fill ls-progress-fill");
-    progressFill.style.width = viewModel.stageAbilityProgressPercent + "%";
-    progress.setAttribute("aria-label", "阶段能力成长 " + viewModel.stageAbilityGrowth.score + "/" + viewModel.stageAbilityGrowth.maxScore);
-    progress.appendChild(progressFill);
-    var taskPosition = renderTaskPositionBadge({ current: viewModel.currentExecutableTask, total: viewModel.totalExecutableTasks });
-    topbar.appendChild(backBtn);
-    topbar.appendChild(progress);
-    topbar.appendChild(taskPosition);
-    root.appendChild(topbar);
-
-    var courseCopy = el("section", "lesson-session__course-copy lesson-copy");
-    courseCopy.appendChild(el("h1", "lesson-session__course-title", viewModel.lessonTitle || "课程"));
-    root.appendChild(courseCopy);
-
-    /* Main task body. */
-    var body = el("section", "lesson-session__body lesson-visual");
-    var card = el("div", "lesson-session__card lesson-session__focus ls-card");
-
-    card.appendChild(el("h2", "lesson-session__step-title lesson-session__primary-text", viewModel.primaryText || viewModel.stepTitle));
-    renderInteractiveSentence(card, viewModel.sentenceParts);
-    if (viewModel.secondaryText) {
-      card.appendChild(el("div", "lesson-session__secondary-text", viewModel.secondaryText));
-    }
-    if (viewModel.microHint) {
-      card.appendChild(el("div", "lesson-session__micro-hint", viewModel.microHint));
-    }
-    body.appendChild(card);
-    renderPracticeShellIllustration(body);
-    root.appendChild(body);
-
-    /* Reuse the lesson bottom helper and primary action layout. */
-    var bottom = el("div", "lesson-session__bottom ls-bottom");
-    var helpers = el("section", "lesson-session__helpers ls-actions");
-    helpers.setAttribute("aria-label", "课程辅助操作");
-    helpers.appendChild(createLessonHelperButton("ls-listen", "慢速", ["M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z", "M12 8v4l3 2", "M7 4 5 2M17 4l2-2"]));
-    helpers.appendChild(createLessonHelperButton("ls-follow", "提示", ["M12 3a7 7 0 0 0-4 12.74V18h8v-2.26A7 7 0 0 0 12 3Z", "M9 22h6", "M10 18h4", "M9.5 10.5h5", "M12 8v5"]));
-    helpers.appendChild(createLessonHelperButton("ls-replay", "收藏", ["M19 21 12 17 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"]));
-    bottom.appendChild(helpers);
-
-    var actions = el("div", "lesson-session__actions");
-    var primaryBtn = el("button", "lesson-session__primary-button ls-mic", viewModel.actionLabel);
-    primaryBtn.type = "button";
-    actions.appendChild(primaryBtn);
-    bottom.appendChild(actions);
-    root.appendChild(bottom);
-
-    container.appendChild(root);
-
-    /* 事件绑定 */
-    var runner = getRunnerModule();
-    backBtn.addEventListener("click", function () {
-      if (!currentShellState || !runner) return;
-      if (canExitLesson) {
-        options.onExit();
-        return;
-      }
-      if (!viewModel.canGoBack) {
-        return;
-      }
-      currentShellState.runnerState = runner.goToPreviousStep(
-        currentShellState.lesson,
-        currentShellState.runnerState
-      );
-      rerender();
-    });
-
-    primaryBtn.addEventListener("click", function () {
-      if (!currentShellState || !runner) return;
-      var isLast = runner.getRunnerSnapshot(
-        currentShellState.lesson,
-        currentShellState.runnerState
-      ).isLastStep;
-      primaryBtn.textContent = viewModel.feedbackLabel || "继续";
-      primaryBtn.disabled = true;
-      setTimeout(function () {
-        if (!currentShellState) return;
-        currentShellState.runnerState = runner.completeCurrentStep(
-          currentShellState.lesson,
-          currentShellState.runnerState
-        );
-        if (isLast) {
-          var pipeline = getPipelineModule();
-          var legacyLessonGrowthResult = { lessonGrowthValue: 0, lessonGrowthByTask: {}, source: "lesson_session_growth" };
-          var globalAbilityGrowthBefore = getCurrentAbilityGrowthSnapshot();
-          if (pipeline && typeof pipeline.runLessonCompletionPipeline === "function") {
-            try {
-              currentShellState.completionResult = pipeline.runLessonCompletionPipeline({
-                runtime: (currentOptions && currentOptions.runtime) || null,
-                lesson: currentShellState.lesson,
-                runnerState: currentShellState.runnerState,
-                userId: (currentOptions && currentOptions.userId) || "lesson-user",
-              });
-            } catch (e) {
-              currentShellState.completionResult = null;
-            }
-          }
-          currentShellState.completed = true;
-          currentShellState.pageMode = "completion";
-          var globalAbilityGrowthAfter = getCurrentAbilityGrowthSnapshot();
-          currentShellState.completionResult = attachGrowthResults(
-            currentShellState.completionResult,
-            legacyLessonGrowthResult,
-            buildGlobalAbilityGrowthResult(globalAbilityGrowthBefore, globalAbilityGrowthAfter)
-          );
-          try {
-            if (typeof window !== "undefined" && typeof window.CustomEvent === "function") {
-              window.dispatchEvent(new CustomEvent("yikeshuo:lesson-completed", {
-                detail: { completionResult: currentShellState.completionResult, speechSummary: null },
-              }));
-            }
-          } catch (e) {}
-          /* Render completion summary; user click triggers onComplete after MutationObserver augmentation. */
-          rerender();
-          return;
-        }
-        currentShellState.runnerState = runner.goToNextStep(
-          currentShellState.lesson,
-          currentShellState.runnerState
-        );
-        rerender();
-      }, 240);
-    });
-  }
-
   function renderCompletedView(container, options) {
     var root = el("div", "lesson-session lesson-session--completed");
     root.setAttribute("data-visual-type", "completed");
@@ -2979,11 +2683,6 @@
       renderCompletedView(currentContainer, currentOptions || {});
       return;
     }
-    var vm = getLessonSessionStepViewModel({
-      lesson: currentShellState.lesson,
-      runnerState: currentShellState.runnerState,
-    });
-    renderStepView(currentContainer, vm, currentOptions || {});
   }
 
   function renderLessonSessionShell(container, options) {
@@ -2993,14 +2692,13 @@
     var opts = isPlainObject(options) ? options : {};
     var lesson = opts.lesson;
     if (!lesson) {
-      var courseContent = getCourseContentModule();
       var lessonId = opts.lessonId || "pre-a1-001";
-      lesson = findDomainLessonById(lessonId) || findLessonById(courseContent, lessonId);
+      lesson = findDomainLessonById(lessonId);
     }
     if (!lesson) {
       // This task model currently ships one engineered sample lesson only.
       // Keep stale/local recommendations from leaving an empty overlay.
-      lesson = findDomainLessonById("pre-a1-001") || findLessonById(getCourseContentModule(), "pre-a1-001");
+      lesson = findDomainLessonById("pre-a1-001");
     }
     if (!lesson) {
       throw new Error("Lesson Session Shell: sample lesson not found");
@@ -3029,23 +2727,7 @@
       renderMicroTaskView(container, getMicroTaskViewModel(lesson, currentShellState.microTaskState), opts);
       return currentShellState;
     }
-    var runner = getRunnerModule();
-    if (!runner) {
-      throw new Error("SevenStepLessonRunner not available");
-    }
-    var runnerState = opts.runnerState || runner.createLessonRunState(lesson);
-    currentContainer = container;
-    currentOptions = opts;
-    currentShellState = createLessonSessionShellState({
-      lesson: lesson,
-      runnerState: runnerState,
-    });
-    var vm = getLessonSessionStepViewModel({
-      lesson: lesson,
-      runnerState: runnerState,
-    });
-    renderStepView(container, vm, opts);
-    return currentShellState;
+    return null;
   }
 
   function destroyLessonSessionShell() {
@@ -3063,9 +2745,6 @@
     LESSON_SESSION_SHELL_VERSION: LESSON_SESSION_SHELL_VERSION,
     STEP_SHELL_MAP: STEP_SHELL_MAP,
     COMPLETED_VIEW: COMPLETED_VIEW,
-    createLessonSessionShellState: createLessonSessionShellState,
-    getLessonSessionStepViewModel: getLessonSessionStepViewModel,
-    getLessonSessionProgress: getLessonSessionProgress,
     getLessonDisplayTitle: getLessonDisplayTitle,
     getCurrentAbilityGrowthSnapshot: getCurrentAbilityGrowthSnapshot,
     renderAbilityGrowthBadge: renderAbilityGrowthBadge,
