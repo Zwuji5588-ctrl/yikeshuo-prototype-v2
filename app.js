@@ -1653,7 +1653,13 @@ function doSwitchPage(target, options = {}) {
 
   if (!options.silent) {
     try {
-      window.location.hash = target;
+      /* 会员购买页（member）统一不进返回历史栈：试用激活后跳走，返回时直接回到申请前的页面 */
+      const shouldReplace = options.replaceHistory || target === "member";
+      if (shouldReplace) {
+        history.replaceState(null, "", "#" + target);
+      } else {
+        window.location.hash = target;
+      }
     } catch(e) {
       // file:// protocol fallback, ignore hash error
     }
@@ -5417,8 +5423,11 @@ tabs.forEach((tab) => {
   });
 });
 
-/* 记录用户从哪个入口进入会员购买页："member-card"（免费数据卡片） | "growth"（成长数据卡片）。
-   startTrialBtn 据此决定试用激活后跳转到会员详情页还是成长记录详情页。 */
+/* 记录用户从哪个入口进入会员购买页。startTrialBtn 据此决定试用激活后跳转到哪里。
+   - type: "member-card"（免费数据卡片入口）→ 试用后进会员详情页 member-status
+   - type: "feature"                    → 试用后回 returnTarget 功能页，可选执行 returnAction
+   - type: "growth"                     → 试用后回成长记录页并打开成长记录详情弹窗
+   需求：只有免费数据卡片入口试用后到会员详情页，其它入口都回到触发升级的功能页。 */
 let memberEntrySource = null;
 
 document.querySelectorAll("[data-target]").forEach((trigger) => {
@@ -5442,7 +5451,7 @@ document.querySelectorAll("[data-target]").forEach((trigger) => {
         target = "member-status";
       } else {
         /* 非会员从会员中心卡片（免费数据卡片）进入 → 标记来源，试用后回到会员详情页 */
-        memberEntrySource = "member-card";
+        memberEntrySource = { type: "member-card" };
       }
     }
     switchPage(target);
@@ -12939,25 +12948,36 @@ document.getElementById("startTrialBtn")?.addEventListener("click", () => {
     Membership.startTrial();
     Membership.setSource("trial");
     /* 按入口来源决定试用激活后的去向：
+       - "member-card"（免费数据卡片入口）→ 进入会员详情页 member-status
        - "growth"（成长数据卡片入口）→ 回成长记录页并打开成长记录详情弹窗
-       - 其它（免费数据卡片/会员中心卡片入口）→ 进入会员详情页（member-status） */
-    const fromGrowth = memberEntrySource === "growth";
+       - { type: "feature", returnTarget, returnAction? }→ 回触发升级的功能页，可选执行附加动作 */
+    const entry = memberEntrySource;
     memberEntrySource = null;
-    if (fromGrowth) {
-      switchPage("profile");
-      try {
-        const viewModel = buildProfileViewModel();
-        syncProfileStats(viewModel.profileData);
-        syncGrowthRecord(viewModel.profileData);
-        renderProfileViewModel(viewModel);
-      } catch (e) { /* 视图刷新失败不影响试用激活 */ }
-      setTimeout(() => {
-        try { openGrowthDetail(); } catch (e) { /* 弹窗打开失败不影响试用 */ }
-      }, 300);
-    } else {
-      switchPage("member-status");
-    }
-    showToast("七天会员试用已开始");
+    const navigateAfterTrial = () => {
+      if (entry && typeof entry === "object" && entry.type === "feature") {
+        switchPage(entry.returnTarget);
+        if (typeof entry.returnAction === "function") {
+          setTimeout(() => { try { entry.returnAction(); } catch (e) { /* ignore */ } }, 300);
+        }
+      } else if (entry === "growth") {
+        switchPage("profile");
+        try {
+          const viewModel = buildProfileViewModel();
+          syncProfileStats(viewModel.profileData);
+          syncGrowthRecord(viewModel.profileData);
+          renderProfileViewModel(viewModel);
+        } catch (e) { /* 视图刷新失败不影响试用激活 */ }
+        setTimeout(() => {
+          try { openGrowthDetail(); } catch (e) { /* 弹窗打开失败不影响试用 */ }
+        }, 300);
+      } else {
+        switchPage("member-status");
+      }
+      showToast("七天会员试用已开始");
+    };
+    /* member 购买页是用 replaceHistory 进入的（不在历史栈），试用激活后正常 push 跳转即可。
+       返回时直接回到申请会员前的页面，不经过 member 购买页。 */
+    navigateAfterTrial();
   });
 });
 document.querySelector(".member-restore")?.addEventListener("click", () => {
@@ -14757,9 +14777,11 @@ const DailyLessonLimit = {
 };
 
 /* ── 升级弹窗：复用现有会员页 ── */
-/* source: 进入会员购买页的来源，"growth" 表示成长记录入口（试用后回成长记录详情页），
-   其它入口默认 "member-card"（试用后回会员详情页） */
-function showUpgradeModal(subtitle, source) {
+/* entry: 进入会员购买页的来源描述，决定试用激活后跳到哪里：
+   - "member-card"：免费数据卡片入口（默认）→ 试用后进会员详情页 member-status
+   - "growth"：成长记录入口 → 试用后回成长记录页并打开成长记录详情弹窗
+   - { type: "feature", returnTarget, returnAction? }：功能页入口 → 试用后回 returnTarget，可选执行 returnAction */
+function showUpgradeModal(subtitle, entry) {
   /* 沿用现有会员介绍页面，通过副标题提示 */
   const hero = document.querySelector(".page-member .member-hero p");
   if (hero && subtitle) {
@@ -14772,7 +14794,9 @@ function showUpgradeModal(subtitle, source) {
       }
     }, 5000);
   }
-  memberEntrySource = source || "member-card";
+  memberEntrySource = entry || "member-card";
+  /* switchPage 对 target==="member" 自动用 replaceState，不进返回历史栈：
+     试用激活后跳走，返回时直接回到申请会员前的页面，不经过 member 购买页 */
   switchPage("member");
 }
 
@@ -14921,7 +14945,7 @@ document.addEventListener("click", (e) => {
   if (!DailyLessonLimit.canLearn()) {
     e.preventDefault();
     e.stopPropagation();
-    showUpgradeModal("每天无限学习不受限制");
+    showUpgradeModal("每天无限学习不受限制", { type: "feature", returnTarget: "lesson" });
     return;
   }
 }, true);
@@ -14952,7 +14976,17 @@ document.addEventListener("click", (e) => {
   if (index >= 4) {
     e.preventDefault();
     e.stopPropagation();
-    showUpgradeModal("解锁全部44个音标");
+    /* 记住被点的音标，试用激活后回到音标页并自动打开该音标 */
+    const phoneme = phoneticBtn.dataset.phoneme;
+    showUpgradeModal("解锁全部44个音标", {
+      type: "feature",
+      returnTarget: "phonetics",
+      returnAction: () => {
+        if (!phoneme) return;
+        const btn = document.querySelector(`.page-phonetics [data-phoneme="${CSS.escape(phoneme)}"]`);
+        if (btn) btn.click();
+      }
+    });
     return;
   }
 }, true);
@@ -15038,7 +15072,7 @@ document.addEventListener("click", (e) => {
   if (!DailyAILimit.canUse()) {
     e.preventDefault();
     e.stopPropagation();
-    showUpgradeModal("AI 对话无限使用");
+    showUpgradeModal("AI 对话无限使用", { type: "feature", returnTarget: "coach" });
     return;
   }
   /* 进入后计数一次 */
@@ -15055,7 +15089,7 @@ document.addEventListener("click", (e) => {
   if (index >= 10) {
     e.preventDefault();
     e.stopPropagation();
-    showUpgradeModal("解锁全部词根，一次记一串单词");
+    showUpgradeModal("解锁全部词根，一次记一串单词", { type: "feature", returnTarget: "root-learn" });
     return;
   }
 }, true);
@@ -15128,7 +15162,7 @@ document.addEventListener("click", (e) => {
   if (ebItems.length > 10) {
     e.preventDefault();
     e.stopPropagation();
-    showUpgradeModal("无限错题记录，精准查漏补缺");
+    showUpgradeModal("无限错题记录，精准查漏补缺", { type: "feature", returnTarget: "errorbook" });
     return;
   }
 }, true);
