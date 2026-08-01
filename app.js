@@ -1654,10 +1654,9 @@ function doSwitchPage(target, options = {}) {
   if (!options.silent) {
     try {
       /* 不进返回历史栈的场景：
-         - 会员购买页（member）：试用激活后跳走，返回时直接回到申请前的页面
-         - tab 之间切换：避免 iOS 系统边缘返回手势在 tab 页面触发"返回上一个 tab"的反直觉效果 */
+         - tab 之间切换：避免 iOS 系统边缘返回手势在 tab 页面触发"返回上一个 tab"的反直觉效果
+         - 调用方显式要求 replaceHistory（如试用激活后跳转，替换 member 购买页） */
       const shouldReplace = options.replaceHistory ||
-                            target === "member" ||
                             (mainPages.has(target) && mainPages.has(currentPage));
       if (shouldReplace) {
         history.replaceState(null, "", "#" + target);
@@ -12958,13 +12957,15 @@ document.getElementById("startTrialBtn")?.addEventListener("click", () => {
     const entry = memberEntrySource;
     memberEntrySource = null;
     const navigateAfterTrial = () => {
+      /* 试用激活后用 replaceHistory 跳转，把 member 购买页从历史栈中替换掉：
+         返回时（含 iOS 边缘右滑手势）直接回到申请会员前的页面，不经过 member 购买页 */
       if (entry && typeof entry === "object" && entry.type === "feature") {
-        switchPage(entry.returnTarget);
+        switchPage(entry.returnTarget, { replaceHistory: true });
         if (typeof entry.returnAction === "function") {
           setTimeout(() => { try { entry.returnAction(); } catch (e) { /* ignore */ } }, 300);
         }
       } else if (entry === "growth") {
-        switchPage("profile");
+        switchPage("profile", { replaceHistory: true });
         try {
           const viewModel = buildProfileViewModel();
           syncProfileStats(viewModel.profileData);
@@ -12975,12 +12976,10 @@ document.getElementById("startTrialBtn")?.addEventListener("click", () => {
           try { openGrowthDetail(); } catch (e) { /* 弹窗打开失败不影响试用 */ }
         }, 300);
       } else {
-        switchPage("member-status");
+        switchPage("member-status", { replaceHistory: true });
       }
       showToast("七天会员试用已开始");
     };
-    /* member 购买页是用 replaceHistory 进入的（不在历史栈），试用激活后正常 push 跳转即可。
-       返回时直接回到申请会员前的页面，不经过 member 购买页。 */
     navigateAfterTrial();
   });
 });
