@@ -12527,9 +12527,15 @@ document.querySelector('[data-action="deleteAccount"]')?.addEventListener("click
   showConfirm("注销后所有学习数据将被清除，且无法恢复。确定要注销账号吗？", "确认注销", () => {
     /* 清除所有 yks_ 前缀的本地存储数据 */
     STORE.clear();
-    /* 清除 LearningState（使用非 yks_ 前缀的 key：yikeshuo_learning_state_v1 / yikeshow_learning_state_v1），
+    /* 清除 LearningState 使用的非 yks_ 前缀 key（yikeshuo_learning_state_v1），
        否则注销后 syncLegacyWordMemory 会从镜像数据恢复出单词记录 */
     try { window.LearningState?.resetLearningState?.(); } catch (e) { /* ignore */ }
+    /* 清除 legacy key（resetLearningState 不清 legacy key，只迁移不删是设计约束；
+       但注销场景必须彻底清空，否则 legacy 数据会再次迁移回新 key） */
+    try {
+      localStorage.removeItem("yikeshuo_learning_state_v1");
+      localStorage.removeItem("yikeshow_learning_state_v1");
+    } catch (e) { /* ignore */ }
     /* 返回首页 */
     window.location.hash = "";
     location.reload();

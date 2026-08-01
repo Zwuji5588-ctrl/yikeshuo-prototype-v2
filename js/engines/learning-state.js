@@ -344,7 +344,6 @@
     memoryState = null;
     if (localStorageAvailable()) {
       try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
-      try { window.localStorage.removeItem(LEGACY_STORAGE_KEY); } catch { /* ignore */ }
     }
     return saveLearningState(mergeDefaults({}));
   }
