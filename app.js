@@ -5420,7 +5420,7 @@ tabs.forEach((tab) => {
 document.querySelectorAll("[data-target]").forEach((trigger) => {
   if (trigger.classList.contains("tab")) return;
   trigger.addEventListener("click", (e) => {
-    const target = trigger.dataset.target || "home";
+    let target = trigger.dataset.target || "home";
     if (!isKnownPageTarget(target, pages)) return;
     if (trigger.hasAttribute("data-confirm-exit")) {
       e.preventDefault();
