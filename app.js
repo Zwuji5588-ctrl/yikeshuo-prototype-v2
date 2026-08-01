@@ -1653,8 +1653,12 @@ function doSwitchPage(target, options = {}) {
 
   if (!options.silent) {
     try {
-      /* 会员购买页（member）统一不进返回历史栈：试用激活后跳走，返回时直接回到申请前的页面 */
-      const shouldReplace = options.replaceHistory || target === "member";
+      /* 不进返回历史栈的场景：
+         - 会员购买页（member）：试用激活后跳走，返回时直接回到申请前的页面
+         - tab 之间切换：避免 iOS 系统边缘返回手势在 tab 页面触发"返回上一个 tab"的反直觉效果 */
+      const shouldReplace = options.replaceHistory ||
+                            target === "member" ||
+                            (mainPages.has(target) && mainPages.has(currentPage));
       if (shouldReplace) {
         history.replaceState(null, "", "#" + target);
       } else {
