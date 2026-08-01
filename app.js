@@ -3763,7 +3763,7 @@ document.addEventListener('click', (e) => {
   /* 折叠卡片点击 → 打开弹窗（免费用户触发升级弹窗） */
   if (e.target.closest('#growthRecordCard')) {
     if (typeof Membership !== "undefined" && !Membership.isMember()) {
-      showUpgradeModal("记录每天进步，看见自己的成长轨迹");
+      showUpgradeModal("记录每天进步，看见自己的成长轨迹", "growth");
       return;
     }
     openGrowthDetail();
@@ -5417,6 +5417,10 @@ tabs.forEach((tab) => {
   });
 });
 
+/* 记录用户从哪个入口进入会员购买页："member-card"（免费数据卡片） | "growth"（成长数据卡片）。
+   startTrialBtn 据此决定试用激活后跳转到会员详情页还是成长记录详情页。 */
+let memberEntrySource = null;
+
 document.querySelectorAll("[data-target]").forEach((trigger) => {
   if (trigger.classList.contains("tab")) return;
   trigger.addEventListener("click", (e) => {
@@ -5433,8 +5437,13 @@ document.querySelectorAll("[data-target]").forEach((trigger) => {
     if (target === "phonetics") recommendedPhonemes = [];
     if (target === "word-practice") setWordPracticeNormalEntryState("explicit_navigation");
     /* 已是会员时，会员卡入口跳转到会员状态页而非购买页 */
-    if (target === "member" && typeof Membership !== "undefined" && Membership.isMember()) {
-      target = "member-status";
+    if (target === "member") {
+      if (typeof Membership !== "undefined" && Membership.isMember()) {
+        target = "member-status";
+      } else {
+        /* 非会员从会员中心卡片（免费数据卡片）进入 → 标记来源，试用后回到会员详情页 */
+        memberEntrySource = "member-card";
+      }
     }
     switchPage(target);
   });
@@ -8034,6 +8043,8 @@ document.querySelectorAll(".pricing-option").forEach((opt) => {
 
 /* ── 成长记录会员解锁按钮 ── */
 document.querySelector('.gr-unlock button')?.addEventListener('click', () => {
+  /* 标记来源：成长数据卡片，试用后回到成长记录详情页 */
+  memberEntrySource = "growth";
   switchPage('member');
 });
 
@@ -12927,19 +12938,25 @@ document.getElementById("startTrialBtn")?.addEventListener("click", () => {
   showConfirm("确认开始 7 天免费试用？试用期结束后 ¥38/月，可随时取消。", "开始试用", () => {
     Membership.startTrial();
     Membership.setSource("trial");
-    /* 关闭会员详情页，回到成长记录页并刷新为会员视图 */
-    switchPage("profile");
-    /* 重新构建 profile 视图模型（此时 isMember=true），刷新会员卡 + 成长记录入口文案 */
-    try {
-      const viewModel = buildProfileViewModel();
-      syncProfileStats(viewModel.profileData);
-      syncGrowthRecord(viewModel.profileData);
-      renderProfileViewModel(viewModel);
-    } catch (e) { /* 视图刷新失败不影响试用激活 */ }
-    /* 自动打开成长记录详情弹窗（已是会员，显示完整记录） */
-    setTimeout(() => {
-      try { openGrowthDetail(); } catch (e) { /* 弹窗打开失败不影响试用 */ }
-    }, 300);
+    /* 按入口来源决定试用激活后的去向：
+       - "growth"（成长数据卡片入口）→ 回成长记录页并打开成长记录详情弹窗
+       - 其它（免费数据卡片/会员中心卡片入口）→ 进入会员详情页（member-status） */
+    const fromGrowth = memberEntrySource === "growth";
+    memberEntrySource = null;
+    if (fromGrowth) {
+      switchPage("profile");
+      try {
+        const viewModel = buildProfileViewModel();
+        syncProfileStats(viewModel.profileData);
+        syncGrowthRecord(viewModel.profileData);
+        renderProfileViewModel(viewModel);
+      } catch (e) { /* 视图刷新失败不影响试用激活 */ }
+      setTimeout(() => {
+        try { openGrowthDetail(); } catch (e) { /* 弹窗打开失败不影响试用 */ }
+      }, 300);
+    } else {
+      switchPage("member-status");
+    }
     showToast("七天会员试用已开始");
   });
 });
@@ -14740,7 +14757,9 @@ const DailyLessonLimit = {
 };
 
 /* ── 升级弹窗：复用现有会员页 ── */
-function showUpgradeModal(subtitle) {
+/* source: 进入会员购买页的来源，"growth" 表示成长记录入口（试用后回成长记录详情页），
+   其它入口默认 "member-card"（试用后回会员详情页） */
+function showUpgradeModal(subtitle, source) {
   /* 沿用现有会员介绍页面，通过副标题提示 */
   const hero = document.querySelector(".page-member .member-hero p");
   if (hero && subtitle) {
@@ -14753,6 +14772,7 @@ function showUpgradeModal(subtitle) {
       }
     }, 5000);
   }
+  memberEntrySource = source || "member-card";
   switchPage("member");
 }
 
@@ -14944,7 +14964,7 @@ document.addEventListener("click", (e) => {
   if (Membership.isMember()) return;
   e.preventDefault();
   e.stopPropagation();
-  showUpgradeModal("记录每天进步，看见自己的成长轨迹");
+  showUpgradeModal("记录每天进步，看见自己的成长轨迹", "growth");
 }, true);
 
 /* ── 音标列表锁定样式 ── */
