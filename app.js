@@ -7380,7 +7380,9 @@ function renderReadingViewModel(viewModel) {
   const title = document.querySelector(".continue-reading .cr-body h2");
   const progress = document.querySelector(".continue-reading .cr-progress");
   if (title) title.textContent = continueItem ? continueItem.title : (viewModel.recommendedReading?.title || "推荐阅读");
-  if (progress) progress.textContent = continueItem ? `读到 ${Number(continueItem.progress || 0)}%` : "开始阅读";
+  if (progress) progress.textContent = continueItem ? `读到 ${Number(continueItem.progress || 0)}%` : "推荐阅读";
+  const crLabel = document.querySelector(".continue-reading .cr-label");
+  if (crLabel) crLabel.textContent = continueItem ? "继续阅读" : "开始阅读";
 
   const progressStat = document.getElementById("readingStatProgress");
   const newWordsStat = document.getElementById("readingStatNewWords");
@@ -7410,6 +7412,8 @@ const updateContinueReading = () => {
   const progressEl = document.querySelector(".continue-reading .cr-progress");
   if (titleEl) titleEl.textContent = lastReadArticle.title;
   if (progressEl) progressEl.textContent = `读到 ${lastReadArticle.progress}%`;
+  const labelEl = document.querySelector(".continue-reading .cr-label");
+  if (labelEl) labelEl.textContent = "继续阅读";
 };
 
 /* 更新阅读统计面板（进度、新词、预计时长） */

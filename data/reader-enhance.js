@@ -434,8 +434,10 @@
     if (!title) return;
     var titleEl = document.querySelector(".continue-reading .cr-body h2");
     var progEl = document.querySelector(".continue-reading .cr-progress");
+    var labelEl = document.querySelector(".continue-reading .cr-label");
     if (titleEl) titleEl.textContent = title;
     if (progEl) progEl.textContent = "读到 " + pct + "%";
+    if (labelEl) labelEl.textContent = "继续阅读";
     /* update reading-stats */
     var statPct = document.querySelector(".reading-stats article:first-child strong");
     if (statPct) statPct.textContent = pct + "%";
