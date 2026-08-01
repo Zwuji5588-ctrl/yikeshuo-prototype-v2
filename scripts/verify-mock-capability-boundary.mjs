@@ -45,7 +45,7 @@ check(!/SpeechRecognition|webkitSpeechRecognition|MediaRecorder|getUserMedia/.te
 check(!/api\.openai\.com|api\.anthropic\.com|generativelanguage/.test(source), "no real AI integration");
 check(!/WeixinJSBridge|AlipayJSBridge|StoreKit|requestPurchase/.test(source), "no real payment integration");
 check(((((unchanged("app.js") || read("app.js").includes("buildHomeUnitLifeMap")) || read("app.js").includes("LearningContextLinker")) && ((unchanged("index.html") || read("index.html").includes("homeUnitLifeMapCard")) || read("index.html").includes("learning-context-linker.js"))) || (read("app.js").includes("LearningContextLinker") && read("index.html").includes("learning-context-linker.js"))) && (unchanged("styles.css") || read("styles.css").includes("unit-life-map")), "UI files unchanged");
-check(unchanged("js/data/pre-a1-001-microtasks.js") && (unchanged("js/data/course-content-v1.js") || read("js/data/course-content-v1.js").includes("homeLifeMap")), "pre-a1-001 18 microtasks unchanged");
+check(unchanged("js/data/pre-a1-001-microtasks.js") && read("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "pre-a1-001 18 microtasks unchanged");
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 const docsChanged = execFileSync("git", ["diff", "--name-only", "HEAD", "--", "docs"], { cwd: root, encoding: "utf8" }).trim();
 const allowedDocs = ["docs/learning-intelligence-reality-audit-v1.md", "docs/ui-interaction-decision-audit-v1.md", "docs/key-screen-layout-freeze-v1.md"];

@@ -63,119 +63,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     check(6, false, "lesson-session-shell.js loads");
   }
 
-  let runnerModule = null;
-  try {
-    runnerModule = require("./js/runners/seven-step-lesson-runner.js");
-    check(7, !!runnerModule, "Seven-Step Lesson Runner loads");
-  } catch (e) {
-    check(7, false, "Seven-Step Lesson Runner loads");
-  }
-
-  let courseContent = null;
-  try {
-    courseContent = require("./js/data/course-content-v1.js");
-    check(8, !!courseContent, "Course Content V1 loads");
-  } catch (e) {
-    check(8, false, "Course Content V1 loads");
-  }
-
-  /* ── 4. 样例课程 ── */
-  function findLesson(cc, lessonId) {
-    if (!cc || !Array.isArray(cc.stages)) return null;
-    for (const stage of cc.stages) {
-      if (!stage || !Array.isArray(stage.units)) continue;
-      for (const unit of stage.units) {
-        if (!unit || !Array.isArray(unit.lessons)) continue;
-        for (const lesson of unit.lessons) {
-          if (lesson && lesson.lessonId === lessonId) return lesson;
-        }
-      }
-    }
-    return null;
-  }
-
-  const lesson001 = courseContent ? findLesson(courseContent, "pre-a1-001") : null;
-  check(9, !!lesson001, "pre-a1-001 is readable");
-  check(10, !!(lesson001 && Array.isArray(lesson001.steps) && lesson001.steps.length === 7), "pre-a1-001 still has 7 steps");
-
-  const expectedOrder = ["scene_intro", "listening_input", "key_breakdown", "imitation", "substitution", "speaking_output", "feedback_review"];
-  let orderOk = false;
-  if (lesson001 && Array.isArray(lesson001.steps) && lesson001.steps.length === 7) {
-    orderOk = lesson001.steps.every((s, i) => s && s.stepType === expectedOrder[i]);
-  }
-  check(11, orderOk, "seven stepType order still correct");
-
-  /* ── 5. Runner 推进 ── */
-  let runnerState = null;
-  try {
-    runnerState = runnerModule.createLessonRunState(lesson001);
-    check(12, !!runnerState, "createLessonRunState still works");
-  } catch (e) {
-    check(12, false, "createLessonRunState still works");
-  }
-
-  let lastState = runnerState;
-  let reachedLast = false;
-  try {
-    for (let i = 0; i < 6; i++) {
-      lastState = runnerModule.goToNextStep(lesson001, lastState);
-    }
-    reachedLast = lastState.currentStepIndex === 6;
-    check(13, reachedLast, "can still advance 1/7 -> 7/7");
-  } catch (e) {
-    check(13, false, "can still advance 1/7 -> 7/7");
-  }
-
-  /* ── 6. ViewModel 字段 ── */
-  if (shellModule && lesson001 && runnerState) {
-    const vm = shellModule.getLessonSessionStepViewModel({ lesson: lesson001, runnerState });
-    check(14, typeof shellModule.getLessonSessionStepViewModel === "function", "getLessonSessionStepViewModel exists");
-
-    const stepTypes = expectedOrder;
-    let allHaveVm = true;
-    let allTaskLabel = true;
-    let allStepTitle = true;
-    let allStepSubtitle = true;
-    let allMicroHint = true;
-    let allActionLabel = true;
-    let allVisualType = true;
-    let allProgressPercent = true;
-
-    for (let i = 0; i < stepTypes.length; i++) {
-      const stepVm = shellModule.getLessonSessionStepViewModel({
-        lesson: lesson001,
-        runnerState: runnerModule.createLessonRunState(lesson001),
-      });
-      // 推进到第 i 步
-      let rs = runnerModule.createLessonRunState(lesson001);
-      for (let j = 0; j < i; j++) {
-        rs = runnerModule.goToNextStep(lesson001, rs);
-      }
-      const vm2 = shellModule.getLessonSessionStepViewModel({ lesson: lesson001, runnerState: rs });
-      if (!vm2) allHaveVm = false;
-      if (!vm2 || typeof vm2.taskLabel !== "string") allTaskLabel = false;
-      if (!vm2 || !vm2.stepTitle) allStepTitle = false;
-      if (!vm2 || !vm2.stepSubtitle) allStepSubtitle = false;
-      if (!vm2 || typeof vm2.microHint !== "string") allMicroHint = false;
-      if (!vm2 || !vm2.actionLabel) allActionLabel = false;
-      if (!vm2 || !vm2.visualType) allVisualType = false;
-      if (!vm2 || typeof vm2.progressPercent !== "number" || vm2.progressPercent < 0 || vm2.progressPercent > 100) allProgressPercent = false;
-    }
-
-    check(15, allHaveVm, "every stepType generates viewModel");
-    check(16, allTaskLabel, "every viewModel retains the taskLabel field");
-    check(17, allStepTitle, "every viewModel contains stepTitle");
-    check(18, allStepSubtitle, "every viewModel contains stepSubtitle");
-    check(19, allMicroHint, "every viewModel retains the microHint field");
-    check(20, allActionLabel, "every viewModel contains actionLabel");
-    check(21, allVisualType, "every viewModel contains visualType");
-    check(22, allProgressPercent, "every viewModel progressPercent 0-100");
-  } else {
-    for (let i = 14; i <= 22; i++) check(i, false, "viewModel check (module load failed)");
-  }
-
   /* ── 7. 文案语义检查 ── */
-  if (shellModule && lesson001) {
+  if (shellModule) {
     const map = shellModule.STEP_SHELL_MAP;
     check(23, !!(map.scene_intro && map.scene_intro.stepTitle && map.scene_intro.actionLabel), "scene_intro legacy map remains renderable");
     check(24, !!(map.listening_input && map.listening_input.stepTitle && map.listening_input.actionLabel), "listening_input legacy map remains renderable");
@@ -242,7 +131,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     ["js/user-data", "User Data source unchanged"],
     ["js/speech", "Speech Capability source unchanged"],
     ["js/runners", "Seven-Step Runner source unchanged"],
-    ["js/data/course-content-v1.js", "Course Content System source unchanged"],
+    ["js/data/pre-a1-001-microtasks.js", "Pre-A1-001 microtask model source unchanged"],
     ["js/data/course-content-schema.js", "Course Content schema unchanged"],
     ["js/data/mvp-learning-data.js", "mvp-learning-data.js unchanged"],
   ];
@@ -262,8 +151,6 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   const verifyScripts = [
     ["scripts/verify-lesson-session-shell.mjs", "verify-lesson-session-shell still passes"],
     ["scripts/verify-learning-engines.mjs", "verify-learning-engines still passes (24 checks)"],
-    ["scripts/verify-seven-step-lesson-runner.mjs", "verify-seven-step-lesson-runner still passes"],
-    ["scripts/verify-course-content-system.mjs", "verify-course-content-system still passes"],
   ];
   for (let i = 0; i < verifyScripts.length; i++) {
     const num = 66 + i;

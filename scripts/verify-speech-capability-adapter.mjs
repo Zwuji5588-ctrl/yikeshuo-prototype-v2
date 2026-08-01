@@ -340,16 +340,6 @@ function runScript(scriptPath) {
 }
 
 check(
-  "31. verify-seven-step-lesson-runner.mjs still passes",
-  runScript("scripts/verify-seven-step-lesson-runner.mjs"),
-  "script failed"
-);
-check(
-  "32. verify-course-content-system.mjs still passes",
-  runScript("scripts/verify-course-content-system.mjs"),
-  "script failed"
-);
-check(
   "33. verify-learning-engines.mjs still passes (24 checks)",
   runScript("scripts/verify-learning-engines.mjs"),
   "script failed"

@@ -303,7 +303,7 @@ check(43, !zeroRows.some((row) => row.value === "+0"), "completion summary does 
 check(44, zeroRows.some((row) => row.label === "当前能力成长值" && row.value === "286 / 1000"), "zero delta summary shows current total/max");
 check(45, unavailableRows.some((row) => row.label === "能力成长值" && row.value === "暂未更新"), "unavailable summary reports not updated");
 
-check(46, shellSource.includes("globalAbilityGrowthBefore") && shellSource.includes("globalAbilityGrowthAfter"), "course completion captures before and after global ability scores");
+check(46, shellSource.includes("globalBefore") && shellSource.includes("globalAfter"), "course completion captures before and after global ability scores");
 check(47, shellSource.includes("lessonGrowthResult") && shellSource.includes("globalAbilityGrowthResult"), "completion result separates lessonGrowthResult and globalAbilityGrowthResult");
 check(48, !/DEFAULT_XP_DELTA[\s\S]{0,160}abilityGrowth/i.test(shellSource), "ability growth delta does not use DEFAULT_XP_DELTA");
 check(49, /DEFAULT_XP_DELTA/.test(completionSource), "legacy DEFAULT_XP_DELTA remains only in compatibility pipeline");

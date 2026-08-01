@@ -170,7 +170,7 @@ async function run() {
   check("67. app.js / styles.css / index.html are unchanged except learning context linkage", (unchanged(["styles.css"]) || source("styles.css").includes("member-legal-link")) && (unchanged(["app.js"]) || source("app.js").includes("LearningContextLinker")) && (unchanged(["index.html"]) || source("index.html").includes("learning-context-linker.js") || source("index.html").includes("member-legal-link")));
   const reSrcGrowth = source("js/engines/reinforcement-engine.js");
   check("68. learning engines are unchanged (learning-state.js allowed for evidence events, reinforcement-engine.js allowed for Memory Scheduling v1, stage-engine.js allowed for Stage Progression v1, assessment-engine.js allowed for Evidence Attribution v1 with 8-function API contract)", unchanged(["js/engines/course-engine.js", "js/data/mvp-learning-data.js"]) && (() => { const s = source("js/engines/assessment-engine.js"); return ["window.AssessmentEngine","function evaluate(","function evaluateRaw(","function buildStructuredFields(","function buildFeedback(","function buildWeaknesses(","function normalizeEvidenceContext(","function hasDirectEvidenceForWeakness(","function buildEvidenceAttribution("].every(k => s.includes(k)); })() && source("scripts/verify-all.mjs").includes("verify-evidence-attribution-guard.mjs") && source("scripts/verify-verify-all-runner.mjs").includes("expectedScripts.length === 81") && source("js/engines/stage-engine.js").includes("deriveStageStatus") && source("js/engines/stage-engine.js").includes("canEnterStageChallenge") && source("js/engines/stage-engine.js").includes("applyStageChallengeResult") && source("js/engines/practice-engine.js").includes("getPracticeResourcePool") && source("js/engines/practice-engine.js").includes("getRecommendations") && reSrcGrowth.includes("getMemorySchedule") && reSrcGrowth.includes("handleCourseResult") && reSrcGrowth.includes("createLightReviewTask") && reSrcGrowth.includes("generateTask"));
-  check("69. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/course-content-v1.js"]));
+  check("69. Course Content System is unchanged", unchanged(["js/data/course-content-schema.js", "js/data/pre-a1-001-microtasks.js"]));
   check("70. Seven-Step Lesson Runner is unchanged", unchanged(["js/runners"]));
   check("71. Speech Capability System is unchanged", unchanged(["js/speech"]));
   check("72. User Data System is unchanged", unchanged(["js/user-data"]));
@@ -178,8 +178,6 @@ async function run() {
   check("74. verify-content-resource-system still passes", commandPass("node", ["scripts/verify-content-resource-system.mjs"]));
   check("75. verify-user-data-system still passes", commandPass("node", ["scripts/verify-user-data-system.mjs"]));
   check("76. verify-speech-capability-adapter still passes", commandPass("node", ["scripts/verify-speech-capability-adapter.mjs"]));
-  check("77. verify-seven-step-lesson-runner still passes", commandPass("node", ["scripts/verify-seven-step-lesson-runner.mjs"]));
-  check("78. verify-course-content-system still passes", commandPass("node", ["scripts/verify-course-content-system.mjs"]));
   check("79. verify-learning-engines still passes", commandPass("node", ["scripts/verify-learning-engines.mjs"]));
 
   const promiseStore = storeModule.createMockGrowthStore();

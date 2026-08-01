@@ -8,9 +8,8 @@ const ROOT = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
 let passed = 0, failed = 0;
 function check(condition, label) { if (condition) { passed++; console.log('[PASS]', label); } else { failed++; console.log('[FAIL]', label); } }
-const courseContent = require('../js/data/course-content-v1.js');
 const model = require('../js/data/pre-a1-001-microtasks.js');
-const lesson = model.attachToCourseContent(courseContent);
+const lesson = { lessonId: 'pre-a1-001', microTasks: model.buildCoffeeOrderMicroTasks() };
 const tasks = lesson && lesson.microTasks || [];
 const speechTasks = tasks.filter(task => task.requiresSpeechMock === true);
 const completion = tasks.find(task => task.type === 'completion_summary');
@@ -57,8 +56,8 @@ check(shell.includes('createMicroTaskLessonState') && shell.includes('getMicroTa
 check(shell.includes('minimumSpeechDurationMs') && shell.includes('startTaskRecording') && shell.includes('finishTaskRecording') && shell.includes('duration >= Math.max(800'), 'lesson shell enforces hold-to-speak mock duration');
 check(shell.includes('correctRounds') && shell.includes('applyListenChoiceCorrectAnswer') && shell.includes('getListenChoiceViewState'), 'lesson shell gates listening rounds sequentially');
 check(shell.includes('task.hintText') && shell.includes('1800'), 'hint is revealed on demand and hides automatically');
-check(shell.includes('findLessonById(getCourseContentModule(), "pre-a1-001")'), 'missing local lesson recommendation falls back to the engineered sample instead of a blank overlay');
-check(index.includes('js/data/pre-a1-001-microtasks.js') && index.indexOf('course-content-v1.js') < index.indexOf('pre-a1-001-microtasks.js') && index.indexOf('pre-a1-001-microtasks.js') < index.indexOf('lesson-session-shell.js'), 'microtask model loads between course content and shell');
+check(shell.includes('findDomainLessonById("pre-a1-001")'), 'missing local lesson recommendation falls back to the engineered sample instead of a blank overlay');
+check(index.includes('js/data/pre-a1-001-microtasks.js') && index.indexOf('pre-a1-001-microtasks.js') < index.indexOf('lesson-session-shell.js'), 'microtask model loads before shell');
 console.log(`Passed: ${passed}, Failed: ${failed}`);
 if (failed) process.exit(1);
 console.log('All lesson task model engineering v1 checks passed');

@@ -195,8 +195,6 @@ async function run() {
 
   check("45. verify-user-data-system.mjs still passes (User Data not modified)", runScript("scripts/verify-user-data-system.mjs"));
   check("46. verify-speech-capability-adapter.mjs still passes (Speech not modified)", runScript("scripts/verify-speech-capability-adapter.mjs"));
-  check("47. verify-seven-step-lesson-runner.mjs still passes (Runner not modified)", runScript("scripts/verify-seven-step-lesson-runner.mjs"));
-  check("48. verify-course-content-system.mjs still passes (Course Content not modified)", runScript("scripts/verify-course-content-system.mjs"));
   check("49. verify-learning-engines.mjs still passes (Engines / LearningState not modified)", runScript("scripts/verify-learning-engines.mjs"));
 
   // 50. Registry does not mutate input manifest

@@ -175,7 +175,7 @@ function walk(directory) {
 walk(ROOT);
 check(49, !hasDart, "no Dart file added");
 check(50, !exists("pubspec.yaml"), "no pubspec.yaml added");
-check(51, unchanged("js/data/mvp-learning-data.js") && (unchanged("js/data/course-content-v1.js") || read("js/data/course-content-v1.js").includes("homeLifeMap")), "no course content added");
+check(51, unchanged("js/data/mvp-learning-data.js") && read("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "no course content added");
 check(52, unchanged("js/vocabulary/vocabulary-review-framework.js"), "no word content added");
 check(53, read("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && read("data/reader-enhance.js").includes("ReadingUserState"), "reading integration retains framework and unified-state boundaries");
 check(54, unchanged("js/practice/practice-module-framework.js"), "no practice content added");
@@ -186,7 +186,7 @@ check(58, shellSource.includes("ls-topbar") && shellSource.includes("ls-progress
 check(59, shellSource.includes("lesson-session__card lesson-session__focus ls-card"), "lesson content stays inside the shared white task card");
 check(60, shellSource.includes("renderPracticeShellIllustration"), "lesson includes the shared illustration structure");
 check(61, shellSource.includes("lesson-session__helpers ls-actions"), "lesson includes the shared helper action row");
-check(62, ["慢速", "提示", "收藏"].every((text) => shellSource.includes(text)), "lesson exposes three helper actions");
+check(62, ["上一步", "慢速", "提示"].every((text) => shellSource.includes(text)), "lesson exposes three helper actions");
 check(63, shellSource.includes("lesson-session__primary-button ls-mic"), "lesson reuses the practice primary button class");
 check(64, css.includes(".lesson-session--practice-shell .lesson-session__card::after") && css.includes("top: 270px"), "task-card tail and illustration placement are defined");
 check(65, doc.includes("动态时间、移动信号、Wi-Fi 和电池状态栏"), "document records the reused phone status bar");
@@ -217,22 +217,6 @@ check(87, ["开始听", "听完了，继续", "开始模仿", "按住跟读", "�
 check(88, typeof shellApi?.getLessonDisplayTitle === "function", "lesson shell exposes getLessonDisplayTitle");
 check(89, shellApi?.getLessonDisplayTitle?.({ title: "咖啡店 1：点一杯咖啡", shortTitle: "点杯咖啡" }) === "点杯咖啡", "lesson display title prefers shortTitle");
 check(90, shellApi?.getLessonDisplayTitle?.({ title: "Legacy Full Title" }) === "Legacy Full Title", "lesson display title falls back to title");
-const stepVm = shellApi?.getLessonSessionStepViewModel?.({
-  lesson: {
-    lessonId: "title-test",
-    title: "咖啡店 1：点一杯咖啡",
-    shortTitle: "点杯咖啡",
-    steps: [
-      { stepType: "scene_intro" },
-      { stepType: "listening_input" },
-      { stepType: "key_breakdown" },
-      { stepType: "imitation" },
-      { stepType: "substitution" },
-      { stepType: "speaking_output" },
-      { stepType: "feedback_review" }
-    ]
-  }
-});
 const microVm = shellApi?.getMicroTaskViewModel?.({
   lessonId: "title-test",
   title: "咖啡店 1：点一杯咖啡",
@@ -246,7 +230,6 @@ const microVm = shellApi?.getMicroTaskViewModel?.({
   speechCompletedTaskIds: [],
   selectedOptionByTask: {}
 });
-check(91, stepVm?.lessonTitle === "点杯咖啡", "legacy step view model uses shortTitle");
 check(92, microVm?.lessonTitle === "点杯咖啡", "microTask view model uses shortTitle");
 check(93, !/lessonTitle:\s*lesson\s*&&\s*lesson\.title|lessonTitle:\s*lesson\.title/.test(shellSource), "view models do not directly expose lesson.title as display title");
 

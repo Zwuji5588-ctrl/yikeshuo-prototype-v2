@@ -395,8 +395,6 @@ function runScript(scriptPath) {
 }
 
 check("42. verify-speech-capability-adapter.mjs still passes (Speech Capability not modified)", runScript("scripts/verify-speech-capability-adapter.mjs"), "script failed");
-check("43. verify-seven-step-lesson-runner.mjs still passes (Runner not modified)", runScript("scripts/verify-seven-step-lesson-runner.mjs"), "script failed");
-check("44. verify-course-content-system.mjs still passes (Course Content not modified)", runScript("scripts/verify-course-content-system.mjs"), "script failed");
 check("45. verify-learning-engines.mjs still passes (LearningState / engines not modified)", runScript("scripts/verify-learning-engines.mjs"), "script failed");
 
 console.log(checks.join("\n"));

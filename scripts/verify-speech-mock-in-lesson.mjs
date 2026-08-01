@@ -71,106 +71,9 @@ try {
 }
 check("lesson-speech-mock.js 可加载", mock !== null);
 
-/* ── 课程内容 ── */
-let courseContent = null;
-try {
-  courseContent = require("../js/data/course-content-v1.js");
-  if (!courseContent && typeof window !== "undefined") courseContent = window.CourseContentV1;
-} catch (e) {
-  try {
-    const src = read("js/data/course-content-v1.js");
-    const sandbox = { window: {}, module: { exports: {} }, console };
-    const fn = new Function("module", "exports", "window", "console", src);
-    const mod = { exports: {} };
-    fn(mod, mod.exports, sandbox.window, console);
-    courseContent = mod.exports || sandbox.window.CourseContentV1;
-  } catch (e2) {
-    courseContent = null;
-  }
-}
-check("course-content-v1.js 可加载", courseContent !== null);
-
-/* 找 pre-a1-001 */
-function findLesson(cc, lessonId) {
-  if (!cc || !Array.isArray(cc.stages)) return null;
-  for (const stage of cc.stages) {
-    if (!stage || !Array.isArray(stage.units)) continue;
-    for (const unit of stage.units) {
-      if (!unit || !Array.isArray(unit.lessons)) continue;
-      for (const lesson of unit.lessons) {
-        if (lesson && lesson.lessonId === lessonId) return lesson;
-      }
-    }
-  }
-  return null;
-}
-
-const lesson = findLesson(courseContent, "pre-a1-001");
-check("pre-a1-001 可读取", lesson !== null);
-
-if (lesson) {
-  check("pre-a1-001 仍然是 7 步", Array.isArray(lesson.steps) && lesson.steps.length === 7);
-
-  const expectedTypes = [
-    "scene_intro",
-    "listening_input",
-    "key_breakdown",
-    "imitation",
-    "substitution",
-    "speaking_output",
-    "feedback_review",
-  ];
-  const actualTypes = lesson.steps.map((s) => s.stepType);
-  check(
-    "七个 stepType 顺序仍然正确",
-    actualTypes.join(",") === expectedTypes.join(",")
-  );
-}
-
-/* ── Seven-Step Lesson Runner ── */
-let runner = null;
-try {
-  runner = require("../js/runners/seven-step-lesson-runner.js");
-} catch (e) {
-  try {
-    const src = read("js/runners/seven-step-lesson-runner.js");
-    const sandbox = { window: {}, module: { exports: {} }, console };
-    const fn = new Function("module", "exports", "window", "console", src);
-    const mod = { exports: {} };
-    fn(mod, mod.exports, sandbox.window, console);
-    runner = mod.exports || sandbox.window.SevenStepLessonRunner;
-  } catch (e2) {
-    runner = null;
-  }
-}
-check("Seven-Step Lesson Runner 可加载", runner !== null);
-
-let runnerState = null;
-if (runner && lesson) {
-  try {
-    runnerState = runner.createLessonRunState(lesson);
-    check("createLessonRunState 可创建 runnerState", runnerState !== null);
-  } catch (e) {
-    check("createLessonRunState 可创建 runnerState", false);
-  }
-}
-
-if (runner && lesson && runnerState) {
-  /* 推进 1/7 → 7/7 */
-  let state = runnerState;
-  let ok = true;
-  try {
-    for (let i = 0; i < 6; i++) {
-      state = runner.completeCurrentStep(lesson, state);
-      state = runner.goToNextStep(lesson, state);
-    }
-    state = runner.completeCurrentStep(lesson, state);
-    const snap = runner.getRunnerSnapshot(lesson, state);
-    check("runner 可从 1/7 推进到 7/7", snap.completedCount === 7);
-  } catch (e) {
-    check("runner 可从 1/7 推进到 7/7", false);
-  }
-}
+/* course-content-v1.js 已迁移为 pre-a1-001-microtasks.js；speech mock 结果
+ * 生成器不依赖具体 lesson 数据（仅用 stepIndex），保留 lesson 占位以维持后续 mock 检查。 */
+const lesson = null;
 
 /* ── LessonSpeechMock API ── */
 if (mock) {
@@ -393,9 +296,8 @@ try {
   const allChanges = (diff + "\n" + untracked).split("\n").filter((l) => l.trim());
 
   const protectedFiles = [
-    "js/data/course-content-v1.js",
+    "js/data/pre-a1-001-microtasks.js",
     "js/data/mvp-learning-data.js",
-    "js/runners/seven-step-lesson-runner.js",
     "js/speech/speech-capability-service.js",
     "js/speech/mock-speech-provider.js",
     "js/user-data/user-data-service.js",
@@ -416,9 +318,7 @@ try {
       read("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary") &&
       read("js/engines/assessment-engine.js").includes("normalizeAssessmentResult") &&
       read("scripts/verify-all.mjs").includes("scripts/verify-learning-intelligence-core-v1.mjs");
-    const ok = f === "js/data/course-content-v1.js"
-      ? (!allChanges.includes(f) || courseContentOnlyAddsHomeLifeMap())
-      : (!allChanges.includes(f) || assessmentEngineHasBoundaryGuard);
+    const ok = !allChanges.includes(f) || assessmentEngineHasBoundaryGuard;
     check(`???? ${f}`, ok);
   }
 
@@ -461,8 +361,6 @@ const verifyScripts = [
   "verify-lesson-completion-pipeline.mjs",
   "verify-lesson-session-shell.mjs",
   "verify-learning-engines.mjs",
-  "verify-seven-step-lesson-runner.mjs",
-  "verify-course-content-system.mjs",
   "verify-speech-capability-adapter.mjs",
 ];
 

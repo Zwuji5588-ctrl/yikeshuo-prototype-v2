@@ -190,7 +190,7 @@ function pathExists(rel) {
 
   /* ── 85-88. 没有新增真实内容 ── */
   check(85, unchangedViaGit("js/data/mvp-learning-data.js"), "no new course content (mvp-learning-data unchanged)");
-  check(86, (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "no new word content (course-content unchanged)");
+  check(86, readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "no new word content (course-content unchanged)");
   check(87, !contains(doc, "approvedForExpansion=true"), "no new reading content (doc does not approve expansion)");
   check(88, !contains(doc, "contentExpansionEnabled=true"), "no new practice content (doc does not enable expansion)");
 

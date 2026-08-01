@@ -181,7 +181,7 @@ check(unchanged("js/vocabulary/vocabulary-review-framework.js"), "VocabularyRevi
 check(unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 
 const protectedPaths = [
-  "js/data/course-content-v1.js", "js/data/course-content-schema.js", "js/runners", "js/speech",
+  "js/data/pre-a1-001-microtasks.js", "js/data/course-content-schema.js", "js/lesson-session/lesson-session-shell.js", "js/speech",
   "js/user-data", "js/resources", "js/growth", "js/entitlements", "js/runtime", "js/integration",
   "js/engines", "js/data/mvp-learning-data.js",
 ];

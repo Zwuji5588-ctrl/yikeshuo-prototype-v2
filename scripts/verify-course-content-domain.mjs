@@ -108,7 +108,6 @@ check(55, stageSrc.includes("getCourseContentDomain") && stageSrc.includes("getL
 check(56, !stageSrc.includes("FALLBACK_STAGE_LESSONS"), "StageEngine has no independent five-lesson fallback array");
 check(57, !/\[\s*\{\s*id:\s*"pre-a1-001"[\s\S]*pre-a1-005[\s\S]*\]/.test(stageSrc), "StageEngine does not keep an independent Pre-A1 lesson array");
 check(58, shellSrc.includes("findDomainLessonById") && shellSrc.includes("CourseContentDomain"), "LessonSessionShell reads CourseContentDomain");
-check(59, shellSrc.indexOf("findDomainLessonById(lessonId)") < shellSrc.indexOf("findLessonById(courseContent, lessonId)"), "LessonSessionShell prefers domain lesson before legacy content");
 check(60, learningStateSrc.includes("resolveEvidenceContext") && learningStateSrc.includes("knowledgePointIds"), "LearningState enriches evidence from domain context");
 check(61, learningStateSrc.includes("suggestedPracticeType"), "LearningState records suggestedPracticeType");
 check(62, learningStateSrc.includes("knowledgePointId: kps[0]") && learningStateSrc.includes("calibrateWeaknessEvidence"), "listening weakness uses contract-calibrated domain knowledge point when available");

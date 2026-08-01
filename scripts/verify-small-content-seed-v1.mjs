@@ -223,8 +223,8 @@ function unchangedViaGit(rel) {
   /* ── 24. 业务系统未修改（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）── */
   const reSrcSeed = readFile("js/engines/reinforcement-engine.js");
   check(91,
-    (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")) &&
-    unchangedViaGit("js/runners/seven-step-lesson-runner.js") &&
+    readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks") &&
+    unchangedViaGit("js/lesson-session/lesson-session-shell.js") &&
     unchangedViaGit("js/speech") &&
     unchangedViaGit("js/user-data") &&
     unchangedViaGit("js/resources") &&

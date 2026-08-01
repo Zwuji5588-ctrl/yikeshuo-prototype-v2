@@ -141,7 +141,7 @@ function walk(dir) {
 walk(ROOT);
 check(35, !hasDart, "no Dart file added");
 check(36, !exists("pubspec.yaml"), "no pubspec.yaml added");
-check(37, unchanged("js/data/mvp-learning-data.js") && (unchanged("js/data/course-content-v1.js") || read("js/data/course-content-v1.js").includes("homeLifeMap")), "no course content added");
+check(37, unchanged("js/data/mvp-learning-data.js") && read("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "no course content added");
 check(38, unchanged("js/vocabulary/vocabulary-review-framework.js"), "no word content added");
 check(39, read("js/reading/reading-module-framework.js").includes("createReadingModuleFramework") && read("data/reader-enhance.js").includes("ReadingUserState"), "reading integration retains framework and unified-state boundaries");
 check(40, unchanged("js/practice/practice-module-framework.js"), "no practice content added");

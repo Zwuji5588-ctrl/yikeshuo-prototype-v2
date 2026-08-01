@@ -163,9 +163,9 @@ check(78, unchanged("js/reading/reading-module-framework.js"), "ReadingModuleFra
 check(79, unchanged("js/lesson-session/lesson-session-shell.js") || read("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "LessonSessionShell unchanged or minimally binds task_started");
 
 const protectedPaths = [
-  "js/data/course-content-v1.js",
+  "js/data/pre-a1-001-microtasks.js",
   "js/data/course-content-schema.js",
-  "js/runners",
+  "js/lesson-session/lesson-session-shell.js",
   "js/speech",
   "js/user-data",
   "js/resources",

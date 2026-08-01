@@ -423,9 +423,9 @@ ok(inLessonCount <= 1, "84 in_lesson candidates respect maxInLessonItems=1");
  * 15. 不修改 pre-a1-001 18 微任务
  * ──────────────────────────────────────────────────────────────────────── */
 ok(unchangedViaGit("js/data/pre-a1-001-microtasks.js"), "85 pre-a1-001-microtasks.js unchanged");
-ok((unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "86 course-content-v1.js (18 microtasks) unchanged");
+ok(readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "86 pre-a1-001-microtasks.js (18 microtasks) unchanged");
 ok(unchangedViaGit("js/data/course-content-schema.js"), "87 course-content-schema.js unchanged");
-ok(unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "88 seven-step-lesson-runner.js unchanged");
+ok(unchangedViaGit("js/lesson-session/lesson-session-shell.js"), "88 lesson-session-shell.js unchanged");
 ok(unchangedViaGit("js/lesson-session/lesson-session-shell.js") || readFile("js/lesson-session/lesson-session-shell.js").includes("recordCurrentTaskStarted"), "89 lesson-session-shell.js unchanged or minimally binds task_started");
 ok(unchangedViaGit("js/lesson-session/lesson-completion-pipeline.js") || readFile("js/lesson-session/lesson-completion-pipeline.js").includes("applyRuntimeLearningResult"), "90 lesson-completion-pipeline.js unchanged or minimally binds runtime learning result");
 

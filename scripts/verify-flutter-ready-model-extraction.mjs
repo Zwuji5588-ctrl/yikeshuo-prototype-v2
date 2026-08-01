@@ -303,8 +303,7 @@ function contains(haystack, needle) {
     "js/engines/course-engine.js",
     "js/engines/assessment-engine.js", "js/engines/learner-model-engine.js", "js/engines/practice-engine.js",
     "js/engines/reinforcement-engine.js",
-    "js/data/course-content-v1.js", "js/data/mvp-learning-data.js",
-    "js/runners/seven-step-lesson-runner.js",
+    "js/data/mvp-learning-data.js",
     "js/system/mock-capability-boundary.js",
     "js/content/course-content-domain.js",
   ];
@@ -332,7 +331,7 @@ function contains(haystack, needle) {
   const unexpectedBizModified = bizModified.filter((f) => {
     if (allowedRuntimeLinkageFiles.includes(f)) return false;
     if (f === "js/system/mock-capability-boundary.js" && mockBoundaryCourseContractOk) return false;
-    return !(f === "js/data/course-content-v1.js" && readFile(f).includes("homeLifeMap"));
+    return true;
   });
   const practiceSrc = readFile("js/engines/practice-engine.js");
   const reinforcementSrc = readFile("js/engines/reinforcement-engine.js");
@@ -346,7 +345,7 @@ function contains(haystack, needle) {
   check(
     102,
     unexpectedBizModified.length === 0
-      && (bizModified.length === 0 || hasListeningRuntimeLinkage || mockBoundaryCourseContractOk || readFile("js/data/course-content-v1.js").includes("homeLifeMap"))
+      && (bizModified.length === 0 || hasListeningRuntimeLinkage || mockBoundaryCourseContractOk || readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"))
       && assessmentApiOkFlutter
       && evidenceGuardRegisteredFlutter,
     `no unrelated business files modified (${unexpectedBizModified.join(", ") || "none"}) + executable seed boundary + AssessmentEngine 8-function contract verified`

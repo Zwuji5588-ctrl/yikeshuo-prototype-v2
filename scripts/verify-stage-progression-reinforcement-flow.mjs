@@ -350,11 +350,6 @@ const finishFuncMatch = shellSrc.match(/function\s+finishMicroTaskLesson\s*\(opt
 const finishFuncBody = finishFuncMatch ? finishFuncMatch[1] : "";
 check(106, finishFuncBody.includes("rerender()") && !finishFuncBody.includes("options.onComplete()"), "finishMicroTaskLesson calls rerender() not options.onComplete() (completion view renders before any cleanup)");
 
-/* 检查 step-based 完成路径调用 rerender() 而非 options.onComplete */
-const isLastBlockMatch = shellSrc.match(/if\s*\(isLast\)\s*\{([\s\S]*?)return;/);
-const isLastBlock = isLastBlockMatch ? isLastBlockMatch[1] : "";
-check(107, isLastBlock.includes("rerender()") && !isLastBlock.includes("options.onComplete()"), "step-based completion calls rerender() not options.onComplete() (completion view renders before any cleanup)");
-
 /* 检查 renderCompletedView 按钮调用 onComplete */
 check(108, /homeBtn\.addEventListener\(\s*["']click["']\s*,\s*function[\s\S]*?options\.onComplete\(\)/.test(shellSrc), "renderCompletedView button calls options.onComplete() (cleanup only after user clicks)");
 

@@ -49,7 +49,6 @@ function run() {
   const lessonPipeline = readFile("js/lesson-session/lesson-completion-pipeline.js");
   const app = readFile("app.js");
   const index = readFile("index.html");
-  const courseContent = readFile("js/data/course-content-v1.js");
 
   check(1, contains(learningState, "learningEvidenceEvents"), "learningEvidenceEvents array exists in learning-state.js");
   check(2, contains(learningState, "recordLearningEvidenceEvent"), "recordLearningEvidenceEvent function exists");
@@ -108,7 +107,7 @@ function run() {
 
   check(35, !index.includes('data-target="learning"') && !app.includes('data-target="learning"') && !index.includes(">学习<"), "No learning tab restored (no data-target=learning tab button or 学习 label)");
 
-  check(36, (unchanged("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "course content (18 microtasks) unchanged");
+  check(36, readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "course content (18 microtasks) source still present");
 
   check(37, !fs.existsSync(path.join(ROOT, "docs/learning-evidence-event-pipeline-v1.md")), "No new docs file created");
 

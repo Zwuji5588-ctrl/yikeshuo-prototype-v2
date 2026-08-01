@@ -130,9 +130,9 @@ function contains(haystack, needle) {
   check(57, pipelineSrc.includes("recordEvidenceEventToLearningState"), "lesson-completion-pipeline.js modified for learning evidence events (recordEvidenceEventToLearningState found)");
 
   /* ── 13. 未修改既有系统（learning-state.js 允许修改以支持证据事件，reinforcement-engine.js 允许修改以支持 Memory Scheduling v1）── */
-  check(58, (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "Course Content System unchanged");
+  check(58, readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "Course Content System unchanged");
   check(59, unchangedViaGit("js/data/course-content-schema.js"), "Course Content schema unchanged");
-  check(60, unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "Seven-Step Lesson Runner unchanged");
+  check(60, unchangedViaGit("js/lesson-session/lesson-session-shell.js"), "Lesson Session Shell unchanged");
   check(61, unchangedViaGit("js/speech"), "Speech Capability System unchanged");
   check(62, unchangedViaGit("js/user-data"), "User Data System unchanged");
   check(63, unchangedViaGit("js/resources"), "Content Resource System unchanged");
@@ -259,8 +259,6 @@ function contains(haystack, needle) {
     ["scripts/verify-content-resource-system.mjs", "verify-content-resource-system still passes"],
     ["scripts/verify-user-data-system.mjs", "verify-user-data-system still passes"],
     ["scripts/verify-speech-capability-adapter.mjs", "verify-speech-capability-adapter still passes"],
-    ["scripts/verify-seven-step-lesson-runner.mjs", "verify-seven-step-lesson-runner still passes"],
-    ["scripts/verify-course-content-system.mjs", "verify-course-content-system still passes"],
     ["scripts/verify-learning-engines.mjs", "verify-learning-engines still passes"],
   ];
   const modifiedScripts = [

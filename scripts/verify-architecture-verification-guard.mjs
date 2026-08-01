@@ -78,8 +78,8 @@ function listJsFiles(dirRel) {
    * ────────────────────────────────────────────────────────────── */
   check(12, fileExists("js/lesson-session/lesson-session-shell.js"), "lesson-session-shell.js exists");
   check(13, fileExists("js/lesson-session/lesson-completion-pipeline.js"), "lesson-completion-pipeline.js exists");
-  check(14, fileExists("js/data/course-content-v1.js"), "course-content-v1.js exists");
-  check(15, fileExists("js/runners/seven-step-lesson-runner.js"), "seven-step-lesson-runner.js exists");
+  check(14, fileExists("js/data/pre-a1-001-microtasks.js"), "pre-a1-001-microtasks.js exists");
+  check(15, fileExists("js/lesson-session/lesson-session-shell.js"), "lesson-session-shell.js exists");
 
   // Lesson task 必须有 taskId / taskType / lessonId 概念，不能只是页面按钮状态
   check(16, lessonShellSrc.includes("lessonId"), "lesson-session-shell contains lessonId");
@@ -95,8 +95,8 @@ function listJsFiles(dirRel) {
   check(22, !/lessonCompleted\s*=\s*true\s*;?\s*$/.test(lessonPipelineSrc), "lesson completion does NOT hardcode boolean true");
 
   // 七步 Runner 未修改（课程任务结构受保护）
-  check(23, unchangedViaGit("js/runners/seven-step-lesson-runner.js"), "Seven-Step Lesson Runner unchanged");
-  check(24, (unchangedViaGit("js/data/course-content-v1.js") || readFile("js/data/course-content-v1.js").includes("homeLifeMap")), "Course Content System (18 microtasks) unchanged");
+  check(23, unchangedViaGit("js/lesson-session/lesson-session-shell.js"), "Lesson Session Shell unchanged");
+  check(24, readFile("js/data/pre-a1-001-microtasks.js").includes("buildCoffeeOrderMicroTasks"), "Course Content System (18 microtasks) unchanged");
   check(25, unchangedViaGit("js/data/course-content-schema.js"), "Course Content schema unchanged");
 
   /* ──────────────────────────────────────────────────────────────

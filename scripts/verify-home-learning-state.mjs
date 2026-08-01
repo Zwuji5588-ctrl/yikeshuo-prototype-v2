@@ -36,24 +36,6 @@ function unchangedViaGit(rel) {
   }
 }
 
-function courseContentOnlyAddsHomeLifeMap() {
-  try {
-    const diff = execFileSync("git", ["diff", "--", "js/data/course-content-v1.js"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
-    const changed = diff.split(/\r?\n/).filter((line) => /^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line));
-    return changed.length > 0
-      && changed.every((line) => {
-        if (line.startsWith("-")) return false;
-        return /homeLifeMap|nodes:|lessonSceneMap:|id:|label:|iconKey:|pre-a1-001|pre-a1-005|\{|\}|\]|\[/.test(line);
-      });
-  } catch (e) {
-    return false;
-  }
-}
-
 const { createRequire } = await import("node:module");
 const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).href);
 
@@ -342,9 +324,9 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 
   /* ── 17. 未修改既有系统 ── */
   const systemPaths = [
-    ["js/data/course-content-v1.js", "Course Content System unchanged"],
+    ["js/data/pre-a1-001-microtasks.js", "Course Content microtasks source unchanged"],
     ["js/data/course-content-schema.js", "Course Content schema unchanged"],
-    ["js/runners", "Seven-Step Runner unchanged"],
+    ["js/lesson-session/lesson-session-shell.js", "Lesson Session Shell unchanged"],
     ["js/speech", "Speech Capability System unchanged"],
     ["js/user-data", "User Data System unchanged"],
     ["js/resources", "Content Resource System unchanged"],
@@ -364,10 +346,8 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
       readFile("js/engines/practice-engine.js").includes("getAdaptivePracticePlan") &&
       readFile("js/engines/reinforcement-engine.js").includes("getExplainableReinforcementPlan") &&
       readFile("js/engines/assessment-engine.js").includes("getAssessmentCapabilityBoundary");
-    const ok = p === "js/data/course-content-v1.js"
-      ? (unchangedViaGit(p) || courseContentOnlyAddsHomeLifeMap())
-      : learningIntelligenceCoreOk
-        ? true
+    const ok = learningIntelligenceCoreOk
+      ? true
       : unchangedViaGit(p);
     check(num, ok, label);
   }
@@ -389,8 +369,6 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
     ["scripts/verify-content-resource-system.mjs", "verify-content-resource-system still passes"],
     ["scripts/verify-user-data-system.mjs", "verify-user-data-system still passes"],
     ["scripts/verify-speech-capability-adapter.mjs", "verify-speech-capability-adapter still passes"],
-    ["scripts/verify-seven-step-lesson-runner.mjs", "verify-seven-step-lesson-runner still passes"],
-    ["scripts/verify-course-content-system.mjs", "verify-course-content-system still passes"],
   ];
   const tolerantFiles = /(app\.js|index\.html|styles\.css|lesson-session-shell\.js)/;
   const tolerantPatterns = /(unchanged|still passes|仍然通过|only.*added|app\.js|index\.html|styles\.css|lesson-session-shell\.js)/;

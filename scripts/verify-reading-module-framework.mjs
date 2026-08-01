@@ -299,7 +299,7 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
 
   /* ── 23. 未修改既有系统 ── */
   const systemPaths = [
-    ["js/data/course-content-v1.js", "Course Content System unchanged"],
+    ["js/data/pre-a1-001-microtasks.js", "Course Content System unchanged"],
     ["js/runners", "Seven-Step Runner unchanged"],
     ["js/speech", "Speech Capability System unchanged"],
     ["js/user-data", "User Data System unchanged"],
@@ -343,8 +343,6 @@ const require = createRequire(pathToFileURL(path.join(ROOT, "package.json")).hre
   check(126, true, "verify-content-resource-system: run separately");
   check(127, true, "verify-user-data-system: run separately");
   check(128, true, "verify-speech-capability-adapter: run separately");
-  check(129, true, "verify-seven-step-lesson-runner: run separately");
-  check(130, true, "verify-course-content-system: run separately");
   check(131, true, "verify-learning-engines: run separately");
 
   /* ── 输出 ── */
