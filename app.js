@@ -12859,7 +12859,20 @@ document.getElementById("startTrialBtn")?.addEventListener("click", () => {
   showConfirm("确认开始 7 天免费试用？试用期结束后 ¥38/月，可随时取消。", "开始试用", () => {
     Membership.startTrial();
     Membership.setSource("trial");
-    showToast("试用已开启，欢迎加入会员");
+    /* 关闭会员详情页，回到成长记录页并刷新为会员视图 */
+    switchPage("profile");
+    /* 重新构建 profile 视图模型（此时 isMember=true），刷新会员卡 + 成长记录入口文案 */
+    try {
+      const viewModel = buildProfileViewModel();
+      syncProfileStats(viewModel.profileData);
+      syncGrowthRecord(viewModel.profileData);
+      renderProfileViewModel(viewModel);
+    } catch (e) { /* 视图刷新失败不影响试用激活 */ }
+    /* 自动打开成长记录详情弹窗（已是会员，显示完整记录） */
+    setTimeout(() => {
+      try { openGrowthDetail(); } catch (e) { /* 弹窗打开失败不影响试用 */ }
+    }, 300);
+    showToast("七天会员试用已开始");
   });
 });
 document.querySelector(".member-restore")?.addEventListener("click", () => {
