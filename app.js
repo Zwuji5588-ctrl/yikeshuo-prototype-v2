@@ -12215,14 +12215,21 @@ const badgeDetail = document.getElementById("badgeDetail");
 const badgeModalSub = document.getElementById("badgeModalSub");
 
 const formalBadgeIcons = {
-  "streak-7": "🔥",
-  "streak-winner": "⭐",
-  "lesson-starter": "📚",
-  "reading-sprout": "📖",
-  "speaking-starter": "🎙️",
-  "review-master": "🔁",
-  "daily-challenge": "🏆",
-  "word-match": "⚡"
+  "streak": "🔥",
+  "words": "📖",
+  "habit": "⭐",
+  "speaking": "🎙️",
+  "perfect": "🎯",
+  "course": "📚",
+  "early": "🌅",
+  "night": "🌙",
+  "social": "📤",
+  "xp": "⚡",
+  "comeback": "🔄",
+  "challenge": "🏆",
+  "review": "🔁",
+  "pronounce": "💬",
+  "combo": "✨"
 };
 
 function getFormalBadgeGallery() {

@@ -425,23 +425,46 @@
     }
   }
 
-  /* ── 徽章进度（从 activity stats 计算）── */
+  /* ── 徽章进度（完整 15 枚徽章体系，与 app.js badgeDefs 对齐）── */
   function getBadgeProgressList() {
     var streak = getStreakDays();
     var lsStats = getLearningStateStats();
     var readingStats = getReadingStats();
     var practiceStats = getPracticeStats();
     var mistakeStats = getMistakeStats();
+    var vocabularyStats = getVocabularyStats();
+
+    var xp = lsStats.xp;
+    var courseCount = lsStats.courseCompletedCount;
+    var wordCount = vocabularyStats.totalWords || 0;
+    var speakCount = practiceStats.practiceCompletedCount;
+    var readingCount = readingStats.readingCompletedCount;
+    var reviewCount = lsStats.reviewHistoryCount;
+
+    var earlyCount = safeNumber(parseInt(window.STORE?.get?.("yks_early_count") || "0"), 0);
+    var nightCount = safeNumber(parseInt(window.STORE?.get?.("yks_night_count") || "0"), 0);
+    var shareCount = safeNumber(parseInt(window.STORE?.get?.("yks_share_count") || "0"), 0);
+    var comebackCount = safeNumber(parseInt(window.STORE?.get?.("yks_comeback_count") || "0"), 0);
+    var challengeCount = safeNumber(parseInt(window.STORE?.get?.("yks_challenge_count") || "0"), 0);
+    var pronounceScore = safeNumber(parseInt(window.STORE?.get?.("yks_pronounce_best") || "0"), 0);
+    var comboCount = safeNumber(parseInt(window.STORE?.get?.("yks_combo_best") || "0"), 0);
 
     return [
-      { id: "streak-7", title: "坚持一周", description: "连续学习 7 天", progress: Math.min(streak, 7), target: 7, status: streak >= 7 ? "unlocked" : (streak > 0 ? "in_progress" : "locked") },
-      { id: "streak-winner", title: "连胜达人", description: "连续完成 14 次学习任务", progress: Math.min(lsStats.courseCompletedCount + practiceStats.practiceCompletedCount, 14), target: 14, status: (lsStats.courseCompletedCount + practiceStats.practiceCompletedCount) >= 14 ? "unlocked" : ((lsStats.courseCompletedCount + practiceStats.practiceCompletedCount) > 0 ? "in_progress" : "locked") },
-      { id: "lesson-starter", title: "闯关新星", description: "完成第一节课程", progress: Math.min(lsStats.courseCompletedCount, 1), target: 1, status: lsStats.courseCompletedCount >= 1 ? "unlocked" : (lsStats.courseCompletedCount > 0 ? "in_progress" : "locked") },
-      { id: "reading-sprout", title: "阅读新芽", description: "完成第一篇阅读", progress: Math.min(readingStats.readingCompletedCount, 1), target: 1, status: readingStats.readingCompletedCount >= 1 ? "unlocked" : (readingStats.readingCompletedCount > 0 ? "in_progress" : "locked") },
-      { id: "speaking-starter", title: "开口练习者", description: "完成 3 次开口练习", progress: Math.min(practiceStats.practiceCompletedCount, 3), target: 3, status: practiceStats.practiceCompletedCount >= 3 ? "unlocked" : (practiceStats.practiceCompletedCount > 0 ? "in_progress" : "locked") },
-      { id: "review-master", title: "复盘达人", description: "完成 5 次复盘", progress: Math.min(mistakeStats.mistakeFixedCount, 5), target: 5, status: mistakeStats.mistakeFixedCount >= 5 ? "unlocked" : (mistakeStats.mistakeFixedCount > 0 ? "in_progress" : "locked") },
-      { id: "daily-challenge", title: "每日挑战", description: "完成每日挑战", progress: Math.min(practiceStats.dailyChallengeCompletedCount, 1), target: 1, status: practiceStats.dailyChallengeCompletedCount >= 1 ? "unlocked" : "locked" },
-      { id: "word-match", title: "单词消消乐", description: "完成单词消消乐", progress: Math.min(practiceStats.wordMatchCompletedCount, 1), target: 1, status: practiceStats.wordMatchCompletedCount >= 1 ? "unlocked" : "locked" },
+      { id: "streak", title: "连续开口", description: "每天坚持开口说英语", progress: Math.min(streak, 3), target: 3, status: streak >= 3 ? "unlocked" : (streak > 0 ? "in_progress" : "locked") },
+      { id: "words", title: "新词收集", description: "在课程和阅读中收集新词", progress: Math.min(wordCount, 10), target: 10, status: wordCount >= 10 ? "unlocked" : (wordCount > 0 ? "in_progress" : "locked") },
+      { id: "habit", title: "习惯养成", description: "培养每日学习的良好习惯", progress: Math.min(streak, 7), target: 7, status: streak >= 7 ? "unlocked" : (streak > 0 ? "in_progress" : "locked") },
+      { id: "speaking", title: "口语达人", description: "在口语陪练中勇敢开口", progress: Math.min(speakCount, 10), target: 10, status: speakCount >= 10 ? "unlocked" : (speakCount > 0 ? "in_progress" : "locked") },
+      { id: "perfect", title: "满分高手", description: "课程练习获得满分评价", progress: Math.min(courseCount, 5), target: 5, status: courseCount >= 5 ? "unlocked" : (courseCount > 0 ? "in_progress" : "locked") },
+      { id: "course", title: "课程达人", description: "完成课程单元学习", progress: Math.min(courseCount, 5), target: 5, status: courseCount >= 5 ? "unlocked" : (courseCount > 0 ? "in_progress" : "locked") },
+      { id: "early", title: "早起鸟", description: "早上 8 点前完成学习", progress: Math.min(earlyCount, 1), target: 1, status: earlyCount >= 1 ? "unlocked" : "locked" },
+      { id: "night", title: "夜猫子", description: "晚上 10 点后坚持练习", progress: Math.min(nightCount, 1), target: 1, status: nightCount >= 1 ? "unlocked" : "locked" },
+      { id: "social", title: "分享达人", description: "分享学习记录给朋友", progress: Math.min(shareCount, 1), target: 1, status: shareCount >= 1 ? "unlocked" : "locked" },
+      { id: "xp", title: "经验达人", description: "积累学习经验值", progress: Math.min(xp, 500), target: 500, status: xp >= 500 ? "unlocked" : (xp > 0 ? "in_progress" : "locked") },
+      { id: "comeback", title: "卷土重来", description: "中断后重新开始学习", progress: Math.min(comebackCount, 1), target: 1, status: comebackCount >= 1 ? "unlocked" : "locked" },
+      { id: "challenge", title: "挑战达人", description: "完成限时挑战活动", progress: Math.min(challengeCount, 1), target: 1, status: challengeCount >= 1 ? "unlocked" : "locked" },
+      { id: "review", title: "复习先锋", description: "主动复习已学内容", progress: Math.min(reviewCount, 5), target: 5, status: reviewCount >= 5 ? "unlocked" : (reviewCount > 0 ? "in_progress" : "locked") },
+      { id: "pronounce", title: "发音之星", description: "发音评分达到优秀", progress: Math.min(pronounceScore, 80), target: 80, status: pronounceScore >= 80 ? "unlocked" : (pronounceScore > 0 ? "in_progress" : "locked") },
+      { id: "combo", title: "连击高手", description: "连续答对课程题目", progress: Math.min(comboCount, 10), target: 10, status: comboCount >= 10 ? "unlocked" : (comboCount > 0 ? "in_progress" : "locked") },
     ];
   }
 

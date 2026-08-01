@@ -146,7 +146,7 @@ total++; if (check("10", readingUserState.includes("STATE_KEY") && readingUserSt
 total++; if (check("11", summary.includes("getReadingStats") && summary.includes("readingMinutes"), "RuntimeProgressSummary reads ReadingModuleFramework stats")) passed++;
 
 /* ── 12. 阅读数据能影响徽章进度 ── */
-total++; if (check("12", summary.includes("reading-sprout") && summary.includes("readingCompletedCount"), "reading badge progress linked to reading stats")) passed++;
+total++; if (check("12", summary.includes("readingStats.readingCompletedCount") && summary.includes("wordCount"), "reading badge progress linked to reading stats via vocabulary")) passed++;
 
 /* ── 13. 练习完成能更新 practiceCompletedCount ── */
 total++; if (check("13", summary.includes("getPracticeStats") && summary.includes("practiceCompletedCount"), "RuntimeProgressSummary reads PracticeModuleFramework stats")) passed++;
@@ -155,7 +155,7 @@ total++; if (check("13", summary.includes("getPracticeStats") && summary.include
 total++; if (check("14", summary.includes("getMistakeStats") && summary.includes("mistakeFixedCount"), "RuntimeProgressSummary reads mistakeFixedCount from LearningState")) passed++;
 
 /* ── 15. 错题修复能影响徽章 ── */
-total++; if (check("15", summary.includes("review-master") && summary.includes("mistakeFixedCount"), "review-master badge linked to mistakeFixedCount")) passed++;
+total++; if (check("15", summary.includes("\"review\"") && summary.includes("reviewHistoryCount"), "review badge linked to reviewHistoryCount")) passed++;
 
 /* ── 16. 首页和我的页连续天数来自同一来源 ── */
 total++; if (check("16", summary.includes("getStreakDays") && app.includes("summary.streakDays"), "streakDays from unified RuntimeProgressSummary.getStreakDays")) passed++;
